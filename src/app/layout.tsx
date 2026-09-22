@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/header";
@@ -6,6 +6,10 @@ import Footer from "@/components/layout/footer";
 import PWARegister from "@/components/shared/pwa-register";
 
 const inter = Inter({ subsets: ["latin", "vietnamese"] });
+
+export const viewport: Viewport = {
+  themeColor: "#059669",
+};
 
 export const metadata: Metadata = {
   title: "VietTaxHelper - Trợ lý Thuế TNCN & Lương",
@@ -16,7 +20,6 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "VietTaxHelper",
   },
-  themeColor: "#059669",
 };
 
 export default function RootLayout({
