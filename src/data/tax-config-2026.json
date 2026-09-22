@@ -1,0 +1,11 @@
+{
+  "personalDeduction": 15500000,
+  "dependentDeduction": 6200000,
+  "brackets": [
+    { "min": 0, "max": 10000000, "rate": 0.05, "quickDeduction": 0 },
+    { "min": 10000000, "max": 30000000, "rate": 0.10, "quickDeduction": 500000 },
+    { "min": 30000000, "max": 60000000, "rate": 0.20, "quickDeduction": 3500000 },
+    { "min": 60000000, "max": 100000000, "rate": 0.30, "quickDeduction": 9500000 },
+    { "min": 100000000, "max": null, "rate": 0.35, "quickDeduction": 14500000 }
+  ]
+}

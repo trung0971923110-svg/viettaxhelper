@@ -1,0 +1,26 @@
+{
+  "H1_2026": {
+    "baseSalary": 2340000,
+    "insuranceCap": 46800000
+  },
+  "H2_2026": {
+    "baseSalary": 2530000,
+    "insuranceCap": 50600000
+  },
+  "employeeRates": {
+    "bhxh": 0.08,
+    "bhyt": 0.015,
+    "bhtn": 0.009
+  },
+  "employerRates": {
+    "bhxh": 0.175,
+    "bhyt": 0.03,
+    "bhtn": 0.009
+  },
+  "regionalMinWages": {
+    "I": 5310000,
+    "II": 4730000,
+    "III": 4140000,
+    "IV": 3700000
+  }
+}

@@ -1,0 +1,6 @@
+[
+  { "id": "I", "label": "Region I (Hanoi, HCMC...)", "minWage": 5310000 },
+  { "id": "II", "label": "Region II (Can Tho, Da Nang...)", "minWage": 4730000 },
+  { "id": "III", "label": "Region III (Bac Ninh, Hai Duong...)", "minWage": 4140000 },
+  { "id": "IV", "label": "Region IV (Other areas)", "minWage": 3700000 }
+]
