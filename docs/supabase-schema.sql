@@ -24,6 +24,10 @@ CREATE POLICY "Người dùng chỉ xem profile của chính mình"
     ON public.profiles FOR SELECT 
     USING (auth.uid() = id);
 
+CREATE POLICY "Người dùng tự tạo profile của mình" 
+    ON public.profiles FOR INSERT 
+    WITH CHECK (auth.uid() = id);
+
 CREATE POLICY "Người dùng tự cập nhật profile của mình" 
     ON public.profiles FOR UPDATE 
     USING (auth.uid() = id);
