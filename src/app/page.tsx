@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Calculator, TrendingUp, ShieldCheck, CreditCard } from "lucide-react";
+import { ArrowRight, Calculator, TrendingUp, ShieldCheck, CreditCard, FileSpreadsheet, Building2 } from "lucide-react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
 import { Region } from "@/types/salary";
@@ -155,6 +155,27 @@ export default function LandingPage() {
             </div>
             <h3 className="text-xl font-semibold mb-2 group-hover:text-emerald-600 transition-colors">Tạm ứng Lương</h3>
             <p className="text-slate-600 dark:text-slate-400">Kiểm soát dòng tiền an toàn. Tính toán hạn mức tạm ứng tối đa mà không gây thâm hụt vào ngày nhận lương.</p>
+          </Link>
+
+          <Link href="/bang-luong-hang-loat" className="group block md:col-span-2 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-850 rounded-xl shadow-sm border border-blue-200 dark:border-blue-900/60 p-6 hover:shadow-md hover:border-blue-500 transition-all">
+            <div className="flex items-start gap-4">
+              <div className="bg-blue-600 text-white w-12 h-12 rounded-lg flex items-center justify-center shrink-0 shadow-sm">
+                <FileSpreadsheet size={24} />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <h3 className="text-xl font-bold group-hover:text-blue-600 transition-colors">
+                    🏢 Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)
+                  </h3>
+                  <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                    B2B SaaS
+                  </span>
+                </div>
+                <p className="text-slate-600 dark:text-slate-400 text-sm">
+                  Tải file mẫu Excel chuẩn, kéo-thả nhập liệu hàng trăm/hàng nghìn nhân viên. Hệ thống tự động kiểm tra lỗi (Validation), bóc tách OT miễn thuế, trích nộp bảo hiểm và xuất báo cáo Excel (.xlsx) định dạng chuyên nghiệp.
+                </p>
+              </div>
+            </div>
           </Link>
 
           <Link href="/tro-ly-ai" className="group block md:col-span-2 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-slate-800 rounded-xl shadow-sm border border-emerald-300 dark:border-emerald-800 p-6 hover:shadow-md hover:border-emerald-500 transition-all">

@@ -7,7 +7,8 @@ import RegionSelector from "@/components/shared/region-selector";
 import { calculateSalary } from "@/lib/tax/tax-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { Region, SalaryResult, Period } from "@/types/salary";
-import { ArrowRightLeft, CloudUpload, Check, AlertCircle } from "lucide-react";
+import { ArrowRightLeft, CloudUpload, Check, AlertCircle, FileSpreadsheet, Building2, User } from "lucide-react";
+import Link from "next/link";
 import { saveSalaryRecord } from "@/lib/supabaseClient";
 import RealtimeSalaryHistory from "@/components/shared/realtime-salary-history";
 
@@ -99,6 +100,29 @@ export default function GrossNetPage() {
         <p className="text-slate-600 dark:text-slate-400 mt-2">
           Động cơ Decimal.js tính tức thì (0ms độ trễ) theo biểu thuế 5 bậc và bảo hiểm 2026
         </p>
+      </div>
+
+      {/* Chuyển đổi Chế độ Cá nhân ⇄ Doanh nghiệp */}
+      <div className="flex justify-center">
+        <div className="inline-flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+          <button
+            type="button"
+            className="flex items-center gap-2 px-5 py-2 rounded-xl bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 font-bold text-xs shadow-sm"
+          >
+            <User size={15} />
+            <span>Cá nhân (Tính nhanh)</span>
+          </button>
+          <Link
+            href="/bang-luong-hang-loat"
+            className="flex items-center gap-2 px-5 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold text-xs transition-colors"
+          >
+            <Building2 size={15} />
+            <span>Doanh nghiệp (Batch Excel)</span>
+            <span className="px-1.5 py-0.2 text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
+              HOT
+            </span>
+          </Link>
+        </div>
       </div>
 
       <div className="max-w-4xl mx-auto bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 md:p-8">

@@ -27,6 +27,7 @@ export default function Header() {
 
   const navLinks = [
     { name: "Gross/Net", href: "/gross-net" },
+    { name: "🏢 Bảng lương Excel", href: "/bang-luong-hang-loat" },
     { name: "✨ Trợ lý AI", href: "/tro-ly-ai" },
     { name: "Dự phòng Thuế", href: "/du-phong-thue" },
     { name: "Tối ưu", href: "/toi-uu-thue" },

@@ -1,0 +1,620 @@
+"use client";
+
+import { useState, useRef } from "react";
+import Link from "next/link";
+import {
+  FileSpreadsheet,
+  Upload,
+  Download,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Play,
+  FileDown,
+  Building2,
+  Users,
+  DollarSign,
+  TrendingDown,
+  ShieldCheck,
+  Search,
+  Filter,
+  RefreshCw,
+  Sparkles,
+  ArrowRight,
+  Info,
+} from "lucide-react";
+import {
+  RawEmployeeRow,
+  ValidationError,
+  CalculatedEmployeePayroll,
+  PayrollBatchSummary,
+} from "@/types/batch-payroll";
+import { Period } from "@/types/salary";
+import {
+  downloadPayrollTemplate,
+  parsePayrollExcel,
+  validatePayrollData,
+  exportPayrollExcel,
+  SAMPLE_EMPLOYEES_DATA,
+} from "@/lib/excel/excel-payroll";
+import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
+import { formatVND } from "@/lib/utils/currency-formatter";
+
+export default function BatchPayrollPage() {
+  const [period, setPeriod] = useState<Period>("H1_2026");
+  const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
+  
+  // Dữ liệu thô từ file
+  const [rawEmployees, setRawEmployees] = useState<RawEmployeeRow[]>([]);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [fileSize, setFileSize] = useState<string | null>(null);
+  
+  // Validation
+  const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
+  const [showOnlyErrors, setShowOnlyErrors] = useState(false);
+  
+  // Trạng thái tính toán
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [calculatedList, setCalculatedList] = useState<CalculatedEmployeePayroll[]>([]);
+  const [summary, setSummary] = useState<PayrollBatchSummary | null>(null);
+
+  // Bộ lọc bảng xem trước
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedDept, setSelectedDept] = useState("all");
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 1. Tải file mẫu
+  const handleDownloadTemplate = async () => {
+    try {
+      await downloadPayrollTemplate();
+    } catch (err: any) {
+      alert("Không thể tạo file mẫu: " + (err?.message || "Lỗi không xác định"));
+    }
+  };
+
+  // 2. Nạp dữ liệu mẫu nhanh (1-click Demo)
+  const handleLoadSampleData = () => {
+    const formattedSample: RawEmployeeRow[] = SAMPLE_EMPLOYEES_DATA.map((emp, index) => ({
+      ...emp,
+      rowNumber: index + 3,
+    }));
+    setRawEmployees(formattedSample);
+    setFileName("Du_Lieu_Mau_Doanh_Nghiep.xlsx");
+    setFileSize("14.5 KB");
+    const errors = validatePayrollData(formattedSample);
+    setValidationErrors(errors);
+    setCalculatedList([]);
+    setSummary(null);
+  };
+
+  // 3. Xử lý khi upload file
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setFileName(file.name);
+      setFileSize((file.size / 1024).toFixed(1) + " KB");
+      const rows = await parsePayrollExcel(file);
+      setRawEmployees(rows);
+      
+      const errors = validatePayrollData(rows);
+      setValidationErrors(errors);
+      
+      // Reset kết quả tính cũ nếu có
+      setCalculatedList([]);
+      setSummary(null);
+    } catch (err: any) {
+      alert("Lỗi khi đọc file Excel: " + (err?.message || "Vui lòng kiểm tra định dạng file"));
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  // 4. Kích hoạt tính toán hàng loạt
+  const handleStartCalculation = async () => {
+    if (rawEmployees.length === 0) return;
+
+    setIsProcessing(true);
+    setProgress(0);
+
+    try {
+      const { calculatedList: resultList, summary: resultSummary } =
+        await calculatePayrollBatchAsync(rawEmployees, period, (percent) => {
+          setProgress(percent);
+        });
+
+      setCalculatedList(resultList);
+      setSummary(resultSummary);
+    } catch (err: any) {
+      alert("Lỗi trong quá trình tính toán: " + (err?.message || ""));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // 5. Xuất file kết quả
+  const handleExportExcel = async () => {
+    if (calculatedList.length === 0 || !summary) return;
+    try {
+      await exportPayrollExcel(calculatedList, summary, companyName);
+    } catch (err: any) {
+      alert("Lỗi khi xuất file Excel: " + (err?.message || ""));
+    }
+  };
+
+  // Danh sách các phòng ban duy nhất để lọc
+  const departments = Array.from(
+    new Set(rawEmployees.map((r) => r.department).filter(Boolean))
+  );
+
+  // Lọc dữ liệu kết quả để hiển thị bảng
+  const filteredCalculated = calculatedList.filter((item) => {
+    const matchSearch =
+      item.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.employeeCode.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchDept = selectedDept === "all" || item.department === selectedDept;
+    return matchSearch && matchDept;
+  });
+
+  const totalErrors = validationErrors.filter((e) => e.severity === "error").length;
+  const totalWarnings = validationErrors.filter((e) => e.severity === "warning").length;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">
+              <Building2 size={24} />
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)
+            </h1>
+          </div>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
+            Giải pháp tính toán hàng loạt bảng lương hàng trăm/hàng nghìn nhân viên trong tích tắc:
+            Tự động bóc tách OT miễn thuế, trích nộp BHXH/YT/TN, khấu trừ tạm ứng và xuất file Excel chuẩn Kế toán.
+          </p>
+        </div>
+
+        {/* Nút chuyển sang Tính nhanh cá nhân */}
+        <Link
+          href="/gross-net"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors"
+        >
+          <span>Chuyển sang tính Lương Cá Nhân</span>
+          <ArrowRight size={14} />
+        </Link>
+      </div>
+
+      {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Tên Doanh nghiệp / Tổ chức
+          </label>
+          <input
+            type="text"
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            placeholder="Nhập tên công ty hiển thị trên file xuất..."
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Kỳ tính thuế & Lương
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPeriod("H1_2026")}
+              className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
+                period === "H1_2026"
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              H1 2026 (Lương CS 2.34tr)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPeriod("H2_2026")}
+              className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
+                period === "H2_2026"
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              H2 2026 (Lương CS 2.53tr)
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-end gap-2">
+          <button
+            onClick={handleDownloadTemplate}
+            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 rounded-xl text-xs font-semibold shadow-sm transition-all"
+          >
+            <FileSpreadsheet size={16} />
+            <span>Tải file Excel mẫu (.xlsx)</span>
+          </button>
+
+          <button
+            onClick={handleLoadSampleData}
+            title="Thử nghiệm ngay mà không cần tải file"
+            className="flex items-center gap-1.5 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-xs font-semibold transition-all shrink-0"
+          >
+            <Sparkles size={14} />
+            <span>Nạp mẫu test</span>
+          </button>
+        </div>
+      </div>
+
+      {/* BƯỚC 1 & 2: KHUNG TẢI FILE & KIỂM TRA LỖI */}
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* KHUNG KÉO THẢ TẢI LÊN */}
+        <div className="lg:col-span-1">
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className="h-full min-h-[220px] p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-400 rounded-3xl bg-white dark:bg-slate-900/50 flex flex-col items-center justify-center text-center cursor-pointer transition-all group"
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx, .xls, .csv"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+              <Upload size={28} />
+            </div>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+              Kéo thả hoặc Chọn file Excel bảng lương
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              Hỗ trợ định dạng .xlsx, .xls (Tối đa 10.000 nhân viên)
+            </p>
+
+            {fileName && (
+              <div className="mt-4 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <FileSpreadsheet size={15} />
+                <span className="font-semibold truncate max-w-[180px]">{fileName}</span>
+                <span className="text-[10px] text-slate-400">({fileSize})</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* BẢNG TÓM TẮT DỮ LIỆU ĐỌC ĐƯỢC & KIỂM TRA LỖI (DATA VALIDATION) */}
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={20} className="text-emerald-500" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Kiểm tra tính hợp lệ dữ liệu (Data Validation)
+                </h3>
+              </div>
+              <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg">
+                Tổng nhân sự: {rawEmployees.length}
+              </span>
+            </div>
+
+            {rawEmployees.length === 0 ? (
+              <div className="py-10 text-center text-slate-400 text-xs">
+                <Info size={32} className="mx-auto mb-2 opacity-50" />
+                Chưa có dữ liệu. Vui lòng tải lên file Excel hoặc bấm "Nạp mẫu test" để trải nghiệm.
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {/* Trạng thái Validation */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 rounded-xl">
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">Hợp lệ</p>
+                    <p className="text-xl font-bold text-emerald-800 dark:text-emerald-300">
+                      {rawEmployees.length - totalErrors}
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-xl">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">Cảnh báo</p>
+                    <p className="text-xl font-bold text-amber-800 dark:text-amber-300">
+                      {totalWarnings}
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-xl">
+                    <p className="text-[11px] text-red-700 dark:text-red-400 font-medium">Lỗi dữ liệu</p>
+                    <p className="text-xl font-bold text-red-800 dark:text-red-300">
+                      {totalErrors}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Danh sách lỗi/cảnh báo nếu có */}
+                {validationErrors.length > 0 && (
+                  <div className="max-h-28 overflow-y-auto space-y-1.5 p-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-xs">
+                    {validationErrors.map((err, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-start gap-2 p-1.5 rounded-lg ${
+                          err.severity === "error"
+                            ? "text-red-700 dark:text-red-400 bg-red-50/60 dark:bg-red-950/30"
+                            : "text-amber-700 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/30"
+                        }`}
+                      >
+                        {err.severity === "error" ? (
+                          <XCircle size={14} className="shrink-0 mt-0.5 text-red-500" />
+                        ) : (
+                          <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-500" />
+                        )}
+                        <span>
+                          <strong>Dòng {err.rowNumber}</strong> ({err.field}): {err.message}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* NÚT KÍCH HOẠT TÍNH TOÁN */}
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+            <p className="text-xs text-slate-400">
+              {totalErrors > 0
+                ? "⚠️ Có lỗi trong file. Bạn vẫn có thể tính toán nhưng các dòng lỗi sẽ được bỏ qua hoặc đặt giá trị 0."
+                : "✅ Dữ liệu sẵn sàng tính toán."}
+            </p>
+
+            <button
+              onClick={handleStartCalculation}
+              disabled={rawEmployees.length === 0 || isProcessing}
+              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md transition-all shrink-0"
+            >
+              {isProcessing ? (
+                <>
+                  <RefreshCw size={16} className="animate-spin" />
+                  <span>Đang tính ({progress}%)...</span>
+                </>
+              ) : (
+                <>
+                  <Play size={16} />
+                  <span>Bắt đầu tính toán hàng loạt</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* THANH TIẾN TRÌNH KHI ĐANG TÍNH (PROGRESS BAR) */}
+      {isProcessing && (
+        <div className="mt-6 p-4 bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm animate-pulse">
+          <div className="flex justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-1.5">
+            <span>Đang xử lý thuật toán tính thuế & bảo hiểm trên Worker...</span>
+            <span>{progress}%</span>
+          </div>
+          <div className="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 transition-all duration-150 rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* BƯỚC 3: TỔNG QUAN TÀI CHÍNH TOÀN CÔNG TY (KPI DASHBOARD) */}
+      {summary && (
+        <div className="mt-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>📊 Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp</span>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                  {summary.totalEmployees} nhân sự
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Kỳ áp dụng: {summary.period === "H1_2026" ? "6 tháng đầu năm 2026" : "6 tháng cuối năm 2026"}
+              </p>
+            </div>
+
+            {/* Nút Xuất Excel Kết Quả */}
+            <button
+              onClick={handleExportExcel}
+              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all"
+            >
+              <FileDown size={18} />
+              <span>Xuất Báo Cáo Excel Đầy Đủ (.xlsx)</span>
+            </button>
+          </div>
+
+          {/* 6 THẺ KPI TỔNG HỢP */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            {/* 1. Tổng Gross */}
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                TỔNG QUỸ LƯƠNG GROSS
+              </span>
+              <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                {formatVND(summary.totalGross)}
+              </p>
+              <span className="text-[10px] text-slate-400">
+                OT: {formatVND(summary.totalOTAmount)}
+              </span>
+            </div>
+
+            {/* 2. Tổng BH NLĐ */}
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block mb-1">
+                TỔNG BH NLĐ (10.5%)
+              </span>
+              <p className="text-lg font-extrabold text-amber-700 dark:text-amber-300 truncate">
+                {formatVND(summary.totalEmployeeInsurance)}
+              </p>
+              <span className="text-[10px] text-slate-400">Trích từ lương NLĐ</span>
+            </div>
+
+            {/* 3. Tổng Thuế TNCN */}
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 block mb-1">
+                THUẾ TNCN PHẢI NỘP
+              </span>
+              <p className="text-lg font-extrabold text-purple-700 dark:text-purple-300 truncate">
+                {formatVND(summary.totalPIT)}
+              </p>
+              <span className="text-[10px] text-slate-400">Nộp vào Ngân sách NN</span>
+            </div>
+
+            {/* 4. Tổng Tạm Ứng */}
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 block mb-1">
+                TỔNG TẠM ỨNG (EWA)
+              </span>
+              <p className="text-lg font-extrabold text-red-700 dark:text-red-400 truncate">
+                {formatVND(summary.totalAdvance)}
+              </p>
+              <span className="text-[10px] text-slate-400">Đã chi giữa tháng</span>
+            </div>
+
+            {/* 5. Tổng Thực Lĩnh */}
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
+                THỰC LĨNH CHUYỂN KHOẢN
+              </span>
+              <p className="text-lg font-extrabold text-emerald-800 dark:text-emerald-300 truncate">
+                {formatVND(summary.totalFinalTakeHome)}
+              </p>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Chi trả đợt cuối kỳ</span>
+            </div>
+
+            {/* 6. Chi Phí Doanh Nghiệp */}
+            <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                TỔNG CHI PHÍ DN (22% BH)
+              </span>
+              <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                {formatVND(summary.totalEmployerCost)}
+              </p>
+              <span className="text-[10px] text-slate-400">
+                BH DN: {formatVND(summary.totalEmployerInsurance)}
+              </span>
+            </div>
+          </div>
+
+          {/* BƯỚC 4: BẢNG XEM TRƯỚC CHI TIẾT & BỘ LỌC */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm overflow-hidden">
+            {/* THANH TÌM KIẾM & BỘ LỌC */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Tìm theo Mã NV hoặc Tên..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                {departments.length > 0 && (
+                  <select
+                    value={selectedDept}
+                    onChange={(e) => setSelectedDept(e.target.value)}
+                    className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  >
+                    <option value="all">Tất cả bộ phận</option>
+                    {departments.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <span className="text-xs text-slate-400 self-end sm:self-center">
+                Hiển thị {filteredCalculated.length} / {calculatedList.length} nhân sự
+              </span>
+            </div>
+
+            {/* BẢNG DỮ LIỆU CUỘN NGANG */}
+            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
+              <table className="w-full text-left text-xs whitespace-nowrap">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="p-3">Mã NV</th>
+                    <th className="p-3">Họ và Tên</th>
+                    <th className="p-3">Bộ Phận</th>
+                    <th className="p-3 text-right">Lương CB</th>
+                    <th className="p-3 text-right">Tiền OT</th>
+                    <th className="p-3 text-right font-bold text-slate-900 dark:text-white">
+                      Tổng Gross
+                    </th>
+                    <th className="p-3 text-right text-amber-600">BH NLĐ (10.5%)</th>
+                    <th className="p-3 text-center">NPT</th>
+                    <th className="p-3 text-right text-purple-600 font-bold">Thuế TNCN</th>
+                    <th className="p-3 text-right text-red-500">Tạm Ứng</th>
+                    <th className="p-3 text-right font-extrabold text-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20">
+                      Thực Lĩnh
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredCalculated.map((emp) => (
+                    <tr
+                      key={emp.rowNumber}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                    >
+                      <td className="p-3 font-mono font-medium text-slate-500">
+                        {emp.employeeCode}
+                      </td>
+                      <td className="p-3 font-semibold text-slate-800 dark:text-slate-200">
+                        {emp.fullName}
+                      </td>
+                      <td className="p-3 text-slate-500">{emp.department}</td>
+                      <td className="p-3 text-right font-mono">{formatVND(emp.baseSalary)}</td>
+                      <td className="p-3 text-right font-mono">
+                        {emp.totalOTAmount > 0 ? (
+                          <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
+                            {formatVND(emp.totalOTAmount)}
+                          </span>
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                      <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        {formatVND(emp.grossSalary)}
+                      </td>
+                      <td className="p-3 text-right font-mono text-amber-600">
+                        {formatVND(emp.totalInsuranceEmployee)}
+                      </td>
+                      <td className="p-3 text-center">{emp.dependentsCount}</td>
+                      <td className="p-3 text-right font-mono font-bold text-purple-600">
+                        {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
+                      </td>
+                      <td className="p-3 text-right font-mono text-red-500">
+                        {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
+                      </td>
+                      <td className="p-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
+                        {formatVND(emp.finalTakeHome)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
