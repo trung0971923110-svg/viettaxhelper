@@ -2,33 +2,51 @@ import Link from "next/link";
 
 export default function Footer() {
   return (
-    <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-auto">
+    <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800/80 mt-auto transition-colors">
       <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        <div className="md:flex md:items-center md:justify-between">
-          <div className="flex justify-center space-x-6 md:order-2">
-            <Link href="#" className="text-slate-400 hover:text-slate-500 dark:hover:text-slate-300">
-              Giới thiệu
+        <div className="md:flex md:items-center md:justify-between gap-6">
+          {/* Quick Links */}
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:order-2">
+            <Link
+              href="/huong-dan"
+              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+            >
+              Hướng dẫn & FAQ
             </Link>
-            <Link href="#" className="text-slate-400 hover:text-slate-500 dark:hover:text-slate-300">
-              Bảo mật
+            <Link
+              href="/huong-dan/dang-ky-npt"
+              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+            >
+              Đăng ký NPT
             </Link>
-            <Link href="#" className="text-slate-400 hover:text-slate-500 dark:hover:text-slate-300">
-              Liên hệ
+            <Link
+              href="/huong-dan/quyet-toan"
+              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+            >
+              Quyết toán Thuế
+            </Link>
+            <Link
+              href="/nhat-ky-thu-nhap"
+              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+            >
+              Nhật ký Thu nhập
             </Link>
           </div>
-          <div className="mt-8 md:mt-0 md:order-1">
-            <p className="text-center text-sm text-slate-500 dark:text-slate-400">
-              &copy; 2026 VietTaxHelper. Bảo lưu mọi quyền.
+
+          {/* Legal and Disclaimer */}
+          <div className="mt-6 md:mt-0 md:order-1 text-center md:text-left">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+              &copy; 2026 VietTaxHelper. Trợ lý Thuế & Quản trị Thu nhập Cá nhân.
             </p>
-            <p className="text-center text-xs text-slate-400 dark:text-slate-500 mt-2">
-              Dữ liệu được tính toán dựa trên Luật Thuế TNCN 2025 (hiệu lực 2026).
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Dữ liệu tính toán bám sát Luật Thuế TNCN sửa đổi 2025 (hiệu lực 2026) và quy định BHXH mới nhất.
             </p>
-            <div className="flex justify-center items-center space-x-4 mt-4">
-              <span className="flex items-center text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
-                📈 SDG 8: Việc làm tốt & Tăng trưởng
+            <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 mt-3">
+              <span className="inline-flex items-center text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/90 border border-slate-200/60 dark:border-slate-700/60 px-2.5 py-0.5 rounded-full font-medium">
+                📈 SDG 8: Việc làm tốt & Tăng trưởng bền vững
               </span>
-              <span className="flex items-center text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
-                ⚖️ SDG 10: Giảm bất bình đẳng
+              <span className="inline-flex items-center text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/90 border border-slate-200/60 dark:border-slate-700/60 px-2.5 py-0.5 rounded-full font-medium">
+                ⚖️ SDG 10: Giảm bất bình đẳng thu nhập
               </span>
             </div>
           </div>

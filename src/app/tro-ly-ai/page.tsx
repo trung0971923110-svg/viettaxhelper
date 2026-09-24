@@ -158,7 +158,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all ${
             activeTab === "chat"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
           <Bot size={18} />
@@ -169,7 +169,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all ${
             activeTab === "scanner"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
           <FileCheck size={18} />
@@ -206,7 +206,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
               </div>
             ))}
             {chatLoading && (
-              <div className="flex gap-3 justify-start items-center text-slate-400 text-sm">
+              <div className="flex gap-3 justify-start items-center text-slate-500 dark:text-slate-400 text-sm">
                 <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                   <Loader2 className="animate-spin" size={16} />
                 </div>
@@ -243,7 +243,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
               onChange={(e) => setInputQuestion(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
               placeholder="Hỏi về người phụ thuộc, thưởng Tết, lương OT, hoàn thuế..."
-              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
             <button
               onClick={() => handleSendMessage()}
@@ -312,7 +312,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
             )}
 
             {scanError && (
-              <div className="mt-4 p-3 bg-red-50 text-red-600 rounded-xl text-sm border border-red-200">
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-300 rounded-xl text-sm border border-red-200 dark:border-red-800">
                 {scanError}
               </div>
             )}
@@ -324,11 +324,11 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <FileCheck className="text-emerald-600" />
+                    <FileCheck className="text-emerald-600 dark:text-emerald-400" />
                     Kết quả Đối soát Thuế Phiếu Lương
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Nhân viên: <strong>{scanResult.extracted.employeeName}</strong> | Kỳ lương: Tháng {scanResult.extracted.month}/{scanResult.extracted.year}
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Nhân viên: <strong className="text-slate-700 dark:text-slate-200">{scanResult.extracted.employeeName}</strong> | Kỳ lương: Tháng {scanResult.extracted.month}/{scanResult.extracted.year}
                   </p>
                 </div>
 
@@ -366,29 +366,29 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
               <div className="grid md:grid-cols-2 gap-6">
                 {/* Trên phiếu lương */}
                 <div className="p-5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
-                  <h4 className="font-bold text-sm text-slate-600 uppercase">Số liệu trên phiếu lương</h4>
+                  <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300 uppercase">Số liệu trên phiếu lương</h4>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Lương cơ bản:</span>
-                      <span className="font-medium">{formatVND(scanResult.extracted.baseSalary)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Lương cơ bản:</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.baseSalary)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Phụ cấp:</span>
-                      <span className="font-medium">{formatVND(scanResult.extracted.allowances)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Phụ cấp:</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.allowances)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Thưởng / KPI:</span>
-                      <span className="font-medium">{formatVND(scanResult.extracted.bonus)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Thưởng / KPI:</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.bonus)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Làm thêm giờ (OT):</span>
-                      <span className="font-medium">{formatVND(scanResult.extracted.overtime)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Làm thêm giờ (OT):</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.overtime)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 font-bold">
-                      <span>Tổng Gross:</span>
-                      <span>{formatVND(scanResult.extracted.grossTotal)}</span>
+                      <span className="text-slate-800 dark:text-slate-200">Tổng Gross:</span>
+                      <span className="text-slate-900 dark:text-white">{formatVND(scanResult.extracted.grossTotal)}</span>
                     </div>
-                    <div className="flex justify-between text-red-600 font-semibold pt-1">
+                    <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold pt-1">
                       <span>Thuế đã bị trừ:</span>
                       <span>-{formatVND(scanResult.extracted.taxDeducted)}</span>
                     </div>
@@ -402,24 +402,24 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                   </h4>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Giảm trừ bản thân:</span>
-                      <span className="font-medium">15.500.000 ₫</span>
+                      <span className="text-slate-500 dark:text-slate-400">Giảm trừ bản thân:</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">15.500.000 ₫</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Bảo hiểm chuẩn (10.4%):</span>
-                      <span className="font-medium">{formatVND(scanResult.audit.expectedInsurance)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Bảo hiểm chuẩn (10.4%):</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.audit.expectedInsurance)}</span>
                     </div>
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-emerald-200 dark:border-emerald-800">
                       <span>Thuế thực tế phải nộp:</span>
                       <span>{formatVND(scanResult.audit.expectedTax)}</span>
                     </div>
                     <div className="flex justify-between font-bold pt-1">
-                      <span>Lương Net chuẩn luật:</span>
-                      <span className="text-emerald-600">{formatVND(scanResult.audit.expectedNet)}</span>
+                      <span className="text-slate-800 dark:text-slate-200">Lương Net chuẩn luật:</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{formatVND(scanResult.audit.expectedNet)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-emerald-200 dark:border-emerald-800 font-bold text-sm">
-                      <span>Chênh lệch thuế:</span>
-                      <span className={scanResult.audit.taxDifference > 0 ? "text-amber-600" : "text-emerald-600"}>
+                      <span className="text-slate-800 dark:text-slate-200">Chênh lệch thuế:</span>
+                      <span className={scanResult.audit.taxDifference > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
                         {scanResult.audit.taxDifference > 0
                           ? `Dư ${formatVND(scanResult.audit.taxDifference)}`
                           : scanResult.audit.taxDifference < 0

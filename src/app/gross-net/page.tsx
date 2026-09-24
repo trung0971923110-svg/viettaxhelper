@@ -1,103 +1,109 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
+import {
+  ArrowRightLeft,
+  Building2,
+  User,
+  CloudUpload,
+  Check,
+  AlertCircle,
+} from "lucide-react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
-import { calculateSalary } from "@/lib/tax/tax-engine";
-import { formatVND } from "@/lib/utils/currency-formatter";
-import { Region, SalaryResult, Period } from "@/types/salary";
-import { ArrowRightLeft, CloudUpload, Check, AlertCircle, FileSpreadsheet, Building2, User } from "lucide-react";
-import Link from "next/link";
-import { saveSalaryRecord } from "@/lib/supabaseClient";
 import RealtimeSalaryHistory from "@/components/shared/realtime-salary-history";
+import { Region, Period } from "@/types/salary";
+import { calculateSalaryDecimal } from "@/lib/tax/tax-engine-decimal";
+import { formatVND } from "@/lib/utils/currency-formatter";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/lib/supabaseClient";
 
 export default function GrossNetPage() {
-  const [isGrossToNet, setIsGrossToNet] = useState(true);
-  const [income, setIncome] = useState(0);
+  const [income, setIncome] = useState<number>(25000000);
+  const [isGrossToNet, setIsGrossToNet] = useState<boolean>(true);
   const [region, setRegion] = useState<Region>("I");
-  const [dependents, setDependents] = useState(0);
+  const [dependents, setDependents] = useState<number>(0);
   const [period, setPeriod] = useState<Period>("H1_2026");
-  const [result, setResult] = useState<SalaryResult | null>(null);
+
+  // State lưu kết quả lên Supabase
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Live instant calculation: Tính toán tức thì ngay tại Client khi người dùng kéo slider hoặc gõ số
-  useEffect(() => {
-    if (income > 0) {
-      const calcResult = calculateSalary({
-        amount: income,
-        direction: isGrossToNet ? "gross-to-net" : "net-to-gross",
-        region,
-        dependents,
-        period,
-      });
-      setResult(calcResult);
-      setSaveSuccess(false);
-      setSaveError(null);
-    } else {
-      setResult(null);
-    }
-  }, [income, isGrossToNet, region, dependents, period]);
+  const { user } = useAuth();
 
-  const handleCalculate = () => {
-    if (income <= 0) return;
-    const calcResult = calculateSalary({
+  // ĐỘNG CƠ TÍNH TOÁN 0MS (Realtime Instant Compute)
+  const result = useMemo(() => {
+    if (!income || income <= 0) return null;
+    return calculateSalaryDecimal({
       amount: income,
       direction: isGrossToNet ? "gross-to-net" : "net-to-gross",
       region,
       dependents,
       period,
     });
-    setResult(calcResult);
+  }, [income, isGrossToNet, region, dependents, period]);
+
+  const handleCalculate = () => {
+    // Không cần tính lại vì useMemo đã tính tức thì 0ms
   };
 
   const setPresetSalary = (amount: number) => {
     setIncome(amount);
   };
 
+  // Lưu lịch sử tính lương lên Supabase Cloud
   const handleSaveToSupabase = async () => {
     if (!result) return;
     try {
       setIsSaving(true);
       setSaveError(null);
-      const { error } = await saveSalaryRecord({
+
+      const payload = {
+        user_id: user?.id || null,
         gross_salary: result.gross,
         net_salary: result.netSalary,
-        insurance_amount: result.insurance.total,
         tax_amount: result.taxAmount,
-        dependents,
+        insurance_amount: result.insurance.total,
         region,
+        dependents,
         period,
-        calculation_direction: isGrossToNet ? "gross-to-net" : "net-to-gross",
-        note: `Tính lương ${isGrossToNet ? "Gross → Net" : "Net → Gross"} Vùng ${region}`,
-      });
+        calculated_at: new Date().toISOString(),
+      };
+
+      const { error } = await supabase.from("salary_calculations").insert([payload]);
 
       if (error) {
-        setSaveError((error as any)?.message || "Không thể lưu lên Supabase");
+        setSaveError("Không thể lưu: " + error.message);
       } else {
         setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 4000);
+        setTimeout(() => setSaveSuccess(false), 3000);
       }
     } catch (err: any) {
-      setSaveError(err?.message || "Lỗi lưu dữ liệu");
+      setSaveError(err.message || "Lỗi lưu dữ liệu");
     } finally {
       setIsSaving(false);
     }
   };
 
-  const chartData = result ? [
-    { name: "Thực nhận (Net)", value: result.netSalary, color: "#059669" },
-    { name: "Bảo hiểm NLĐ", value: result.insurance.total, color: "#3b82f6" },
-    { name: "Thuế TNCN", value: result.taxAmount, color: "#ef4444" },
-  ] : [];
+  const chartData = useMemo(() => {
+    if (!result) return [];
+    return [
+      { name: "Lương Net", value: result.netSalary, color: "#10b981" },
+      { name: "Bảo hiểm", value: result.insurance.total, color: "#3b82f6" },
+      { name: "Thuế TNCN", value: result.taxAmount, color: "#ef4444" },
+    ].filter((item) => item.value > 0);
+  }, [result]);
 
   return (
-    <div className="space-y-8 py-6">
+    <div className="space-y-10 py-6 max-w-6xl mx-auto">
       <div className="text-center">
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Tính lương Gross ⇄ Net</h1>
-        <p className="text-slate-600 dark:text-slate-400 mt-2">
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          Tính Lương Gross ⇄ Net Chuẩn Xác 2026
+        </h1>
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
           Động cơ Decimal.js tính tức thì (0ms độ trễ) theo biểu thuế 5 bậc và bảo hiểm 2026
         </p>
       </div>
@@ -118,7 +124,7 @@ export default function GrossNetPage() {
           >
             <Building2 size={15} />
             <span>Doanh nghiệp (Batch Excel)</span>
-            <span className="px-1.5 py-0.2 text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
+            <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
               HOT
             </span>
           </Link>
@@ -127,12 +133,12 @@ export default function GrossNetPage() {
 
       <div className="max-w-4xl mx-auto bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 md:p-8">
         {/* Toggle Tab */}
-        <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-xl mb-8 max-w-sm mx-auto">
+        <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl mb-8 max-w-sm mx-auto">
           <button
             onClick={() => setIsGrossToNet(true)}
-            className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-all ${
+            className={`flex-1 py-2.5 text-sm rounded-xl transition-all ${
               isGrossToNet
-                ? "bg-white dark:bg-slate-800 text-emerald-600 shadow-sm font-bold"
+                ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold"
                 : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -140,9 +146,9 @@ export default function GrossNetPage() {
           </button>
           <button
             onClick={() => setIsGrossToNet(false)}
-            className={`flex-1 py-2.5 text-sm font-medium rounded-lg transition-all ${
+            className={`flex-1 py-2.5 text-sm rounded-xl transition-all ${
               !isGrossToNet
-                ? "bg-white dark:bg-slate-800 text-emerald-600 shadow-sm font-bold"
+                ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold"
                 : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -154,13 +160,13 @@ export default function GrossNetPage() {
         <div className="space-y-6 mb-8">
           <div className="grid md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium mb-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                 {isGrossToNet ? "Mức lương Gross (VNĐ)" : "Mức lương Net mong muốn (VNĐ)"}
               </label>
               <CurrencyInput value={income} onChange={setIncome} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Vùng lương</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Vùng lương</label>
               <RegionSelector value={region} onChange={setRegion} />
             </div>
           </div>
@@ -194,8 +200,8 @@ export default function GrossNetPage() {
                   onClick={() => setPresetSalary(amt)}
                   className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${
                     income === amt
-                      ? "bg-emerald-600 text-white font-semibold"
-                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700"
+                      ? "bg-emerald-600 text-white font-semibold shadow-sm"
+                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700"
                   }`}
                 >
                   {(amt / 1000000).toFixed(0)} Triệu
@@ -206,25 +212,33 @@ export default function GrossNetPage() {
 
           <div className="grid md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium mb-2">Số người phụ thuộc (NPT)</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                Số người phụ thuộc (NPT)
+              </label>
               <input
                 type="number"
                 min="0"
                 max="10"
                 value={dependents}
-                onChange={(e) => setDependents(Number(e.target.value) || 0)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800"
+                onChange={(e) => setDependents(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:outline-none transition-all"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Kỳ tính áp dụng</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                Kỳ tính áp dụng
+              </label>
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as Period)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800"
+                className="w-full border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:outline-none cursor-pointer transition-all"
               >
-                <option value="H1_2026">Nửa đầu 2026 (Lương cơ sở 2.34tr)</option>
-                <option value="H2_2026">Nửa cuối 2026 (Lương cơ sở 2.53tr & Biểu thuế 5 bậc)</option>
+                <option value="H1_2026" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
+                  Nửa đầu 2026 (Lương cơ sở 2.34tr)
+                </option>
+                <option value="H2_2026" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
+                  Nửa cuối 2026 (Lương cơ sở 2.53tr & Biểu thuế 5 bậc)
+                </option>
               </select>
             </div>
           </div>
@@ -233,9 +247,9 @@ export default function GrossNetPage() {
         <button
           onClick={handleCalculate}
           disabled={income <= 0}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl px-6 py-4 text-lg transition-colors flex items-center justify-center shadow-sm"
+          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-2xl px-6 py-3.5 text-base transition-all flex items-center justify-center shadow-sm"
         >
-          <ArrowRightLeft className="mr-2" size={20} />
+          <ArrowRightLeft className="mr-2" size={18} />
           {result ? "Đã tính toán tức thì (0ms)" : "Tính ngay"}
         </button>
       </div>
@@ -245,28 +259,28 @@ export default function GrossNetPage() {
         <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
           {/* Summary Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Lương Gross</p>
-              <p className="text-xl font-bold">{formatVND(result.gross)}</p>
+            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Lương Gross</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-white">{formatVND(result.gross)}</p>
             </div>
-            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Trừ Bảo hiểm (NLĐ)</p>
+            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Trừ Bảo hiểm (NLĐ)</p>
               <p className="text-xl font-bold text-blue-600 dark:text-blue-400">-{formatVND(result.insurance.total)}</p>
             </div>
-            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Thuế TNCN</p>
+            <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Thuế TNCN</p>
               <p className="text-xl font-bold text-red-600 dark:text-red-400">-{formatVND(result.taxAmount)}</p>
             </div>
-            <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl shadow-sm border border-emerald-200 dark:border-emerald-800">
-              <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium mb-1">Lương Net thực nhận</p>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{formatVND(result.netSalary)}</p>
+            <div className="bg-emerald-50 dark:bg-emerald-950/40 p-5 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800">
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mb-1">Lương Net thực nhận</p>
+              <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{formatVND(result.netSalary)}</p>
             </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-8">
             {/* Chart */}
-            <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center">
-              <h3 className="text-lg font-semibold mb-4 w-full">Cơ cấu thu nhập</h3>
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4 w-full">Cơ cấu thu nhập</h3>
               <div className="h-[250px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -283,36 +297,57 @@ export default function GrossNetPage() {
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value: any) => formatVND(Number(value) || 0)} />
-                    <Legend />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#1e293b",
+                        borderColor: "#334155",
+                        borderRadius: "0.75rem",
+                        color: "#f8fafc",
+                        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.3)",
+                      }}
+                      formatter={(value: any) => [formatVND(Number(value) || 0), "Số tiền"]}
+                    />
+                    <Legend
+                      formatter={(value) => (
+                        <span className="text-slate-700 dark:text-slate-300 text-xs font-medium">
+                          {value}
+                        </span>
+                      )}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             {/* Deductions */}
-            <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <h3 className="text-lg font-semibold mb-4">Chi tiết giảm trừ</h3>
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Chi tiết giảm trừ</h3>
               <div className="space-y-4">
                 <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
-                  <span className="text-slate-600 dark:text-slate-400">Bản thân</span>
-                  <span className="font-medium">{formatVND(result.personalDeduction)}</span>
+                  <span className="text-slate-600 dark:text-slate-400 text-sm">Bản thân</span>
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                    {formatVND(result.personalDeduction)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
-                  <span className="text-slate-600 dark:text-slate-400">Người phụ thuộc ({dependents})</span>
-                  <span className="font-medium">{formatVND(result.dependentDeduction)}</span>
+                  <span className="text-slate-600 dark:text-slate-400 text-sm">Người phụ thuộc ({dependents})</span>
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                    {formatVND(result.dependentDeduction)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
-                  <span className="text-slate-600 dark:text-slate-400">Bảo hiểm bắt buộc</span>
-                  <span className="font-medium">{formatVND(result.insurance.total)}</span>
+                  <span className="text-slate-600 dark:text-slate-400 text-sm">Bảo hiểm bắt buộc</span>
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                    {formatVND(result.insurance.total)}
+                  </span>
                 </div>
-                <div className="flex justify-between items-center py-2 text-lg font-bold">
-                  <span>Tổng giảm trừ gia cảnh</span>
+                <div className="flex justify-between items-center py-2 text-base font-bold">
+                  <span className="text-slate-800 dark:text-slate-200">Tổng giảm trừ gia cảnh</span>
                   <span className="text-emerald-600 dark:text-emerald-400">{formatVND(result.totalDeduction)}</span>
                 </div>
-                <div className="flex justify-between items-center py-2 text-lg font-bold pt-4 border-t-2 border-slate-200 dark:border-slate-600">
-                  <span>Thu nhập tính thuế</span>
-                  <span>{formatVND(result.taxableIncome)}</span>
+                <div className="flex justify-between items-center py-2 text-base font-bold pt-4 border-t-2 border-slate-200 dark:border-slate-600">
+                  <span className="text-slate-800 dark:text-slate-200">Thu nhập tính thuế</span>
+                  <span className="text-slate-900 dark:text-white">{formatVND(result.taxableIncome)}</span>
                 </div>
               </div>
             </div>
@@ -320,82 +355,90 @@ export default function GrossNetPage() {
 
           <div className="grid md:grid-cols-2 gap-8">
             {/* Insurance Table */}
-            <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
-              <h3 className="text-lg font-semibold mb-4">Chi tiết Bảo hiểm bắt buộc</h3>
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-slate-500 uppercase bg-slate-50 dark:bg-slate-900/50 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                  <tr>
-                    <th className="px-4 py-3">Loại</th>
-                    <th className="px-4 py-3 text-right">NLĐ đóng</th>
-                    <th className="px-4 py-3 text-right">Doanh nghiệp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-3 font-medium">BHXH (8% | 17.5%)</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.insurance.bhxh)}</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.employerInsurance.bhxh)}</td>
-                  </tr>
-                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-3 font-medium">BHYT (1.5% | 3%)</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.insurance.bhyt)}</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.employerInsurance.bhyt)}</td>
-                  </tr>
-                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-3 font-medium">BHTN (0.9% | 0.9%)</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.insurance.bhtn)}</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.employerInsurance.bhtn)}</td>
-                  </tr>
-                  <tr className="font-bold bg-slate-50 dark:bg-slate-900/50">
-                    <td className="px-4 py-3">Tổng cộng</td>
-                    <td className="px-4 py-3 text-right text-blue-600 dark:text-blue-400">{formatVND(result.insurance.total)}</td>
-                    <td className="px-4 py-3 text-right">{formatVND(result.employerInsurance.total)}</td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">Chi tiết Bảo hiểm bắt buộc</h3>
+              <div className="overflow-x-auto mt-3">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-slate-500 uppercase bg-slate-50 dark:bg-slate-900/60 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-4 py-3">Loại</th>
+                      <th className="px-4 py-3 text-right">NLĐ đóng</th>
+                      <th className="px-4 py-3 text-right">Doanh nghiệp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">BHXH (8% | 17.5%)</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhxh)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhxh)}</td>
+                    </tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">BHYT (1.5% | 3%)</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhyt)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhyt)}</td>
+                    </tr>
+                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">BHTN (0.9% | 0.9%)</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhtn)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhtn)}</td>
+                    </tr>
+                    <tr className="font-bold bg-slate-50 dark:bg-slate-900/60">
+                      <td className="px-4 py-3 text-slate-900 dark:text-white">Tổng cộng</td>
+                      <td className="px-4 py-3 text-right text-blue-600 dark:text-blue-400">{formatVND(result.insurance.total)}</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.employerInsurance.total)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Tax Brackets Table */}
-            <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
-              <h3 className="text-lg font-semibold mb-4">Bóc tách Thuế TNCN từng bậc</h3>
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-slate-500 uppercase bg-slate-50 dark:bg-slate-900/50 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                  <tr>
-                    <th className="px-4 py-3">Bậc</th>
-                    <th className="px-4 py-3">Thuế suất</th>
-                    <th className="px-4 py-3 text-right">Thu nhập chịu thuế</th>
-                    <th className="px-4 py-3 text-right">Số thuế</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                  {result.taxBrackets.map((bracket) => (
-                    <tr 
-                      key={bracket.bracket} 
-                      className={`${bracket.taxAmount > 0 ? 'bg-red-50/50 dark:bg-red-900/10 font-medium' : 'text-slate-500 dark:text-slate-400'} hover:bg-slate-50 dark:hover:bg-slate-800/50`}
-                    >
-                      <td className="px-4 py-3">Bậc {bracket.bracket}</td>
-                      <td className="px-4 py-3">{(bracket.rate * 100).toFixed(0)}%</td>
-                      <td className="px-4 py-3 text-right">{formatVND(bracket.taxableInBracket)}</td>
-                      <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">
-                        {formatVND(bracket.taxAmount)}
-                      </td>
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">Bóc tách Thuế TNCN từng bậc</h3>
+              <div className="overflow-x-auto mt-3">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-slate-500 uppercase bg-slate-50 dark:bg-slate-900/60 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="px-4 py-3">Bậc</th>
+                      <th className="px-4 py-3">Thuế suất</th>
+                      <th className="px-4 py-3 text-right">Thu nhập tính thuế</th>
+                      <th className="px-4 py-3 text-right">Số thuế</th>
                     </tr>
-                  ))}
-                  <tr className="font-bold bg-slate-50 dark:bg-slate-900/50">
-                    <td className="px-4 py-3" colSpan={3}>Tổng thuế TNCN</td>
-                    <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">{formatVND(result.taxAmount)}</td>
-                  </tr>
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {result.taxBrackets.map((bracket) => (
+                      <tr 
+                        key={bracket.bracket} 
+                        className={`${
+                          bracket.taxAmount > 0 
+                            ? "bg-red-50/50 dark:bg-red-950/20 font-medium" 
+                            : "text-slate-400 dark:text-slate-500"
+                        } hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors`}
+                      >
+                        <td className="px-4 py-3 text-slate-800 dark:text-slate-200">Bậc {bracket.bracket}</td>
+                        <td className="px-4 py-3">{(bracket.rate * 100).toFixed(0)}%</td>
+                        <td className="px-4 py-3 text-right">{formatVND(bracket.taxableInBracket)}</td>
+                        <td className={`px-4 py-3 text-right ${bracket.taxAmount > 0 ? "text-red-600 dark:text-red-400 font-bold" : "text-slate-400 dark:text-slate-500"}`}>
+                          {formatVND(bracket.taxAmount)}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="font-bold bg-slate-50 dark:bg-slate-900/60">
+                      <td className="px-4 py-3 text-slate-900 dark:text-white" colSpan={3}>Tổng thuế TNCN</td>
+                      <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">{formatVND(result.taxAmount)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
           {/* Cloud Sync Action Banner */}
-          <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-slate-800 p-6 rounded-2xl border border-emerald-200 dark:border-emerald-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-slate-800/80 p-6 rounded-3xl border border-emerald-200 dark:border-emerald-800 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
             <div>
               <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <CloudUpload className="text-emerald-600" size={20} />
-                Lưu trữ & Đồng bộ 2 chiều qua Supabase Realtime
+                <CloudUpload className="text-emerald-600 dark:text-emerald-400" size={20} />
+                Lưu trữ & Đồng bộ dữ liệu qua Supabase Cloud
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 Lưu lại bảng tính này lên Cloud để theo dõi trên điện thoại hoặc các thiết bị khác tức thì.
@@ -410,10 +453,10 @@ export default function GrossNetPage() {
             <button
               onClick={handleSaveToSupabase}
               disabled={isSaving || saveSuccess}
-              className={`px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-sm flex items-center gap-2 shrink-0 ${
+              className={`px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm transition-all shadow-sm flex items-center gap-2 shrink-0 ${
                 saveSuccess
                   ? "bg-emerald-600 text-white"
-                  : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                  : "bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-70 disabled:cursor-not-allowed"
               }`}
             >
               {saveSuccess ? (

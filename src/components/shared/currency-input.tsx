@@ -1,31 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { useState, useEffect } from "react";
 
 export default function CurrencyInput({
   value,
   onChange,
-  placeholder = "0 đ",
+  placeholder = "0",
   className = "",
   id,
+  disabled = false,
 }: {
   value: number;
   onChange: (val: number) => void;
   placeholder?: string;
   className?: string;
   id?: string;
+  disabled?: boolean;
 }) {
-  const [displayValue, setDisplayValue] = useState(() => (value > 0 ? formatVND(value).replace(/\s?đ$/, "") : ""));
+  const [displayValue, setDisplayValue] = useState(() =>
+    value > 0 ? new Intl.NumberFormat("vi-VN").format(value) : ""
+  );
+
+  // SỬA LỖI MẤT ĐỒNG BỘ: Cập nhật lại displayValue khi props value thay đổi (từ slider, presets)
+  useEffect(() => {
+    const formatted = value > 0 ? new Intl.NumberFormat("vi-VN").format(value) : "";
+    setDisplayValue(formatted);
+  }, [value]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let raw = e.target.value.replace(/[^\d]/g, "");
+    const raw = e.target.value.replace(/[^\d]/g, "");
     if (!raw) {
       setDisplayValue("");
       onChange(0);
       return;
     }
     const num = parseInt(raw, 10);
+    // Giới hạn nhập số tối đa 999 tỷ
+    if (num > 999999999999) return;
     setDisplayValue(new Intl.NumberFormat("vi-VN").format(num));
     onChange(num);
   };
@@ -39,18 +50,20 @@ export default function CurrencyInput({
   };
 
   return (
-    <div className="relative">
+    <div className="relative w-full">
       <input
         id={id}
         type="text"
+        inputMode="numeric"
+        disabled={disabled}
         value={displayValue}
         onChange={handleChange}
         onBlur={handleBlur}
         placeholder={placeholder}
-        className={`w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 ${className}`}
+        className={`w-full pl-4 pr-11 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-600 rounded-xl font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-900 ${className}`}
       />
-      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none">
-        đ
+      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 dark:text-slate-500 pointer-events-none select-none">
+        ₫
       </span>
     </div>
   );

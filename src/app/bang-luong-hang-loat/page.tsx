@@ -201,7 +201,7 @@ export default function BatchPayrollPage() {
             type="text"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             placeholder="Nhập tên công ty hiển thị trên file xuất..."
           />
         </div>
@@ -217,7 +217,7 @@ export default function BatchPayrollPage() {
               className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
                 period === "H1_2026"
                   ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               H1 2026 (Lương CS 2.34tr)
@@ -228,7 +228,7 @@ export default function BatchPayrollPage() {
               className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
                 period === "H2_2026"
                   ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               H2 2026 (Lương CS 2.53tr)
@@ -496,14 +496,14 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 6. Chi Phí Doanh Nghiệp */}
-            <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
                 TỔNG CHI PHÍ DN (22% BH)
               </span>
               <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
                 {formatVND(summary.totalEmployerCost)}
               </p>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400">
                 BH DN: {formatVND(summary.totalEmployerInsurance)}
               </span>
             </div>
@@ -521,7 +521,7 @@ export default function BatchPayrollPage() {
                     placeholder="Tìm theo Mã NV hoặc Tên..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   />
                 </div>
 
@@ -529,7 +529,7 @@ export default function BatchPayrollPage() {
                   <select
                     value={selectedDept}
                     onChange={(e) => setSelectedDept(e.target.value)}
-                    className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
                   >
                     <option value="all">Tất cả bộ phận</option>
                     {departments.map((dept) => (
@@ -541,7 +541,7 @@ export default function BatchPayrollPage() {
                 )}
               </div>
 
-              <span className="text-xs text-slate-400 self-end sm:self-center">
+              <span className="text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
                 Hiển thị {filteredCalculated.length} / {calculatedList.length} nhân sự
               </span>
             </div>
@@ -551,64 +551,72 @@ export default function BatchPayrollPage() {
               <table className="w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
                   <tr>
-                    <th className="p-3">Mã NV</th>
-                    <th className="p-3">Họ và Tên</th>
+                    <th className="p-3 sticky left-0 bg-slate-50 dark:bg-slate-800 z-20">Mã NV</th>
+                    <th className="p-3 sticky left-[72px] bg-slate-50 dark:bg-slate-800 z-20">Họ và Tên</th>
                     <th className="p-3">Bộ Phận</th>
                     <th className="p-3 text-right">Lương CB</th>
                     <th className="p-3 text-right">Tiền OT</th>
                     <th className="p-3 text-right font-bold text-slate-900 dark:text-white">
                       Tổng Gross
                     </th>
-                    <th className="p-3 text-right text-amber-600">BH NLĐ (10.5%)</th>
+                    <th className="p-3 text-right text-amber-600 dark:text-amber-400">BH NLĐ (10.5%)</th>
                     <th className="p-3 text-center">NPT</th>
-                    <th className="p-3 text-right text-purple-600 font-bold">Thuế TNCN</th>
-                    <th className="p-3 text-right text-red-500">Tạm Ứng</th>
-                    <th className="p-3 text-right font-extrabold text-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20">
+                    <th className="p-3 text-right text-purple-600 dark:text-purple-400 font-bold">Thuế TNCN</th>
+                    <th className="p-3 text-right text-red-500 dark:text-red-400">Tạm Ứng</th>
+                    <th className="p-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20">
                       Thực Lĩnh
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredCalculated.map((emp) => (
-                    <tr
-                      key={emp.rowNumber}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <td className="p-3 font-mono font-medium text-slate-500">
-                        {emp.employeeCode}
-                      </td>
-                      <td className="p-3 font-semibold text-slate-800 dark:text-slate-200">
-                        {emp.fullName}
-                      </td>
-                      <td className="p-3 text-slate-500">{emp.department}</td>
-                      <td className="p-3 text-right font-mono">{formatVND(emp.baseSalary)}</td>
-                      <td className="p-3 text-right font-mono">
-                        {emp.totalOTAmount > 0 ? (
-                          <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
-                            {formatVND(emp.totalOTAmount)}
-                          </span>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                        {formatVND(emp.grossSalary)}
-                      </td>
-                      <td className="p-3 text-right font-mono text-amber-600">
-                        {formatVND(emp.totalInsuranceEmployee)}
-                      </td>
-                      <td className="p-3 text-center">{emp.dependentsCount}</td>
-                      <td className="p-3 text-right font-mono font-bold text-purple-600">
-                        {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
-                      </td>
-                      <td className="p-3 text-right font-mono text-red-500">
-                        {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
-                      </td>
-                      <td className="p-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
-                        {formatVND(emp.finalTakeHome)}
+                  {filteredCalculated.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
+                        Không tìm thấy nhân sự phù hợp với điều kiện tìm kiếm.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredCalculated.map((emp) => (
+                      <tr
+                        key={emp.rowNumber}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="p-3 font-mono font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 z-10">
+                          {emp.employeeCode}
+                        </td>
+                        <td className="p-3 font-semibold text-slate-800 dark:text-slate-200 sticky left-[72px] bg-white dark:bg-slate-900 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                          {emp.fullName}
+                        </td>
+                        <td className="p-3 text-slate-500 dark:text-slate-400">{emp.department}</td>
+                        <td className="p-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatVND(emp.baseSalary)}</td>
+                        <td className="p-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                          {emp.totalOTAmount > 0 ? (
+                            <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
+                              {formatVND(emp.totalOTAmount)}
+                            </span>
+                          ) : (
+                            "-"
+                          )}
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          {formatVND(emp.grossSalary)}
+                        </td>
+                        <td className="p-3 text-right font-mono text-amber-600 dark:text-amber-400">
+                          {formatVND(emp.totalInsuranceEmployee)}
+                        </td>
+                        <td className="p-3 text-center text-slate-700 dark:text-slate-300">{emp.dependentsCount}</td>
+                        <td className="p-3 text-right font-mono font-bold text-purple-600 dark:text-purple-400">
+                          {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
+                        </td>
+                        <td className="p-3 text-right font-mono text-red-500 dark:text-red-400">
+                          {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
+                        </td>
+                        <td className="p-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
+                          {formatVND(emp.finalTakeHome)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

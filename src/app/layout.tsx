@@ -5,15 +5,21 @@ import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import PWARegister from "@/components/shared/pwa-register";
 
-const inter = Inter({ subsets: ["latin", "vietnamese"] });
+const inter = Inter({ subsets: ["latin", "vietnamese"], display: "swap" });
 
 export const viewport: Viewport = {
-  themeColor: "#059669",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+  ],
+  width: "device-width",
+  initialScale: 1,
 };
 
 export const metadata: Metadata = {
-  title: "VietTaxHelper - Trợ lý Thuế TNCN & Lương",
-  description: "Tính lương Gross sang Net, Net sang Gross chuẩn xác nhất. Dự phòng thuế thu nhập cá nhân, tối ưu giảm trừ và quản lý tạm ứng lương an toàn.",
+  title: "VietTaxHelper - Trợ lý Thuế TNCN & Lương Chuẩn 2026",
+  description:
+    "Tính lương Gross sang Net, Net sang Gross chuẩn xác nhất theo Luật Thuế 2026. Dự phòng thuế thu nhập cá nhân, tối ưu giảm trừ và quản lý tạm ứng lương an toàn.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -29,7 +35,29 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <body className={`${inter.className} min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors`}>
+      <head>
+        {/* Script chống FOUC / Giật sáng màn hình khi reload trang */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  const stored = localStorage.getItem('theme');
+                  const supportDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                  if (stored === 'dark' || (!stored && supportDark)) {
+                    document.documentElement.classList.add('dark');
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body
+        className={`${inter.className} min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors selection:bg-emerald-500 selection:text-white`}
+      >
         <PWARegister />
         <Header />
         <main className="flex-1 flex flex-col w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
