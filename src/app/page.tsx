@@ -10,6 +10,7 @@ import {
   ArrowRight,
   FileSpreadsheet,
   BookOpen,
+  Newspaper,
 } from "lucide-react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
@@ -323,6 +324,40 @@ export default function Home() {
                 <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
                   Tư vấn luật thuế chuyên sâu 24/7 và chụp ảnh phiếu lương để AI tự động trích xuất, đối soát xem doanh nghiệp khấu trừ thuế đúng hay thừa/thiếu.
                 </p>
+              </div>
+            </div>
+          </Link>
+        </div>
+
+        {/* Banner Cổng Thông Tin & Bộ Luật Thuế Cập Nhật Thời Gian Thực */}
+        <div className="mt-6">
+          <Link
+            href="/thong-tin-luat-thue"
+            className="group block bg-gradient-to-r from-red-50 via-amber-50/40 to-emerald-50/30 dark:from-red-950/20 dark:via-slate-800 dark:to-slate-900 rounded-3xl shadow-sm border border-red-200/80 dark:border-red-900/50 p-6 sm:p-7 hover:shadow-xl hover:border-red-400 transition-all"
+          >
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="bg-red-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                  <Newspaper size={24} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
+                      📰 Cổng Thông Tin & Bộ Luật Thuế Cập Nhật Thời Gian Thực
+                    </h3>
+                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
+                      Realtime Live
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed max-w-2xl">
+                    Theo dõi các Nghị quyết Quốc hội, Nghị định Chính phủ, văn bản Tổng cục Thuế mới nhất về mức giảm trừ 15.5tr, biểu thuế 5 bậc, điều kiện NPT cha mẹ có lương hưu và miễn thuế OT.
+                  </p>
+                </div>
+              </div>
+              <div className="px-5 py-2.5 rounded-xl bg-red-600 text-white group-hover:bg-red-700 text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors shadow-xs">
+                <span>Tra cứu bộ luật ngay</span>
+                <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
           </Link>
