@@ -18,7 +18,7 @@ import { calculateSalaryDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { useAuth } from "@/hooks/use-auth";
-import { supabase } from "@/lib/supabaseClient";
+import { supabase, saveSalaryRecord } from "@/lib/supabaseClient";
 
 export default function GrossNetPage() {
   const [income, setIncome] = useState<number>(0);
@@ -70,13 +70,14 @@ export default function GrossNetPage() {
         region,
         dependents,
         period,
-        calculated_at: new Date().toISOString(),
+        calculation_direction: isGrossToNet ? ("gross-to-net" as const) : ("net-to-gross" as const),
+        note: `Tính lương ${isGrossToNet ? "Gross → Net" : "Net → Gross"} (Vùng ${region})`,
       };
 
-      const { error } = await supabase.from("salary_calculations").insert([payload]);
+      const { data, error } = await saveSalaryRecord(payload);
 
       if (error) {
-        setSaveError("Không thể lưu: " + error.message);
+        setSaveError("Không thể lưu: " + ((error as any)?.message || "Lỗi không xác định"));
       } else {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
