@@ -12,22 +12,45 @@ export const REGIONAL_MIN_WAGES: Record<Region, number> = {
   'IV': 3700000,
 };
 
+// Tỷ lệ trích đóng bảo hiểm Người lao động (Chuẩn theo Luật BHXH & Luật Việc làm)
 export const EMPLOYEE_RATES = {
-  bhxh: 0.08,
-  bhyt: 0.015,
-  bhtn: 0.009,
+  bhxh: 0.08,  // 8%
+  bhyt: 0.015, // 1.5%
+  bhtn: 0.01,  // 1% (Luật Việc làm)
 };
 
+// Tỷ lệ trích đóng bảo hiểm Người sử dụng lao động
 export const EMPLOYER_RATES = {
-  bhxh: 0.175,
-  bhyt: 0.03,
-  bhtn: 0.009,
+  bhxh: 0.175, // 17.5% (gồm 14% hưu trí, 3% ốm đau, 0.5% TNLĐ-BNN)
+  bhyt: 0.03,  // 3%
+  bhtn: 0.01,  // 1%
 };
 
-export const PERSONAL_DEDUCTION = 15500000;
-export const DEPENDENT_DEDUCTION = 6200000;
+// Mức giảm trừ gia cảnh theo Luật Thuế TNCN hiện hành (Nghị quyết 954/2020/UBTVQH14)
+export const PERSONAL_DEDUCTION_CURRENT = 11000000;
+export const DEPENDENT_DEDUCTION_CURRENT = 4400000;
 
-export const TAX_BRACKETS = [
+// Mức giảm trừ gia cảnh theo Dự thảo Luật Thuế TNCN sửa đổi (Dự kiến 2026)
+export const PERSONAL_DEDUCTION_PROPOSED = 15500000;
+export const DEPENDENT_DEDUCTION_PROPOSED = 6200000;
+
+// Export mặc định chuẩn luật hiện hành
+export const PERSONAL_DEDUCTION = PERSONAL_DEDUCTION_CURRENT;
+export const DEPENDENT_DEDUCTION = DEPENDENT_DEDUCTION_CURRENT;
+
+// 1. Biểu thuế lũy tiến từng phần 7 BẬC chuẩn theo Luật Thuế TNCN hiện hành
+export const TAX_BRACKETS_7 = [
+  { min: 0, max: 5000000, rate: 0.05, quickDeduction: 0 },
+  { min: 5000000, max: 10000000, rate: 0.10, quickDeduction: 250000 },
+  { min: 10000000, max: 18000000, rate: 0.15, quickDeduction: 750000 },
+  { min: 18000000, max: 32000000, rate: 0.20, quickDeduction: 1650000 },
+  { min: 32000000, max: 52000000, rate: 0.25, quickDeduction: 3250000 },
+  { min: 52000000, max: 80000000, rate: 0.30, quickDeduction: 5850000 },
+  { min: 80000000, max: Infinity, rate: 0.35, quickDeduction: 9850000 },
+];
+
+// 2. Biểu thuế rút gọn 5 BẬC theo Đề xuất Dự thảo sửa đổi
+export const TAX_BRACKETS_5 = [
   { min: 0, max: 10000000, rate: 0.05, quickDeduction: 0 },
   { min: 10000000, max: 30000000, rate: 0.10, quickDeduction: 500000 },
   { min: 30000000, max: 60000000, rate: 0.20, quickDeduction: 3500000 },
@@ -35,13 +58,17 @@ export const TAX_BRACKETS = [
   { min: 100000000, max: Infinity, rate: 0.35, quickDeduction: 14500000 },
 ];
 
+// Export mặc định là biểu 7 bậc hiện hành
+export const TAX_BRACKETS = TAX_BRACKETS_7;
+
 export function getCurrentPeriod(): Period {
-  const currentMonth = new Date().getMonth() + 1;
-  return currentMonth <= 6 ? 'H1_2026' : 'H2_2026';
+  return 'H1_2026';
 }
 
 export function getConfig(period: Period = getCurrentPeriod()) {
-  const baseSalary = period === 'H1_2026' ? BASE_SALARY_H1_2026 : BASE_SALARY_H2_2026;
+  const isProposed = period === 'H2_2026';
+  
+  const baseSalary = isProposed ? BASE_SALARY_H2_2026 : BASE_SALARY_H1_2026;
   
   const bhtnCap: Record<string, number> = {
     'I': REGIONAL_MIN_WAGES['I'] * 20,
@@ -51,9 +78,9 @@ export function getConfig(period: Period = getCurrentPeriod()) {
   };
   
   const taxConfig: TaxConfig = {
-    brackets: TAX_BRACKETS,
-    personalDeduction: PERSONAL_DEDUCTION,
-    dependentDeduction: DEPENDENT_DEDUCTION,
+    brackets: isProposed ? TAX_BRACKETS_5 : TAX_BRACKETS_7,
+    personalDeduction: isProposed ? PERSONAL_DEDUCTION_PROPOSED : PERSONAL_DEDUCTION_CURRENT,
+    dependentDeduction: isProposed ? DEPENDENT_DEDUCTION_PROPOSED : DEPENDENT_DEDUCTION_CURRENT,
   };
   
   const insuranceConfig: InsuranceConfig = {

@@ -104,7 +104,7 @@ export default function GrossNetPage() {
           Tính Lương Gross ⇄ Net Chuẩn Xác 2026
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
-          Động cơ Decimal.js tính tức thì (0ms độ trễ) theo biểu thuế 5 bậc và bảo hiểm 2026
+          Động cơ Decimal.js tính tức thì (0ms độ trễ) theo biểu thuế 7 bậc hiện hành & Dự thảo 2026
         </p>
       </div>
 
@@ -234,10 +234,10 @@ export default function GrossNetPage() {
                 className="w-full border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:outline-none cursor-pointer transition-all"
               >
                 <option value="H1_2026" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
-                  Nửa đầu 2026 (Lương cơ sở 2.34tr)
+                  Quy định hiện hành (Giảm trừ 11tr, NPT 4.4tr, Biểu 7 bậc - Chuẩn thực tế)
                 </option>
                 <option value="H2_2026" className="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
-                  Nửa cuối 2026 (Lương cơ sở 2.53tr & Biểu thuế 5 bậc)
+                  Dự thảo đề xuất mới 2026 (Giảm trừ 15.5tr, NPT 6.2tr, Biểu 5 bậc)
                 </option>
               </select>
             </div>
