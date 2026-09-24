@@ -9,6 +9,7 @@ import {
   deleteSalaryRecord,
   subscribeToSalaryRecords,
   supabase,
+  isSupabaseConfigured,
 } from "@/lib/supabaseClient";
 
 const LOCAL_STORAGE_KEY = "viettax_offline_salary_records";
@@ -16,12 +17,27 @@ const LOCAL_STORAGE_KEY = "viettax_offline_salary_records";
 export function useRealtimeSalary(options?: { userId?: string; limit?: number }) {
   const [records, setRecords] = useState<SalaryRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "disconnected">(
+    isSupabaseConfigured ? "connecting" : "disconnected"
+  );
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // 1. Tải danh sách ban đầu từ Supabase
   const loadInitialData = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      const cached = typeof window !== "undefined" ? localStorage.getItem(LOCAL_STORAGE_KEY) : null;
+      if (cached) {
+        try {
+          setRecords(JSON.parse(cached));
+        } catch {
+          setRecords([]);
+        }
+      }
+      setError("Chưa dán mã Anon Key thật của Supabase vào file .env.local. Dữ liệu đang lưu tạm trên trình duyệt (Chế độ Khách).");
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const { data, error: fetchError } = await getSalaryHistory({
@@ -51,6 +67,8 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
   // 2. Thiết lập Realtime Listener (Chiều 2: Supabase -> Web)
   useEffect(() => {
     loadInitialData();
+
+    if (!isSupabaseConfigured) return;
 
     const channel = subscribeToSalaryRecords({
       onInsert: (newRecord) => {

@@ -6,6 +6,12 @@ const supabaseUrl =
 const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_replace_with_your_actual_key";
 
+export const isSupabaseConfigured = Boolean(
+  supabaseAnonKey &&
+  supabaseAnonKey !== "sb_publishable_replace_with_your_actual_key" &&
+  !supabaseAnonKey.includes("replace_with_your_actual_key")
+);
+
 /**
  * Supabase client instance dùng cho toàn bộ ứng dụng VietTaxHelper
  */
