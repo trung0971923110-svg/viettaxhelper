@@ -19,7 +19,7 @@ import { calculateSalaryDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND } from "@/lib/utils/currency-formatter";
 
 export default function Home() {
-  const [gross, setGross] = useState<number>(20000000);
+  const [gross, setGross] = useState<number>(0);
   const [region, setRegion] = useState<Region>("I");
   const [dependents, setDependents] = useState<number>(0);
   const [netResult, setNetResult] = useState<number | null>(null);

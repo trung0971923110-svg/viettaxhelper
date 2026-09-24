@@ -21,7 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/lib/supabaseClient";
 
 export default function GrossNetPage() {
-  const [income, setIncome] = useState<number>(25000000);
+  const [income, setIncome] = useState<number>(0);
   const [isGrossToNet, setIsGrossToNet] = useState<boolean>(true);
   const [region, setRegion] = useState<Region>("I");
   const [dependents, setDependents] = useState<number>(0);

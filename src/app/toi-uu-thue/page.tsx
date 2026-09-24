@@ -49,27 +49,42 @@ export default function TaxOptimizationPage() {
   >("restructure");
 
   // ============================================================================
-  // STATE 1: TÁI CƠ CẤU THU NHẬP & PHÚC LỢI MIỄN THUẾ
+  // STATE 1: TÁI CƠ CẤU THU NHẬP & PHÚC LỢI MIỄN THUẾ (Mặc định 0 để người dùng tự điền)
   // ============================================================================
   const [resInput, setResInput] = useState<IncomeRestructureInput>({
-    baseSalary: 30000000,
+    baseSalary: 0,
     region: "I",
-    dependents: 1,
+    dependents: 0,
     period: "H1_2026",
-    lunchAllowance: 1200000,
+    lunchAllowance: 0,
     isCompanyMeal: false,
-    uniformAllowance: 600000,
-    telephoneTravelAllowance: 1500000,
-    otNormalHours: 10,
-    otWeekendHours: 5,
+    uniformAllowance: 0,
+    telephoneTravelAllowance: 0,
+    otNormalHours: 0,
+    otWeekendHours: 0,
     otHolidayHours: 0,
-    voluntaryPension: 1000000,
-    charityDonation: 500000,
-    studyAndResearchFund: 500000,
+    voluntaryPension: 0,
+    charityDonation: 0,
+    studyAndResearchFund: 0,
   });
 
   const [resResult, setResResult] = useState<IncomeRestructureResult>(() =>
-    calculateIncomeRestructure(resInput)
+    calculateIncomeRestructure({
+      baseSalary: 0,
+      region: "I",
+      dependents: 0,
+      period: "H1_2026",
+      lunchAllowance: 0,
+      isCompanyMeal: false,
+      uniformAllowance: 0,
+      telephoneTravelAllowance: 0,
+      otNormalHours: 0,
+      otWeekendHours: 0,
+      otHolidayHours: 0,
+      voluntaryPension: 0,
+      charityDonation: 0,
+      studyAndResearchFund: 0,
+    })
   );
 
   const handleCalculateRestructure = () => {
@@ -77,20 +92,48 @@ export default function TaxOptimizationPage() {
     setResResult(result);
   };
 
+  const handleLoadSampleRestructure = () => {
+    const sample: IncomeRestructureInput = {
+      baseSalary: 30000000,
+      region: "I",
+      dependents: 1,
+      period: "H1_2026",
+      lunchAllowance: 1200000,
+      isCompanyMeal: false,
+      uniformAllowance: 600000,
+      telephoneTravelAllowance: 1500000,
+      otNormalHours: 10,
+      otWeekendHours: 5,
+      otHolidayHours: 0,
+      voluntaryPension: 1000000,
+      charityDonation: 500000,
+      studyAndResearchFund: 500000,
+    };
+    setResInput(sample);
+    setResResult(calculateIncomeRestructure(sample));
+  };
+
   // ============================================================================
-  // STATE 2: TỐI ƯU THUẾ CHO GIA ĐÌNH / CẶP ĐÔI (FAMILY TAX OPTIMIZER)
+  // STATE 2: TỐI ƯU THUẾ CHO GIA ĐÌNH / CẶP ĐÔI (Mặc định 0 để người dùng tự điền)
   // ============================================================================
   const [famInput, setFamInput] = useState<FamilyOptimizerInput>({
-    husbandGross: 45000000,
+    husbandGross: 0,
     husbandRegion: "I",
-    wifeGross: 25000000,
+    wifeGross: 0,
     wifeRegion: "I",
-    totalDependents: 2,
+    totalDependents: 0,
     period: "H1_2026",
   });
 
   const [famResult, setFamResult] = useState<FamilyOptimizerResult>(() =>
-    optimizeFamilyTax(famInput)
+    optimizeFamilyTax({
+      husbandGross: 0,
+      husbandRegion: "I",
+      wifeGross: 0,
+      wifeRegion: "I",
+      totalDependents: 0,
+      period: "H1_2026",
+    })
   );
 
   const handleCalculateFamily = () => {
@@ -98,26 +141,61 @@ export default function TaxOptimizationPage() {
     setFamResult(result);
   };
 
+  const handleLoadSampleFamily = () => {
+    const sample: FamilyOptimizerInput = {
+      husbandGross: 45000000,
+      husbandRegion: "I",
+      wifeGross: 25000000,
+      wifeRegion: "I",
+      totalDependents: 2,
+      period: "H1_2026",
+    };
+    setFamInput(sample);
+    setFamResult(optimizeFamilyTax(sample));
+  };
+
   // ============================================================================
-  // STATE 3: DỰ PHÓNG CÂN BẰNG QUYẾT TOÁN NĂM (ANNUAL TAX EQUALIZER)
+  // STATE 3: DỰ PHÓNG CÂN BẰNG QUYẾT TOÁN NĂM (Mặc định 0 để người dùng tự điền)
   // ============================================================================
   const [eqInput, setEqInput] = useState<AnnualEqualizerInput>({
-    baseMonthlySalary: 35000000,
+    baseMonthlySalary: 0,
     region: "I",
-    dependents: 1,
+    dependents: 0,
     period: "H1_2026",
-    thirteenthMonthBonus: 35000000,
-    performanceBonus: 40000000,
+    thirteenthMonthBonus: 0,
+    performanceBonus: 0,
     bonusMonth: 12,
   });
 
   const [eqResult, setEqResult] = useState<AnnualEqualizerResult>(() =>
-    calculateAnnualEqualizer(eqInput)
+    calculateAnnualEqualizer({
+      baseMonthlySalary: 0,
+      region: "I",
+      dependents: 0,
+      period: "H1_2026",
+      thirteenthMonthBonus: 0,
+      performanceBonus: 0,
+      bonusMonth: 12,
+    })
   );
 
   const handleCalculateEqualizer = () => {
     const result = calculateAnnualEqualizer(eqInput);
     setEqResult(result);
+  };
+
+  const handleLoadSampleEqualizer = () => {
+    const sample: AnnualEqualizerInput = {
+      baseMonthlySalary: 35000000,
+      region: "I",
+      dependents: 1,
+      period: "H1_2026",
+      thirteenthMonthBonus: 35000000,
+      performanceBonus: 40000000,
+      bonusMonth: 12,
+    };
+    setEqInput(sample);
+    setEqResult(calculateAnnualEqualizer(sample));
   };
 
   // ============================================================================
@@ -218,10 +296,21 @@ export default function TaxOptimizationPage() {
           {/* CỘT NHẬP DỮ LIỆU */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
-                <DollarSign size={18} className="text-emerald-600" />
-                <span>1. Lương Thỏa Thuận & Vùng Lương</span>
-              </h2>
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <DollarSign size={18} className="text-emerald-600" />
+                  <span>1. Lương Thỏa Thuận & Vùng Lương</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleRestructure}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                  title="Điền dữ liệu mẫu thực tế để tham khảo nhanh"
+                >
+                  <Sparkles size={12} />
+                  <span>Nạp dữ liệu mẫu</span>
+                </button>
+              </div>
 
               <div className="space-y-4">
                 <div>
@@ -668,14 +757,26 @@ export default function TaxOptimizationPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCalculateFamily}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2 shrink-0"
-              >
-                <Scale size={15} />
-                <span>Tìm Phương Án Tối Ưu</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleLoadSampleFamily}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+                  title="Điền dữ liệu mẫu thực tế của 2 vợ chồng"
+                >
+                  <Sparkles size={13} />
+                  <span>Nạp mẫu test</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCalculateFamily}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2 shrink-0"
+                >
+                  <Scale size={15} />
+                  <span>Tìm Phương Án Tối Ưu</span>
+                </button>
+              </div>
             </div>
 
             {/* FORM NHẬP LƯƠNG CHỒNG VÀ VỢ */}
@@ -970,10 +1071,21 @@ export default function TaxOptimizationPage() {
           {/* CỘT NHẬP DỮ LIỆU THƯỞNG */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
-                <CalendarCheck2 size={18} className="text-emerald-600" />
-                <span>Thiết Lập Lương & Thu Nhập Đột Biến</span>
-              </h2>
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <CalendarCheck2 size={18} className="text-emerald-600" />
+                  <span>Thiết Lập Lương & Thu Nhập Đột Biến</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleEqualizer}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                  title="Điền dữ liệu mẫu thực tế có thưởng Tết và KPI"
+                >
+                  <Sparkles size={12} />
+                  <span>Nạp dữ liệu mẫu</span>
+                </button>
+              </div>
 
               <div className="space-y-4">
                 <div>
