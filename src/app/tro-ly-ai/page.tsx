@@ -15,6 +15,7 @@ import {
   FileText,
   ShieldAlert,
 } from "lucide-react";
+import { useAIChatStore } from "@/lib/store/ai-chat-store";
 
 interface Message {
   role: "user" | "assistant";
@@ -23,6 +24,7 @@ interface Message {
 
 export default function AITaxAdvisorPage() {
   const [activeTab, setActiveTab] = useState<"chat" | "scanner">("chat");
+  const { openChat } = useAIChatStore();
 
   // State cho Chatbot
   const [messages, setMessages] = useState<Message[]>([
@@ -149,6 +151,31 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
         <p className="text-slate-600 dark:text-slate-400 mt-2 max-w-2xl mx-auto">
           Hỏi đáp tình huống pháp luật thuế TNCN chính xác và tải ảnh phiếu lương để đối soát tự động
         </p>
+      </div>
+
+      {/* Banner giới thiệu Box Chat nổi */}
+      <div className="bg-gradient-to-r from-purple-50 via-indigo-50/60 to-purple-50 dark:from-purple-950/30 dark:via-slate-800 dark:to-slate-800 p-4 sm:p-5 rounded-3xl border border-purple-200/80 dark:border-purple-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="p-3 rounded-2xl bg-purple-600 text-white shrink-0 shadow-sm">
+            <Sparkles size={20} />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-slate-900 dark:text-white">
+              💡 Bạn muốn vừa tính lương vừa tra cứu luật thuế?
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Trợ lý AI đã được tích hợp thành <strong>Box Chat nổi</strong> cố định ở góc dưới màn hình trên mọi trang.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={openChat}
+          className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 flex items-center gap-2"
+        >
+          <Bot size={16} />
+          <span>Bật Box Chat nổi ngay</span>
+        </button>
       </div>
 
       {/* Tabs */}

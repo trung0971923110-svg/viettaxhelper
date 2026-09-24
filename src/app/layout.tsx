@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import PWARegister from "@/components/shared/pwa-register";
+import AIChatBox from "@/components/shared/ai-chat-box";
 
 const inter = Inter({ subsets: ["latin", "vietnamese"], display: "swap" });
 
@@ -64,6 +65,7 @@ export default function RootLayout({
           {children}
         </main>
         <Footer />
+        <AIChatBox />
       </body>
     </html>
   );
