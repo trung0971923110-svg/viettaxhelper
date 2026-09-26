@@ -23,6 +23,7 @@ import {
   Scale,
 } from "lucide-react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
+import TermHelp from "../shared/term-help";
 
 export default function Header() {
   const pathname = usePathname();
@@ -206,17 +207,20 @@ export default function Header() {
           {/* 2. Desktop Navigation Menu */}
           <nav className="hidden lg:flex items-center space-x-1 xl:space-x-1.5">
             {/* Link: Gross ⇄ Net */}
-            <Link
-              href="/gross-net"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                isActive("/gross-net")
-                  ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Calculator size={16} className={isActive("/gross-net") ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
-              <span>Gross ⇄ Net</span>
-            </Link>
+            <div className="flex items-center">
+              <Link
+                href="/gross-net"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                  isActive("/gross-net")
+                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Calculator size={16} className={isActive("/gross-net") ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
+                <span>Gross ⇄ Net</span>
+              </Link>
+              <TermHelp term="GROSS" size="sm" className="-ml-1" />
+            </div>
 
             {/* Link: Bảng lương Doanh nghiệp */}
             <Link

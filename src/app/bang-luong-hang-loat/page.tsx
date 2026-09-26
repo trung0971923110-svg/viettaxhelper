@@ -39,6 +39,7 @@ import {
 } from "@/lib/excel/excel-payroll";
 import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
+import TermHelp from "@/components/shared/term-help";
 
 export default function BatchPayrollPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
@@ -171,13 +172,14 @@ export default function BatchPayrollPage() {
             <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">
               <Building2 size={24} />
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+              <span>Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)</span>
+              <TermHelp term="BATCH" size="md" />
             </h1>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
             Giải pháp tính toán hàng loạt bảng lương hàng trăm/hàng nghìn nhân viên trong tích tắc:
-            Tự động bóc tách OT miễn thuế, trích nộp BHXH/YT/TN, khấu trừ tạm ứng và xuất file Excel chuẩn Kế toán.
+            Tự động bóc tách OT <TermHelp term="OT" size="sm" /> miễn thuế, trích nộp BHXH/YT/TN <TermHelp term="BHXH" size="sm" />, khấu trừ tạm ứng <TermHelp term="EWA" size="sm" /> và xuất file Excel chuẩn Kế toán.
           </p>
         </div>
 

@@ -6,6 +6,7 @@ import { calculateAdvanceLimit } from "@/lib/ewa/advance-limit";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { AlertCircle, CheckCircle, AlertTriangle, Clock } from "lucide-react";
 import { EWAResult } from "@/types/ewa";
+import TermHelp from "@/components/shared/term-help";
 
 export default function EWAPage() {
   const [monthlySalary, setMonthlySalary] = useState(0);
@@ -38,8 +39,9 @@ export default function EWAPage() {
   return (
     <div className="space-y-8 py-6">
       <div className="text-center">
-        <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          Tạm ứng Lương an toàn (EWA)
+        <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-1.5 flex-wrap">
+          <span>Tạm ứng Lương an toàn (EWA)</span>
+          <TermHelp term="EWA" size="md" />
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
           Earned Wage Access – Hỗ trợ tính hạn mức tạm ứng an toàn, tránh bẫy tài chính và thâm hụt lương cuối tháng
@@ -53,8 +55,9 @@ export default function EWAPage() {
           </h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Lương tháng dự kiến (Gross)
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center">
+                <span>Lương tháng dự kiến (Gross)</span>
+                <TermHelp term="GROSS" size="sm" />
               </label>
               <CurrencyInput 
                 value={monthlySalary} 

@@ -17,6 +17,7 @@ import RegionSelector from "@/components/shared/region-selector";
 import { Region } from "@/types/salary";
 import { calculateSalaryDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND } from "@/lib/utils/currency-formatter";
+import TermHelp from "@/components/shared/term-help";
 
 export default function Home() {
   const [gross, setGross] = useState<number>(0);
@@ -51,8 +52,12 @@ export default function Home() {
             <p className="text-lg sm:text-2xl font-semibold text-emerald-100">
               Trợ lý Thuế TNCN & Quản trị Thu nhập Cá nhân
             </p>
-            <p className="text-emerald-50 text-sm sm:text-base max-w-xl leading-relaxed">
-              Tính lương Gross ⇄ Net chính xác 100%. Dự phòng thuế lũy tiến năm. Tối ưu giảm trừ hợp pháp và quản lý bảng lương Excel chuyên nghiệp.
+            <p className="text-emerald-50 text-sm sm:text-base max-w-xl leading-relaxed flex items-center flex-wrap gap-1">
+              <span>Tính lương Gross</span>
+              <TermHelp term="GROSS" size="sm" />
+              <span>⇄ Net</span>
+              <TermHelp term="NET" size="sm" />
+              <span>chính xác 100%. Dự phòng thuế lũy tiến năm. Tối ưu giảm trừ hợp pháp và quản lý bảng lương Excel chuyên nghiệp.</span>
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <Link
@@ -73,12 +78,15 @@ export default function Home() {
           {/* Quick Calculator Widget */}
           <div className="w-full md:w-[380px] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 text-slate-900 dark:text-slate-100 border border-slate-100 dark:border-slate-700">
             <h3 className="text-base font-bold mb-4 flex items-center text-slate-900 dark:text-white">
-              <Calculator className="w-5 h-5 mr-2 text-emerald-600 dark:text-emerald-400" /> Tính nhanh Lương Net
+              <Calculator className="w-5 h-5 mr-2 text-emerald-600 dark:text-emerald-400" />
+              <span>Tính nhanh Lương Net</span>
+              <TermHelp term="NET" size="sm" />
             </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Lương Gross hàng tháng (VNĐ)
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center">
+                  <span>Lương Gross hàng tháng (VNĐ)</span>
+                  <TermHelp term="GROSS" size="sm" />
                 </label>
                 <CurrencyInput value={gross} onChange={setGross} />
               </div>
@@ -90,8 +98,9 @@ export default function Home() {
                   <RegionSelector value={region} onChange={setRegion} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Người phụ thuộc
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center">
+                    <span>Người phụ thuộc</span>
+                    <TermHelp term="NPT" size="sm" />
                   </label>
                   <input
                     type="number"
@@ -108,11 +117,15 @@ export default function Home() {
                 className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl px-4 py-2.5 text-sm transition-all shadow-sm flex items-center justify-center gap-1.5"
               >
                 <span>Tính Thực nhận (Net)</span>
+                <TermHelp term="NET" size="sm" />
               </button>
 
               {netResult !== null && (
                 <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Thực nhận (Net):</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center">
+                    <span>Thực nhận (Net):</span>
+                    <TermHelp term="NET" size="sm" />
+                  </span>
                   <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
                     {formatVND(netResult)}
                   </span>
