@@ -6,6 +6,14 @@ export type NewsCategory =
   | "tien-luong-bhxh"
   | "etax-quyet-toan";
 
+export type LegalDocCategory =
+  | "all"
+  | "Luật"
+  | "Nghị quyết"
+  | "Nghị định"
+  | "Thông tư"
+  | "Công văn";
+
 export type ImpactLevel = "urgent" | "important" | "info";
 
 export interface TaxNewsItem {
@@ -40,6 +48,11 @@ export interface TaxLegalDoc {
   keyChanges: string[];
   officialUrl?: string;
   impactSubject: string; // Đối tượng chịu tác động chính
+  isLiveSynced?: boolean; // Cờ đánh dấu văn bản được đồng bộ thời gian thực
+  syncTimestamp?: string; // Thời điểm đồng bộ gần nhất
+  sourceEngine?: string; // Nguồn đồng bộ
+  sourceName?: string;
+  urgencyLevel?: ImpactLevel;
 }
 
 export interface RealtimeTaxTicker {

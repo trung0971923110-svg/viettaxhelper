@@ -16,10 +16,13 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useAIChatStore } from "@/lib/store/ai-chat-store";
+import { FormattedMarkdown } from "@/components/shared/formatted-markdown";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
+  source?: string;
+  model?: string;
 }
 
 export default function AITaxAdvisorPage() {
@@ -70,15 +73,28 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
     setInputQuestion("");
     setChatLoading(true);
 
+    const history = messages
+      .filter((_, idx) => idx !== 0) // bỏ qua welcome message
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
+
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: query }),
+        body: JSON.stringify({ message: query, history }),
       });
       const data = await res.json();
       if (data.reply) {
-        setMessages([...newMsgs, { role: "assistant", content: data.reply }]);
+        setMessages([
+          ...newMsgs,
+          {
+            role: "assistant",
+            content: data.reply,
+            source: data.source,
+            model: data.model,
+          },
+        ]);
       } else {
         setMessages([
           ...newMsgs,
@@ -225,10 +241,17 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                   className={`max-w-[85%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed ${
                     m.role === "user"
                       ? "bg-emerald-600 text-white font-medium rounded-br-none shadow-sm"
-                      : "bg-slate-100 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200 rounded-bl-none border border-slate-200/60 dark:border-slate-800 whitespace-pre-line"
+                      : "bg-slate-100 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200 rounded-bl-none border border-slate-200/60 dark:border-slate-800"
                   }`}
                 >
-                  {m.content}
+                  <FormattedMarkdown content={m.content} />
+
+                  {m.role === "assistant" && (
+                    <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                      <Sparkles size={12} className="text-amber-500" />
+                      <span>{m.source === "gemini-studio" ? "Gemini Studio · Tư duy logic chuyên sâu 2026" : "VietTax Rule Engine 2026"}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -237,7 +260,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                 <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                   <Loader2 className="animate-spin" size={16} />
                 </div>
-                <span>Trợ lý AI đang tra cứu quy định luật thuế...</span>
+                <span>Gemini đang tư duy sâu & tra cứu luật thuế 2026...</span>
               </div>
             )}
             <div ref={chatEndRef} />

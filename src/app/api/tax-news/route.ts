@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TaxNewsItem, TaxLegalDoc, RealtimeTaxTicker } from "@/types/tax-news";
+import { TaxNewsItem, TaxLegalDoc, RealtimeTaxTicker, LegalDocCategory } from "@/types/tax-news";
 import { getLiveVietnamTaxNews } from "@/lib/services/google-news-service";
+import { getLiveVietnamTaxLegalDocs } from "@/lib/services/legal-docs-service";
 
 // Dữ liệu Ticker chỉ số thời gian thực
 const REALTIME_TICKER: RealtimeTaxTicker = {
@@ -277,6 +278,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const category = searchParams.get("category") || "all";
+    const docCategory = (searchParams.get("docCategory") as LegalDocCategory) || "all";
     const keyword = searchParams.get("keyword")?.toLowerCase().trim() || "";
 
     const now = new Date();
@@ -297,10 +299,14 @@ export async function GET(req: NextRequest) {
       taxSeasonStatus: "Hệ thống đối soát trực tuyến Tổng cục Thuế đang mở",
     };
 
-    // 1. Lấy tin tức thực tế từ Google News (Hỗ trợ SerpApi và Google News RSS)
-    const { news: liveGoogleNews, engine } = await getLiveVietnamTaxNews(
-      keyword ? `thuế ${keyword} Việt Nam` : undefined
-    );
+    // 1. Đồng bộ song song cả Tin tức và Bộ luật & Văn bản hiện hành thời gian thực
+    const [newsResult, legalDocsResult] = await Promise.all([
+      getLiveVietnamTaxNews(keyword ? `thuế ${keyword} Việt Nam` : undefined),
+      getLiveVietnamTaxLegalDocs({ keyword, category: docCategory }),
+    ]);
+
+    const liveGoogleNews = newsResult.news;
+    const newsEngine = newsResult.engine;
 
     // 2. Định dạng tin tức phân tích chuyên sâu
     const expertNews = TAX_NEWS_DATABASE.map((item, index) => {
@@ -340,10 +346,13 @@ export async function GET(req: NextRequest) {
       {
         ticker: dynamicTicker,
         news: allNews,
-        legalDocs: TAX_LEGAL_DOCS_DATABASE,
+        legalDocs: legalDocsResult.docs,
         totalNews: allNews.length,
-        totalDocs: TAX_LEGAL_DOCS_DATABASE.length,
-        newsEngine: engine,
+        totalDocs: legalDocsResult.totalDocs,
+        liveDocsCount: legalDocsResult.liveDocsCount,
+        newsEngine,
+        legalDocsEngine: legalDocsResult.engine,
+        lastSyncTime: legalDocsResult.lastSync,
         serverTime: now.toISOString(),
       },
       {

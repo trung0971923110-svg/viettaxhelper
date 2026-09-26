@@ -5,6 +5,8 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
+  model?: string;
+  source?: string;
 }
 
 interface AIChatState {
@@ -75,11 +77,20 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
       isMinimized: false,
     }));
 
+    const currentMessages = get().messages;
+    const history = currentMessages
+      .filter((m) => m.id !== "welcome-1")
+      .slice(-8)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, history }),
       });
       const data = await res.json();
 
@@ -90,6 +101,8 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
           data.reply ||
           "Xin lỗi, hiện chưa thể xử lý yêu cầu. Vui lòng thử lại sau.",
         timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+        model: data.model,
+        source: data.source,
       };
 
       set((state) => ({

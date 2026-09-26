@@ -17,63 +17,7 @@ import {
 } from "lucide-react";
 import { useAIChatStore, ChatMessage } from "@/lib/store/ai-chat-store";
 
-// Format cơ bản Markdown (bold, headers, bullets)
-function FormattedMessage({ text }: { text: string }) {
-  const lines = text.split("\n");
-
-  return (
-    <div className="space-y-1.5 text-xs sm:text-sm leading-relaxed">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          return <div key={idx} className="h-1" />;
-        }
-
-        // Header ###
-        if (trimmed.startsWith("### ") || trimmed.startsWith("## ")) {
-          const headerText = trimmed.replace(/^###?\s*/, "");
-          return (
-            <p
-              key={idx}
-              className="font-bold text-slate-900 dark:text-white pt-1 text-xs sm:text-sm flex items-center gap-1.5"
-            >
-              {formatInlineStyles(headerText)}
-            </p>
-          );
-        }
-
-        // Bullet point - hoặc +
-        if (trimmed.startsWith("- ") || trimmed.startsWith("+ ") || trimmed.startsWith("* ")) {
-          const bulletText = trimmed.substring(2);
-          return (
-            <div key={idx} className="flex items-start gap-1.5 pl-1.5">
-              <span className="text-emerald-500 font-bold">•</span>
-              <span className="flex-1">{formatInlineStyles(bulletText)}</span>
-            </div>
-          );
-        }
-
-        // Dòng thông thường
-        return <p key={idx}>{formatInlineStyles(line)}</p>;
-      })}
-    </div>
-  );
-}
-
-// Xử lý in đậm **text**
-function formatInlineStyles(text: string) {
-  const parts = text.split(/(\*\*.*?\*\*)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={i} className="font-semibold text-slate-900 dark:text-slate-100">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return part;
-  });
-}
+import { FormattedMarkdown } from "./formatted-markdown";
 
 export default function AIChatBox() {
   const {
@@ -108,11 +52,12 @@ export default function AIChatBox() {
     }
   }, [isOpen, isMinimized]);
 
-  // Bộ câu hỏi gợi ý nhanh
+  // Bộ câu hỏi gợi ý tư duy sâu
   const samplePrompts = [
-    "Cha mẹ có lương hưu được giảm trừ không?",
-    "Thưởng Tết 50 triệu tính thuế ra sao?",
-    "Tiền OT ban đêm ngày nghỉ miễn thuế bao nhiêu?",
+    "Tối ưu thuế lương 40tr (1 người phụ thuộc)",
+    "Cha mẹ có lương hưu 2.5tr đăng ký NPT được không?",
+    "Thưởng Tết 60 triệu tính thuế ra sao?",
+    "Tiền OT ban đêm ngày lễ miễn thuế bao nhiêu?",
     "Biểu thuế 5 bậc mới năm 2026?",
   ];
 
@@ -141,11 +86,11 @@ export default function AIChatBox() {
               <div className="flex items-center gap-1.5">
                 <span className="text-xs sm:text-sm font-bold tracking-wide">Trợ lý AI</span>
                 <span className="px-1.5 py-0.2 text-[9px] font-extrabold bg-white/20 text-white rounded-full">
-                  2026
+                  Gemini
                 </span>
               </div>
               <span className="text-[10px] text-emerald-100 hidden sm:block -mt-0.5">
-                Hỏi đáp Thuế 0ms
+                Tư duy sâu & Quyết toán 2026
               </span>
             </div>
           </button>
@@ -155,10 +100,10 @@ export default function AIChatBox() {
       {/* 2. CHAT BOX KHI ĐANG MỞ */}
       {isOpen && (
         <div
-          className={`fixed right-3 sm:right-6 bottom-3 sm:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] transition-all duration-200 ease-out ${
+          className={`fixed right-3 sm:right-6 bottom-3 sm:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[440px] transition-all duration-200 ease-out ${
             isMinimized
               ? "h-14 overflow-hidden rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-              : "h-[580px] max-h-[calc(100vh-4.5rem)] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+              : "h-[620px] max-h-[calc(100vh-4.5rem)] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
           }`}
         >
           {/* HEADER CHAT BOX */}
@@ -173,13 +118,14 @@ export default function AIChatBox() {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-xs sm:text-sm font-bold truncate">Trợ lý Pháp lý & Thuế AI</h3>
+                  <h3 className="text-xs sm:text-sm font-bold truncate">Trợ lý Tư Duy Thuế AI</h3>
                   <span className="px-1.5 py-0.2 text-[9px] font-extrabold bg-amber-400 text-slate-900 rounded-full">
-                    2026
+                    Studio
                   </span>
                 </div>
-                <p className="text-[10px] text-emerald-100 truncate">
-                  Tư vấn trực tiếp khi đang thao tác
+                <p className="text-[10px] text-emerald-100 truncate flex items-center gap-1">
+                  <Sparkles size={10} className="text-amber-300 shrink-0" />
+                  Gemini Studio · Tư duy pháp lý chuyên sâu
                 </p>
               </div>
             </div>
@@ -247,20 +193,29 @@ export default function AIChatBox() {
                       )}
 
                       <div
-                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
+                        className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
                           isUser
                             ? "bg-emerald-600 text-white rounded-tr-xs"
                             : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 rounded-tl-xs"
                         }`}
                       >
-                        <FormattedMessage text={msg.content} />
-                        <span
-                          className={`block text-[10px] mt-1 text-right ${
-                            isUser ? "text-emerald-100/80" : "text-slate-400 dark:text-slate-500"
-                          }`}
-                        >
-                          {msg.timestamp}
-                        </span>
+                        <FormattedMarkdown content={msg.content} />
+                        
+                        <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-slate-100 dark:border-slate-700/60">
+                          {!isUser && (
+                            <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                              <Sparkles size={11} className="text-amber-500" />
+                              <span>{msg.source === "gemini-studio" ? "Gemini Studio · Tư duy sâu" : "VietTax Tax Engine"}</span>
+                            </div>
+                          )}
+                          <span
+                            className={`block text-[10px] ml-auto ${
+                              isUser ? "text-emerald-100/80" : "text-slate-400 dark:text-slate-500"
+                            }`}
+                          >
+                            {msg.timestamp}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -275,7 +230,7 @@ export default function AIChatBox() {
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-xs px-4 py-2.5 shadow-xs flex items-center gap-2">
                       <Loader2 size={14} className="animate-spin text-emerald-600 dark:text-emerald-400" />
                       <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        Trợ lý AI đang tra cứu luật thuế...
+                        Gemini đang tư duy sâu & đối chiếu luật thuế...
                       </span>
                     </div>
                   </div>

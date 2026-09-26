@@ -34,8 +34,6 @@ export async function POST(req: NextRequest) {
         const base64Data = Buffer.from(buffer).toString("base64");
         const mimeType = file.type || "image/jpeg";
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-
         const prompt = `
 Bạn là chuyên gia OCR tài chính bóc tách phiếu lương (Payslip) tại Việt Nam.
 Hãy đọc ảnh phiếu lương được cung cấp và trích xuất thành JSON thuần túy (không markdown) với các trường sau:
@@ -56,35 +54,54 @@ Hãy đọc ảnh phiếu lương được cung cấp và trích xuất thành J
 Lưu ý: Tất cả số tiền là số nguyên (VND). Chỉ trả về JSON duy nhất.
 `;
 
-        const res = await fetch(geminiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
+        const visionModels = [
+          "gemini-3.1-flash-lite",
+          "gemini-3-flash-preview",
+          "gemini-flash-lite-latest",
+        ];
+
+        let extractedSuccess = false;
+        for (const modelName of visionModels) {
+          try {
+            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+            const res = await fetch(geminiUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
                   {
-                    inlineData: {
-                      mimeType,
-                      data: base64Data,
-                    },
+                    parts: [
+                      { text: prompt },
+                      {
+                        inlineData: {
+                          mimeType,
+                          data: base64Data,
+                        },
+                      },
+                    ],
                   },
                 ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-            },
-          }),
-        });
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: "application/json",
+                },
+              }),
+            });
 
-        const geminiJson = await res.json();
-        const textResult = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (textResult) {
-          const parsed = JSON.parse(textResult);
-          extractedData = { ...extractedData, ...parsed };
+            if (!res.ok) continue;
+
+            const geminiJson = await res.json();
+            const textResult = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (textResult) {
+              const parsed = JSON.parse(textResult);
+              extractedData = { ...extractedData, ...parsed };
+              extractedSuccess = true;
+              break;
+            }
+          } catch (modelErr) {
+            console.warn(`Vision OCR with ${modelName} failed:`, modelErr);
+          }
         }
       } catch (geminiError) {
         console.error("Gemini Vision OCR failed, using robust fallback mock extraction:", geminiError);
