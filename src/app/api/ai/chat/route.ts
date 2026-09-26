@@ -67,7 +67,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Nội dung câu hỏi không được để trống" }, { status: 400 });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey =
+      process.env.GEMINI_API_KEY ||
+      "AQ.Ab8RN6JKm973tmdYir4q8n4D3eYtchEFhTwEGASHFOU8fbHDmg";
 
     // Nếu có API key, gọi mô hình Gemini với khả năng tư duy sâu
     if (apiKey && apiKey !== "your_gemini_api_key_here") {
@@ -219,6 +221,26 @@ Căn cứ Điểm i Khoản 1 Điều 3 Thông tư 111/2013/TT-BTC và Bộ lu�
 
 3. **Tác động tích cực:**
    - Giúp người lao động có mức lương dưới 30 triệu/tháng giảm từ 30% đến 50% gánh nặng thuế so với biểu thuế cũ.`;
+  }
+
+  if (
+    lower.includes("giúp") ||
+    lower.includes("chào") ||
+    lower.includes("hello") ||
+    lower.includes("hi") ||
+    lower.includes("bạn là ai") ||
+    lower.includes("có thể làm gì")
+  ) {
+    return `### 👋 Chào bạn! Tôi là Trợ lý Tư Duy Pháp lý & Thuế VietTaxHelper 2026 🤖
+Tôi luôn sẵn sàng hỗ trợ bạn giải quyết mọi bài toán và vướng mắc về thuế & tiền lương:
+
+- 📊 **Tính toán & Mô phỏng Lương:** Tính chính xác lương Gross ⇄ Net, phân tích bảng lương theo biểu 5 bậc mới.
+- 👥 **Người Phụ Thuộc (NPT):** Kiểm tra điều kiện giảm trừ cho con cái, cha mẹ (đặc biệt trường hợp cha mẹ có lương hưu).
+- 🎁 **Thưởng Tết & Tháng 13:** Cách tính thuế dồn tháng và chiến lược hoàn thuế khi quyết toán cả năm.
+- ⏰ **Làm thêm giờ (OT) & Ca đêm:** Bóc tách 100% phần phụ trội được miễn thuế TNCN.
+- 💡 **Tối ưu Thuế Hợp pháp:** Tận dụng phụ cấp ăn trưa 730k, trang phục, quỹ hưu trí tự nguyện.
+
+👉 Bạn hãy nhập trực tiếp mức lương hoặc tình huống cụ thể (ví dụ: *"Lương gross 35 triệu, 1 người phụ thuộc, tính thuế giúp tôi"*), tôi sẽ tư duy và lập bảng tính chi tiết ngay nhé!`;
   }
 
   return `### 🤖 Chuyên gia Pháp lý & Thuế VietTaxHelper 2026:
