@@ -3,7 +3,7 @@
 import { Region } from "@/types/salary";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { REGIONAL_MIN_WAGES } from "@/lib/tax/constants";
-import { ChevronDown } from "lucide-react";
+import { CaretDown as ChevronDown } from "@phosphor-icons/react";
 
 export default function RegionSelector({
   value,

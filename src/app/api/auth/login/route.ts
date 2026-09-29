@@ -1,0 +1,106 @@
+import { NextResponse } from "next/server";
+import { getEmployeeByUsername } from "@/lib/services/employee-service";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { username, password } = body;
+
+    const trimmedUsername = (username || "").trim().toLowerCase();
+
+    // 1. Kiểm tra tài khoản Quản trị viên tối cao (admin / Admin123)
+    if (trimmedUsername === "admin" && password === "Admin123") {
+      const adminUser = {
+        id: "admin-system",
+        username: "admin",
+        role: "SUPER_ADMIN",
+        full_name: "Quản trị viên (Super Admin)",
+        employee_code: "ADMIN01",
+        department: "Ban Giám Đốc",
+        position: "Quản trị hệ thống",
+        email: "admin@company.local",
+        permissions: ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat"],
+        createdAt: new Date().toISOString(),
+      };
+
+      const sessionValue = Buffer.from(JSON.stringify(adminUser)).toString("base64");
+      const response = NextResponse.json({
+        success: true,
+        user: adminUser,
+        message: "Đăng nhập thành công với quyền Quản trị viên",
+      });
+
+      response.cookies.set({
+        name: "company_session",
+        value: sessionValue,
+        httpOnly: false,
+        path: "/",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 30, // 30 ngày
+      });
+
+      return response;
+    }
+
+    // 2. Tìm kiếm trong danh sách nhân sự (được đồng bộ từ Supabase / bộ nhớ công ty)
+    const employee = await getEmployeeByUsername(trimmedUsername);
+
+    if (employee) {
+      if (employee.status === "locked" || employee.status === "inactive") {
+        return NextResponse.json(
+          { success: false, message: "Tài khoản nhân viên này đang bị tạm khóa hoặc ngừng hoạt động. Vui lòng liên hệ Admin." },
+          { status: 403 }
+        );
+      }
+
+      if (employee.password === password) {
+        const sessionUser = {
+          id: employee.id,
+          username: employee.username,
+          role: employee.role,
+          full_name: employee.full_name,
+          employee_code: employee.employee_code,
+          department: employee.department,
+          position: employee.position,
+          email: employee.email || `${employee.username}@company.local`,
+          permissions: employee.permissions || ["cham_cong", "xem_luong"],
+          createdAt: employee.created_at || new Date().toISOString(),
+        };
+
+        const sessionValue = Buffer.from(JSON.stringify(sessionUser)).toString("base64");
+        const response = NextResponse.json({
+          success: true,
+          user: sessionUser,
+          message: "Đăng nhập thành công",
+        });
+
+        response.cookies.set({
+          name: "company_session",
+          value: sessionValue,
+          httpOnly: false,
+          path: "/",
+          sameSite: "lax",
+          maxAge: 60 * 60 * 24 * 30,
+        });
+
+        return response;
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Tên đăng nhập hoặc mật khẩu không chính xác",
+      },
+      { status: 401 }
+    );
+  } catch (error: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: error?.message || "Lỗi xử lý yêu cầu đăng nhập",
+      },
+      { status: 500 }
+    );
+  }
+}

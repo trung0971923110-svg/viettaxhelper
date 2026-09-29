@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import CurrencyInput from "@/components/shared/currency-input";
 import { formatVND } from "@/lib/utils/currency-formatter";
-import { Save, Download } from "lucide-react";
+import { FloppyDisk as Save, DownloadSimple as Download, IconContext } from "@phosphor-icons/react";
 
 interface JournalEntry {
   month: number;

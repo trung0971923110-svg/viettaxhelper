@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Bot,
   Sparkles,
@@ -16,10 +17,12 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { useAIChatStore, ChatMessage } from "@/lib/store/ai-chat-store";
+import { useAuth } from "@/hooks/use-auth";
 
 import { FormattedMarkdown } from "./formatted-markdown";
 
 export default function AIChatBox() {
+  const { user, loading: authLoading } = useAuth();
   const {
     isOpen,
     isMinimized,
@@ -67,6 +70,12 @@ export default function AIChatBox() {
       sendMessage();
     }
   };
+
+  const pathname = usePathname();
+  // Chỉ hiển thị Box AI khi ĐÃ ĐĂNG NHẬP THÀNH CÔNG và không ở trang đăng nhập
+  if (authLoading || !user || pathname === "/dang-nhap" || pathname === "/login") {
+    return null;
+  }
 
   return (
     <>

@@ -2,13 +2,14 @@
 
 import { useRealtimeSalary } from "@/hooks/use-realtime-salary";
 import { formatVND } from "@/lib/utils/currency-formatter";
-import { Trash2, Radio, RefreshCw, AlertCircle, Clock } from "lucide-react";
+import { Trash as Trash2, RadioButton as Radio, ArrowsClockwise as RefreshCw, WarningCircle as AlertCircle, Clock, IconContext } from "@phosphor-icons/react";
 
 export default function RealtimeSalaryHistory() {
   const { records, loading, syncing, realtimeStatus, error, removeRecord, refresh } =
     useRealtimeSalary({ limit: 10 });
 
   return (
+    <IconContext.Provider value={{ weight: "duotone" }}>
     <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
       {/* Header & Status Indicator */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-700">
@@ -137,5 +138,6 @@ export default function RealtimeSalaryHistory() {
         </div>
       )}
     </div>
+    </IconContext.Provider>
   );
 }

@@ -10,7 +10,7 @@ interface SettingsState {
 
 export const useSettingsStore = create<SettingsState>((set) => ({
   theme: 'light',
-  guestMode: true,
+  guestMode: false,
   setTheme: (theme) => set({ theme }),
   setGuestMode: (guestMode) => set({ guestMode })
 }));

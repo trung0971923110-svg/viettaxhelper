@@ -1,209 +1,143 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/supabaseClient";
-import { User, Session } from "@supabase/supabase-js";
-import { useSettingsStore } from "@/stores/settings-store";
+import { useRouter } from "next/navigation";
+
+export interface CompanyUser {
+  id: string;
+  username: string;
+  role: string;
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  phoneNumber?: string | null;
+  department?: string;
+  position?: string;
+  permissions?: string[];
+  user_metadata?: {
+    full_name?: string;
+    name?: string;
+    role?: string;
+    avatar_url?: string | null;
+  };
+}
 
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const router = useRouter();
+  const [user, setUser] = useState<CompanyUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const { guestMode, setGuestMode } = useSettingsStore();
+
+  // 1. Kiểm tra session hiện tại khi tải trang
+  const checkSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          const u: CompanyUser = {
+            ...data.user,
+            user_metadata: {
+              full_name: data.user.full_name || "Quản trị viên (Admin)",
+              name: data.user.full_name || "Quản trị viên",
+              role: data.user.role || "admin",
+            },
+          };
+          setUser(u);
+          return u;
+        }
+      }
+      setUser(null);
+      return null;
+    } catch {
+      setUser(null);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // 1. Kiểm tra session hiện tại khi load trang
-    const checkSession = async () => {
+    checkSession();
+  }, [checkSession]);
+
+  // 2. Đăng nhập bằng Tên đăng nhập và Mật khẩu (Dành riêng cho công ty)
+  const signIn = useCallback(
+    async (username: string, password: string) => {
       try {
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          setSession(data.session);
-          setUser(data.session.user);
-          setGuestMode(false);
+        setLoading(true);
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          const u: CompanyUser = {
+            ...data.user,
+            user_metadata: {
+              full_name: data.user.full_name || "Quản trị viên (Admin)",
+              name: data.user.full_name || "Quản trị viên",
+              role: data.user.role || "admin",
+            },
+          };
+          setUser(u);
+          return { data: u, error: null };
         } else {
-          setGuestMode(true);
+          return { data: null, error: { message: data.message || "Tên đăng nhập hoặc mật khẩu không đúng" } };
         }
-      } catch (err) {
-        console.error("Lỗi khi kiểm tra session:", err);
+      } catch (err: any) {
+        return { data: null, error: { message: err?.message || "Lỗi kết nối máy chủ" } };
       } finally {
         setLoading(false);
       }
-    };
-
-    checkSession();
-
-    // 2. Lắng nghe thay đổi trạng thái đăng nhập (Realtime Auth Listener)
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, newSession) => {
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
-        if (newSession?.user) {
-          setGuestMode(false);
-
-          // Khi đăng nhập thành công (bao gồm Google OAuth),
-          // đảm bảo profile được tạo/cập nhật trong DB
-          if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-            await upsertProfile(newSession.user);
-          }
-        } else {
-          setGuestMode(true);
-        }
-        setLoading(false);
-      }
-    );
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
-  }, [setGuestMode]);
-
-  // === Lưu / Cập nhật profile người dùng vào Supabase ===
-  const upsertProfile = async (authUser: User) => {
-    try {
-      const profileData = {
-        id: authUser.id,
-        email: authUser.email || "",
-        full_name:
-          authUser.user_metadata?.full_name ||
-          authUser.user_metadata?.name ||
-          authUser.email?.split("@")[0] ||
-          "",
-        avatar_url:
-          authUser.user_metadata?.avatar_url ||
-          authUser.user_metadata?.picture ||
-          null,
-        updated_at: new Date().toISOString(),
-      };
-
-      const { error } = await supabase
-        .from("profiles")
-        .upsert(profileData, { onConflict: "id" });
-
-      if (error) {
-        // Nếu trigger đã tạo profile rồi thì không sao — chỉ log cảnh báo
-        console.warn("Lưu profile (upsert):", error.message);
-      }
-    } catch (err) {
-      console.warn("Ngoại lệ khi upsert profile:", err);
-    }
-  };
-
-  // === Đăng nhập bằng Google OAuth ===
-  // Redirect đến trang đăng nhập Google. Nếu đã đăng nhập Google trước đó
-  // thì Google sẽ tự hiện popup chọn tài khoản (account chooser).
-  const signInWithGoogle = useCallback(async () => {
-    try {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          // Redirect về /auth/callback để exchange code → session
-          redirectTo:
-            typeof window !== "undefined"
-              ? `${window.location.origin}/auth/callback`
-              : undefined,
-          queryParams: {
-            // Luôn hiện popup chọn tài khoản Google (nếu đã login nhiều tài khoản)
-            prompt: "select_account",
-            access_type: "offline",
-          },
-        },
-      });
-      return { data, error };
-    } catch (err: any) {
-      return { data: null, error: err };
-    }
-  }, []);
-
-  // === Đăng nhập bằng Email & Mật khẩu ===
-  const signInWithEmail = useCallback(
-    async (email: string, password: string) => {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        return { data, error };
-      } catch (err: any) {
-        return { data: null, error: err };
-      }
     },
     []
   );
 
-  // === Đăng ký tài khoản mới bằng Email & Mật khẩu ===
-  // Thông tin sẽ được lưu vào auth.users của Supabase
-  // và trigger on_auth_user_created sẽ tạo profile tự động
-  const signUpWithEmail = useCallback(
-    async (email: string, password: string, fullName?: string) => {
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo:
-              typeof window !== "undefined"
-                ? `${window.location.origin}/auth/callback`
-                : undefined,
-            data: {
-              // Metadata sẽ được trigger handle_new_user() lưu vào profiles
-              full_name: fullName || email.split("@")[0],
-            },
-          },
-        });
-        return { data, error };
-      } catch (err: any) {
-        return { data: null, error: err };
-      }
-    },
-    []
-  );
-
-  // === Đăng nhập bằng Magic Link (gửi email đăng nhập nhanh) ===
-  const signInWithMagicLink = useCallback(async (email: string) => {
-    try {
-      const { data, error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo:
-            typeof window !== "undefined"
-              ? `${window.location.origin}/auth/callback`
-              : undefined,
-        },
-      });
-      return { data, error };
-    } catch (err: any) {
-      return { data: null, error: err };
-    }
-  }, []);
-
-  // === Đăng xuất và chuyển về chế độ khách ===
+  // 3. Đăng xuất tài khoản nội bộ
   const signOut = useCallback(async () => {
     try {
-      await supabase.auth.signOut();
+      setLoading(true);
+      await fetch("/api/auth/logout", { method: "POST" });
       setUser(null);
-      setSession(null);
-      setGuestMode(true);
+      router.push("/dang-nhap");
+      router.refresh();
     } catch (err) {
       console.error("Lỗi khi đăng xuất:", err);
+    } finally {
+      setLoading(false);
     }
-  }, [setGuestMode]);
-
-  // === Chuyển sang Chế độ Khách chủ động ===
-  const switchToGuestMode = useCallback(() => {
-    setGuestMode(true);
-  }, [setGuestMode]);
+  }, [router]);
 
   return {
     user,
-    session,
+    session: user ? { user } : null,
     loading,
-    isGuest: guestMode && !user,
-    isLoggedIn: !!user,
-    signInWithGoogle,
-    signInWithEmail,
-    signUpWithEmail,
-    signInWithMagicLink,
+    isGuest: false,
+    isAdmin: user?.role === "SUPER_ADMIN" || user?.role === "admin",
+    isSuperAdmin: user?.role === "SUPER_ADMIN" || user?.role === "admin",
+    isAccountant: user?.role === "ACCOUNTANT" || user?.role === "accountant",
+    isDeptHead: user?.role === "DEPARTMENT_HEAD" || user?.role === "manager",
+    isEmployee: !!user && (user?.role === "EMPLOYEE" || user?.role === "employee" || (!(user?.role === "SUPER_ADMIN" || user?.role === "admin") && !(user?.role === "ACCOUNTANT" || user?.role === "accountant") && !(user?.role === "DEPARTMENT_HEAD" || user?.role === "manager"))),
+    isAuthenticated: !!user,
+    signIn,
+    signInWithEmail: signIn,
     signOut,
-    switchToGuestMode,
+    checkSession,
+    // Google & Magic Link đã được gỡ bỏ cho hệ thống nội bộ công ty
+    signInWithGoogle: async () => ({
+      data: null,
+      error: { message: "Đăng nhập Google đã bị vô hiệu hóa vì hệ thống dành riêng cho công ty." },
+    }),
+    signUpWithEmail: async () => ({
+      data: null,
+      error: { message: "Hệ thống nội bộ không hỗ trợ tự đăng ký. Vui lòng liên hệ Admin để cấp tài khoản." },
+    }),
+    signInWithMagicLink: async () => ({
+      data: null,
+      error: { message: "Tính năng Magic Link không khả dụng trên hệ thống nội bộ." },
+    }),
+    switchToGuestMode: () => {},
   };
 }

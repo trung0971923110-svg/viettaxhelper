@@ -1,0 +1,271 @@
+{
+  "employees": [
+    {
+      "id": "emp-1790681420494-n60fj",
+      "username": "nv_test_9730",
+      "password": "Password123",
+      "full_name": "Nguyễn Văn Thử Nghiệm",
+      "employee_code": "NV0090",
+      "email": "nv_test_9730@company.local",
+      "phone": "",
+      "role": "DEPARTMENT_HEAD",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "position": "Chuyên viên Kế toán",
+      "base_salary": 15000000,
+      "permissions": [
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-09-29T11:30:20.494Z",
+      "updated_at": "2026-09-29T11:30:21.323Z"
+    },
+    {
+      "id": "emp-1790681353949-c8egs",
+      "username": "nv_test_3608",
+      "password": "Password123",
+      "full_name": "Nguyễn Văn Thử Nghiệm",
+      "employee_code": "NV3794",
+      "email": "nv_test_3608@company.local",
+      "phone": "",
+      "role": "DEPARTMENT_HEAD",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "position": "Chuyên viên Kế toán",
+      "base_salary": 15000000,
+      "permissions": [
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-09-29T11:29:13.949Z",
+      "updated_at": "2026-09-29T11:29:14.855Z"
+    },
+    {
+      "id": "emp-1790681328745-t37ih",
+      "username": "nv_test_8423",
+      "password": "Password123",
+      "full_name": "Nguyễn Văn Thử Nghiệm",
+      "employee_code": "NV8598",
+      "email": "nv_test_8423@company.local",
+      "phone": "",
+      "role": "DEPARTMENT_HEAD",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "position": "Chuyên viên Kế toán",
+      "base_salary": 15000000,
+      "permissions": [
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-09-29T11:28:48.745Z",
+      "updated_at": "2026-09-29T11:28:51.455Z"
+    },
+    {
+      "id": "admin-system",
+      "username": "admin",
+      "password": "Admin123",
+      "full_name": "Quản trị viên Hệ thống (Super Admin)",
+      "employee_code": "ADMIN01",
+      "email": "admin@company.local",
+      "phone": "0988776655",
+      "role": "SUPER_ADMIN",
+      "department": "Ban Giám Đốc",
+      "position": "Tổng Quản Trị Hệ Thống",
+      "base_salary": 35000000,
+      "permissions": [
+        "ALL",
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "quan_ly_nhan_su",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-01-01T00:00:00.000Z",
+      "phoneNumber": "0988776655",
+      "phone_number": "0988776655",
+      "bankName": null,
+      "bank_name": null,
+      "bankAccountNumber": null,
+      "bank_account_number": null,
+      "bankAccountName": null,
+      "bank_account_name": null,
+      "emailNotifications": true,
+      "email_notifications": true,
+      "smsNotifications": false,
+      "sms_notifications": false,
+      "updated_at": "2026-09-29T11:52:34.639Z"
+    },
+    {
+      "id": "emp-nv001",
+      "username": "nv_nguyenvana",
+      "password": "123456",
+      "full_name": "Nguyễn Văn A",
+      "employee_code": "NV001",
+      "email": "nguyenvana@company.local",
+      "phone": "0912345678",
+      "role": "DEPARTMENT_HEAD",
+      "department": "Phòng Kỹ Thuật",
+      "position": "Trưởng Phòng Kỹ Thuật",
+      "base_salary": 22000000,
+      "permissions": [
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong"
+      ],
+      "status": "active",
+      "created_at": "2026-02-01T08:00:00.000Z"
+    },
+    {
+      "id": "emp-nv002",
+      "username": "nv_tranthib",
+      "password": "123456",
+      "full_name": "Trần Thị B",
+      "employee_code": "NV002",
+      "email": "tranthib@company.local",
+      "phone": "0987654321",
+      "role": "ACCOUNTANT",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "position": "Kế toán trưởng",
+      "base_salary": 19000000,
+      "permissions": [
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-02-15T08:00:00.000Z"
+    }
+  ],
+  "attendance": [
+    {
+      "id": "att-1790679650711-hu9i",
+      "employee_id": "emp-nv001",
+      "date": "2026-09-29",
+      "check_in_time": "18:00:50",
+      "check_out_time": "18:01:03",
+      "status": "late",
+      "work_hours": 0,
+      "ot_hours": 0,
+      "note": "Ve som",
+      "created_at": "2026-09-29T11:00:50.711Z",
+      "updated_at": "2026-09-29T11:01:03.418Z"
+    }
+  ],
+  "departments": [
+    {
+      "id": "dept-tech",
+      "code": "KT-TECH",
+      "name": "Phòng Kỹ Thuật",
+      "description": "Phát triển giải pháp công nghệ, hệ thống phần mềm và hạ tầng kỹ thuật",
+      "head_employee_id": "emp-nv001",
+      "head_employee_name": "Nguyễn Văn A"
+    },
+    {
+      "id": "dept-sales",
+      "code": "KD-SALES",
+      "name": "Phòng Kinh Doanh",
+      "description": "Phát triển thị trường, quan hệ đối tác, kinh doanh và tối ưu doanh thu",
+      "head_employee_name": "Chưa chỉ định"
+    },
+    {
+      "id": "dept-acc",
+      "code": "KT-FINANCE",
+      "name": "Phòng Kế Toán - Tài Chính",
+      "description": "Hạch toán kế toán, quản trị dòng tiền, chốt bảng lương & quyết toán thuế TNCN",
+      "head_employee_id": "emp-nv002",
+      "head_employee_name": "Trần Thị B"
+    },
+    {
+      "id": "dept-hr",
+      "code": "HC-HR",
+      "name": "Phòng Hành Chính - Nhân Sự",
+      "description": "Quản trị nhân sự, tuyển dụng, chấm công, giải quyết chính sách & bảo hiểm",
+      "head_employee_name": "Chưa chỉ định"
+    }
+  ],
+  "adjustments": [
+    {
+      "id": "adj-001",
+      "employee_id": "emp-nv001",
+      "employee_name": "Nguyễn Văn A",
+      "employee_code": "NV001",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-09-28",
+      "check_in_proposed": "08:15:00",
+      "check_out_proposed": "17:45:00",
+      "reason_type": "forgot_card",
+      "reason_detail": "Tôi để quên thẻ nhân viên ở nhà, đã có mặt làm việc đúng 08:15 cùng nhóm Kỹ thuật.",
+      "status": "pending",
+      "created_at": "2026-09-28T18:00:00.000Z"
+    },
+    {
+      "id": "adj-002",
+      "employee_id": "emp-nv002",
+      "employee_name": "Trần Thị B",
+      "employee_code": "NV002",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "date": "2026-09-25",
+      "check_in_proposed": "08:25:00",
+      "check_out_proposed": "18:00:00",
+      "reason_type": "business_trip",
+      "reason_detail": "Buổi sáng đi nộp hồ sơ quyết toán thuế tại Cục Thuế nên đến công ty muộn, chiều về đúng giờ.",
+      "status": "approved",
+      "approved_by": "Quản trị viên (Admin)",
+      "reviewed_at": "2026-09-26T09:00:00.000Z",
+      "created_at": "2026-09-25T18:30:00.000Z"
+    }
+  ],
+  "advances": [
+    {
+      "id": "ewa-001",
+      "employee_id": "emp-nv001",
+      "employee_name": "Nguyễn Văn A",
+      "employee_code": "NV001",
+      "department": "Phòng Kỹ Thuật",
+      "month": "2026-09",
+      "accrued_days": 20,
+      "accrued_salary": 16363636,
+      "max_advance_limit": 11454545,
+      "advance_amount": 3000000,
+      "reason": "Thanh toán viện phí gia đình đột xuất",
+      "status": "disbursed",
+      "created_at": "2026-09-27T10:15:00.000Z",
+      "approved_by": "Trần Thị B (Kế toán trưởng)",
+      "reviewed_at": "2026-09-29T12:02:28.300Z",
+      "transaction_code": "TXN-EWA-20260929-7369SW5T",
+      "disbursed_at": "2026-09-29T12:02:28.300Z",
+      "email_sent": true,
+      "email_status": "SENT"
+    },
+    {
+      "id": "ewa-002",
+      "employee_id": "emp-nv002",
+      "employee_name": "Trần Thị B",
+      "employee_code": "NV002",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "month": "2026-09",
+      "accrued_days": 18,
+      "accrued_salary": 12272727,
+      "max_advance_limit": 8590909,
+      "advance_amount": 2500000,
+      "reason": "Đóng học phí đầu năm cho con",
+      "status": "approved",
+      "approved_by": "Quản trị viên (Admin)",
+      "reviewed_at": "2026-09-28T14:00:00.000Z",
+      "created_at": "2026-09-28T08:30:00.000Z"
+    }
+  ]
+}

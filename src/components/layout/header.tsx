@@ -2,36 +2,48 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
-  Menu,
+  IconContext,
+  List as Menu,
   X,
   Sun,
   Moon,
   Calculator,
-  FileSpreadsheet,
-  ChevronDown,
-  TrendingUp,
+  Table as FileSpreadsheet,
+  CaretDown as ChevronDown,
+  TrendUp as TrendingUp,
   ShieldCheck,
   Wallet,
-  Layers,
-  BookOpen,
-  Users,
-  CheckCircle2,
+  Stack as Layers,
+  BookOpenText as BookOpen,
+  UsersThree as Users,
+  CheckCircle as CheckCircle2,
   ArrowRight,
   Newspaper,
-  Scale,
-} from "lucide-react";
+  Scales as Scale,
+  Clock,
+  Buildings as Building2,
+  Shield,
+  CalendarCheck as CalendarCheck2,
+  Key as KeyRound,
+  FileText,
+  UserCheck,
+  Gear as Settings,
+} from "@phosphor-icons/react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
 import TermHelp from "../shared/term-help";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function Header() {
   const pathname = usePathname();
+  const { user, loading: authLoading, isSuperAdmin, isAccountant, isDeptHead, isEmployee } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<"tools" | "guides" | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"admin" | "tools" | "guides" | null>(null);
 
+  const adminDropdownRef = useRef<HTMLDivElement>(null);
   const toolsDropdownRef = useRef<HTMLDivElement>(null);
   const guidesDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +57,13 @@ export default function Header() {
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
+      if (
+        openDropdown === "admin" &&
+        adminDropdownRef.current &&
+        !adminDropdownRef.current.contains(target)
+      ) {
+        setOpenDropdown(null);
+      }
       if (
         openDropdown === "tools" &&
         toolsDropdownRef.current &&
@@ -138,14 +157,6 @@ export default function Header() {
   // Danh sách tài liệu hướng dẫn trong Dropdown
   const guides = [
     {
-      name: "Tin tức & Luật thuế Realtime",
-      href: "/thong-tin-luat-thue",
-      desc: "Văn bản pháp quy, nghị định & tin tức đối soát thời gian thực",
-      icon: Newspaper,
-      iconColor: "text-red-600 dark:text-red-400",
-      bgColor: "bg-red-50 dark:bg-red-950/60",
-    },
-    {
       name: "Cẩm nang Thuế TNCN 2026",
       href: "/huong-dan",
       desc: "Chi tiết lộ trình biểu thuế 5 bậc và lương cơ sở 2026",
@@ -169,13 +180,177 @@ export default function Header() {
       iconColor: "text-blue-600 dark:text-blue-400",
       bgColor: "bg-blue-50 dark:bg-blue-950/60",
     },
+    {
+      name: "Tin tức & Luật thuế Realtime",
+      href: "/thong-tin-luat-thue",
+      desc: "Văn bản pháp quy, nghị định & tin tức đối soát thời gian thực",
+      icon: Newspaper,
+      iconColor: "text-red-600 dark:text-red-400",
+      bgColor: "bg-red-50 dark:bg-red-950/60",
+    },
   ];
+
+  // Danh sách lối tắt dịch vụ cá nhân dành cho Nhân viên (EMPLOYEE)
+  const employeeNavItems = [
+    {
+      name: "Phiếu lương của tôi",
+      href: "/gross-net",
+      desc: "Xem chi tiết lương Gross, Net, bảo hiểm & thuế TNCN",
+      icon: FileText,
+      iconColor: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
+    },
+    {
+      name: "Tạm ứng lương",
+      href: "/tam-ung-luong",
+      desc: "Hạn mức ứng lương linh hoạt theo ngày công thực tế",
+      icon: Wallet,
+      iconColor: "text-amber-600 dark:text-amber-400",
+      bgColor: "bg-amber-50 dark:bg-amber-950/60",
+    },
+    {
+      name: "Lịch sử công",
+      href: "/cham-cong",
+      desc: "Tra cứu ca làm việc, giờ vào/ra & gửi giải trình công",
+      icon: Clock,
+      iconColor: "text-blue-600 dark:text-blue-400",
+      bgColor: "bg-blue-50 dark:bg-blue-950/60",
+    },
+  ];
+
+  // Danh sách các mục Quản lý theo quyền hạn RBAC
+  const managementData = useMemo(() => {
+    if (!mounted || authLoading || !user) {
+      return { hasAccess: false, label: "", groups: [] };
+    }
+
+    if (isSuperAdmin) {
+      return {
+        hasAccess: true,
+        label: "Quản lý",
+        groups: [
+          {
+            title: "Cơ cấu & Tổ chức",
+            subtitle: "Nhân sự & Phòng ban",
+            icon: Users,
+            color: "text-purple-600 dark:text-purple-400",
+            items: [
+              {
+                name: "Nhân sự & Phòng ban",
+                href: "/admin/organization",
+                desc: "Cây phòng ban & danh sách nhân sự tích hợp (Master-Detail)",
+                icon: Building2,
+                iconColor: "text-purple-600 dark:text-purple-400",
+                bgColor: "bg-purple-50 dark:bg-purple-950/60",
+              },
+            ],
+          },
+          {
+            title: "Nghiệp vụ & Số liệu",
+            subtitle: "Công & Lương EWA",
+            icon: FileSpreadsheet,
+            color: "text-blue-600 dark:text-blue-400",
+            items: [
+              {
+                name: "Chấm công",
+                href: "/quan-ly-nhan-su?tab=cham-cong",
+                desc: "Bảng công tổng hợp, import Excel & duyệt giải trình",
+                icon: Clock,
+                iconColor: "text-blue-600 dark:text-blue-400",
+                bgColor: "bg-blue-50 dark:bg-blue-950/60",
+              },
+              {
+                name: "Lương & Tạm ứng",
+                href: "/quan-ly-nhan-su?tab=luong-tam-ung",
+                desc: "Bảng chốt lương tháng, tính thuế TNCN & duyệt tạm ứng EWA",
+                icon: Wallet,
+                iconColor: "text-emerald-600 dark:text-emerald-400",
+                bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (isAccountant) {
+      return {
+        hasAccess: true,
+        label: "Quản lý",
+        groups: [
+          {
+            title: "Nghiệp vụ Kế toán",
+            subtitle: "Công & Lương EWA",
+            icon: FileSpreadsheet,
+            color: "text-blue-600 dark:text-blue-400",
+            items: [
+              {
+                name: "Chấm công",
+                href: "/quan-ly-nhan-su?tab=cham-cong",
+                desc: "Bảng công tổng hợp, import Excel & duyệt giải trình quẹt thẻ",
+                icon: Clock,
+                iconColor: "text-blue-600 dark:text-blue-400",
+                bgColor: "bg-blue-50 dark:bg-blue-950/60",
+              },
+              {
+                name: "Lương & Tạm ứng",
+                href: "/quan-ly-nhan-su?tab=luong-tam-ung",
+                desc: "Bảng chốt lương tháng, tính thuế TNCN và duyệt tạm ứng EWA",
+                icon: Wallet,
+                iconColor: "text-emerald-600 dark:text-emerald-400",
+                bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (isDeptHead) {
+      return {
+        hasAccess: true,
+        label: "Quản lý Phòng",
+        groups: [
+          {
+            title: "Duyệt công nội bộ",
+            subtitle: "Phòng ban phụ trách",
+            icon: Clock,
+            color: "text-amber-600 dark:text-amber-400",
+            items: [
+              {
+                name: "Chấm công phòng ban",
+                href: "/quan-ly-nhan-su?tab=cham-cong",
+                desc: "Xem bảng công & duyệt giải trình của thành viên trong phòng",
+                icon: Clock,
+                iconColor: "text-amber-600 dark:text-amber-400",
+                bgColor: "bg-amber-50 dark:bg-amber-950/60",
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    return { hasAccess: false, label: "", groups: [] };
+  }, [mounted, authLoading, user, isSuperAdmin, isAccountant, isDeptHead]);
+
+  const isManagementActive =
+    managementData.hasAccess &&
+    (pathname.startsWith("/quan-ly-nhan-su") ||
+      pathname.startsWith("/quan-ly") ||
+      pathname.startsWith("/admin"));
 
   const isToolsActive = advancedTools.some((t) => isActive(t.href));
   const isGuidesActive = guides.some((g) => isActive(g.href));
 
+  const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
+  if (isLoginPage) {
+    return null;
+  }
+
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 transition-all duration-200 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)]">
+    <IconContext.Provider value={{ weight: "duotone" }}>
+      <header className="sticky top-0 z-50 w-full backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 transition-all duration-200 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 sm:h-[4.25rem] items-center gap-3">
           
@@ -206,61 +381,164 @@ export default function Header() {
 
           {/* 2. Desktop Navigation Menu */}
           <nav className="hidden lg:flex items-center space-x-1 xl:space-x-1.5">
-            {/* Link: Gross ⇄ Net */}
-            <div className="flex items-center">
-              <Link
-                href="/gross-net"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                  isActive("/gross-net")
-                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                <Calculator size={16} className={isActive("/gross-net") ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
-                <span>Gross ⇄ Net</span>
-              </Link>
-              <TermHelp term="GROSS" size="sm" className="-ml-1" />
-            </div>
+            {/* VAI TRÒ QUẢN LÝ: SUPER_ADMIN, ACCOUNTANT, DEPARTMENT_HEAD */}
+            {mounted && managementData.hasAccess && (
+              <div className="relative" ref={adminDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setOpenDropdown(openDropdown === "admin" ? null : "admin")}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                    isManagementActive || openDropdown === "admin"
+                      ? "text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/70 border border-purple-200/70 dark:border-purple-800/70 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <Shield
+                    size={16}
+                    className={
+                      isManagementActive
+                        ? "text-purple-600 dark:text-purple-400"
+                        : "text-purple-500/70 dark:text-purple-400/70"
+                    }
+                  />
+                  <span>{managementData.label || "Quản lý"}</span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 ${
+                      openDropdown === "admin" ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-            {/* Link: Bảng lương Doanh nghiệp */}
-            <Link
-              href="/bang-luong-hang-loat"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                isActive("/bang-luong-hang-loat")
-                  ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <FileSpreadsheet size={16} className={isActive("/bang-luong-hang-loat") ? "text-blue-600 dark:text-blue-400" : "text-blue-500/70 dark:text-blue-400/70"} />
-              <span>Bảng lương</span>
-              <span className="px-1.5 py-0.2 text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded-md">
-                Excel
-              </span>
-            </Link>
+                {/* Popover Card Quản lý */}
+                {openDropdown === "admin" && (
+                  <div className="absolute top-full left-0 mt-2.5 w-96 p-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
+                    {managementData.groups.map((group, gIdx) => {
+                      const GroupIcon = group.icon;
+                      return (
+                        <div key={group.title} className={gIdx > 0 ? "mt-2 pt-2 border-t border-slate-100 dark:border-slate-800" : ""}>
+                          <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <p className={`text-[11px] font-extrabold ${group.color} uppercase tracking-wider flex items-center gap-1.5`}>
+                              <GroupIcon size={12} />
+                              <span>{group.title}</span>
+                            </p>
+                            <span className="text-[10px] text-slate-400 font-medium">{group.subtitle}</span>
+                          </div>
+                          <div className="space-y-1 py-1">
+                            {group.items.map((item) => {
+                              const Icon = item.icon;
+                              const [basePath, searchParams] = item.href.split("?");
+                              const active = pathname.startsWith(basePath) && (!searchParams || pathname.includes(searchParams));
 
-            {/* Link: Tin tức & Luật thuế Thời gian thực */}
-            <Link
-              href="/thong-tin-luat-thue"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                isActive("/thong-tin-luat-thue")
-                  ? "text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/70 border border-red-200/70 dark:border-red-800/70 shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Newspaper
-                size={16}
-                className={
-                  isActive("/thong-tin-luat-thue")
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-red-500/70 dark:text-red-400/70"
-                }
-              />
-              <span>Luật & Tin tức</span>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-              </span>
-            </Link>
+                              return (
+                                <Link
+                                  key={item.href}
+                                  href={item.href}
+                                  onClick={() => setOpenDropdown(null)}
+                                  className={`flex items-start gap-3 p-2.5 rounded-2xl transition-all ${
+                                    active
+                                      ? "bg-purple-50/80 dark:bg-purple-950/60 border border-purple-200/80 dark:border-purple-800/80"
+                                      : "hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                                  }`}
+                                >
+                                  <div className={`p-2 rounded-xl shrink-0 ${item.bgColor} ${item.iconColor}`}>
+                                    <Icon size={18} />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white">
+                                      {item.name}
+                                    </p>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                      {item.desc}
+                                    </p>
+                                  </div>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VAI TRÒ NHÂN VIÊN (EMPLOYEE): Chỉ hiển thị menu cá nhân: Phiếu lương, Tạm ứng, Lịch sử công */}
+            {mounted && user && isEmployee ? (
+              <>
+                <Link
+                  href="/gross-net"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                    isActive("/gross-net")
+                      ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <FileText size={16} className={isActive("/gross-net") ? "text-emerald-600 dark:text-emerald-400" : "text-emerald-500/70 dark:text-emerald-400/70"} />
+                  <span>Phiếu lương của tôi</span>
+                </Link>
+
+                <Link
+                  href="/tam-ung-luong"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                    isActive("/tam-ung-luong")
+                      ? "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-800/70 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <Wallet size={16} className={isActive("/tam-ung-luong") ? "text-amber-600 dark:text-amber-400" : "text-amber-500/70 dark:text-amber-400/70"} />
+                  <span>Tạm ứng lương</span>
+                </Link>
+
+                <Link
+                  href="/cham-cong"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                    isActive("/cham-cong")
+                      ? "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200/70 dark:border-blue-800/70 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <Clock size={16} className={isActive("/cham-cong") ? "text-blue-600 dark:text-blue-400" : "text-blue-500/70 dark:text-blue-400/70"} />
+                  <span>Lịch sử công</span>
+                </Link>
+              </>
+            ) : (
+              /* DÀNH CHO KHÁCH (CHƯA ĐĂNG NHẬP) HOẶC CẤP QUẢN LÝ */
+              <>
+                {/* Link: Gross ⇄ Net */}
+                <div className="flex items-center">
+                  <Link
+                    href="/gross-net"
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                      isActive("/gross-net")
+                        ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <Calculator size={16} className={isActive("/gross-net") ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"} />
+                    <span>Gross ⇄ Net</span>
+                  </Link>
+                  <TermHelp term="GROSS" size="sm" className="-ml-1" />
+                </div>
+
+                {/* Link: Bảng lương Doanh nghiệp */}
+                <Link
+                  href="/bang-luong-hang-loat"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                    isActive("/bang-luong-hang-loat")
+                      ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                      : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                  }`}
+                >
+                  <FileSpreadsheet size={16} className={isActive("/bang-luong-hang-loat") ? "text-blue-600 dark:text-blue-400" : "text-blue-500/70 dark:text-blue-400/70"} />
+                  <span>Bảng lương</span>
+                  <span className="px-1.5 py-0.2 text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded-md">
+                    Excel
+                  </span>
+                </Link>
+              </>
+            )}
 
             {/* Dropdown: Công cụ nâng cao */}
             <div className="relative" ref={toolsDropdownRef}>
@@ -401,6 +679,52 @@ export default function Header() {
                 </div>
               )}
             </div>
+
+            {/* Link: Tin tức & Luật thuế Thời gian thực (Đã chuyển xuống cuối cùng) */}
+            <Link
+              href="/thong-tin-luat-thue"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                isActive("/thong-tin-luat-thue")
+                  ? "text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/70 border border-red-200/70 dark:border-red-800/70 shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              }`}
+            >
+              <Newspaper
+                size={16}
+                className={
+                  isActive("/thong-tin-luat-thue")
+                    ? "text-red-600 dark:text-red-400"
+                    : "text-red-500/70 dark:text-red-400/70"
+                }
+              />
+              <span>Luật & Tin tức</span>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+            </Link>
+
+            {/* Link: Cài đặt (Hiển thị cho mọi tài khoản sau khi đăng nhập) */}
+            {mounted && user && (
+              <Link
+                href="/settings"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                  isActive("/settings")
+                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Settings
+                  size={16}
+                  className={
+                    isActive("/settings")
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-400 dark:text-slate-500"
+                  }
+                />
+                <span>Cài đặt</span>
+              </Link>
+            )}
           </nav>
 
           {/* 3. Desktop Actions (Guest Mode & Dark Mode) */}
@@ -450,106 +774,169 @@ export default function Header() {
       {isMobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl animate-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-4.25rem)] overflow-y-auto">
           <div className="px-4 py-4 space-y-4">
-            
-            {/* Nhóm 1: Tính toán cốt lõi */}
-            <div>
-              <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
-                Tính toán cốt lõi
-              </p>
-              <div className="space-y-1">
-                <Link
-                  href="/gross-net"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
-                    isActive("/gross-net")
-                      ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
-                      <Calculator size={18} />
-                    </div>
-                    <span>Gross ⇄ Net (Cá nhân)</span>
-                  </div>
-                  <ArrowRight size={14} className="text-slate-400" />
-                </Link>
+            {/* TRƯỜNG HỢP 1: VAI TRÒ QUẢN LÝ (SUPER_ADMIN, ACCOUNTANT, DEPARTMENT_HEAD) */}
+            {managementData.hasAccess && (
+              <div>
+                <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-2 flex items-center gap-1.5">
+                  <Shield size={13} />
+                  <span>{managementData.label || "Nghiệp vụ Quản trị"}</span>
+                </p>
+                <div className="space-y-1">
+                  {managementData.groups.flatMap((g) => g.items).map((item) => {
+                    const Icon = item.icon;
+                    const [basePath, searchParams] = item.href.split("?");
+                    const active = pathname.startsWith(basePath) && (!searchParams || pathname.includes(searchParams));
 
-                <Link
-                  href="/bang-luong-hang-loat"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
-                    isActive("/bang-luong-hang-loat")
-                      ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
-                      <FileSpreadsheet size={18} />
-                    </div>
-                    <span>Bảng lương Doanh nghiệp</span>
-                  </div>
-                  <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md">
-                    Excel
-                  </span>
-                </Link>
-
-                <Link
-                  href="/thong-tin-luat-thue"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
-                    isActive("/thong-tin-luat-thue")
-                      ? "bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/80"
-                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-red-100/70 dark:bg-red-900/50 text-red-600 dark:text-red-400">
-                      <Newspaper size={18} />
-                    </div>
-                    <span>Tin tức & Luật thuế Realtime</span>
-                  </div>
-                  <span className="px-2 py-0.5 text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 rounded-md flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
-                    Live
-                  </span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Nhóm 2: Công cụ tài chính mở rộng */}
-            <div>
-              <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
-                Công cụ nâng cao
-              </p>
-              <div className="space-y-1">
-                {advancedTools.map((tool) => {
-                  const active = isActive(tool.href);
-                  const Icon = tool.icon;
-                  return (
-                    <Link
-                      key={tool.href}
-                      href={tool.href}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
-                        active
-                          ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-xl ${tool.bgColor} ${tool.iconColor}`}>
-                          <Icon size={18} />
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                          active
+                            ? "bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-xl ${item.bgColor} ${item.iconColor}`}>
+                            <Icon size={18} />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold leading-tight">{item.name}</p>
+                            <p className="text-[10px] text-slate-400 font-normal">{item.desc}</p>
+                          </div>
                         </div>
-                        <span>{tool.name}</span>
-                      </div>
-                      <ArrowRight size={14} className="text-slate-400" />
-                    </Link>
-                  );
-                })}
+                        <ArrowRight size={14} className="text-slate-400" />
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* TRƯỜNG HỢP 2: VAI TRÒ NHÂN VIÊN (EMPLOYEE) - Dịch vụ Cá nhân */}
+            {user && isEmployee && (
+              <div>
+                <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-1.5">
+                  <UserCheck size={13} />
+                  <span>Dịch vụ Cá nhân</span>
+                </p>
+                <div className="space-y-1">
+                  {employeeNavItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                          active
+                            ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                            : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-xl ${item.bgColor} ${item.iconColor}`}>
+                            <Icon size={18} />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold leading-tight">{item.name}</p>
+                            <p className="text-[10px] text-slate-400 font-normal">{item.desc}</p>
+                          </div>
+                        </div>
+                        <ArrowRight size={14} className="text-slate-400" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TRƯỜNG HỢP 3: CHƯA ĐĂNG NHẬP HOẶC CẤP QUẢN LÝ - Tính toán cốt lõi */}
+            {(!user || !isEmployee) && (
+              <div>
+                <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                  Tính toán cốt lõi
+                </p>
+                <div className="space-y-1">
+                  <Link
+                    href="/gross-net"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                      isActive("/gross-net")
+                        ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
+                        <Calculator size={18} />
+                      </div>
+                      <span>Gross ⇄ Net</span>
+                    </div>
+                    <ArrowRight size={14} className="text-slate-400" />
+                  </Link>
+
+                  <Link
+                    href="/bang-luong-hang-loat"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                      isActive("/bang-luong-hang-loat")
+                        ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
+                        <FileSpreadsheet size={18} />
+                      </div>
+                      <span>Bảng lương Doanh nghiệp</span>
+                    </div>
+                    <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md">
+                      Excel
+                    </span>
+                  </Link>
+
+                </div>
+              </div>
+            )}
+
+            {/* Nhóm 2: Công cụ tài chính mở rộng (Dành cho khách hoặc Quản trị viên) */}
+            {(!user || !isEmployee) && (
+              <div>
+                <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                  Công cụ nâng cao
+                </p>
+                <div className="space-y-1">
+                  {advancedTools.map((tool) => {
+                    const active = isActive(tool.href);
+                    const Icon = tool.icon;
+                    return (
+                      <Link
+                        key={tool.href}
+                        href={tool.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                          active
+                            ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                            : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-xl ${tool.bgColor} ${tool.iconColor}`}>
+                            <Icon size={18} />
+                          </div>
+                          <span>{tool.name}</span>
+                        </div>
+                        <ArrowRight size={14} className="text-slate-400" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Nhóm 3: Hướng dẫn & Quy trình */}
             <div>
@@ -584,6 +971,66 @@ export default function Header() {
               </div>
             </div>
 
+            {/* Nhóm 4: Tin tức & Luật thuế Thời gian thực (Xuống cuối cùng) */}
+            <div>
+              <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                Thông tin & Pháp lý
+              </p>
+              <div className="space-y-1">
+                <Link
+                  href="/thong-tin-luat-thue"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                    isActive("/thong-tin-luat-thue")
+                      ? "bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/80"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-red-100/70 dark:bg-red-900/50 text-red-600 dark:text-red-400">
+                      <Newspaper size={18} />
+                    </div>
+                    <span>Tin tức & Luật thuế Realtime</span>
+                  </div>
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 rounded-md flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
+                    Live
+                  </span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Nhóm 5: Cài đặt tài khoản & Thông báo (Dành cho tài khoản đã đăng nhập) */}
+            {user && (
+              <div>
+                <p className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+                  Cá nhân & Cài đặt
+                </p>
+                <div className="space-y-1">
+                  <Link
+                    href="/settings"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all ${
+                      isActive("/settings")
+                        ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
+                        <Settings size={18} />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold leading-tight">Cài đặt tài khoản</p>
+                        <p className="text-[10px] text-slate-400 font-normal">Tài khoản nhận lương & cài đặt thông báo</p>
+                      </div>
+                    </div>
+                    <ArrowRight size={14} className="text-slate-400" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {/* Chân trang Mobile Drawer (Auth & Khách) */}
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-center pb-2">
               <GuestModeToggle />
@@ -591,6 +1038,7 @@ export default function Header() {
           </div>
         </div>
       )}
-    </header>
+      </header>
+    </IconContext.Provider>
   );
 }

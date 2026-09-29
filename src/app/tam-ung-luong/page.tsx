@@ -4,7 +4,7 @@ import { useState } from "react";
 import CurrencyInput from "@/components/shared/currency-input";
 import { calculateAdvanceLimit } from "@/lib/ewa/advance-limit";
 import { formatVND } from "@/lib/utils/currency-formatter";
-import { AlertCircle, CheckCircle, AlertTriangle, Clock } from "lucide-react";
+import { WarningCircle as AlertCircle, CheckCircle, Warning as AlertTriangle, Clock, IconContext } from "@phosphor-icons/react";
 import { EWAResult } from "@/types/ewa";
 import TermHelp from "@/components/shared/term-help";
 

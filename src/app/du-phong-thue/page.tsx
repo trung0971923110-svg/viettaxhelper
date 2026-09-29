@@ -8,7 +8,7 @@ import { MonthlyIncome, AnnualForecastResult } from "@/types/forecast";
 import { calculateAnnualForecast } from "@/lib/forecast/annual-forecast";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from "recharts";
-import { Copy, AlertTriangle, CheckCircle, Info } from "lucide-react";
+import { Copy, Warning as AlertTriangle, CheckCircle, Info, IconContext } from "@phosphor-icons/react";
 
 const INITIAL_MONTHS: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
   month: i + 1,
@@ -75,6 +75,7 @@ export default function TaxForecastPage() {
   const totalNet = result ? (result.totalGrossIncome - result.totalInsurance - result.annualTaxOwed) : 0;
 
   return (
+    <IconContext.Provider value={{ weight: "duotone" }}>
     <div className="space-y-8 py-6">
       <div className="text-center">
         <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Dự phòng Thuế TNCN cả năm</h1>
@@ -272,5 +273,6 @@ export default function TaxForecastPage() {
         </div>
       )}
     </div>
+    </IconContext.Provider>
   );
 }
