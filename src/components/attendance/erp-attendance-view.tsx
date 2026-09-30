@@ -53,7 +53,7 @@ export interface ErpShift {
   name: string; // Ca sáng, Ca chiều, Hành chính, Nghỉ ốm...
   category: "WORK" | "LEAVE"; // "Ca làm việc" hoặc "Ca nghỉ vắng"
   shiftType: string; // "Ca sáng", "Ca chiều", "Hành chính", "Ca tối"
-  inOutStatus: string; // "Xen kẽ trạng thái", "Tự động", "Theo phím bấm", "Vào ra theo giờ"
+  inOutStatus: string; // "Xen kẽ trạng thái", "Tự động theo giờ", "Cố định vào/ra"
   workType: string; // "Làm thêm ngày lễ (300%)", "Ngày thường (100%)", "Ngày nghỉ (200%)"
   pairingMode: string; // "Vào đầu - Ra cuối", "Theo từng cặp vào ra", "Lần đầu trong ngày"
   leaveTypeRef?: string; // Thuộc loại nghỉ
@@ -772,7 +772,11 @@ export default function ErpAttendanceView({
           ? selectedShift.shiftType
           : "Hành chính"
       );
-      setFormInOutStatus(selectedShift.inOutStatus);
+      setFormInOutStatus(
+        ["Xen kẽ trạng thái", "Tự động theo giờ", "Cố định vào/ra"].includes(selectedShift.inOutStatus)
+          ? selectedShift.inOutStatus
+          : "Xen kẽ trạng thái"
+      );
       setFormWorkType(selectedShift.workType);
       setFormPairingMode(selectedShift.pairingMode);
       setFormLeaveTypeRef(selectedShift.leaveTypeRef || "");
@@ -2012,7 +2016,6 @@ export default function ErpAttendanceView({
                       >
                         <option value="Xen kẽ trạng thái">Xen kẽ trạng thái</option>
                         <option value="Tự động theo giờ">Tự động theo giờ</option>
-                        <option value="Theo phím máy chấm công">Theo phím máy chấm công</option>
                         <option value="Cố định vào/ra">Cố định vào/ra</option>
                       </select>
                     </div>
@@ -2431,15 +2434,15 @@ export default function ErpAttendanceView({
               <div className="space-y-2.5 text-slate-600 dark:text-slate-300 leading-relaxed overflow-y-auto max-h-[380px] pr-1">
                 <div>
                   <strong className="text-slate-900 dark:text-white block font-semibold">• Vào đầu - Ra cuối:</strong>
-                  <span>Hệ thống chỉ lấy lần quẹt thẻ sớm nhất trong mốc xác định ca làm Giờ Vào, và lần quẹt thẻ muộn nhất làm Giờ Ra. Các lần quẹt trung gian sẽ tự động bỏ qua.</span>
+                  <span>Hệ thống chỉ lấy lần chấm công sớm nhất trong mốc xác định ca làm Giờ Vào, và lần chấm công muộn nhất làm Giờ Ra. Các lần ghi nhận trung gian sẽ tự động bỏ qua.</span>
                 </div>
                 <div>
                   <strong className="text-slate-900 dark:text-white block font-semibold">• Mốc bắt đầu & Mốc kết thúc (Thời gian xác định ca):</strong>
-                  <span>Khoảng giờ máy chấm công chấp nhận dữ liệu để gán vào ca này. Bất kỳ lần quẹt nào nằm ngoài khoảng này sẽ không được tính cho ca.</span>
+                  <span>Khoảng giờ hệ thống chấp nhận dữ liệu để gán vào ca này. Bất kỳ lượt chấm công nào nằm ngoài khoảng này sẽ không được tính cho ca.</span>
                 </div>
                 <div>
-                  <strong className="text-slate-900 dark:text-white block font-semibold">• Quẹt 1 lần vẫn tính công:</strong>
-                  <span>Nếu nhân viên chỉ quẹt vào mà quên quẹt ra (hoặc ngược lại), hệ thống vẫn tự động tính nửa ca (0.5 công) thay vì coi là vắng mặt hoàn toàn.</span>
+                  <strong className="text-slate-900 dark:text-white block font-semibold">• Chấm công 1 lần vẫn tính công:</strong>
+                  <span>Nếu nhân viên chỉ chấm vào mà quên chấm ra (hoặc ngược lại), hệ thống vẫn tự động tính nửa ca (0.5 công) thay vì coi là vắng mặt hoàn toàn.</span>
                 </div>
                 <div>
                   <strong className="text-slate-900 dark:text-white block font-semibold">• Cho phép đi muộn / về sớm:</strong>
@@ -3377,7 +3380,6 @@ export default function ErpAttendanceView({
                         className="w-80 max-w-full h-6 px-1.5 text-xs bg-white dark:bg-slate-800 border border-[#475569] dark:border-slate-600 rounded-2xs text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                       >
                         <option value="Chọn giờ tự động - Đi qua đêm">Chọn giờ tự động - Đi qua đêm</option>
-                        <option value="Theo phím bấm trên máy">Theo phím bấm trên máy</option>
                         <option value="Theo giờ quy định ca">Theo giờ quy định ca</option>
                         <option value="Vào đầu - Ra cuối">Vào đầu - Ra cuối</option>
                       </select>
