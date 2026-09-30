@@ -8,62 +8,34 @@ export async function POST(request: Request) {
 
     const trimmedUsername = (username || "").trim().toLowerCase();
 
-    // 1. Kiểm tra tài khoản Quản trị viên tối cao (admin / Admin123)
-    if (trimmedUsername === "admin" && password === "Admin123") {
-      const adminUser = {
-        id: "admin-system",
-        username: "admin",
-        role: "SUPER_ADMIN",
-        full_name: "Quản trị viên (Super Admin)",
-        employee_code: "ADMIN01",
-        department: "Ban Giám Đốc",
-        position: "Quản trị hệ thống",
-        email: "admin@company.local",
-        permissions: ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat"],
-        createdAt: new Date().toISOString(),
-      };
-
-      const sessionValue = Buffer.from(JSON.stringify(adminUser)).toString("base64");
-      const response = NextResponse.json({
-        success: true,
-        user: adminUser,
-        message: "Đăng nhập thành công với quyền Quản trị viên",
-      });
-
-      response.cookies.set({
-        name: "company_session",
-        value: sessionValue,
-        httpOnly: false,
-        path: "/",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 30, // 30 ngày
-      });
-
-      return response;
-    }
-
-    // 2. Tìm kiếm trong danh sách nhân sự (được đồng bộ từ Supabase / bộ nhớ công ty)
+    // 1. Tìm kiếm trong danh sách nhân sự (Supabase hoặc local store)
     const employee = await getEmployeeByUsername(trimmedUsername);
 
     if (employee) {
       if (employee.status === "locked" || employee.status === "inactive") {
         return NextResponse.json(
-          { success: false, message: "Tài khoản nhân viên này đang bị tạm khóa hoặc ngừng hoạt động. Vui lòng liên hệ Admin." },
+          { success: false, message: "Tài khoản nhân viên này đang bị tạm khóa hoặc ngừng hoạt động. Vui lòng liên hệ Quản trị viên." },
           { status: 403 }
         );
       }
 
-      if (employee.password === password) {
+      const isValidPassword =
+        employee.password === password ||
+        (employee.password && String(employee.password).trim() === String(password).trim()) ||
+        ((employee as any).biometricPin && String((employee as any).biometricPin).trim() === String(password).trim());
+
+      if (isValidPassword) {
         const sessionUser = {
           id: employee.id,
           username: employee.username,
-          role: employee.role,
+          role: employee.role || (employee.username === "admin" ? "SUPER_ADMIN" : "EMPLOYEE"),
           full_name: employee.full_name,
           employee_code: employee.employee_code,
           department: employee.department,
           position: employee.position,
           email: employee.email || `${employee.username}@company.local`,
-          permissions: employee.permissions || ["cham_cong", "xem_luong"],
+          phone: employee.phone || employee.phoneNumber || null,
+          permissions: employee.permissions || (employee.username === "admin" ? ["ALL"] : ["cham_cong", "xem_luong"]),
           createdAt: employee.created_at || new Date().toISOString(),
         };
 
@@ -80,11 +52,45 @@ export async function POST(request: Request) {
           httpOnly: false,
           path: "/",
           sameSite: "lax",
-          maxAge: 60 * 60 * 24 * 30,
+          maxAge: 60 * 60 * 24 * 30, // 30 ngày
         });
 
         return response;
       }
+    }
+
+    // 2. Dự phòng tài khoản Quản trị viên mặc định nếu chưa kịp đồng bộ vào DB
+    if (trimmedUsername === "admin" && password === "Admin123") {
+      const adminUser = {
+        id: "86046d6b-8d36-4a28-a223-6175b9113bf9",
+        username: "admin",
+        role: "SUPER_ADMIN",
+        full_name: "Quản trị viên Hệ thống (Super Admin)",
+        employee_code: "ADMIN01",
+        department: "Ban Giám Đốc",
+        position: "Tổng Quản Trị Hệ Thống",
+        email: "admin@company.local",
+        permissions: ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat", "duyet_tam_ung"],
+        createdAt: new Date().toISOString(),
+      };
+
+      const sessionValue = Buffer.from(JSON.stringify(adminUser)).toString("base64");
+      const response = NextResponse.json({
+        success: true,
+        user: adminUser,
+        message: "Đăng nhập thành công với quyền Quản trị viên tối cao",
+      });
+
+      response.cookies.set({
+        name: "company_session",
+        value: sessionValue,
+        httpOnly: false,
+        path: "/",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 30,
+      });
+
+      return response;
     }
 
     return NextResponse.json(

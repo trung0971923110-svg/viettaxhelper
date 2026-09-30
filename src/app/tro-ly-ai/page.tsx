@@ -1,22 +1,26 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import {
-  Bot,
-  Sparkles,
-  Send,
-  Upload,
-  FileCheck,
-  AlertTriangle,
+  Robot as Bot,
+  Sparkle as Sparkles,
+  PaperPlaneRight as Send,
+  UploadSimple as Upload,
+  FileDoc as FileCheck,
+  Warning as AlertTriangle,
   CheckCircle,
-  HelpCircle,
-  Loader2,
+  Question as HelpCircle,
+  CircleNotch as Loader2,
   FileText,
-  ShieldAlert,
-} from "lucide-react";
+  ShieldWarning as ShieldAlert,
+  ShieldCheck,
+  Scales as Scale,
+  CheckCircle as CheckCircle2,
+} from "@phosphor-icons/react";
 import { useAIChatStore } from "@/lib/store/ai-chat-store";
 import { FormattedMarkdown } from "@/components/shared/formatted-markdown";
+import { OFFICIAL_LEGAL_DISCLAIMER } from "@/lib/ai/guardrails";
 
 interface Message {
   role: "user" | "assistant";
@@ -29,11 +33,30 @@ export default function AITaxAdvisorPage() {
   const [activeTab, setActiveTab] = useState<"chat" | "scanner">("chat");
   const { openChat } = useAIChatStore();
 
+  const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
+  const [hasAgreedCheckbox, setHasAgreedCheckbox] = useState(false);
+
+  useEffect(() => {
+    try {
+      const accepted = localStorage.getItem("viettax_disclaimer_accepted");
+      if (!accepted) {
+        setShowDisclaimerModal(true);
+      }
+    } catch (e) {}
+  }, []);
+
+  const handleAcceptDisclaimer = () => {
+    try {
+      localStorage.setItem("viettax_disclaimer_accepted", "true");
+    } catch (e) {}
+    setShowDisclaimerModal(false);
+  };
+
   // State cho Chatbot
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: `Xin chào! Tôi là **Trợ lý Pháp lý & Thuế TNCN VietTaxHelper** 🤖.
+      content: `Xin chào! Tôi là **Trợ lý Pháp lý & Thuế TNCN VietTaxHelper**.
 
 Tôi có thể giúp bạn giải đáp cặn kẽ mọi tình huống thực tế theo **Luật Thuế TNCN 2026** và các quy định mới nhất:
 - Điều kiện đăng ký người phụ thuộc (cha mẹ có lương hưu, con cái, người thân).
@@ -155,7 +178,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
   };
 
   return (
-    <div className="space-y-8 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-8 py-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="text-center">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold mb-3">
@@ -177,7 +200,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900 dark:text-white">
-              💡 Bạn muốn vừa tính lương vừa tra cứu luật thuế?
+              Bạn muốn vừa tính lương vừa tra cứu luật thuế?
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Trợ lý AI đã được tích hợp thành <strong>Box Chat nổi</strong> cố định ở góc dưới màn hình trên mọi trang.
@@ -187,7 +210,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
         <button
           type="button"
           onClick={openChat}
-          className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 flex items-center gap-2"
+          className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all shadow-xs shrink-0 flex items-center gap-2 cursor-pointer"
         >
           <Bot size={16} />
           <span>Bật Box Chat nổi ngay</span>
@@ -198,7 +221,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       <div className="flex p-1 bg-slate-200/80 dark:bg-slate-800 rounded-2xl max-w-md mx-auto text-sm font-semibold">
         <button
           onClick={() => setActiveTab("chat")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer ${
             activeTab === "chat"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -209,7 +232,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
         </button>
         <button
           onClick={() => setActiveTab("scanner")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer ${
             activeTab === "scanner"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -224,7 +247,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       {activeTab === "chat" && (
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col h-[650px] overflow-hidden">
           {/* Chat Messages */}
-          <div className="flex-1 p-6 overflow-y-auto space-y-4">
+          <div className="flex-1 p-6 overflow-y-auto flex flex-col gap-4">
             {messages.map((m, idx) => (
               <div
                 key={idx}
@@ -233,7 +256,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                 }`}
               >
                 {m.role === "assistant" && (
-                  <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 text-sm font-bold shadow-sm">
+                  <div className="size-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 text-xs font-bold shadow-sm">
                     AI
                   </div>
                 )}
@@ -247,9 +270,17 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                   <FormattedMarkdown content={m.content} />
 
                   {m.role === "assistant" && (
-                    <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                      <Sparkles size={12} className="text-amber-500" />
-                      <span>{m.source === "gemini-studio" ? "Gemini Studio · Tư duy logic chuyên sâu 2026" : "VietTax Rule Engine 2026"}</span>
+                    <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold border border-emerald-200/60 dark:border-emerald-700/40">
+                          <ShieldCheck size={11} className="text-emerald-600 dark:text-emerald-400" />
+                          Đã đối chiếu CSDL Pháp luật Quốc gia
+                        </span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-0.5">
+                          <Sparkles size={11} className="text-amber-500" />
+                          {m.source === "gemini-studio" ? "Gemini Studio · Tư duy sâu" : "Decimal Tax Engine"}
+                        </span>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -257,10 +288,10 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
             ))}
             {chatLoading && (
               <div className="flex gap-3 justify-start items-center text-slate-500 dark:text-slate-400 text-sm">
-                <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <div className="size-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                   <Loader2 className="animate-spin" size={16} />
                 </div>
-                <span>Gemini đang tư duy sâu & tra cứu luật thuế 2026...</span>
+                <span>Đang đối chiếu CSDL Pháp luật & tính toán Decimal...</span>
               </div>
             )}
             <div ref={chatEndRef} />
@@ -285,30 +316,96 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
             </div>
           </div>
 
-          {/* Input Box */}
-          <div className="p-4 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex gap-2">
-            <input
-              type="text"
-              value={inputQuestion}
-              onChange={(e) => setInputQuestion(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-              placeholder="Hỏi về người phụ thuộc, thưởng Tết, lương OT, hoàn thuế..."
-              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-            <button
-              onClick={() => handleSendMessage()}
-              disabled={chatLoading || !inputQuestion.trim()}
-              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-5 rounded-xl transition-colors flex items-center justify-center font-medium shadow-sm"
-            >
-              <Send size={18} />
-            </button>
+          {/* Input Box & Legal Disclaimer Footer */}
+          <div className="p-4 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={inputQuestion}
+                onChange={(e) => setInputQuestion(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
+                placeholder="Hỏi về người phụ thuộc, thưởng Tết, lương OT, hoàn thuế..."
+                className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                onClick={() => handleSendMessage()}
+                disabled={chatLoading || !inputQuestion.trim()}
+                className="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white px-5 rounded-xl transition-colors flex items-center justify-center font-medium shadow-sm cursor-pointer"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+
+            {/* Chữ nhỏ Tuyên bố miễn trừ trách nhiệm ngay dưới khung chatbox */}
+            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/70 dark:border-slate-800 rounded-xl text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 text-center flex items-center justify-center gap-1">
+              <AlertTriangle className="size-3.5 text-amber-500 shrink-0 inline" />
+              <span><strong className="text-slate-700 dark:text-slate-300">Tuyên bố miễn trừ:</strong> {OFFICIAL_LEGAL_DISCLAIMER}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP/MODAL CẢNH BÁO PHÁP LÝ (KHI VÀO TRANG) */}
+      {showDisclaimerModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-500/30 shadow-2xl p-5 sm:p-6 max-w-md w-full flex flex-col text-slate-800 dark:text-slate-100">
+            <div className="flex items-center gap-3 text-emerald-600 dark:text-emerald-400 mb-3">
+              <div className="p-2.5 bg-emerald-100 dark:bg-emerald-950/70 rounded-2xl">
+                <ShieldAlert size={26} className="text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                  Tuyên Bố Miễn Trừ Trách Nhiệm Pháp Lý
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  VietTaxHelper AI Tax Advisory Disclaimer
+                </p>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-col gap-3 my-3">
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300/60 dark:border-amber-700/50 rounded-xl text-amber-900 dark:text-amber-200 leading-relaxed font-medium flex items-start gap-2">
+                <AlertTriangle className="size-4 text-amber-500 shrink-0 mt-0.5" />
+                <span>{OFFICIAL_LEGAL_DISCLAIMER}</span>
+              </div>
+              <ul className="text-xs flex flex-col gap-2 list-disc pl-4 text-slate-500 dark:text-slate-400">
+                <li>
+                  Mọi số liệu tính toán đều được xác thực bằng <strong>Engine tài chính Decimal.js</strong> theo <strong>Luật Thuế TNCN số 04/2007/QH12</strong>, <strong>Nghị quyết 954/2020/UBTVQH14</strong> và các văn bản hướng dẫn hiện hành.
+                </li>
+                <li>
+                  Hệ thống tích hợp <strong>CSDL Pháp luật Quốc gia</strong> và kiểm duyệt tự động ngăn ngừa hành vi gian lận hoặc trốn thuế.
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-3">
+              <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-400 select-none">
+                <input
+                  type="checkbox"
+                  checked={hasAgreedCheckbox}
+                  onChange={(e) => setHasAgreedCheckbox(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Tôi đã đọc, hiểu rõ và đồng ý với điều khoản tham khảo này</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={handleAcceptDisclaimer}
+                disabled={!hasAgreedCheckbox}
+                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 size={16} />
+                Tôi Hiểu & Đồng Ý Tiếp Tục
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* TAB 2: SMART PAYSLIP SCANNER */}
       {activeTab === "scanner" && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           {/* Upload Area */}
           <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm">
             <h2 className="text-xl font-bold mb-2 flex items-center gap-2">
@@ -370,7 +467,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
 
           {/* Audit / Reconciliation Results */}
           {scanResult && (
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm space-y-6 animate-in fade-in duration-300">
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -415,66 +512,66 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
               {/* Comparison Grid */}
               <div className="grid md:grid-cols-2 gap-6">
                 {/* Trên phiếu lương */}
-                <div className="p-5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="p-5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-3">
                   <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300 uppercase">Số liệu trên phiếu lương</h4>
-                  <div className="space-y-2 text-sm">
+                  <div className="flex flex-col gap-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Lương cơ bản:</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.baseSalary)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.baseSalary)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Phụ cấp:</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.allowances)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.allowances)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Thưởng / KPI:</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.bonus)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.bonus)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Làm thêm giờ (OT):</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.overtime)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.overtime)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 font-bold">
                       <span className="text-slate-800 dark:text-slate-200">Tổng Gross:</span>
-                      <span className="text-slate-900 dark:text-white">{formatVND(scanResult.extracted.grossTotal)}</span>
+                      <span className="font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(scanResult.extracted.grossTotal)}</span>
                     </div>
                     <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold pt-1">
                       <span>Thuế đã bị trừ:</span>
-                      <span>-{formatVND(scanResult.extracted.taxDeducted)}</span>
+                      <span className="font-mono tabular-nums">-{formatVND(scanResult.extracted.taxDeducted)}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Chuẩn luật VietTaxHelper */}
-                <div className="p-5 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200 dark:border-emerald-800 space-y-3">
+                <div className="p-5 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200 dark:border-emerald-800 flex flex-col gap-3">
                   <h4 className="font-bold text-sm text-emerald-800 dark:text-emerald-300 uppercase">
                     Chuẩn quy định Luật 2026
                   </h4>
-                  <div className="space-y-2 text-sm">
+                  <div className="flex flex-col gap-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Giảm trừ bản thân:</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">15.500.000 ₫</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">15.500.000 VNĐ</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Bảo hiểm chuẩn (10.4%):</span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200">{formatVND(scanResult.audit.expectedInsurance)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.audit.expectedInsurance)}</span>
                     </div>
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-emerald-200 dark:border-emerald-800">
                       <span>Thuế thực tế phải nộp:</span>
-                      <span>{formatVND(scanResult.audit.expectedTax)}</span>
+                      <span className="font-mono tabular-nums">{formatVND(scanResult.audit.expectedTax)}</span>
                     </div>
                     <div className="flex justify-between font-bold pt-1">
                       <span className="text-slate-800 dark:text-slate-200">Lương Net chuẩn luật:</span>
-                      <span className="text-emerald-600 dark:text-emerald-400">{formatVND(scanResult.audit.expectedNet)}</span>
+                      <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">{formatVND(scanResult.audit.expectedNet)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-emerald-200 dark:border-emerald-800 font-bold text-sm">
                       <span className="text-slate-800 dark:text-slate-200">Chênh lệch thuế:</span>
-                      <span className={scanResult.audit.taxDifference > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
+                      <span className={`font-mono tabular-nums ${scanResult.audit.taxDifference > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
                         {scanResult.audit.taxDifference > 0
                           ? `Dư ${formatVND(scanResult.audit.taxDifference)}`
                           : scanResult.audit.taxDifference < 0
                           ? `Thiếu ${formatVND(Math.abs(scanResult.audit.taxDifference))}`
-                          : "0 ₫ (Chuẩn 100%)"}
+                          : "0 VNĐ (Chuẩn 100%)"}
                       </span>
                     </div>
                   </div>

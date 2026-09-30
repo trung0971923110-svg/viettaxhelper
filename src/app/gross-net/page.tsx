@@ -3,13 +3,13 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
-  ArrowRightLeft,
-  Building2,
+  ArrowsLeftRight as ArrowRightLeft,
+  Buildings as Building2,
   User,
-  CloudUpload,
+  CloudArrowUp as CloudUpload,
   Check,
-  AlertCircle,
-} from "lucide-react";
+  WarningCircle as AlertCircle,
+} from "@phosphor-icons/react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
 import RealtimeSalaryHistory from "@/components/shared/realtime-salary-history";
@@ -130,7 +130,6 @@ export default function GrossNetPage() {
           >
             <Building2 size={15} />
             <span>Doanh nghiệp (Batch Excel)</span>
-            <TermHelp term="BATCH" size="sm" />
             <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-full">
               HOT
             </span>
@@ -142,26 +141,26 @@ export default function GrossNetPage() {
         {/* Toggle Tab */}
         <div className="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl mb-8 max-w-sm mx-auto">
           <button
+            type="button"
             onClick={() => setIsGrossToNet(true)}
-            className={`flex-1 py-2.5 text-sm rounded-xl transition-all flex items-center justify-center gap-1 ${
+            className={`flex-1 py-2.5 text-sm rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer ${
               isGrossToNet
                 ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold"
                 : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
             <span>Gross → Net</span>
-            <TermHelp term="GROSS" size="sm" />
           </button>
           <button
+            type="button"
             onClick={() => setIsGrossToNet(false)}
-            className={`flex-1 py-2.5 text-sm rounded-xl transition-all flex items-center justify-center gap-1 ${
+            className={`flex-1 py-2.5 text-sm rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer ${
               !isGrossToNet
                 ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold"
                 : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
             <span>Net → Gross</span>
-            <TermHelp term="NET" size="sm" />
           </button>
         </div>
 
@@ -282,28 +281,28 @@ export default function GrossNetPage() {
                 <span>Lương Gross</span>
                 <TermHelp term="GROSS" size="sm" />
               </p>
-              <p className="text-xl font-bold text-slate-900 dark:text-white">{formatVND(result.gross)}</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">{formatVND(result.gross)}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-1 flex items-center">
                 <span>Trừ Bảo hiểm (NLĐ)</span>
                 <TermHelp term="BHXH" size="sm" />
               </p>
-              <p className="text-xl font-bold text-blue-600 dark:text-blue-400">-{formatVND(result.insurance.total)}</p>
+              <p className="text-xl font-bold text-blue-600 dark:text-blue-400 font-mono tabular-nums">-{formatVND(result.insurance.total)}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-1 flex items-center">
                 <span>Thuế TNCN</span>
                 <TermHelp term="PIT" size="sm" />
               </p>
-              <p className="text-xl font-bold text-red-600 dark:text-red-400">-{formatVND(result.taxAmount)}</p>
+              <p className="text-xl font-bold text-red-600 dark:text-red-400 font-mono tabular-nums">-{formatVND(result.taxAmount)}</p>
             </div>
             <div className="bg-emerald-50 dark:bg-emerald-950/40 p-5 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800">
               <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mb-1 flex items-center">
                 <span>Lương Net thực nhận</span>
                 <TermHelp term="NET" size="sm" />
               </p>
-              <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{formatVND(result.netSalary)}</p>
+              <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">{formatVND(result.netSalary)}</p>
             </div>
           </div>
 
@@ -352,32 +351,32 @@ export default function GrossNetPage() {
             {/* Deductions */}
             <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700">
               <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Chi tiết giảm trừ</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
+              <div className="flex flex-col gap-3">
+                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700/80">
                   <span className="text-slate-600 dark:text-slate-400 text-sm">Bản thân</span>
-                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm font-mono tabular-nums">
                     {formatVND(result.personalDeduction)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
+                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700/80">
                   <span className="text-slate-600 dark:text-slate-400 text-sm">Người phụ thuộc ({dependents})</span>
-                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm font-mono tabular-nums">
                     {formatVND(result.dependentDeduction)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700">
+                <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-700/80">
                   <span className="text-slate-600 dark:text-slate-400 text-sm">Bảo hiểm bắt buộc</span>
-                  <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                  <span className="font-semibold text-slate-900 dark:text-white text-sm font-mono tabular-nums">
                     {formatVND(result.insurance.total)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-2 text-base font-bold">
                   <span className="text-slate-800 dark:text-slate-200">Tổng giảm trừ gia cảnh</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">{formatVND(result.totalDeduction)}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">{formatVND(result.totalDeduction)}</span>
                 </div>
                 <div className="flex justify-between items-center py-2 text-base font-bold pt-4 border-t-2 border-slate-200 dark:border-slate-600">
                   <span className="text-slate-800 dark:text-slate-200">Thu nhập tính thuế</span>
-                  <span className="text-slate-900 dark:text-white">{formatVND(result.taxableIncome)}</span>
+                  <span className="text-slate-900 dark:text-white font-mono tabular-nums">{formatVND(result.taxableIncome)}</span>
                 </div>
               </div>
             </div>
@@ -402,29 +401,29 @@ export default function GrossNetPage() {
                         <span>BHXH (8% | 17.5%)</span>
                         <TermHelp term="BHXH" size="sm" />
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhxh)}</td>
-                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhxh)}</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300 font-mono tabular-nums">{formatVND(result.insurance.bhxh)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400 font-mono tabular-nums">{formatVND(result.employerInsurance.bhxh)}</td>
                     </tr>
                     <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
                       <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200 flex items-center">
                         <span>BHYT (1.5% | 3%)</span>
                         <TermHelp term="BHYT" size="sm" />
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhyt)}</td>
-                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhyt)}</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300 font-mono tabular-nums">{formatVND(result.insurance.bhyt)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400 font-mono tabular-nums">{formatVND(result.employerInsurance.bhyt)}</td>
                     </tr>
                     <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
                       <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200 flex items-center">
                         <span>BHTN (0.9% | 0.9%)</span>
                         <TermHelp term="BHTN" size="sm" />
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.insurance.bhtn)}</td>
-                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400">{formatVND(result.employerInsurance.bhtn)}</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300 font-mono tabular-nums">{formatVND(result.insurance.bhtn)}</td>
+                      <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-400 font-mono tabular-nums">{formatVND(result.employerInsurance.bhtn)}</td>
                     </tr>
                     <tr className="font-bold bg-slate-50 dark:bg-slate-900/60">
                       <td className="px-4 py-3 text-slate-900 dark:text-white">Tổng cộng</td>
-                      <td className="px-4 py-3 text-right text-blue-600 dark:text-blue-400">{formatVND(result.insurance.total)}</td>
-                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{formatVND(result.employerInsurance.total)}</td>
+                      <td className="px-4 py-3 text-right text-blue-600 dark:text-blue-400 font-mono tabular-nums">{formatVND(result.insurance.total)}</td>
+                      <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300 font-mono tabular-nums">{formatVND(result.employerInsurance.total)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -454,17 +453,17 @@ export default function GrossNetPage() {
                             : "text-slate-400 dark:text-slate-500"
                         } hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors`}
                       >
-                        <td className="px-4 py-3 text-slate-800 dark:text-slate-200">Bậc {bracket.bracket}</td>
-                        <td className="px-4 py-3">{(bracket.rate * 100).toFixed(0)}%</td>
-                        <td className="px-4 py-3 text-right">{formatVND(bracket.taxableInBracket)}</td>
-                        <td className={`px-4 py-3 text-right ${bracket.taxAmount > 0 ? "text-red-600 dark:text-red-400 font-bold" : "text-slate-400 dark:text-slate-500"}`}>
+                        <td className="px-4 py-3 text-slate-800 dark:text-slate-200 font-medium">Bậc {bracket.bracket}</td>
+                        <td className="px-4 py-3 font-mono font-semibold">{(bracket.rate * 100).toFixed(0)}%</td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">{formatVND(bracket.taxableInBracket)}</td>
+                        <td className={`px-4 py-3 text-right font-mono tabular-nums ${bracket.taxAmount > 0 ? "text-red-600 dark:text-red-400 font-bold" : "text-slate-400 dark:text-slate-500"}`}>
                           {formatVND(bracket.taxAmount)}
                         </td>
                       </tr>
                     ))}
                     <tr className="font-bold bg-slate-50 dark:bg-slate-900/60">
                       <td className="px-4 py-3 text-slate-900 dark:text-white" colSpan={3}>Tổng thuế TNCN</td>
-                      <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">{formatVND(result.taxAmount)}</td>
+                      <td className="px-4 py-3 text-right text-red-600 dark:text-red-400 font-mono tabular-nums">{formatVND(result.taxAmount)}</td>
                     </tr>
                   </tbody>
                 </table>

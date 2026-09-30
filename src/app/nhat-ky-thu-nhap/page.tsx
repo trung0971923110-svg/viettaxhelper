@@ -67,7 +67,7 @@ export default function IncomeJournalPage() {
   );
 
   return (
-    <div className="space-y-6 py-6">
+    <div className="flex flex-col gap-6 py-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Nhật ký Thu nhập</h1>
@@ -76,7 +76,7 @@ export default function IncomeJournalPage() {
         <div className="flex gap-3">
           <button 
             onClick={saveToLocal}
-            className={`flex items-center px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm ${
+            className={`flex items-center px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm active:scale-[0.98] transition-all shadow-sm cursor-pointer ${
               isSaved 
                 ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700" 
                 : "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -87,7 +87,7 @@ export default function IncomeJournalPage() {
           </button>
           <button 
             onClick={() => alert("Tính năng xuất bảng kê đang được xử lý, bạn có thể copy trực tiếp bảng!")}
-            className="flex items-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl font-semibold text-xs sm:text-sm transition-colors border border-slate-200/80 dark:border-slate-700"
+            className="flex items-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-[0.98] rounded-xl font-semibold text-xs sm:text-sm transition-colors border border-slate-200/80 dark:border-slate-700 cursor-pointer"
           >
             <Download size={16} className="mr-2" />
             Xuất Excel
@@ -113,7 +113,7 @@ export default function IncomeJournalPage() {
                 const rowTotal = entry.salary + entry.bonus + entry.overtime + entry.other;
                 return (
                   <tr key={entry.month} className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
-                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">T{entry.month}</td>
+                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200 font-mono tabular-nums">T{entry.month}</td>
                     <td className="px-2 py-2">
                       <CurrencyInput value={entry.salary} onChange={(v) => updateEntry(idx, "salary", v)} className="py-1.5 text-xs text-right pr-9" />
                     </td>
@@ -126,7 +126,7 @@ export default function IncomeJournalPage() {
                     <td className="px-2 py-2">
                       <CurrencyInput value={entry.other} onChange={(v) => updateEntry(idx, "other", v)} className="py-1.5 text-xs text-right pr-9" />
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
                       {formatVND(rowTotal)}
                     </td>
                   </tr>
@@ -134,11 +134,11 @@ export default function IncomeJournalPage() {
               })}
               <tr className="bg-slate-50 dark:bg-slate-900/80 font-bold text-sm sm:text-base border-t-2 border-slate-200 dark:border-slate-700">
                 <td className="px-4 py-4 text-slate-900 dark:text-white">TỔNG NĂM</td>
-                <td className="px-4 py-4 font-mono text-slate-900 dark:text-white">{formatVND(totals.salary)}</td>
-                <td className="px-4 py-4 font-mono text-slate-900 dark:text-white">{formatVND(totals.bonus)}</td>
-                <td className="px-4 py-4 font-mono text-slate-900 dark:text-white">{formatVND(totals.overtime)}</td>
-                <td className="px-4 py-4 font-mono text-slate-900 dark:text-white">{formatVND(totals.other)}</td>
-                <td className="px-4 py-4 text-right font-mono text-emerald-600 dark:text-emerald-400 text-lg">
+                <td className="px-4 py-4 font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(totals.salary)}</td>
+                <td className="px-4 py-4 font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(totals.bonus)}</td>
+                <td className="px-4 py-4 font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(totals.overtime)}</td>
+                <td className="px-4 py-4 font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(totals.other)}</td>
+                <td className="px-4 py-4 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 text-lg">
                   {formatVND(totals.total)}
                 </td>
               </tr>

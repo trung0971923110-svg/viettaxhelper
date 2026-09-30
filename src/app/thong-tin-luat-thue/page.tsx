@@ -4,33 +4,32 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Newspaper,
-  Scale,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Bot,
-  ExternalLink,
+  Scales as Scale,
+  MagnifyingGlass as Search,
+  Sparkle as Sparkles,
+  Robot as Bot,
+  ArrowSquareOut as ExternalLink,
   Calendar,
-  Building,
-  CheckCircle2,
-  AlertTriangle,
+  Buildings as Building,
+  CheckCircle as CheckCircle2,
+  Warning as AlertTriangle,
   Info,
   ArrowRight,
   Calculator,
   ShieldCheck,
   Clock,
   Tag,
-  ChevronDown,
-  ChevronUp,
+  CaretDown as ChevronDown,
+  CaretUp as ChevronUp,
   Globe,
-  Zap,
-  Radio,
+  Lightning as Zap,
+  Broadcast as Radio,
   Pause,
   Play,
   Check,
   Copy,
   FileText,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import {
   TaxNewsItem,
   TaxLegalDoc,
@@ -49,7 +48,6 @@ export default function RealtimeTaxInfoPage() {
   const [selectedDocCategory, setSelectedDocCategory] = useState<LegalDocCategory>("all");
   const [searchKeyword, setSearchKeyword] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [expandedNewsId, setExpandedNewsId] = useState<string | null>("news-1");
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
   const [copiedDocId, setCopiedDocId] = useState<string | null>(null);
@@ -75,7 +73,6 @@ export default function RealtimeTaxInfoPage() {
     isBackground = false
   ) => {
     try {
-      if (!isBackground) setIsRefreshing(true);
       const params = new URLSearchParams();
       if (category !== "all") params.append("category", category);
       if (docCategory !== "all") params.append("docCategory", docCategory);
@@ -112,7 +109,6 @@ export default function RealtimeTaxInfoPage() {
       console.error("Lỗi khi tải dữ liệu luật thuế:", error);
     } finally {
       setIsLoading(false);
-      if (!isBackground) setIsRefreshing(false);
     }
   };
 
@@ -159,11 +155,6 @@ export default function RealtimeTaxInfoPage() {
     setCountdown(updateInterval);
   }, [selectedCategory, selectedDocCategory]);
 
-  const handleManualRefresh = () => {
-    fetchData(selectedCategory, selectedDocCategory, searchKeyword, false);
-    setCountdown(updateInterval);
-  };
-
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     fetchData(selectedCategory, selectedDocCategory, searchKeyword);
@@ -187,19 +178,19 @@ export default function RealtimeTaxInfoPage() {
 
   const categoryFilters = [
     { id: "all", label: "Tất cả tin tức" },
-    { id: "giam-tru-npt", label: "👥 Giảm trừ & NPT" },
-    { id: "tien-luong-bhxh", label: "💼 Tiền lương & BHXH" },
-    { id: "etax-quyet-toan", label: "📱 eTax & Quyết toán" },
-    { id: "hot", label: "🔥 Điểm nóng" },
+    { id: "giam-tru-npt", label: "Giảm trừ & NPT" },
+    { id: "tien-luong-bhxh", label: "Tiền lương & BHXH" },
+    { id: "etax-quyet-toan", label: "eTax & Quyết toán" },
+    { id: "hot", label: "Điểm nóng" },
   ];
 
   const docCategoryFilters: { id: LegalDocCategory; label: string }[] = [
     { id: "all", label: "Tất cả văn bản" },
-    { id: "Luật", label: "📜 Luật" },
-    { id: "Nghị quyết", label: "🏛️ Nghị quyết" },
-    { id: "Nghị định", label: "📑 Nghị định" },
-    { id: "Thông tư", label: "📝 Thông tư" },
-    { id: "Công văn", label: "📮 Công văn điều hành" },
+    { id: "Luật", label: "Luật" },
+    { id: "Nghị quyết", label: "Nghị quyết" },
+    { id: "Nghị định", label: "Nghị định" },
+    { id: "Thông tư", label: "Thông tư" },
+    { id: "Công văn", label: "Công văn điều hành" },
   ];
 
   return (
@@ -256,7 +247,7 @@ export default function RealtimeTaxInfoPage() {
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 mb-4 pb-3 border-b border-emerald-200/60 dark:border-slate-700/60">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">
               <Scale size={16} className="text-emerald-600 dark:text-emerald-400" />
-              <span>Chỉ số thuế & mức trần áp dụng chuẩn 2026 (Live Feed)</span>
+              <span>Chỉ số thuế & mức trần quy chuẩn hiện hành (Live Feed)</span>
             </div>
 
             {/* Cụm điều khiển Tự động cập nhật thời gian thực */}
@@ -307,16 +298,6 @@ export default function RealtimeTaxInfoPage() {
                 <option value={30}>30 giây</option>
                 <option value={60}>60 giây</option>
               </select>
-
-              {/* Nút Làm mới thủ công */}
-              <button
-                onClick={handleManualRefresh}
-                disabled={isRefreshing}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={isRefreshing ? "animate-spin text-white" : ""} />
-                <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
-              </button>
             </div>
           </div>
 
@@ -325,50 +306,50 @@ export default function RealtimeTaxInfoPage() {
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                 Giảm trừ bản thân
               </span>
-              <span className="text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+              <span className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5 block">
                 {ticker.personalDeduction}
               </span>
-              <span className="text-[10px] text-slate-400">186 triệu/năm</span>
+              <span className="text-[10px] text-slate-400">Hiện hành: 132 triệu/năm</span>
             </div>
 
             <div className="bg-white/90 dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                 Người phụ thuộc (NPT)
               </span>
-              <span className="text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+              <span className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5 block">
                 {ticker.dependentDeduction}
               </span>
-              <span className="text-[10px] text-slate-400">74.4 triệu/năm/người</span>
+              <span className="text-[10px] text-slate-400">Hiện hành: 52.8 triệu/năm</span>
             </div>
 
             <div className="bg-white/90 dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
                 Biểu thuế lũy tiến
               </span>
-              <span className="text-sm sm:text-base font-extrabold text-teal-600 dark:text-teal-400 mt-0.5 block">
-                5 BẬC RÚT GỌN
+              <span className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-teal-600 dark:text-teal-400 mt-0.5 block">
+                {ticker.taxBracketsCount} BẬC HIỆN HÀNH
               </span>
-              <span className="text-[10px] text-slate-400">5% đến 35%</span>
+              <span className="text-[10px] text-slate-400">5% - 35% (Dự thảo 5 bậc)</span>
             </div>
 
             <div className="bg-white/90 dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
-                BH Thất nghiệp mới
+                Bảo hiểm thất nghiệp
               </span>
-              <span className="text-sm sm:text-base font-extrabold text-blue-600 dark:text-blue-400 mt-0.5 block">
+              <span className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-blue-600 dark:text-blue-400 mt-0.5 block">
                 {ticker.bhtnRate}
               </span>
-              <span className="text-[10px] text-slate-400">Luật Việc làm mới</span>
+              <span className="text-[10px] text-slate-400">Luật Việc làm 2013</span>
             </div>
 
             <div className="bg-white/90 dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs col-span-2 lg:col-span-1">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
-                Lương cơ sở 2026
+                Lương cơ sở hiện hành
               </span>
-              <span className="text-sm sm:text-base font-extrabold text-purple-600 dark:text-purple-400 mt-0.5 block">
+              <span className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-purple-600 dark:text-purple-400 mt-0.5 block">
                 {ticker.baseSalary}
               </span>
-              <span className="text-[10px] text-slate-400">H1: 2.34tr | H2: 2.53tr</span>
+              <span className="text-[10px] text-slate-400">Nghị định 73/2024/NĐ-CP</span>
             </div>
           </div>
         </div>
@@ -586,14 +567,6 @@ export default function RealtimeTaxInfoPage() {
                 <Clock size={13} />
                 <span>Đồng bộ lúc: {lastRefreshedAt}</span>
               </div>
-              <button
-                onClick={handleManualRefresh}
-                disabled={isRefreshing}
-                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1.5 shadow-2xs transition-all disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={isRefreshing ? "animate-spin text-white" : ""} />
-                <span>{isRefreshing ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
-              </button>
             </div>
           </div>
 
@@ -793,7 +766,7 @@ export default function RealtimeTaxInfoPage() {
             Kiểm tra ngay số tiền thuế bạn được giảm theo luật mới!
           </h2>
           <p className="text-emerald-100 text-xs sm:text-sm max-w-xl leading-relaxed">
-            Động cơ tính toán 0ms đã tích hợp đầy đủ mức giảm trừ 15.5tr, 6.2tr và biểu thuế 5 bậc mới nhất.
+            Động cơ tính toán 0ms hỗ trợ so sánh song song chính sách hiện hành và phương án dự thảo 15.5tr/6.2tr mới nhất.
           </p>
         </div>
 

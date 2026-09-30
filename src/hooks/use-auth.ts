@@ -8,12 +8,16 @@ export interface CompanyUser {
   username: string;
   role: string;
   full_name: string;
+  employee_code?: string;
   email: string;
   phone?: string | null;
   phoneNumber?: string | null;
   department?: string;
   position?: string;
   permissions?: string[];
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
   user_metadata?: {
     full_name?: string;
     name?: string;
@@ -95,7 +99,50 @@ export function useAuth() {
     []
   );
 
-  // 3. Đăng xuất tài khoản nội bộ
+  // 3. Đăng ký tài khoản nội bộ mới (đồng bộ 2 chiều với Supabase)
+  const signUp = useCallback(
+    async (payload: {
+      username: string;
+      password: string;
+      full_name: string;
+      email?: string;
+      phone?: string;
+      department?: string;
+      position?: string;
+    }) => {
+      try {
+        setLoading(true);
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          const u: CompanyUser = {
+            ...data.user,
+            user_metadata: {
+              full_name: data.user.full_name || "Nhân viên",
+              name: data.user.full_name || "Nhân viên",
+              role: data.user.role || "EMPLOYEE",
+            },
+          };
+          setUser(u);
+          return { data: u, error: null };
+        } else {
+          return { data: null, error: { message: data.error || data.message || "Đăng ký tài khoản không thành công" } };
+        }
+      } catch (err: any) {
+        return { data: null, error: { message: err?.message || "Lỗi kết nối máy chủ khi đăng ký" } };
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  // 4. Đăng xuất tài khoản nội bộ
   const signOut = useCallback(async () => {
     try {
       setLoading(true);
@@ -123,16 +170,14 @@ export function useAuth() {
     isAuthenticated: !!user,
     signIn,
     signInWithEmail: signIn,
+    signUp,
+    signUpWithEmail: signUp,
     signOut,
     checkSession,
     // Google & Magic Link đã được gỡ bỏ cho hệ thống nội bộ công ty
     signInWithGoogle: async () => ({
       data: null,
       error: { message: "Đăng nhập Google đã bị vô hiệu hóa vì hệ thống dành riêng cho công ty." },
-    }),
-    signUpWithEmail: async () => ({
-      data: null,
-      error: { message: "Hệ thống nội bộ không hỗ trợ tự đăng ký. Vui lòng liên hệ Admin để cấp tài khoản." },
     }),
     signInWithMagicLink: async () => ({
       data: null,

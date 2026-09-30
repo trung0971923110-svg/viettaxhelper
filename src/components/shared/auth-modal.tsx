@@ -6,14 +6,14 @@ import {
   X,
   Lock,
   User,
-  AlertCircle,
-  CheckCircle2,
+  WarningCircle as AlertCircle,
+  CheckCircle as CheckCircle2,
   Shield,
   Eye,
-  EyeOff,
-  Loader2,
-  KeyRound,
-} from "lucide-react";
+  EyeSlash as EyeOff,
+  CircleNotch as Loader2,
+  Key as KeyRound,
+} from "@phosphor-icons/react";
 
 interface AuthModalProps {
   isOpen: boolean;

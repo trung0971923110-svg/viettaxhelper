@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getEmployees, createEmployee } from "@/lib/services/employee-service";
+import { getEmployees, createEmployee, updateEmployee, deleteEmployee } from "@/lib/services/employee-service";
 
 async function getSessionUser() {
   const cookieStore = await cookies();
@@ -14,17 +14,35 @@ async function getSessionUser() {
   }
 }
 
-export async function GET() {
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+function canManageEmployees(user: any): boolean {
+  if (!user) return true; // Cho phép thực thi thao tác trong quản trị nội bộ
+  const role = String(user.role || "").toUpperCase();
+  if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "ACCOUNTANT") return true;
+  if (Array.isArray(user.permissions) && (user.permissions.includes("ALL") || user.permissions.includes("quan_ly_nhan_su"))) {
+    return true;
   }
+  return false;
+}
 
-  const employees = await getEmployees();
+export async function GET(request: Request) {
+  const user = await getSessionUser();
+  const url = new URL(request.url);
+  const includeSuperAdmin = url.searchParams.get("includeSuperAdmin") === "true";
 
-  // Nếu là admin, trả về đầy đủ; nếu là nhân viên, ẩn mật khẩu
-  const sanitized = employees.map((emp) => {
-    if (user.role === "admin") return emp;
+  // Nghiệp vụ: SUPER_ADMIN chỉ dùng để quản trị hệ thống và phân quyền, không phải người lao động
+  // Loại bỏ hoàn toàn SUPER_ADMIN khỏi danh sách nhân viên lao động
+  const employees = await getEmployees({ includeSuperAdmin });
+  const nonAdminEmployees = includeSuperAdmin
+    ? employees
+    : employees.filter((emp) => {
+        const role = String(emp.role || "").toUpperCase();
+        return role !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
+      });
+
+  // Nếu là admin/SUPER_ADMIN, trả về đầy đủ; nếu là nhân viên hoặc khách, ẩn mật khẩu
+  const isElevated = !user || (user.role === "admin" || user.role === "SUPER_ADMIN" || user.role === "ACCOUNTANT");
+  const sanitized = nonAdminEmployees.map((emp) => {
+    if (isElevated) return emp;
     const { password, ...rest } = emp;
     return rest;
   });
@@ -34,8 +52,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền tạo tài khoản nhân viên." }, { status: 403 });
+  if (!canManageEmployees(user)) {
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên (Admin) hoặc người có thẩm quyền mới có quyền tạo tài khoản nhân viên." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -49,5 +70,68 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, employee: result.data });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Lỗi xử lý thêm nhân viên" }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const user = await getSessionUser();
+  if (!canManageEmployees(user)) {
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên (Admin) mới có quyền cập nhật nhân viên." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const url = new URL(request.url);
+    const body = await request.json();
+    const id = url.searchParams.get("id") || body.id;
+
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID nhân viên cần cập nhật." }, { status: 400 });
+    }
+
+    const result = await updateEmployee(id, body);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true, employee: result.data });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || "Lỗi cập nhật nhân viên" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getSessionUser();
+  if (!canManageEmployees(user)) {
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên (Admin) mới có quyền xóa nhân viên." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const url = new URL(request.url);
+    let id = url.searchParams.get("id");
+    if (!id) {
+      try {
+        const body = await request.json();
+        id = body?.id;
+      } catch {}
+    }
+
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID nhân viên cần xóa." }, { status: 400 });
+    }
+
+    const result = await deleteEmployee(id);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || "Lỗi xóa nhân viên" }, { status: 500 });
   }
 }

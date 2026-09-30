@@ -25,14 +25,18 @@ const DEFAULT_EMPLOYEES: CompanyEmployee[] = [
     username: "admin",
     password: "Admin123",
     full_name: "Quản trị viên Hệ thống (Super Admin)",
-    employee_code: "ADMIN01",
+    employee_code: null,
+    attendanceCode: null,
     email: "admin@company.local",
-    phone: "0901234567",
+    phone: null,
     role: "SUPER_ADMIN",
-    department: "Ban Giám Đốc",
-    position: "Tổng Quản Trị Hệ Thống",
-    base_salary: 35000000,
-    permissions: ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat", "duyet_tam_ung"],
+    department: null,
+    departmentId: null,
+    position: "Quản trị viên Hệ thống",
+    base_salary: null,
+    salary: null,
+    idCard: null,
+    permissions: ["ALL"],
     status: "active",
     created_at: "2026-01-01T00:00:00.000Z",
   },
@@ -262,141 +266,359 @@ function saveDataFile(data: CompanyDataStore) {
 // 1. NHÓM HÀM QUẢN LÝ NHÂN VIÊN & TÀI KHOẢN (EMPLOYEES)
 // ============================================================================
 
-export async function getEmployees(): Promise<CompanyEmployee[]> {
-  // Ưu tiên đọc từ Supabase nếu đã cấu hình
+function isValidUUID(str?: string | null): boolean {
+  if (!str) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
+}
+
+function sanitizeEmployeeForSupabase(emp: Partial<CompanyEmployee>) {
+  const allowed = [
+    "id",
+    "username",
+    "password",
+    "full_name",
+    "employee_code",
+    "email",
+    "phone",
+    "phone_number",
+    "role",
+    "department",
+    "position",
+    "base_salary",
+    "permissions",
+    "status",
+    "created_at",
+    "updated_at",
+    "bank_name",
+    "bank_account_number",
+    "bank_account_name",
+    "email_notifications",
+    "sms_notifications",
+  ];
+  const out: Record<string, any> = {};
+  for (const key of allowed) {
+    if ((emp as any)[key] !== undefined) {
+      out[key] = (emp as any)[key];
+    }
+  }
+  // Đồng bộ phone và phone_number
+  if (emp.phone && !out.phone_number) out.phone_number = emp.phone;
+  if ((emp as any).phoneNumber && !out.phone) {
+    out.phone = (emp as any).phoneNumber;
+    out.phone_number = (emp as any).phoneNumber;
+  }
+  return out;
+}
+
+export async function getEmployees(options?: { includeSuperAdmin?: boolean }): Promise<CompanyEmployee[]> {
+  const includeSuperAdmin = !!options?.includeSuperAdmin;
+
+  // 1. Ưu tiên đọc từ Supabase nếu đã cấu hình
   if (isSupabaseConfigured) {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("company_employees")
         .select("*")
         .order("created_at", { ascending: false });
 
+      if (!includeSuperAdmin) {
+        query = query.neq("role", "SUPER_ADMIN");
+      }
+
+      const { data, error } = await query;
+
       if (!error && data && data.length > 0) {
-        return data as CompanyEmployee[];
+        // Đồng bộ 2 chiều: lưu cache mới nhất từ Supabase vào file local
+        const store = ensureDataFile();
+        store.employees = data as CompanyEmployee[];
+        saveDataFile(store);
+
+        const filtered = includeSuperAdmin
+          ? (data as CompanyEmployee[])
+          : (data as CompanyEmployee[]).filter((emp) => {
+              const r = String(emp.role || "").toUpperCase();
+              return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
+            });
+
+        return filtered;
       }
     } catch (err) {
       console.warn("Không kết nối được bảng company_employees trên Supabase, dùng dữ liệu dự phòng:", err);
     }
   }
 
-  // Fallback đọc dữ liệu local
+  // 2. Fallback đọc dữ liệu local
   const store = ensureDataFile();
+  if (!includeSuperAdmin) {
+    return store.employees.filter((emp) => {
+      const r = String(emp.role || "").toUpperCase();
+      return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
+    });
+  }
   return store.employees;
 }
 
-export async function getEmployeeByUsername(username: string): Promise<CompanyEmployee | null> {
-  const normalized = (username || "").trim().toLowerCase();
+export async function getEmployeeByUsername(identifier: string): Promise<CompanyEmployee | null> {
+  const normalized = (identifier || "").trim().toLowerCase();
+  if (!normalized) return null;
   
   if (isSupabaseConfigured) {
     try {
       const { data, error } = await supabase
         .from("company_employees")
         .select("*")
-        .ilike("username", normalized)
+        .or(`username.ilike.${normalized},employee_code.ilike.${normalized},email.ilike.${normalized}`)
         .maybeSingle();
 
       if (!error && data) {
         return data as CompanyEmployee;
       }
-    } catch {}
+    } catch (err) {
+      console.warn("Lỗi tra cứu nhân viên trên Supabase:", err);
+    }
   }
 
   const store = ensureDataFile();
-  const found = store.employees.find((e) => e.username.toLowerCase() === normalized);
+  const found = store.employees.find(
+    (e) =>
+      e.username?.toLowerCase() === normalized ||
+      (e.employee_code && e.employee_code.toLowerCase() === normalized) ||
+      (e.email && e.email.toLowerCase() === normalized)
+  );
   return found || null;
 }
 
 export async function createEmployee(payload: Partial<CompanyEmployee>): Promise<{ data: CompanyEmployee | null; error: string | null }> {
-  if (!payload.username || !payload.password || !payload.full_name) {
-    return { data: null, error: "Vui lòng điền đầy đủ Tên đăng nhập, Mật khẩu và Họ tên." };
+  // Chuẩn hóa họ tên
+  const fullName = (payload.full_name || (payload as any).fullName || "").trim();
+  if (!fullName) {
+    return { data: null, error: "Vui lòng nhập Họ và tên nhân viên." };
   }
 
+  // Chuẩn hóa username
+  let username = (payload.username || "").trim().toLowerCase();
+  if (!username) {
+    if (payload.employee_code) {
+      username = payload.employee_code.trim().toLowerCase();
+    } else if (payload.email) {
+      username = payload.email.split("@")[0].trim().toLowerCase();
+    } else {
+      username = `nv_${Date.now().toString().slice(-6)}`;
+    }
+  }
+
+  // Chuẩn hóa mật khẩu
+  const password = payload.password || "123456";
+
+  // Chuẩn hóa ID dạng UUID cho tương thích 100% với PostgreSQL/Supabase
+  const empId = isValidUUID(payload.id) ? (payload.id as string) : crypto.randomUUID();
+
+  // Chuẩn hóa mã nhân viên
+  const employeeCode = (payload.employee_code || (payload as any).code || `NV${String(Date.now()).slice(-4)}`).trim().toUpperCase();
+
+  const phone = (payload.phone || (payload as any).phoneNumber || "").trim();
+  const email = (payload.email || `${username}@company.local`).trim().toLowerCase();
+
   const newEmp: CompanyEmployee = {
-    id: `emp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    username: payload.username.trim().toLowerCase(),
-    password: payload.password,
-    full_name: payload.full_name.trim(),
-    employee_code: payload.employee_code?.trim() || `NV${String(Date.now()).slice(-4)}`,
-    email: payload.email?.trim() || `${payload.username.trim().toLowerCase()}@company.local`,
-    phone: payload.phone?.trim() || "",
-    role: payload.role || "employee",
-    department: payload.department || "Nhân sự",
+    id: empId,
+    username,
+    password,
+    full_name: fullName,
+    employee_code: employeeCode,
+    email,
+    phone,
+    phoneNumber: phone,
+    role: payload.role || "EMPLOYEE",
+    department: payload.department || (payload as any).dept || "Nhân sự",
     position: payload.position || "Nhân viên",
-    base_salary: Number(payload.base_salary) || 10000000,
+    base_salary: Number(payload.base_salary) || 12000000,
     permissions: payload.permissions || ["cham_cong", "xem_luong"],
     status: payload.status || "active",
     created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   };
 
-  // Kiểm tra trùng username trong local
-  const store = ensureDataFile();
-  if (store.employees.some((e) => e.username.toLowerCase() === newEmp.username)) {
-    return { data: null, error: `Tên đăng nhập "${newEmp.username}" đã tồn tại.` };
-  }
-
-  // Lưu vào local
-  store.employees.unshift(newEmp);
-  saveDataFile(store);
-
-  // Đồng bộ lên Supabase nếu có
+  // 1. Kiểm tra trùng lặp trên Supabase
   if (isSupabaseConfigured) {
     try {
-      const { error: sbErr } = await supabase.from("company_employees").insert([newEmp]);
-      if (sbErr) {
-        console.warn("Lưu lên Supabase thất bại, dữ liệu đã được lưu an toàn tại máy chủ:", sbErr.message);
+      const { data: dupUser } = await supabase
+        .from("company_employees")
+        .select("id, username, email")
+        .or(`username.ilike.${username},email.ilike.${email}`)
+        .maybeSingle();
+
+      if (dupUser) {
+        if (dupUser.username?.toLowerCase() === username) {
+          return { data: null, error: `Tên đăng nhập "${username}" đã tồn tại.` };
+        }
+        if (email && dupUser.email?.toLowerCase() === email) {
+          return { data: null, error: `Email "${email}" đã được sử dụng.` };
+        }
       }
-    } catch (e: any) {
-      console.warn("Ngoại lệ Supabase:", e?.message);
+    } catch (err) {
+      console.warn("Lỗi kiểm tra trùng lặp trên Supabase:", err);
     }
   }
+
+  // 2. Kiểm tra trùng lặp trong local
+  const store = ensureDataFile();
+  if (store.employees.some((e) => e.username.toLowerCase() === username)) {
+    return { data: null, error: `Tên đăng nhập "${username}" đã tồn tại.` };
+  }
+
+  // 3. Đồng bộ ghi vào Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const sbPayload = sanitizeEmployeeForSupabase(newEmp);
+      const { data: inserted, error: sbErr } = await supabase
+        .from("company_employees")
+        .insert([sbPayload])
+        .select()
+        .maybeSingle();
+
+      if (sbErr) {
+        console.error("Lỗi insert company_employees trên Supabase:", sbErr);
+        return { data: null, error: `Lỗi lưu lên Supabase: ${sbErr.message}` };
+      }
+      if (inserted) {
+        Object.assign(newEmp, inserted);
+      }
+    } catch (e: any) {
+      console.error("Ngoại lệ khi insert Supabase:", e);
+      return { data: null, error: e?.message || "Lỗi lưu Supabase" };
+    }
+  }
+
+  // 4. Lưu vào local cache
+  const existingIdx = store.employees.findIndex((e) => e.id === newEmp.id);
+  if (existingIdx >= 0) {
+    store.employees[existingIdx] = newEmp;
+  } else {
+    store.employees.unshift(newEmp);
+  }
+  saveDataFile(store);
 
   return { data: newEmp, error: null };
 }
 
 export async function updateEmployee(id: string, payload: Partial<CompanyEmployee>): Promise<{ data: CompanyEmployee | null; error: string | null }> {
   const store = ensureDataFile();
-  const idx = store.employees.findIndex((e) => e.id === id);
+  const localIdx = store.employees.findIndex((e) => e.id === id);
 
-  if (idx === -1) {
-    return { data: null, error: "Không tìm thấy nhân viên cần sửa" };
-  }
+  // Lấy dữ liệu hiện tại
+  let currentEmp: CompanyEmployee | null = localIdx >= 0 ? store.employees[localIdx] : null;
 
-  const updated: CompanyEmployee = {
-    ...store.employees[idx],
-    ...payload,
-    updated_at: new Date().toISOString(),
-  };
-
-  store.employees[idx] = updated;
-  saveDataFile(store);
-
-  // Cập nhật Supabase
   if (isSupabaseConfigured) {
     try {
-      await supabase.from("company_employees").update(payload).eq("id", id);
-    } catch {}
+      const { data: sbEmp } = await supabase
+        .from("company_employees")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (sbEmp) {
+        currentEmp = sbEmp as CompanyEmployee;
+      }
+    } catch (err) {
+      console.warn("Lỗi đọc nhân viên từ Supabase trước khi update:", err);
+    }
   }
+
+  if (!currentEmp && localIdx === -1) {
+    return { data: null, error: "Không tìm thấy nhân viên cần sửa." };
+  }
+
+  const cleanPassword =
+    payload.password !== undefined && payload.password.trim() !== ""
+      ? payload.password.trim()
+      : currentEmp?.password || "123456";
+
+  const cleanUsername =
+    payload.username !== undefined && payload.username.trim() !== ""
+      ? payload.username.trim().toLowerCase()
+      : currentEmp?.username;
+
+  const updated: CompanyEmployee = {
+    ...(currentEmp || {}),
+    ...payload,
+    username: cleanUsername || currentEmp?.username || (payload.employee_code ? payload.employee_code.trim().toLowerCase() : "user"),
+    password: cleanPassword,
+    id, // Giữ nguyên ID
+    updated_at: new Date().toISOString(),
+  } as CompanyEmployee;
+
+  // 1. Cập nhật trên Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const sbPayload = sanitizeEmployeeForSupabase(updated);
+      delete sbPayload.id; // Không update cột id khóa chính
+
+      const { error: sbErr } = await supabase
+        .from("company_employees")
+        .update(sbPayload)
+        .eq("id", id);
+
+      if (sbErr) {
+        console.error("Lỗi cập nhật company_employees trên Supabase:", sbErr);
+        return { data: null, error: `Lỗi cập nhật Supabase: ${sbErr.message}` };
+      }
+    } catch (err: any) {
+      console.error("Ngoại lệ khi update Supabase:", err);
+      return { data: null, error: err?.message || "Lỗi cập nhật Supabase" };
+    }
+  }
+
+  // 2. Cập nhật vào local cache
+  if (localIdx >= 0) {
+    store.employees[localIdx] = updated;
+  } else {
+    store.employees.unshift(updated);
+  }
+  saveDataFile(store);
 
   return { data: updated, error: null };
 }
 
 export async function deleteEmployee(id: string): Promise<{ success: boolean; error: string | null }> {
   const store = ensureDataFile();
-  const emp = store.employees.find((e) => e.id === id);
+  const localEmp = store.employees.find((e) => e.id === id);
 
-  if (emp && emp.username === "admin") {
+  // Không cho xóa admin
+  if (localEmp && (localEmp.username === "admin" || localEmp.role === "SUPER_ADMIN")) {
     return { success: false, error: "Không thể xóa tài khoản Quản trị viên tối cao (admin)!" };
   }
 
-  store.employees = store.employees.filter((e) => e.id !== id);
-  saveDataFile(store);
-
-  // Xóa trên Supabase
+  // 1. Xóa trên Supabase
   if (isSupabaseConfigured) {
     try {
-      await supabase.from("company_employees").delete().eq("id", id);
-    } catch {}
+      // Kiểm tra username trên Supabase trước khi xóa
+      const { data: sbEmp } = await supabase
+        .from("company_employees")
+        .select("username, role")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (sbEmp && (sbEmp.username === "admin" || sbEmp.role === "SUPER_ADMIN")) {
+        return { success: false, error: "Không thể xóa tài khoản Quản trị viên tối cao (admin)!" };
+      }
+
+      const { error: sbErr } = await supabase
+        .from("company_employees")
+        .delete()
+        .eq("id", id);
+
+      if (sbErr) {
+        console.error("Lỗi xóa trên Supabase:", sbErr);
+        return { success: false, error: `Lỗi xóa Supabase: ${sbErr.message}` };
+      }
+    } catch (err: any) {
+      console.error("Ngoại lệ khi xóa trên Supabase:", err);
+      return { success: false, error: err?.message || "Lỗi xóa Supabase" };
+    }
   }
+
+  // 2. Xóa khỏi local cache
+  store.employees = store.employees.filter((e) => e.id !== id);
+  saveDataFile(store);
 
   return { success: true, error: null };
 }
@@ -470,10 +692,18 @@ export async function getAttendanceRecords(filter?: {
 }
 
 export async function checkIn(employeeId: string, note?: string): Promise<{ data: AttendanceRecord | null; error: string | null }> {
+  const store = ensureDataFile();
+  const emp = store.employees.find((e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase());
+  if (emp) {
+    const roleUpper = String(emp.role || "").toUpperCase();
+    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+      return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." };
+    }
+  }
+
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   const nowTime = new Date().toTimeString().split(" ")[0]; // HH:mm:ss
 
-  const store = ensureDataFile();
   const existingIdx = store.attendance.findIndex(
     (r) => r.employee_id === employeeId && r.date === today
   );
@@ -522,10 +752,18 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
 }
 
 export async function checkOut(employeeId: string, note?: string): Promise<{ data: AttendanceRecord | null; error: string | null }> {
+  const store = ensureDataFile();
+  const emp = store.employees.find((e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase());
+  if (emp) {
+    const roleUpper = String(emp.role || "").toUpperCase();
+    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+      return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." };
+    }
+  }
+
   const today = new Date().toISOString().split("T")[0];
   const nowTime = new Date().toTimeString().split(" ")[0];
 
-  const store = ensureDataFile();
   const recordIdx = store.attendance.findIndex(
     (r) => r.employee_id === employeeId && r.date === today
   );
@@ -613,9 +851,17 @@ export async function getCompanyDepartments(): Promise<Department[]> {
   const store = ensureDataFile();
   const departments = store.departments || DEFAULT_DEPARTMENTS;
 
-  // Tính số lượng nhân sự và tổng quỹ lương cho từng phòng ban
+  // Tính số lượng nhân sự và tổng quỹ lương cho từng phòng ban (bỏ qua SUPER_ADMIN)
   return departments.map((dept) => {
-    const members = store.employees.filter((e) => e.department === dept.name && e.status !== "locked");
+    const members = store.employees.filter((e) => {
+      const r = String(e.role || "").toUpperCase();
+      return (
+        e.department === dept.name &&
+        e.status !== "locked" &&
+        r !== "SUPER_ADMIN" &&
+        e.username !== "admin"
+      );
+    });
     const totalSalary = members.reduce((sum, e) => sum + (e.base_salary || 0), 0);
 
     // Cập nhật tên trưởng phòng nếu có
@@ -714,6 +960,11 @@ export async function assignDepartmentHead(
   const employee = store.employees.find((e) => e.id === employeeId);
   if (!employee) {
     return { data: null, error: "Không tìm thấy nhân viên được chỉ định" };
+  }
+
+  const roleUpper = String(employee.role || "").toUpperCase();
+  if (roleUpper === "SUPER_ADMIN" || employee.username === "admin") {
+    return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thể được chỉ định làm trưởng phòng ban." };
   }
 
   if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
@@ -840,6 +1091,10 @@ export async function transferEmployeeDepartment(
   }
 
   const emp = store.employees[empIdx];
+  const roleUpper = String(emp.role || "").toUpperCase();
+  if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+    return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng điều chuyển phòng ban lao động." };
+  }
   const oldDept = emp.department;
 
   if (store.departments) {
@@ -1104,6 +1359,17 @@ export async function disburseSalaryPayment(params: {
     };
   }
 
+  const roleUpper = String(profile.role || "").toUpperCase();
+  if (roleUpper === "SUPER_ADMIN" || profile.username === "admin") {
+    return {
+      success: false,
+      transactionCode: "",
+      employeeName: "",
+      amount: 0,
+      error: "Tài khoản Quản trị viên (Super Admin) không nằm trong danh sách tính lương & chi trả.",
+    };
+  }
+
   const txnCode = generateTransactionCode("SAL");
   const amount = params.netSalary || 15000000;
   const reviewer = params.reviewer || "Kế toán trưởng";
@@ -1299,6 +1565,9 @@ export async function updateUserProfile(
     email_notifications?: boolean;
     smsNotifications?: boolean;
     sms_notifications?: boolean;
+    password?: string | null;
+    fullName?: string | null;
+    full_name?: string | null;
   }
 ): Promise<{ data: UserProfile | null; error: string | null }> {
   const identifier = (userIdOrUsername || "").trim();
@@ -1347,6 +1616,16 @@ export async function updateUserProfile(
     ? payload.sms_notifications
     : undefined;
 
+  const passwordVal = payload.password !== undefined
+    ? (payload.password ? String(payload.password).trim() : null)
+    : undefined;
+
+  const fullNameVal = payload.fullName !== undefined
+    ? (payload.fullName ? String(payload.fullName).trim() : null)
+    : payload.full_name !== undefined
+    ? (payload.full_name ? String(payload.full_name).trim() : null)
+    : undefined;
+
   const nowIso = new Date().toISOString();
 
   // 1. Cập nhật local file company-data.json
@@ -1376,6 +1655,8 @@ export async function updateUserProfile(
       email_notifications: emailNotifVal !== undefined ? emailNotifVal : existing.email_notifications,
       smsNotifications: smsNotifVal !== undefined ? smsNotifVal : existing.smsNotifications,
       sms_notifications: smsNotifVal !== undefined ? smsNotifVal : existing.sms_notifications,
+      full_name: fullNameVal !== undefined ? (fullNameVal || existing.full_name) : existing.full_name,
+      password: passwordVal !== undefined ? (passwordVal || existing.password) : existing.password,
       updated_at: nowIso,
     };
     store.employees[empIdx] = updatedEmp;
@@ -1395,6 +1676,8 @@ export async function updateUserProfile(
       if (bankAccNameVal !== undefined) updateData.bank_account_name = bankAccNameVal;
       if (emailNotifVal !== undefined) updateData.email_notifications = emailNotifVal;
       if (smsNotifVal !== undefined) updateData.sms_notifications = smsNotifVal;
+      if (fullNameVal !== undefined) updateData.full_name = fullNameVal;
+      if (passwordVal !== undefined) updateData.password = passwordVal;
 
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 

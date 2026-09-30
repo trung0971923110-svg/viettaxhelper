@@ -76,7 +76,7 @@ export default function TaxForecastPage() {
 
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
-    <div className="space-y-8 py-6">
+    <div className="flex flex-col gap-8 py-6">
       <div className="text-center">
         <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Dự phòng Thuế TNCN cả năm</h1>
         <p className="text-slate-600 dark:text-slate-400 mt-2">Tính toán lũy kế thu nhập và ước tính thuế quyết toán cuối năm</p>
@@ -96,7 +96,7 @@ export default function TaxForecastPage() {
               max="10"
               value={dependents}
               onChange={(e) => setDependents(Number(e.target.value) || 0)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800"
+              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800 font-mono tabular-nums"
             />
           </div>
           <div>
@@ -104,7 +104,7 @@ export default function TaxForecastPage() {
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value as Period)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800"
+              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white dark:bg-slate-800 cursor-pointer"
             >
               <option value="H1_2026">Nửa đầu 2026 (Lương cơ sở 2.34tr)</option>
               <option value="H2_2026">Nửa cuối 2026 (Lương cơ sở 2.53tr & Biểu thuế 5 bậc)</option>
@@ -116,7 +116,7 @@ export default function TaxForecastPage() {
           <h2 className="text-lg font-semibold">Bảng thu nhập 12 tháng</h2>
           <button 
             onClick={autofillAll}
-            className="text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-medium"
+            className="text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-medium cursor-pointer"
           >
             Điền nhanh cả năm từ Tháng 1
           </button>
@@ -155,7 +155,7 @@ export default function TaxForecastPage() {
                       <button 
                         onClick={() => copyFromPrevious(index)}
                         title="Sao chép từ tháng trước"
-                        className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors"
+                        className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer"
                       >
                         <Copy size={16} />
                       </button>
@@ -170,7 +170,7 @@ export default function TaxForecastPage() {
         <div className="mt-6">
           <button
             onClick={handleCalculate}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl px-6 py-3.5 transition-all shadow-sm"
+            className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-2xl px-6 py-3.5 transition-all shadow-sm cursor-pointer"
           >
             Tính dự phóng & Quyết toán thuế
           </button>
@@ -178,23 +178,23 @@ export default function TaxForecastPage() {
       </div>
 
       {result && (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div className="grid md:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Tổng thu nhập năm</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">{formatVND(result.totalGrossIncome)}</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(result.totalGrossIncome)}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Tổng BH đã đóng</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{formatVND(result.totalInsurance)}</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">{formatVND(result.totalInsurance)}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Thuế đã tạm nộp</p>
-              <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{formatVND(result.totalMonthlyTaxPaid)}</p>
+              <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">{formatVND(result.totalMonthlyTaxPaid)}</p>
             </div>
             <div className="bg-emerald-50 dark:bg-emerald-950/40 p-5 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800">
               <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mb-1">Tổng Net cả năm (dự kiến)</p>
-              <p className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">{formatVND(totalNet)}</p>
+              <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{formatVND(totalNet)}</p>
             </div>
           </div>
 
@@ -211,21 +211,21 @@ export default function TaxForecastPage() {
                 Quyết toán cuối năm
               </h3>
               
-              <div className="space-y-4">
+              <div className="flex flex-col gap-4">
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-600 dark:text-slate-400">Thuế thực tế cả năm:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">{formatVND(result.annualTaxOwed)}</span>
+                  <span className="font-bold font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(result.annualTaxOwed)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-600 dark:text-slate-400">Đã tạm nộp từng tháng:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">{formatVND(result.totalMonthlyTaxPaid)}</span>
+                  <span className="font-bold font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(result.totalMonthlyTaxPaid)}</span>
                 </div>
                 
                 <div className="pt-4 border-t border-slate-200/50 dark:border-slate-700">
                   <p className="text-xs mb-1 font-semibold text-slate-600 dark:text-slate-400">
                     {result.taxDifference > 0 ? "Bạn cần nộp thêm:" : result.taxDifference < 0 ? "Bạn được hoàn lại:" : "Không phát sinh chênh lệch"}
                   </p>
-                  <p className={`text-3xl font-extrabold ${
+                  <p className={`text-3xl font-extrabold font-mono tabular-nums ${
                     result.taxDifference > 0 ? "text-red-600 dark:text-red-400" 
                     : result.taxDifference < 0 ? "text-emerald-600 dark:text-emerald-400"
                     : "text-slate-600 dark:text-slate-300"

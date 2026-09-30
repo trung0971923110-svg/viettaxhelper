@@ -40,17 +40,26 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(redirectUrl, request.url));
   }
 
-  // 4. Nếu chưa đăng nhập:
-  if (!isAuthenticated) {
-    if (isLoginPage) {
-      return NextResponse.next();
-    }
+  // 4. Các tuyến đường nội bộ công ty bắt buộc phải đăng nhập
+  const PROTECTED_PREFIXES = [
+    "/admin",
+    "/settings",
+  ];
+  const isProtectedPath = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
+  // Nếu chưa đăng nhập mà cố gắng truy cập trang nội bộ quản trị cao cấp -> chuyển hướng sang /dang-nhap
+  if (!isAuthenticated && isProtectedPath) {
     const loginUrl = new URL("/dang-nhap", request.url);
     loginUrl.searchParams.set("redirect", pathname + search);
     return NextResponse.redirect(loginUrl);
   }
 
-  // 5. Kiểm tra phân quyền: Quản trị (/quan-ly-nhan-su, /quan-ly) dành cho SUPER_ADMIN, ACCOUNTANT & DEPARTMENT_HEAD
+  // 5. Nếu chưa đăng nhập và truy cập trang công khai (/, /gross-net, /quan-ly-nhan-su, /tro-ly-ai, v.v.) -> cho phép đi qua
+  if (!isAuthenticated) {
+    return NextResponse.next();
+  }
+
+  // 6. Kiểm tra phân quyền chi tiết khi đã đăng nhập
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "admin";
 
   // Trang /admin chỉ dành riêng cho SUPER_ADMIN -> Chuyển về trang chủ nếu role khác
@@ -58,24 +67,6 @@ export function proxy(request: NextRequest) {
     if (!isSuperAdmin) {
       return NextResponse.redirect(new URL("/", request.url));
     }
-  }
-
-  const hasManagementAccess =
-    isSuperAdmin ||
-    currentUser?.role === "ACCOUNTANT" ||
-    currentUser?.role === "accountant" ||
-    currentUser?.role === "DEPARTMENT_HEAD" ||
-    currentUser?.role === "manager" ||
-    currentUser?.permissions?.includes("ALL") ||
-    currentUser?.permissions?.includes("quan_ly_nhan_su") ||
-    currentUser?.permissions?.includes("quan_ly_cham_cong");
-
-  if (
-    (pathname.startsWith("/quan-ly-nhan-su") || pathname.startsWith("/quan-ly")) &&
-    !hasManagementAccess
-  ) {
-    // Nhân viên thông thường (EMPLOYEE) -> chuyển hướng về trang chấm công cá nhân
-    return NextResponse.redirect(new URL("/cham-cong", request.url));
   }
 
   return NextResponse.next();

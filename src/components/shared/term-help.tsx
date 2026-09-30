@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { HelpCircle, X, Info, Sparkles, Lightbulb, BookOpen } from "lucide-react";
+import { Question as HelpCircle, X, Info, Sparkle as Sparkles, Lightbulb, BookOpen } from "@phosphor-icons/react";
 
 export type KnownTerm =
   | "GROSS"
@@ -183,7 +183,7 @@ export default function TermHelp({
 }: TermHelpProps) {
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLElement>(null);
 
   const data = GLOSSARY_DICTIONARY[term];
 
@@ -229,13 +229,21 @@ export default function TermHelp({
   return (
     <span className={`inline-flex items-center align-middle relative ml-1 select-none ${className}`}>
       {/* Ô tròn có dấu chấm hỏi ở giữa */}
-      <button
+      <span
         ref={buttonRef}
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setIsOpen(!isOpen);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsOpen(!isOpen);
+          }
         }}
         aria-label={`Giải thích thuật ngữ ${data.term}`}
         title={`Bấm để xem giải thích thuật ngữ ${data.term}`}
@@ -246,7 +254,7 @@ export default function TermHelp({
         }`}
       >
         ?
-      </button>
+      </span>
 
       {/* Popover Chú Thích Chi Tiết Cho Người Chưa Biết */}
       {isOpen && (

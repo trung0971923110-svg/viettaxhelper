@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import LoginPageContent from "./login-content";
-import { CircleNotch as Loader2 } from "@phosphor-icons/react";
+import { CircleNotch as Loader2 } from "@phosphor-icons/react/dist/ssr";
 
 export const metadata: Metadata = {
   title: "Đăng nhập & Đăng ký | VietTaxHelper",

@@ -11,6 +11,11 @@ import {
   FileSpreadsheet,
   BookOpen,
   Newspaper,
+  Building2,
+  Sparkles,
+  Bot,
+  Zap,
+  CheckCircle2,
 } from "lucide-react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
@@ -38,51 +43,54 @@ export default function Home() {
   };
 
   return (
-    <div className="space-y-16 py-8">
+    <div className="flex flex-col gap-12 sm:gap-16 py-4 sm:py-6">
       {/* Hero Section */}
-      <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white shadow-xl">
-        <div className="relative z-10 px-6 py-14 md:py-20 md:px-12 flex flex-col md:flex-row items-center gap-10">
-          <div className="flex-1 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur border border-white/20 text-emerald-100 text-xs font-semibold">
+      <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 text-white shadow-xl border border-emerald-600/30">
+        <div className="relative z-10 px-6 py-12 md:py-16 md:px-12 flex flex-col md:flex-row items-center justify-between gap-10">
+          <div className="flex-1 flex flex-col gap-4 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-emerald-200 text-xs font-semibold self-start shadow-xs">
+              <Sparkles size={14} className="text-amber-300" />
               <span>Luật Thuế TNCN & BHXH Mới Nhất 2026</span>
             </div>
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight leading-none text-white">
               VietTaxHelper
             </h1>
-            <p className="text-lg sm:text-2xl font-semibold text-emerald-100">
-              Trợ lý Thuế TNCN & Quản trị Thu nhập Cá nhân
+            <p className="text-base sm:text-xl font-semibold text-emerald-100/90 leading-snug">
+              Nền tảng Quản trị Thuế TNCN & Bảng Lương Chuẩn Pháp Luật 2026
             </p>
-            <p className="text-emerald-50 text-sm sm:text-base max-w-xl leading-relaxed flex items-center flex-wrap gap-1">
-              <span>Tính lương Gross</span>
-              <TermHelp term="GROSS" size="sm" />
-              <span>⇄ Net</span>
-              <TermHelp term="NET" size="sm" />
-              <span>chính xác 100%. Dự phòng thuế lũy tiến năm. Tối ưu giảm trừ hợp pháp và quản lý bảng lương Excel chuyên nghiệp.</span>
+            <p className="text-emerald-100/80 text-xs sm:text-sm max-w-xl leading-relaxed">
+              Tính lương Gross ⇄ Net chính xác 100% bằng động cơ tài chính Decimal.js. Dự phòng thuế lũy tiến năm, tối ưu chi phí tuân thủ và xuất bảng lương Excel chuẩn kế toán.
             </p>
-            <div className="pt-2 flex flex-wrap gap-3">
+            <div className="pt-2 flex flex-wrap items-center gap-3">
               <Link
                 href="/gross-net"
-                className="inline-flex items-center justify-center px-7 py-3 text-sm sm:text-base font-bold text-emerald-800 bg-white hover:bg-emerald-50 rounded-xl shadow-md transition-all hover:scale-[1.02]"
+                className="inline-flex items-center justify-center px-6 py-3 text-sm font-bold text-emerald-950 bg-white hover:bg-emerald-50 rounded-xl shadow-md transition-all active:scale-[0.98] duration-150 cursor-pointer"
               >
-                Tính lương chi tiết <ArrowRight className="ml-2 h-4 w-4" />
+                <span>Tính lương chi tiết</span>
+                <ArrowRight className="ml-2 size-4" />
               </Link>
               <Link
                 href="/bang-luong-hang-loat"
-                className="inline-flex items-center justify-center px-6 py-3 text-sm sm:text-base font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-xl transition-all"
+                className="inline-flex items-center justify-center px-5 py-3 text-sm font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl transition-all active:scale-[0.98] duration-150 cursor-pointer"
               >
-                Bảng lương Excel 🏢
+                <FileSpreadsheet className="mr-2 size-4 text-emerald-300" />
+                <span>Bảng lương Doanh nghiệp</span>
               </Link>
             </div>
           </div>
 
           {/* Quick Calculator Widget */}
-          <div className="w-full md:w-[380px] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 text-slate-900 dark:text-slate-100 border border-slate-100 dark:border-slate-700">
-            <h3 className="text-base font-bold mb-4 flex items-center text-slate-900 dark:text-white">
-              <Calculator className="w-5 h-5 mr-2 text-emerald-600 dark:text-emerald-400" />
-              <span>Tính nhanh Lương Net</span>
-              <TermHelp term="NET" size="sm" />
-            </h3>
-            <div className="space-y-4">
+          <div className="w-full md:w-[380px] shrink-0 bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 text-slate-900 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-700/80">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <Calculator className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Tính nhanh Lương Net</span>
+              </h3>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 font-mono">
+                0ms Latency
+              </span>
+            </div>
+            <div className="flex flex-col gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center">
                   <span>Lương Gross hàng tháng (VNĐ)</span>
@@ -107,26 +115,26 @@ export default function Home() {
                     min="0"
                     value={dependents}
                     onChange={(e) => setDependents(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:outline-none transition-all"
+                    className="w-full border border-slate-300 dark:border-slate-600 rounded-xl px-4 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono tabular-nums text-sm font-semibold focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 focus:outline-none transition-all"
                   />
                 </div>
               </div>
               <button
+                type="button"
                 onClick={handleQuickCalc}
                 disabled={gross <= 0}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl px-4 py-2.5 text-sm transition-all shadow-sm flex items-center justify-center gap-1.5"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl px-4 py-2.5 text-sm transition-all active:scale-[0.98] duration-150 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Tính Thực nhận (Net)</span>
-                <TermHelp term="NET" size="sm" />
               </button>
 
               {netResult !== null && (
-                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center">
+                <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center">
                     <span>Thực nhận (Net):</span>
                     <TermHelp term="NET" size="sm" />
                   </span>
-                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
                     {formatVND(netResult)}
                   </span>
                 </div>
@@ -172,120 +180,120 @@ export default function Home() {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Link
             href="/gross-net"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-emerald-100 dark:bg-emerald-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
-                <Calculator size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <Calculator size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Lương Gross ⇄ Net
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Bóc tách chi tiết BHXH, BHYT, BHTN và thuế TNCN theo từng bậc lũy tiến. Chuẩn xác theo cả 2 kỳ áp dụng của Luật 2026.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Tính ngay</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             href="/du-phong-thue"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-blue-100 dark:bg-blue-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
-                <TrendingUp size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <TrendingUp size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Dự phòng Thuế lũy tiến
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Lập kế hoạch thu nhập 12 tháng, dự báo trước số thuế nộp thừa hoặc nợ thuế cuối năm kèm biểu đồ trực quan.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Lập kế hoạch</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             href="/nhat-ky-thu-nhap"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-purple-100 dark:bg-purple-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-purple-600 dark:text-purple-400 group-hover:scale-105 transition-transform">
-                <BookOpen size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <BookOpen size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Nhật ký Thu nhập
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Ghi chép và theo dõi lương chính, thưởng dự án, làm thêm giờ và các nguồn thu nhập tự do (Freelance) qua từng tháng.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-purple-600 dark:text-purple-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Mở nhật ký</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             href="/toi-uu-thue"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-amber-100 dark:bg-amber-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform">
-                <ShieldCheck size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <ShieldCheck size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Tối ưu hóa Giảm trừ
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Đề xuất giải pháp hợp pháp: đăng ký người phụ thuộc, quỹ hưu trí tự nguyện và đóng góp từ thiện để giảm số thuế phải nộp.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Xem giải pháp</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             href="/tam-ung-luong"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-rose-100 dark:bg-rose-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform">
-                <CreditCard size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <CreditCard size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Tạm ứng Lương an toàn (EWA)
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Kiểm soát dòng tiền, tính toán tỷ lệ an toàn của số tiền đã ứng so với ngày công thực tế, tránh sốc tài chính ngày nhận lương.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Kiểm tra hạn mức</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             href="/huong-dan"
-            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-xl hover:border-emerald-500 transition-all flex flex-col justify-between"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="bg-teal-100 dark:bg-teal-900/40 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 text-teal-600 dark:text-teal-400 group-hover:scale-105 transition-transform">
-                <BookOpen size={24} />
+              <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
+                <BookOpen size={22} />
               </div>
-              <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+              <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Cẩm nang & Hỏi đáp
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                 Tra cứu thủ tục đăng ký người phụ thuộc, quy trình tự quyết toán eTax Mobile và cẩm nang quyền lợi lao động.
               </p>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 text-xs font-semibold text-teal-600 dark:text-teal-400 flex items-center">
+            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
               <span>Tra cứu cẩm nang</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -295,23 +303,24 @@ export default function Home() {
         <div className="grid md:grid-cols-2 gap-6 mt-6">
           <Link
             href="/bang-luong-hang-loat"
-            className="group block bg-gradient-to-br from-blue-50 to-indigo-50/80 dark:from-slate-800 dark:to-slate-900 rounded-3xl shadow-sm border border-blue-200 dark:border-blue-900/60 p-7 hover:shadow-xl hover:border-blue-500 transition-all"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 hover:shadow-lg transition-all active:scale-[0.99] duration-150 cursor-pointer"
           >
             <div className="flex items-start gap-4">
-              <div className="bg-blue-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+              <div className="bg-blue-600 text-white size-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                 <FileSpreadsheet size={24} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                    🏢 Bảng Lương Doanh Nghiệp (Excel)
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
+                    <Building2 size={18} className="text-blue-600 dark:text-blue-400" />
+                    <span>Bảng Lương Doanh Nghiệp (Excel)</span>
                   </h3>
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
                     B2B SaaS
                   </span>
                 </div>
                 <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
-                  Tải file mẫu Excel chuẩn, kéo-thả nhập liệu hàng trăm nhân viên. Tự động kiểm tra lỗi validation, tính OT miễn thuế và xuất báo cáo Excel định dạng chuẩn.
+                  Tải file mẫu Excel chuẩn, kéo-thả nhập liệu hàng trăm nhân viên. Tự động kiểm tra lỗi validation, tính OT miễn thuế và xuất báo cáo Excel định dạng chuẩn kế toán.
                 </p>
               </div>
             </div>
@@ -319,19 +328,20 @@ export default function Home() {
 
           <Link
             href="/tro-ly-ai"
-            className="group block bg-gradient-to-br from-emerald-50 to-teal-50/80 dark:from-emerald-950/20 dark:to-slate-900 rounded-3xl shadow-sm border border-emerald-300 dark:border-emerald-800/80 p-7 hover:shadow-xl hover:border-emerald-500 transition-all"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 hover:shadow-lg transition-all active:scale-[0.99] duration-150 cursor-pointer"
           >
             <div className="flex items-start gap-4">
-              <div className="bg-emerald-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                <span className="text-xl">🤖</span>
+              <div className="bg-emerald-600 text-white size-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                <Bot size={24} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                    ✨ Trợ lý AI & Bóc tách Phiếu lương
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
+                    <Sparkles size={18} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Trợ lý AI & Bóc tách Phiếu lương</span>
                   </h3>
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                    AI Gemini
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 font-mono">
+                    Gemini AI
                   </span>
                 </div>
                 <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
@@ -346,20 +356,20 @@ export default function Home() {
         <div className="mt-6">
           <Link
             href="/thong-tin-luat-thue"
-            className="group block bg-gradient-to-r from-red-50 via-amber-50/40 to-emerald-50/30 dark:from-red-950/20 dark:via-slate-800 dark:to-slate-900 rounded-3xl shadow-sm border border-red-200/80 dark:border-red-900/50 p-6 sm:p-7 hover:shadow-xl hover:border-red-400 transition-all"
+            className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 hover:shadow-lg transition-all active:scale-[0.99] duration-150 cursor-pointer"
           >
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="bg-red-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                  <Newspaper size={24} />
+                <div className="bg-slate-900 dark:bg-slate-700 text-white size-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                  <Newspaper size={24} className="text-emerald-400" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
-                      📰 Cổng Thông Tin & Bộ Luật Thuế Cập Nhật Thời Gian Thực
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
+                      <span>Cổng Thông Tin & Bộ Luật Thuế Realtime</span>
                     </h3>
-                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
+                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center gap-1">
+                      <span className="size-1.5 rounded-full bg-emerald-500 animate-ping"></span>
                       Realtime Live
                     </span>
                   </div>
@@ -368,7 +378,7 @@ export default function Home() {
                   </p>
                 </div>
               </div>
-              <div className="px-5 py-2.5 rounded-xl bg-red-600 text-white group-hover:bg-red-700 text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors shadow-xs">
+              <div className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white group-hover:bg-emerald-600 dark:group-hover:bg-emerald-600 text-xs font-bold shrink-0 flex items-center gap-1.5 transition-colors shadow-xs">
                 <span>Tra cứu bộ luật ngay</span>
                 <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
               </div>

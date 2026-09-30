@@ -44,8 +44,17 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action, note, employeeId } = body;
 
+    // Kiểm tra tài khoản SUPER_ADMIN
+    const isSuperAdminUser = user.role === "SUPER_ADMIN" || user.role === "admin";
+    if (isSuperAdminUser && (!employeeId || employeeId === user.id)) {
+      return NextResponse.json(
+        { error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." },
+        { status: 400 }
+      );
+    }
+
     // Nhân viên chỉ được chấm công cho bản thân
-    const targetEmployeeId = user.role === "admin" && employeeId ? employeeId : user.id;
+    const targetEmployeeId = isSuperAdminUser && employeeId ? employeeId : user.id;
 
     if (action === "check_in") {
       const result = await checkIn(targetEmployeeId, note);

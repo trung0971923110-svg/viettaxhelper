@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { FileText, Users, HelpCircle, ArrowRight, ChevronDown, BookOpen, Newspaper } from "lucide-react";
+import {
+  FileText,
+  UsersThree as Users,
+  Question as HelpCircle,
+  ArrowRight,
+  CaretDown as ChevronDown,
+  BookOpen,
+  Newspaper,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 
 export default function GuidePage() {
@@ -27,9 +35,9 @@ export default function GuidePage() {
   ];
 
   return (
-    <div className="space-y-10 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-10 py-6 max-w-5xl mx-auto">
       {/* Page Header */}
-      <div className="text-center space-y-3">
+      <div className="text-center flex flex-col items-center gap-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
           <BookOpen size={14} />
           <span>Trung tâm Tra cứu & Hướng dẫn</span>
@@ -46,15 +54,15 @@ export default function GuidePage() {
       <div className="grid md:grid-cols-3 gap-6">
         <Link
           href="/thong-tin-luat-thue"
-          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-red-200/80 dark:border-red-900/50 p-6 sm:p-7 hover:border-red-500 transition-all flex flex-col justify-between"
+          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-red-200/80 dark:border-red-900/50 p-6 sm:p-7 hover:border-red-500 active:scale-[0.98] cursor-pointer transition-all flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-5">
-              <div className="bg-red-100 dark:bg-red-900/40 w-12 h-12 rounded-2xl flex items-center justify-center text-red-600 dark:text-red-400 group-hover:scale-105 transition-transform">
+              <div className="bg-red-100 dark:bg-red-900/40 size-12 rounded-2xl flex items-center justify-center text-red-600 dark:text-red-400 group-hover:scale-105 transition-transform">
                 <Newspaper size={24} />
               </div>
               <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200/60 dark:border-red-800 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
+                <span className="size-1.5 rounded-full bg-red-500 animate-ping"></span>
                 Live Realtime
               </span>
             </div>
@@ -73,11 +81,11 @@ export default function GuidePage() {
 
         <Link
           href="/huong-dan/dang-ky-npt"
-          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-slate-200 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 transition-all flex flex-col justify-between"
+          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-slate-200 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 active:scale-[0.98] cursor-pointer transition-all flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-5">
-              <div className="bg-emerald-100 dark:bg-emerald-900/40 w-12 h-12 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
+              <div className="bg-emerald-100 dark:bg-emerald-900/40 size-12 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
                 <Users size={24} />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
@@ -99,11 +107,11 @@ export default function GuidePage() {
 
         <Link
           href="/huong-dan/quyet-toan"
-          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-slate-200 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 transition-all flex flex-col justify-between"
+          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-slate-200 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 active:scale-[0.98] cursor-pointer transition-all flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-5">
-              <div className="bg-blue-100 dark:bg-blue-900/40 w-12 h-12 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
+              <div className="bg-blue-100 dark:bg-blue-900/40 size-12 rounded-2xl flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform">
                 <FileText size={24} />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
@@ -127,7 +135,7 @@ export default function GuidePage() {
       {/* FAQ Accordion Section */}
       <div className="bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700/80 p-6 sm:p-8">
         <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-700">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+          <div className="size-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
             <HelpCircle size={22} />
           </div>
           <div>
@@ -136,7 +144,7 @@ export default function GuidePage() {
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
@@ -146,7 +154,7 @@ export default function GuidePage() {
               >
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="w-full px-5 py-4 text-left font-semibold text-sm sm:text-base text-slate-800 dark:text-slate-100 flex justify-between items-center bg-slate-50/70 dark:bg-slate-800/50 hover:bg-slate-100/80 dark:hover:bg-slate-700/50 transition-colors"
+                  className="w-full px-5 py-4 text-left font-semibold text-sm sm:text-base text-slate-800 dark:text-slate-100 flex justify-between items-center bg-slate-50/70 dark:bg-slate-800/50 hover:bg-slate-100/80 dark:hover:bg-slate-700/50 active:scale-[0.99] cursor-pointer transition-all"
                 >
                   <span className="pr-4">{faq.q}</span>
                   <ChevronDown

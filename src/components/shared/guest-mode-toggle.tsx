@@ -173,17 +173,7 @@ export default function GuestModeToggle() {
             </Link>
           )}
 
-          {/* Lối tắt Nhân sự & Phòng ban Master-Detail - SUPER_ADMIN */}
-          {isSuperAdmin && (
-            <Link
-              href="/admin/organization"
-              onClick={() => setShowUserMenu(false)}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 rounded-xl transition-colors font-bold"
-            >
-              <Building2 size={14} className="text-purple-600 dark:text-purple-400" />
-              <span>Nhân sự & Phòng ban</span>
-            </Link>
-          )}
+
 
           {/* Lối tắt Cài đặt tài khoản & Nhận thông báo */}
           <Link

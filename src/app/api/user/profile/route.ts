@@ -128,6 +128,9 @@ export async function PUT(request: Request) {
       email_notifications: body.email_notifications !== undefined ? body.email_notifications : body.emailNotifications,
       smsNotifications: body.smsNotifications !== undefined ? body.smsNotifications : body.sms_notifications,
       sms_notifications: body.sms_notifications !== undefined ? body.sms_notifications : body.smsNotifications,
+      password: body.password !== undefined ? body.password : undefined,
+      fullName: body.fullName !== undefined ? body.fullName : body.full_name,
+      full_name: body.full_name !== undefined ? body.full_name : body.fullName,
     });
 
     if (result.error || !result.data) {

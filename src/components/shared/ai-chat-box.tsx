@@ -4,18 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bot,
-  Sparkles,
-  Send,
+  Robot as Bot,
+  Sparkle as Sparkles,
+  PaperPlaneRight as Send,
   X,
   Minus,
-  Maximize2,
-  RotateCcw,
-  Loader2,
-  ExternalLink,
-  HelpCircle,
-  ChevronUp,
-} from "lucide-react";
+  ArrowsOut as Maximize2,
+  ArrowCounterClockwise as RotateCcw,
+  CircleNotch as Loader2,
+  ArrowSquareOut as ExternalLink,
+  Question as HelpCircle,
+  CaretUp as ChevronUp,
+} from "@phosphor-icons/react";
 import { useAIChatStore, ChatMessage } from "@/lib/store/ai-chat-store";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -72,8 +72,8 @@ export default function AIChatBox() {
   };
 
   const pathname = usePathname();
-  // Chỉ hiển thị Box AI khi ĐÃ ĐĂNG NHẬP THÀNH CÔNG và không ở trang đăng nhập
-  if (authLoading || !user || pathname === "/dang-nhap" || pathname === "/login") {
+  // Không hiển thị Box AI nổi tại trang chat toàn màn hình (/tro-ly-ai) và các trang đăng nhập
+  if (pathname === "/tro-ly-ai" || pathname === "/dang-nhap" || pathname === "/login") {
     return null;
   }
 

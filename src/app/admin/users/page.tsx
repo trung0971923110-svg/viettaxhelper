@@ -438,12 +438,12 @@ export default function AdminUsersPage() {
           </button>
 
           <Link
-            href="/admin/organization"
-            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 rounded-2xl text-xs font-bold border border-purple-200 dark:border-purple-800 transition-all"
-            title="Mở giao diện Cây phòng ban Master-Detail kiểu Windows Explorer"
+            href="/quan-ly-nhan-su"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-2xl text-xs font-bold border border-blue-200 dark:border-blue-800 transition-all"
+            title="Mở giao diện Hệ thống Quản trị Nhân sự"
           >
             <Building2 size={15} />
-            <span>Cây Tổ Chức (Master-Detail)</span>
+            <span>Quản trị Nhân sự</span>
           </Link>
 
           <button

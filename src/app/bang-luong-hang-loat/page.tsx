@@ -3,26 +3,27 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import {
-  FileSpreadsheet,
-  Upload,
-  Download,
-  CheckCircle2,
-  AlertTriangle,
+  Table as FileSpreadsheet,
+  UploadSimple as Upload,
+  DownloadSimple as Download,
+  CheckCircle as CheckCircle2,
+  Warning as AlertTriangle,
   XCircle,
   Play,
-  FileDown,
-  Building2,
-  Users,
-  DollarSign,
-  TrendingDown,
+  FileArrowDown as FileDown,
+  Buildings as Building2,
+  UsersThree as Users,
+  CurrencyDollar as DollarSign,
+  TrendDown as TrendingDown,
   ShieldCheck,
-  Search,
-  Filter,
-  RefreshCw,
-  Sparkles,
+  MagnifyingGlass as Search,
+  Funnel as Filter,
+  ArrowsClockwise as RefreshCw,
+  Sparkle as Sparkles,
   ArrowRight,
   Info,
-} from "lucide-react";
+  ChartBar as BarChart3,
+} from "@phosphor-icons/react";
 import {
   RawEmployeeRow,
   ValidationError,
@@ -273,7 +274,7 @@ export default function BatchPayrollPage() {
               onChange={handleFileUpload}
               className="hidden"
             />
-            <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <div className="size-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
               <Upload size={28} />
             </div>
             <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -314,26 +315,26 @@ export default function BatchPayrollPage() {
                 Chưa có dữ liệu. Vui lòng tải lên file Excel hoặc bấm "Nạp mẫu test" để trải nghiệm.
               </div>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="mt-4 flex flex-col gap-3">
                 {/* Trạng thái Validation */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 rounded-xl">
                     <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">Hợp lệ</p>
-                    <p className="text-xl font-bold text-emerald-800 dark:text-emerald-300">
+                    <p className="text-xl font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
                       {rawEmployees.length - totalErrors}
                     </p>
                   </div>
 
                   <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-xl">
                     <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">Cảnh báo</p>
-                    <p className="text-xl font-bold text-amber-800 dark:text-amber-300">
+                    <p className="text-xl font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300">
                       {totalWarnings}
                     </p>
                   </div>
 
                   <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-xl">
                     <p className="text-[11px] text-red-700 dark:text-red-400 font-medium">Lỗi dữ liệu</p>
-                    <p className="text-xl font-bold text-red-800 dark:text-red-300">
+                    <p className="text-xl font-bold font-mono tabular-nums text-red-800 dark:text-red-300">
                       {totalErrors}
                     </p>
                   </div>
@@ -341,7 +342,7 @@ export default function BatchPayrollPage() {
 
                 {/* Danh sách lỗi/cảnh báo nếu có */}
                 {validationErrors.length > 0 && (
-                  <div className="max-h-28 overflow-y-auto space-y-1.5 p-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-xs">
+                  <div className="max-h-28 overflow-y-auto flex flex-col gap-1.5 p-2 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-xs">
                     {validationErrors.map((err, i) => (
                       <div
                         key={i}
@@ -369,16 +370,24 @@ export default function BatchPayrollPage() {
 
           {/* NÚT KÍCH HOẠT TÍNH TOÁN */}
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
-            <p className="text-xs text-slate-400">
-              {totalErrors > 0
-                ? "⚠️ Có lỗi trong file. Bạn vẫn có thể tính toán nhưng các dòng lỗi sẽ được bỏ qua hoặc đặt giá trị 0."
-                : "✅ Dữ liệu sẵn sàng tính toán."}
-            </p>
+            <div className="text-xs">
+              {totalErrors > 0 ? (
+                <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
+                  <AlertTriangle size={14} className="shrink-0 text-amber-500" />
+                  <span>Có lỗi dữ liệu. Các dòng lỗi sẽ bị bỏ qua hoặc tính 0đ.</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+                  <span>Dữ liệu hợp lệ, sẵn sàng tính toán.</span>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={handleStartCalculation}
               disabled={rawEmployees.length === 0 || isProcessing}
-              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md transition-all shrink-0"
+              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md transition-all shrink-0 cursor-pointer"
             >
               {isProcessing ? (
                 <>
@@ -414,16 +423,17 @@ export default function BatchPayrollPage() {
 
       {/* BƯỚC 3: TỔNG QUAN TÀI CHÍNH TOÀN CÔNG TY (KPI DASHBOARD) */}
       {summary && (
-        <div className="mt-8 space-y-6">
+        <div className="mt-8 flex flex-col gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>📊 Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp</span>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                <BarChart3 className="size-5 text-emerald-600 dark:text-emerald-400" />
+                <span>Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp</span>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                   {summary.totalEmployees} nhân sự
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Kỳ áp dụng: {summary.period === "H1_2026" ? "6 tháng đầu năm 2026" : "6 tháng cuối năm 2026"}
               </p>
             </div>
@@ -431,7 +441,7 @@ export default function BatchPayrollPage() {
             {/* Nút Xuất Excel Kết Quả */}
             <button
               onClick={handleExportExcel}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
             >
               <FileDown size={18} />
               <span>Xuất Báo Cáo Excel Đầy Đủ (.xlsx)</span>
@@ -445,10 +455,10 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-slate-400 block mb-1">
                 TỔNG QUỸ LƯƠNG GROSS
               </span>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(summary.totalGross)}
               </p>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-slate-400 font-mono tabular-nums">
                 OT: {formatVND(summary.totalOTAmount)}
               </span>
             </div>
@@ -458,7 +468,7 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block mb-1">
                 TỔNG BH NLĐ (10.5%)
               </span>
-              <p className="text-lg font-extrabold text-amber-700 dark:text-amber-300 truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate">
                 {formatVND(summary.totalEmployeeInsurance)}
               </p>
               <span className="text-[10px] text-slate-400">Trích từ lương NLĐ</span>
@@ -469,7 +479,7 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 block mb-1">
                 THUẾ TNCN PHẢI NỘP
               </span>
-              <p className="text-lg font-extrabold text-purple-700 dark:text-purple-300 truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate">
                 {formatVND(summary.totalPIT)}
               </p>
               <span className="text-[10px] text-slate-400">Nộp vào Ngân sách NN</span>
@@ -480,7 +490,7 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 block mb-1">
                 TỔNG TẠM ỨNG (EWA)
               </span>
-              <p className="text-lg font-extrabold text-red-700 dark:text-red-400 truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400 truncate">
                 {formatVND(summary.totalAdvance)}
               </p>
               <span className="text-[10px] text-slate-400">Đã chi giữa tháng</span>
@@ -491,7 +501,7 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
                 THỰC LĨNH CHUYỂN KHOẢN
               </span>
-              <p className="text-lg font-extrabold text-emerald-800 dark:text-emerald-300 truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate">
                 {formatVND(summary.totalFinalTakeHome)}
               </p>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Chi trả đợt cuối kỳ</span>
@@ -502,10 +512,10 @@ export default function BatchPayrollPage() {
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
                 TỔNG CHI PHÍ DN (22% BH)
               </span>
-              <p className="text-lg font-extrabold text-slate-900 dark:text-white truncate">
+              <p className="text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(summary.totalEmployerCost)}
               </p>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                 BH DN: {formatVND(summary.totalEmployerInsurance)}
               </span>
             </div>
@@ -590,8 +600,8 @@ export default function BatchPayrollPage() {
                           {emp.fullName}
                         </td>
                         <td className="p-3 text-slate-500 dark:text-slate-400">{emp.department}</td>
-                        <td className="p-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatVND(emp.baseSalary)}</td>
-                        <td className="p-3 text-right font-mono text-slate-700 dark:text-slate-300">
+                        <td className="p-3 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(emp.baseSalary)}</td>
+                        <td className="p-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                           {emp.totalOTAmount > 0 ? (
                             <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
                               {formatVND(emp.totalOTAmount)}
@@ -600,20 +610,20 @@ export default function BatchPayrollPage() {
                             "-"
                           )}
                         </td>
-                        <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                        <td className="p-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                           {formatVND(emp.grossSalary)}
                         </td>
-                        <td className="p-3 text-right font-mono text-amber-600 dark:text-amber-400">
+                        <td className="p-3 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
                           {formatVND(emp.totalInsuranceEmployee)}
                         </td>
-                        <td className="p-3 text-center text-slate-700 dark:text-slate-300">{emp.dependentsCount}</td>
-                        <td className="p-3 text-right font-mono font-bold text-purple-600 dark:text-purple-400">
+                        <td className="p-3 text-center text-slate-700 dark:text-slate-300 font-mono tabular-nums">{emp.dependentsCount}</td>
+                        <td className="p-3 text-right font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
                           {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
                         </td>
-                        <td className="p-3 text-right font-mono text-red-500 dark:text-red-400">
+                        <td className="p-3 text-right font-mono tabular-nums text-red-500 dark:text-red-400">
                           {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
                         </td>
-                        <td className="p-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
+                        <td className="p-3 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
                           {formatVND(emp.finalTakeHome)}
                         </td>
                       </tr>
