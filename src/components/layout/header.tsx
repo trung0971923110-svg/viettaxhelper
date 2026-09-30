@@ -30,7 +30,6 @@ import {
   FileText,
   UserCheck,
   Gear as Settings,
-  SealCheck as BadgeCheck,
 } from "@phosphor-icons/react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
 import { useAuth } from "@/hooks/use-auth";
@@ -234,14 +233,6 @@ export default function Header() {
             icon: Users,
             iconColor: "text-purple-600 dark:text-purple-400",
             bgColor: "bg-purple-50 dark:bg-purple-950/60",
-          },
-          {
-            name: "Khai báo Chức vụ",
-            href: "/quan-ly-nhan-su?tab=khai-bao-chuc-vu",
-            desc: "Quản lý danh mục chức vụ, chức danh nghề nghiệp",
-            icon: BadgeCheck,
-            iconColor: "text-blue-600 dark:text-blue-400",
-            bgColor: "bg-blue-50 dark:bg-blue-950/60",
           },
         ],
       },
@@ -562,47 +553,42 @@ export default function Header() {
                 />
               </button>
 
-              {/* Popover Card Quản lý (2 Cột Nghiệp vụ Tinh Gọn) */}
+              {/* Popover Card Quản lý (Tinh Gọn) */}
               {openDropdown === "admin" && (
-                <div className="absolute top-full left-0 mt-2.5 w-[500px] p-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
-                  {/* Danh sách 2 Cột Nghiệp vụ */}
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {managementData.groups.map((group) => (
-                      <div key={group.title} className="flex flex-col gap-1">
-                        {group.items.map((item) => {
-                          const Icon = item.icon;
-                          const [basePath, searchParams] = item.href.split("?");
-                          const active =
-                            pathname.startsWith(basePath) &&
-                            (!searchParams || pathname.includes(searchParams));
+                <div className="absolute top-full left-0 mt-2.5 w-[330px] p-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
+                  <div className="flex flex-col gap-1">
+                    {managementData.groups.flatMap((g) => g.items).map((item) => {
+                      const Icon = item.icon;
+                      const [basePath, searchParams] = item.href.split("?");
+                      const active =
+                        pathname.startsWith(basePath) &&
+                        (!searchParams || pathname.includes(searchParams));
 
-                          return (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              onClick={() => setOpenDropdown(null)}
-                              className={`flex items-start gap-2.5 p-2 rounded-xl transition-all duration-150 active:scale-[0.98] ${
-                                active
-                                  ? "bg-purple-50/90 dark:bg-purple-950/70 border border-purple-200/90 dark:border-purple-800/90 text-purple-700 dark:text-purple-300 shadow-2xs"
-                                  : "hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300"
-                              }`}
-                            >
-                              <div className={`p-1.5 rounded-lg shrink-0 ${item.bgColor} ${item.iconColor}`}>
-                                <Icon size={16} />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white truncate">
-                                  {item.name}
-                                </p>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 leading-snug">
-                                  {item.desc}
-                                </p>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    ))}
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setOpenDropdown(null)}
+                          className={`flex items-start gap-2.5 p-2 rounded-xl transition-all duration-150 active:scale-[0.98] ${
+                            active
+                              ? "bg-purple-50/90 dark:bg-purple-950/70 border border-purple-200/90 dark:border-purple-800/90 text-purple-700 dark:text-purple-300 shadow-2xs"
+                              : "hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          <div className={`p-1.5 rounded-lg shrink-0 ${item.bgColor} ${item.iconColor}`}>
+                            <Icon size={16} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 leading-snug">
+                              {item.desc}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               )}
