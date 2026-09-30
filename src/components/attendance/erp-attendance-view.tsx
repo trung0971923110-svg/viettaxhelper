@@ -484,6 +484,127 @@ export default function ErpAttendanceView({
   const [schedules, setSchedules] = useState<ErpSchedule[]>(DEFAULT_SCHEDULES);
   const [absenceTypes, setAbsenceTypes] = useState<ErpAbsenceType[]>(DEFAULT_ABSENCE_TYPES);
   const [absenceRecords, setAbsenceRecords] = useState<ErpAbsenceRecord[]>(DEFAULT_ABSENCE_RECORDS);
+  const [assignments, setAssignments] = useState<ErpScheduleAssignment[]>(() => {
+    return employees
+      .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
+      .map((e) => ({
+        employeeId: e.id,
+        employeeCode: e.employee_code || "NV",
+        employeeName: e.full_name,
+        department: e.department || "Văn phòng",
+        scheduleId: "sched-lt1",
+        scheduleName: "Lịch trình 1",
+        effectiveDate: "2026-01-01",
+      }));
+  });
+
+  // Khóa lưu trữ dữ liệu vĩnh viễn (LocalStorage Keys)
+  const STORAGE_KEY_SHIFTS = "viettax_erp_shifts_v2";
+  const STORAGE_KEY_SCHEDULES = "viettax_erp_schedules_v2";
+  const STORAGE_KEY_ABSENCE_TYPES = "viettax_erp_absence_types_v2";
+  const STORAGE_KEY_ABSENCE_RECORDS = "viettax_erp_absence_records_v2";
+  const STORAGE_KEY_ASSIGNMENTS = "viettax_erp_assignments_v2";
+  const STORAGE_KEY_ACTIVE_TAB = "viettax_erp_active_tab_v2";
+  const STORAGE_KEY_OPEN_TABS = "viettax_erp_open_tabs_v2";
+
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // 1. Tự động khôi phục toàn bộ dữ liệu đã lưu từ localStorage khi mở/tải lại trang (F5)
+  useEffect(() => {
+    try {
+      const savedShifts = localStorage.getItem(STORAGE_KEY_SHIFTS);
+      if (savedShifts) {
+        const parsed = JSON.parse(savedShifts);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const clean = parsed.filter((s: ErpShift) => s.category !== "LEAVE");
+          if (clean.length > 0) setShifts(clean);
+        }
+      }
+
+      const savedSchedules = localStorage.getItem(STORAGE_KEY_SCHEDULES);
+      if (savedSchedules) {
+        const parsed = JSON.parse(savedSchedules);
+        if (Array.isArray(parsed) && parsed.length > 0) setSchedules(parsed);
+      }
+
+      const savedAbsenceTypes = localStorage.getItem(STORAGE_KEY_ABSENCE_TYPES);
+      if (savedAbsenceTypes) {
+        const parsed = JSON.parse(savedAbsenceTypes);
+        if (Array.isArray(parsed) && parsed.length > 0) setAbsenceTypes(parsed);
+      }
+
+      const savedAbsenceRecords = localStorage.getItem(STORAGE_KEY_ABSENCE_RECORDS);
+      if (savedAbsenceRecords) {
+        const parsed = JSON.parse(savedAbsenceRecords);
+        if (Array.isArray(parsed) && parsed.length > 0) setAbsenceRecords(parsed);
+      }
+
+      const savedAssignments = localStorage.getItem(STORAGE_KEY_ASSIGNMENTS);
+      if (savedAssignments) {
+        const parsed = JSON.parse(savedAssignments);
+        if (Array.isArray(parsed) && parsed.length > 0) setAssignments(parsed);
+      }
+
+      const savedActiveTab = localStorage.getItem(STORAGE_KEY_ACTIVE_TAB);
+      if (savedActiveTab) {
+        setActiveTab(savedActiveTab as AttendanceTabType);
+      }
+
+      const savedOpenTabs = localStorage.getItem(STORAGE_KEY_OPEN_TABS);
+      if (savedOpenTabs) {
+        const parsed = JSON.parse(savedOpenTabs);
+        if (Array.isArray(parsed) && parsed.length > 0) setOpenTabs(parsed);
+      }
+    } catch (e) {
+      console.error("Lỗi khôi phục dữ liệu chấm công từ localStorage:", e);
+    } finally {
+      setIsHydrated(true);
+    }
+  }, []);
+
+  // 2. Tự động đồng bộ và bảo toàn dữ liệu sau khi người dùng thay đổi/lưu
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(shifts));
+    } catch {}
+  }, [shifts, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(schedules));
+    } catch {}
+  }, [schedules, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(absenceTypes));
+    } catch {}
+  }, [absenceTypes, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(absenceRecords));
+    } catch {}
+  }, [absenceRecords, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(assignments));
+    } catch {}
+  }, [assignments, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_TAB, activeTab);
+      localStorage.setItem(STORAGE_KEY_OPEN_TABS, JSON.stringify(openTabs));
+    } catch {}
+  }, [activeTab, openTabs, isHydrated]);
 
   // Ca đang được chọn trong Tab "Khai báo ca"
   const [selectedShiftId, setSelectedShiftId] = useState<string>("shift-c1");
@@ -694,20 +815,63 @@ export default function ErpAttendanceView({
     }
   }, [selectedAbsenceType]);
 
-  // Lịch trình đã phân công
-  const [assignments, setAssignments] = useState<ErpScheduleAssignment[]>(() => {
-    return employees
-      .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
-      .map((e) => ({
-        employeeId: e.id,
-        employeeCode: e.employee_code || "NV",
-        employeeName: e.full_name,
-        department: e.department || "Văn phòng",
-        scheduleId: "sched-lt1",
-        scheduleName: "Lịch trình 1",
-        effectiveDate: "2026-01-01",
-      }));
-  });
+  // =========================================================================
+  // STATE CHO TAB "CHẤM CÔNG VẮNG" (Tab 7)
+  // =========================================================================
+  const [leaveEmpId, setLeaveEmpId] = useState<string>("");
+  const [leaveAbsCode, setLeaveAbsCode] = useState<string>("P");
+  const [leaveFromDate, setLeaveFromDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [leaveToDate, setLeaveToDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [leaveSession, setLeaveSession] = useState<"Cả ngày" | "Buổi sáng" | "Buổi chiều">("Cả ngày");
+  const [leaveReason, setLeaveReason] = useState<string>("");
+
+  const handleCreateAbsenceRecord = () => {
+    const validEmps = employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
+    const targetEmp = employees.find((e) => e.id === leaveEmpId) || validEmps[0];
+    if (!targetEmp) {
+      showToast("Vui lòng chọn nhân viên!", "error");
+      return;
+    }
+    const targetAbs = absenceTypes.find((a) => a.code === leaveAbsCode) || absenceTypes[0];
+
+    const d1 = new Date(leaveFromDate);
+    const d2 = new Date(leaveToDate);
+    let diffDays = Math.max(1, Math.round(Math.abs((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24))) + 1);
+    let daysCount = leaveSession === "Cả ngày" ? diffDays * 1.0 : diffDays * 0.5;
+
+    const newRecord: ErpAbsenceRecord = {
+      id: `abs-rec-${Date.now()}`,
+      employeeId: targetEmp.id,
+      employeeCode: targetEmp.employee_code || "NV",
+      employeeName: targetEmp.full_name,
+      department: targetEmp.department || "Văn phòng",
+      absenceTypeCode: targetAbs?.code || "P",
+      absenceTypeName: targetAbs?.name || "Nghỉ phép",
+      fromDate: leaveFromDate,
+      toDate: leaveToDate,
+      session: leaveSession,
+      daysCount,
+      reason: leaveReason.trim() || "Nghỉ theo kế hoạch",
+      status: "Đã duyệt",
+    };
+
+    const nextRecords = [newRecord, ...absenceRecords];
+    setAbsenceRecords(nextRecords);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+    } catch {}
+    setLeaveReason("");
+    showToast(`Đã duyệt & chấm công vắng thành công cho [${targetEmp.employee_code || "NV"}] ${targetEmp.full_name}!`);
+  };
+
+  const handleDeleteAbsenceRecord = (recordId: string) => {
+    const nextRecords = absenceRecords.filter((r) => r.id !== recordId);
+    setAbsenceRecords(nextRecords);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+    } catch {}
+    showToast("Đã xóa bản ghi chấm công vắng");
+  };
 
   // Đồng hồ chạy thời gian thực
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -1263,14 +1427,20 @@ export default function ErpAttendanceView({
     };
 
     const exists = shifts.some((s) => s.id === updatedShiftData.id);
+    let nextShifts: ErpShift[];
     if (exists) {
-      setShifts(shifts.map((s) => (s.id === updatedShiftData.id ? updatedShiftData : s)));
+      nextShifts = shifts.map((s) => (s.id === updatedShiftData.id ? updatedShiftData : s));
+      setShifts(nextShifts);
       showToast(`Đã lưu thành công cấu hình ca [${trimmedCode}] - ${trimmedName}`);
     } else {
-      setShifts([...shifts, updatedShiftData]);
+      nextShifts = [...shifts, updatedShiftData];
+      setShifts(nextShifts);
       setSelectedShiftId(updatedShiftData.id);
       showToast(`Đã thêm mới ca làm việc [${trimmedCode}] - ${trimmedName}`);
     }
+    try {
+      localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(nextShifts));
+    } catch {}
   };
 
   // 3. Xóa ca
@@ -1287,6 +1457,9 @@ export default function ErpAttendanceView({
     if (nextShifts.length > 0) {
       setSelectedShiftId(nextShifts[0].id);
     }
+    try {
+      localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(nextShifts));
+    } catch {}
     showToast(`Đã xóa ca [${selectedShift.code}] - ${selectedShift.name}`);
   };
 
@@ -1336,14 +1509,20 @@ export default function ErpAttendanceView({
     };
 
     const exists = schedules.some((s) => s.id === updatedSchedule.id);
+    let nextSchedules: ErpSchedule[];
     if (exists) {
-      setSchedules(schedules.map((s) => (s.id === updatedSchedule.id ? updatedSchedule : s)));
+      nextSchedules = schedules.map((s) => (s.id === updatedSchedule.id ? updatedSchedule : s));
+      setSchedules(nextSchedules);
       showToast(`Đã lưu thành công lịch trình [${trimmedCode}] - ${trimmedName}`);
     } else {
-      setSchedules([...schedules, updatedSchedule]);
+      nextSchedules = [...schedules, updatedSchedule];
+      setSchedules(nextSchedules);
       setSelectedScheduleId(updatedSchedule.id);
       showToast(`Đã thêm mới lịch trình [${trimmedCode}] - ${trimmedName}`);
     }
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
+    } catch {}
   };
 
   const handleSchedDelete = () => {
@@ -1359,6 +1538,9 @@ export default function ErpAttendanceView({
     if (nextSchedules.length > 0) {
       setSelectedScheduleId(nextSchedules[0].id);
     }
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
+    } catch {}
     showToast(`Đã xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}`);
   };
 
@@ -1381,11 +1563,13 @@ export default function ErpAttendanceView({
 
     const currentShifts = selectedSchedule.shifts || [];
     const nextShifts = [...currentShifts, newShiftRow];
-    setSchedules(
-      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s))
-    );
+    const nextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
+    setSchedules(nextSchedules);
     setSelectedShiftRowId(newShiftRow.id);
     setShowShiftPickerModal(false);
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
+    } catch {}
     showToast(`Đã thêm ca [${pickerShiftCode}] vào lịch trình [${selectedSchedule.code}]`);
   };
 
@@ -1396,14 +1580,16 @@ export default function ErpAttendanceView({
     }
     const currentShifts = selectedSchedule.shifts || [];
     const nextShifts = currentShifts.filter((r) => r.id !== selectedShiftRowId);
-    setSchedules(
-      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s))
-    );
+    const nextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
+    setSchedules(nextSchedules);
     if (nextShifts.length > 0) {
       setSelectedShiftRowId(nextShifts[0].id);
     } else {
       setSelectedShiftRowId("");
     }
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
+    } catch {}
     showToast("Đã xóa ca khỏi lịch trình");
   };
 
@@ -1419,19 +1605,21 @@ export default function ErpAttendanceView({
       return;
     }
 
-    setAbsenceTypes(
-      absenceTypes.map((t) =>
-        t.id === selectedAbsenceType.id
-          ? {
-              ...t,
-              code: trimmedCode,
-              name: trimmedName,
-              symbol: trimmedCode,
-              addToTotalWork: absFormAddToTotal,
-            }
-          : t
-      )
+    const nextAbsenceTypes = absenceTypes.map((t) =>
+      t.id === selectedAbsenceType.id
+        ? {
+            ...t,
+            code: trimmedCode,
+            name: trimmedName,
+            symbol: trimmedCode,
+            addToTotalWork: absFormAddToTotal,
+          }
+        : t
     );
+    setAbsenceTypes(nextAbsenceTypes);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(nextAbsenceTypes));
+    } catch {}
     showToast(`Đã lưu loại nghỉ vắng [${trimmedCode}] - ${trimmedName}`);
   };
 
@@ -3221,6 +3409,15 @@ export default function ErpAttendanceView({
                     >
                       Xóa Ca
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSchedSave}
+                      className="w-28 py-0.5 bg-gradient-to-b from-[#f8fafc] to-[#dbe2ea] hover:from-white hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-2xs shadow-2xs active:scale-95 cursor-pointer text-center flex items-center justify-center gap-1"
+                    >
+                      <FloppyDisk size={12} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                      <span>Lưu Lịch Trình</span>
+                    </button>
                   </div>
                 </div>
 
@@ -3342,6 +3539,20 @@ export default function ErpAttendanceView({
                   Gán lịch trình chuẩn cho từng nhân viên hoặc toàn bộ phòng ban trong công ty.
                 </p>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(assignments));
+                  } catch {}
+                  showToast("Đã lưu tất cả phân công lịch trình thành công!");
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer"
+              >
+                <FloppyDisk size={14} weight="bold" />
+                <span>Lưu Phân Công</span>
+              </button>
             </div>
 
             <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
@@ -3376,14 +3587,16 @@ export default function ErpAttendanceView({
                           value={as.scheduleId}
                           onChange={(e) => {
                             const newSched = schedules.find((s) => s.id === e.target.value);
-                            setAssignments(
-                              assignments.map((item) =>
-                                item.employeeId === as.employeeId
-                                  ? { ...item, scheduleId: e.target.value, scheduleName: newSched?.name || item.scheduleName }
-                                  : item
-                              )
+                            const nextAssignments = assignments.map((item) =>
+                              item.employeeId === as.employeeId
+                                ? { ...item, scheduleId: e.target.value, scheduleName: newSched?.name || item.scheduleName }
+                                : item
                             );
-                            showToast(`Đã cập nhật lịch trình cho ${as.employeeName}`);
+                            setAssignments(nextAssignments);
+                            try {
+                              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+                            } catch {}
+                            showToast(`Đã gán lịch trình [${newSched?.name || e.target.value}] cho ${as.employeeName}`);
                           }}
                           className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                         >
@@ -3575,31 +3788,47 @@ export default function ErpAttendanceView({
               </div>
 
               <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {absenceRecords.map((ar) => (
-                  <div key={ar.id} className="p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
-                          {ar.employeeCode}
-                        </span>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">{ar.employeeName}</h4>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
-                          {ar.absenceTypeName}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                        Từ ngày <strong className="font-mono">{ar.fromDate}</strong> đến <strong className="font-mono">{ar.toDate}</strong> ({ar.session}) - Lý do: {ar.reason}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
-                        {ar.daysCount} ngày
-                      </span>
-                      <p className="text-[10px] text-emerald-600 font-bold mt-0.5">{ar.status}</p>
-                    </div>
+                {absenceRecords.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Chưa có đợt chấm công vắng nào. Bạn có thể đăng ký mới ở khung bên phải.
                   </div>
-                ))}
+                ) : (
+                  absenceRecords.map((ar) => (
+                    <div key={ar.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                            {ar.employeeCode}
+                          </span>
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{ar.employeeName}</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
+                            {ar.absenceTypeName}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                          Từ ngày <strong className="font-mono">{ar.fromDate}</strong> đến <strong className="font-mono">{ar.toDate}</strong> ({ar.session}) - Lý do: {ar.reason}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0 flex items-center gap-3">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
+                            {ar.daysCount} ngày
+                          </span>
+                          <p className="text-[10px] text-emerald-600 font-bold mt-0.5">{ar.status}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAbsenceRecord(ar.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
+                          title="Xóa đợt nghỉ"
+                        >
+                          <Trash size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -3615,6 +3844,8 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn nhân viên:</label>
                   <select
+                    value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
+                    onChange={(e) => setLeaveEmpId(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     {employees
@@ -3630,6 +3861,8 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
                   <select
+                    value={leaveAbsCode}
+                    onChange={(e) => setLeaveAbsCode(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     {absenceTypes.map((t) => (
@@ -3645,7 +3878,8 @@ export default function ErpAttendanceView({
                     <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Từ ngày:</label>
                     <input
                       type="date"
-                      defaultValue={new Date().toISOString().slice(0, 10)}
+                      value={leaveFromDate}
+                      onChange={(e) => setLeaveFromDate(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
@@ -3653,7 +3887,8 @@ export default function ErpAttendanceView({
                     <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Đến ngày:</label>
                     <input
                       type="date"
-                      defaultValue={new Date().toISOString().slice(0, 10)}
+                      value={leaveToDate}
+                      onChange={(e) => setLeaveToDate(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
@@ -3662,6 +3897,8 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
                   <select
+                    value={leaveSession}
+                    onChange={(e) => setLeaveSession(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
@@ -3674,6 +3911,8 @@ export default function ErpAttendanceView({
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
                   <input
                     type="text"
+                    value={leaveReason}
+                    onChange={(e) => setLeaveReason(e.target.value)}
                     placeholder="Lý do cá nhân, công tác..."
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   />
@@ -3682,7 +3921,8 @@ export default function ErpAttendanceView({
 
               <button
                 type="button"
-                className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                onClick={handleCreateAbsenceRecord}
+                className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
               >
                 <CheckCircle size={15} weight="bold" />
                 <span>Duyệt & Chấm Công Vắng</span>
