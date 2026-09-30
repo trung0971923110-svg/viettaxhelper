@@ -530,6 +530,58 @@ export default function ErpAttendanceView({
   const [formCompensateOt, setFormCompensateOt] = useState(selectedShift?.compensateOtToWorkTime ?? false);
   const [formOutNoDeduction, setFormOutNoDeduction] = useState(selectedShift?.allowOutNoDeduction ?? false);
 
+  // Hàm tính chênh lệch số phút tự động giữa 2 mốc thời gian (hỗ trợ cả ca đêm / qua ngày)
+  const calcMinutes = (start: string, end: string): number | null => {
+    if (!start || !end) return null;
+    const parse = (t: string) => {
+      const parts = t.trim().split(":").map(Number);
+      if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+      return parts[0] * 60 + parts[1] + (parts[2] ? parts[2] / 60 : 0);
+    };
+    const s = parse(start);
+    const e = parse(end);
+    if (s === null || e === null) return null;
+    let diff = e - s;
+    if (diff < 0) diff += 24 * 60; // Hỗ trợ ca qua đêm
+    return Math.round(diff);
+  };
+
+  const handleFirstHalfStartChange = (val: string) => {
+    setFormFirstHalfStart(val);
+    const mins = calcMinutes(val, formFirstHalfEnd);
+    if (mins !== null && mins > 0) {
+      setFormFirstHalfMinutes(mins);
+    }
+  };
+
+  const handleFirstHalfEndChange = (val: string) => {
+    setFormFirstHalfEnd(val);
+    const mins = calcMinutes(formFirstHalfStart, val);
+    if (mins !== null && mins > 0) {
+      setFormFirstHalfMinutes(mins);
+    }
+  };
+
+  const handleSecondHalfStartChange = (val: string) => {
+    setFormSecondHalfStart(val);
+    const mins = calcMinutes(val, formSecondHalfEnd);
+    if (mins !== null && mins > 0) {
+      setFormSecondHalfMinutes(mins);
+    }
+  };
+
+  const handleSecondHalfEndChange = (val: string) => {
+    setFormSecondHalfEnd(val);
+    const mins = calcMinutes(formSecondHalfStart, val);
+    if (mins !== null && mins > 0) {
+      setFormSecondHalfMinutes(mins);
+    }
+    // Cập nhật giờ tính làm thêm sau ca nếu trước đó đang trùng với giờ kết thúc
+    if (!formOtStartTime || formOtStartTime === formSecondHalfEnd) {
+      setFormOtStartTime(val);
+    }
+  };
+
   // Đồng bộ khi chọn ca khác trong danh sách
   useEffect(() => {
     if (selectedShift) {
@@ -1820,42 +1872,45 @@ export default function ErpAttendanceView({
                     <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
                       Thời gian nửa ca đầu :
                     </span>
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
-                        TG bắt đầu ca :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formFirstHalfStart}
-                          onChange={(e) => setFormFirstHalfStart(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-2 items-center">
+                      {/* Cột trái */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG bắt đầu ca :</span>
+                          <input
+                            type="text"
+                            value={formFirstHalfStart}
+                            onChange={(e) => handleFirstHalfStartChange(e.target.value)}
+                            placeholder="08:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG quy định nửa ca đầu :</span>
+                          <div className="flex items-center gap-1 w-32 justify-end">
+                            <input
+                              type="number"
+                              value={formFirstHalfMinutes}
+                              onChange={(e) => setFormFirstHalfMinutes(Number(e.target.value))}
+                              className="w-20 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-10 text-right text-xs shrink-0">(Phút)</span>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
-                        TG kết thúc nửa ca đầu :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formFirstHalfEnd}
-                          onChange={(e) => setFormFirstHalfEnd(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
-                        TG quy định nửa ca đầu :
-                      </div>
-                      <div className="md:col-span-3.5 flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          value={formFirstHalfMinutes}
-                          onChange={(e) => setFormFirstHalfMinutes(Number(e.target.value))}
-                          className="w-24 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
-                        <span className="text-slate-500 font-medium">(Phút)</span>
+                      {/* Cột phải */}
+                      <div className="md:col-span-6 space-y-2 self-start">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG kết thúc nửa ca đầu :</span>
+                          <input
+                            type="text"
+                            value={formFirstHalfEnd}
+                            onChange={(e) => handleFirstHalfEndChange(e.target.value)}
+                            placeholder="12:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1865,54 +1920,55 @@ export default function ErpAttendanceView({
                     <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
                       Thời gian nửa ca sau :
                     </span>
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
-                        TG bắt đầu nửa ca sau :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formSecondHalfStart}
-                          onChange={(e) => setFormSecondHalfStart(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
-                        TG kết thúc ca :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formSecondHalfEnd}
-                          onChange={(e) => setFormSecondHalfEnd(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
-                      </div>
-
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
-                        TG quy định nửa ca sau :
-                      </div>
-                      <div className="md:col-span-3.5 flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          value={formSecondHalfMinutes}
-                          onChange={(e) => setFormSecondHalfMinutes(Number(e.target.value))}
-                          className="w-24 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
-                        <span className="text-slate-500 font-medium">(Phút)</span>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-2 items-center">
+                      {/* Cột trái */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG bắt đầu nửa ca sau :</span>
+                          <input
+                            type="text"
+                            value={formSecondHalfStart}
+                            onChange={(e) => handleSecondHalfStartChange(e.target.value)}
+                            placeholder="13:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG quy định nửa ca sau :</span>
+                          <div className="flex items-center gap-1 w-32 justify-end">
+                            <input
+                              type="number"
+                              value={formSecondHalfMinutes}
+                              onChange={(e) => setFormSecondHalfMinutes(Number(e.target.value))}
+                              className="w-20 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-10 text-right text-xs shrink-0">(Phút)</span>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
-                        TG tính làm thêm sau ca :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formOtStartTime}
-                          onChange={(e) => setFormOtStartTime(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
+                      {/* Cột phải */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG kết thúc ca :</span>
+                          <input
+                            type="text"
+                            value={formSecondHalfEnd}
+                            onChange={(e) => handleSecondHalfEndChange(e.target.value)}
+                            placeholder="17:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">TG tính làm thêm sau ca :</span>
+                          <input
+                            type="text"
+                            value={formOtStartTime}
+                            onChange={(e) => setFormOtStartTime(e.target.value)}
+                            placeholder="17:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1922,29 +1978,33 @@ export default function ErpAttendanceView({
                     <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
                       Thời gian xác định ca :
                     </span>
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
-                        Mốc bắt đầu :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formDetectStart}
-                          onChange={(e) => setFormDetectStart(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-2 items-center">
+                      {/* Cột trái */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">Mốc bắt đầu :</span>
+                          <input
+                            type="text"
+                            value={formDetectStart}
+                            onChange={(e) => setFormDetectStart(e.target.value)}
+                            placeholder="06:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
                       </div>
 
-                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
-                        Mốc kết thúc :
-                      </div>
-                      <div className="md:col-span-3.5">
-                        <input
-                          type="text"
-                          value={formDetectEnd}
-                          onChange={(e) => setFormDetectEnd(e.target.value)}
-                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
-                        />
+                      {/* Cột phải */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300 text-xs shrink-0">Mốc kết thúc :</span>
+                          <input
+                            type="text"
+                            value={formDetectEnd}
+                            onChange={(e) => setFormDetectEnd(e.target.value)}
+                            placeholder="22:00:00"
+                            className="w-32 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
