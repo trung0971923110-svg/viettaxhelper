@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Clock,
   CalendarCheck,
@@ -29,42 +29,93 @@ import {
   Calendar,
   CaretRight,
   CaretDown,
+  CaretUp,
+  FilePlus,
+  XCircle,
+  DoorOpen,
+  Info,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 import { useAuth } from "@/hooks/use-auth";
 
 // =============================================================================
-// CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769572933.png)
+// CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769747877.png & media_1790769572933.png)
 // =============================================================================
 
-// 1. Ca làm việc (Khai báo ca)
+// 1. Cấu hình Ca làm việc chi tiết (Khai báo ca làm việc)
 export interface ErpShift {
   id: string;
-  code: string; // HC, SANG, CHIEU, OT, DEM
-  name: string; // Ca Hành Chính, Ca Sáng...
-  startTime: string; // 08:00
-  endTime: string; // 17:00
-  breakStart?: string; // 12:00
-  breakEnd?: string; // 13:00
-  workHours: number; // 8.0
-  workCoefficient: number; // 1.0
-  allowLateMinutes: number; // 15
-  allowEarlyMinutes: number; // 15
+  code: string; // C1, C2, HC, OM, TS, R, R0, P, CT, CO, K...
+  name: string; // Ca sáng, Ca chiều, Hành chính, Nghỉ ốm...
+  category: "WORK" | "LEAVE"; // "Ca làm việc" hoặc "Ca nghỉ vắng"
+  shiftType: string; // "Ca sáng", "Ca chiều", "Hành chính", "Ca tối", "Ca đêm", "Ca nghỉ vắng"...
+  inOutStatus: string; // "Xen kẽ trạng thái", "Tự động", "Theo phím bấm", "Vào ra theo giờ"
+  workType: string; // "Làm thêm ngày lễ (300%)", "Ngày thường (100%)", "Ngày nghỉ (200%)"
+  pairingMode: string; // "Vào đầu - Ra cuối", "Theo từng cặp vào ra", "Lần đầu trong ngày"
+  leaveTypeRef?: string; // Thuộc loại nghỉ
+
+  // Thời gian nửa ca đầu
+  firstHalfStart: string; // "06:00:00"
+  firstHalfEnd: string; // "10:00:00"
+  firstHalfMinutes: number; // 240
+
+  // Thời gian nửa ca sau
+  secondHalfStart: string; // "10:00:00"
+  secondHalfEnd: string; // "14:00:00"
+  secondHalfMinutes: number; // 240
+  otStartTimeAfterShift: string; // "14:00:00"
+
+  // Thời gian xác định ca
+  detectStart: string; // "04:00:00"
+  detectEnd: string; // "21:30:00"
+
+  // Các thông số quy định (Phút)
+  allowLateMinutes: number; // 5
+  allowEarlyMinutes: number; // 5
+  attendanceUnitMinutes: number; // 1
+  otUnitMinutes: number; // 1
+  breakTotalMinutes: number; // 0
+  minOtBeforeShift: number; // 60
+  minOtAfterShift: number; // 30
+
+  // Checkbox
+  addBreakToWorkTime: boolean; // true
+  singlePunchCounted: boolean; // true
+  compensateOtToWorkTime: boolean; // false
+  allowOutNoDeduction: boolean; // false
+
+  // Tương thích tính toán
+  workHours?: number;
+  workCoefficient?: number;
 }
 
-// 2. Lịch trình làm việc (Khai báo lịch trình)
+// 2. Lịch trình làm việc (Khai báo lịch trình - media_1790769824028.png)
+export interface ErpScheduleShiftRow {
+  id: string;
+  sun: string;
+  mon: string;
+  tue: string;
+  wed: string;
+  thu: string;
+  fri: string;
+  sat: string;
+}
+
 export interface ErpSchedule {
   id: string;
   code: string;
   name: string;
-  mondayShift: string;
-  tuesdayShift: string;
-  wednesdayShift: string;
-  thursdayShift: string;
-  fridayShift: string;
-  saturdayShift: string;
-  sundayShift: string; // "OFF" hoặc mã ca
+  inOutMode?: string;
+  allDays?: boolean;
+  shifts?: ErpScheduleShiftRow[];
+  mondayShift?: string;
+  tuesdayShift?: string;
+  wednesdayShift?: string;
+  thursdayShift?: string;
+  fridayShift?: string;
+  saturdayShift?: string;
+  sundayShift?: string;
 }
 
 // 3. Phân công lịch trình (Sắp xếp lịch trình)
@@ -78,11 +129,13 @@ export interface ErpScheduleAssignment {
   effectiveDate: string;
 }
 
-// 4. Loại nghỉ vắng (Khai báo loại nghỉ vắng)
+// 4. Loại nghỉ vắng (Khai báo loại nghỉ vắng - media_1790769974204.png)
 export interface ErpAbsenceType {
   id: string;
-  code: string; // AL, SL, ML, UP, CL, BT, WFH
+  stt?: number;
+  code: string; // K, CO, CT, P, R0, R, TS, OM
   name: string;
+  addToTotalWork?: boolean;
   salaryRate: number; // % hưởng lương: 100, 75, 0...
   symbol: string; // Ký hiệu chấm công
   description: string;
@@ -106,86 +159,422 @@ export interface ErpAbsenceRecord {
   status: "Đã duyệt" | "Chờ duyệt" | "Từ chối";
 }
 
-// Dữ liệu mặc định mẫu
+// DỮ LIỆU MẪU CHUẨN XÁC 100% THEO HÌNH ẢNH media_1790769747877.png
 const DEFAULT_SHIFTS: ErpShift[] = [
+  // 1. Nhóm: Danh sách: Ca làm việc
+  {
+    id: "shift-c1",
+    code: "C1",
+    name: "Ca sáng",
+    category: "WORK",
+    shiftType: "Ca sáng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Làm thêm ngày lễ (300%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "06:00:00",
+    firstHalfEnd: "10:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "10:00:00",
+    secondHalfEnd: "14:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "14:00:00",
+    detectStart: "04:00:00",
+    detectEnd: "21:30:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 0,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-c2",
+    code: "C2",
+    name: "Ca chiều",
+    category: "WORK",
+    shiftType: "Ca chiều",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "14:00:00",
+    firstHalfEnd: "18:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "18:00:00",
+    secondHalfEnd: "22:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "22:00:00",
+    detectStart: "12:00:00",
+    detectEnd: "23:59:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 0,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
   {
     id: "shift-hc",
     code: "HC",
-    name: "Ca Hành Chính Chuẩn",
-    startTime: "08:00",
-    endTime: "17:00",
-    breakStart: "12:00",
-    breakEnd: "13:00",
-    workHours: 8.0,
-    workCoefficient: 1.0,
+    name: "Hành chính",
+    category: "WORK",
+    shiftType: "Hành chính",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
     allowLateMinutes: 15,
     allowEarlyMinutes: 15,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: false,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+
+  // 2. Nhóm: Danh sách: Ca nghỉ vắng
+  {
+    id: "shift-om",
+    code: "OM",
+    name: "Nghỉ ốm",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ ốm đau hưởng BHXH",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 0.75,
   },
   {
-    id: "shift-sang",
-    code: "SANG",
-    name: "Ca Sáng (Nửa ngày)",
-    startTime: "08:00",
-    endTime: "12:00",
-    workHours: 4.0,
-    workCoefficient: 0.5,
-    allowLateMinutes: 15,
-    allowEarlyMinutes: 10,
+    id: "shift-ts",
+    code: "TS",
+    name: "Nghỉ thai sản",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ thai sản theo Luật BHXH",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 1.0,
   },
   {
-    id: "shift-chieu",
-    code: "CHIEU",
-    name: "Ca Chiều",
-    startTime: "13:00",
-    endTime: "17:00",
-    workHours: 4.0,
-    workCoefficient: 0.5,
-    allowLateMinutes: 15,
-    allowEarlyMinutes: 10,
+    id: "shift-r",
+    code: "R",
+    name: "Việc riêng có lương",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ hiếu hỉ, kết hôn hưởng 100% lương",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 1.0,
   },
   {
-    id: "shift-ot",
-    code: "OT",
-    name: "Ca Tăng Ca Tối (OT)",
-    startTime: "17:30",
-    endTime: "21:00",
-    workHours: 3.5,
-    workCoefficient: 1.5,
-    allowLateMinutes: 10,
-    allowEarlyMinutes: 10,
+    id: "shift-r0",
+    code: "R0",
+    name: "Nghỉ việc riêng không lương",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ không hưởng lương",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 0,
   },
   {
-    id: "shift-dem",
-    code: "DEM",
-    name: "Ca Đêm Luân Phiên",
-    startTime: "22:00",
-    endTime: "06:00",
-    breakStart: "01:30",
-    breakEnd: "02:30",
-    workHours: 7.0,
-    workCoefficient: 1.3,
-    allowLateMinutes: 10,
-    allowEarlyMinutes: 10,
+    id: "shift-p",
+    code: "P",
+    name: "Nghỉ phép",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ phép năm hưởng 100% lương",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-ct",
+    code: "CT",
+    name: "Nghỉ công tác",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Đi công tác ngoài văn phòng",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-co",
+    code: "CO",
+    name: "Nghỉ con ốm",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ chăm sóc con ốm hưởng BHXH",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 0.75,
+  },
+  {
+    id: "shift-k",
+    code: "K",
+    name: "Nghỉ khác",
+    category: "LEAVE",
+    shiftType: "Ca nghỉ vắng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "Nghỉ lý do khác",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 0,
+    allowEarlyMinutes: 0,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 0,
+    minOtAfterShift: 0,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 0,
+    workCoefficient: 0,
   },
 ];
 
 const DEFAULT_SCHEDULES: ErpSchedule[] = [
   {
-    id: "sched-hc",
-    code: "LICH_HC",
-    name: "Lịch Hành Chính Chuẩn (T2-T6 full, T7 sáng, CN nghỉ)",
+    id: "sched-lt1",
+    code: "LT1",
+    name: "Lịch trình 1",
+    inOutMode: "Chọn giờ tự động - Đi qua đêm",
+    allDays: true,
+    shifts: [
+      { id: "s-1", sun: "C2", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "C2" },
+      { id: "s-2", sun: "C3", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "C3" },
+      { id: "s-3", sun: "HC", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+    ],
     mondayShift: "HC",
     tuesdayShift: "HC",
     wednesdayShift: "HC",
     thursdayShift: "HC",
     fridayShift: "HC",
-    saturdayShift: "SANG",
+    saturdayShift: "HC",
+    sundayShift: "C2",
+  },
+  {
+    id: "sched-hc",
+    code: "LICH_HC",
+    name: "Lịch Hành Chính Chuẩn (T2-T6 full, T7 sáng, CN nghỉ)",
+    inOutMode: "Vào đầu - Ra cuối",
+    allDays: false,
+    shifts: [
+      { id: "s-hc-1", sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "C1" },
+    ],
+    mondayShift: "HC",
+    tuesdayShift: "HC",
+    wednesdayShift: "HC",
+    thursdayShift: "HC",
+    fridayShift: "HC",
+    saturdayShift: "C1",
     sundayShift: "OFF",
   },
   {
     id: "sched-kt",
     code: "LICH_KY_THUAT",
     name: "Lịch Kỹ Thuật Dự Án (T2-T7 full ca)",
+    inOutMode: "Chọn giờ tự động - Đi qua đêm",
+    allDays: false,
+    shifts: [
+      { id: "s-kt-1", sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+    ],
     mondayShift: "HC",
     tuesdayShift: "HC",
     wednesdayShift: "HC",
@@ -194,74 +583,97 @@ const DEFAULT_SCHEDULES: ErpSchedule[] = [
     saturdayShift: "HC",
     sundayShift: "OFF",
   },
-  {
-    id: "sched-shift",
-    code: "LICH_XOAY_CA",
-    name: "Lịch Xoay Ca Tuần Hoàn",
-    mondayShift: "SANG",
-    tuesdayShift: "CHIEU",
-    wednesdayShift: "SANG",
-    thursdayShift: "CHIEU",
-    fridayShift: "HC",
-    saturdayShift: "SANG",
-    sundayShift: "OFF",
-  },
 ];
 
+// Danh mục loại nghỉ vắng (Chuẩn 100% media_1790769974204.png)
 const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
   {
-    id: "abs-al",
-    code: "AL",
-    name: "Nghỉ phép năm (Annual Leave)",
-    salaryRate: 100,
-    symbol: "P",
-    description: "Nghỉ theo hạn mức ngày phép năm, hưởng 100% lương theo Luật Lao Động",
-    color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300",
-  },
-  {
-    id: "abs-sl",
-    code: "SL",
-    name: "Nghỉ ốm đau (Sick Leave - BHXH)",
-    salaryRate: 75,
-    symbol: "Ô",
-    description: "Có giấy ra viện/xác nhận y tế, trợ cấp BHXH chi trả 75% mức lương đóng",
-    color: "bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300",
-  },
-  {
-    id: "abs-cl",
-    code: "CL",
-    name: "Nghỉ việc riêng hưởng lương (Hiếu, Hỉ)",
-    salaryRate: 100,
-    symbol: "VR",
-    description: "Kết hôn (3 ngày), con kết hôn (1 ngày), tang gia người thân (3 ngày) hưởng 100% lương",
-    color: "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300",
-  },
-  {
-    id: "abs-up",
-    code: "UP",
-    name: "Nghỉ không hưởng lương (Unpaid Leave)",
+    id: "abs-k",
+    stt: 1,
+    code: "K",
+    name: "Nghỉ khác",
+    addToTotalWork: true,
     salaryRate: 0,
-    symbol: "KL",
-    description: "Nghỉ việc riêng thỏa thuận giữa người lao động và doanh nghiệp",
-    color: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    symbol: "K",
+    description: "Nghỉ khác theo quy chế",
+    color: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
   },
   {
-    id: "abs-bt",
-    code: "BT",
-    name: "Đi công tác ngoài (Business Trip)",
+    id: "abs-co",
+    stt: 2,
+    code: "CO",
+    name: "Nghỉ con ốm",
+    addToTotalWork: true,
+    salaryRate: 75,
+    symbol: "CO",
+    description: "Nghỉ con ốm hưởng BHXH",
+    color: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  },
+  {
+    id: "abs-ct",
+    stt: 3,
+    code: "CT",
+    name: "Nghỉ công tác",
+    addToTotalWork: true,
     salaryRate: 100,
     symbol: "CT",
-    description: "Thực hiện nhiệm vụ được giao ngoài văn phòng công ty, tính 100% công + công tác phí",
-    color: "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
+    description: "Nghỉ công tác bên ngoài",
+    color: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
   },
   {
-    id: "abs-wfh",
-    code: "WFH",
-    name: "Làm việc từ xa (Work From Home)",
+    id: "abs-p",
+    stt: 4,
+    code: "P",
+    name: "Nghỉ phép",
+    addToTotalWork: true,
     salaryRate: 100,
-    symbol: "WFH",
-    description: "Làm việc trực tuyến từ xa đã được người phụ trách phê duyệt, hưởng 100% lương",
-    color: "bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300",
+    symbol: "P",
+    description: "Nghỉ phép năm hưởng 100% lương",
+    color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  },
+  {
+    id: "abs-r0",
+    stt: 5,
+    code: "R0",
+    name: "Việc riêng không lương",
+    addToTotalWork: true,
+    salaryRate: 0,
+    symbol: "R0",
+    description: "Việc riêng không hưởng lương",
+    color: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+  },
+  {
+    id: "abs-r",
+    stt: 6,
+    code: "R",
+    name: "Việc riêng có lương",
+    addToTotalWork: true,
+    salaryRate: 100,
+    symbol: "R",
+    description: "Việc riêng có lương (Hiếu, Hỉ)",
+    color: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+  },
+  {
+    id: "abs-ts",
+    stt: 7,
+    code: "TS",
+    name: "Nghỉ thai sản",
+    addToTotalWork: false,
+    salaryRate: 100,
+    symbol: "TS",
+    description: "Nghỉ thai sản theo chế độ",
+    color: "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-300",
+  },
+  {
+    id: "abs-om",
+    stt: 8,
+    code: "OM",
+    name: "Nghỉ ốm",
+    addToTotalWork: true,
+    salaryRate: 75,
+    symbol: "OM",
+    description: "Nghỉ ốm đau có xác nhận y tế",
+    color: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   },
 ];
 
@@ -323,8 +735,9 @@ export default function ErpAttendanceView({
   const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "admin";
 
   // Tab đang kích hoạt & danh sách Tab đang mở trên thanh MDI
-  const [activeTab, setActiveTab] = useState<AttendanceTabType>("du-lieu-vao-ra");
+  const [activeTab, setActiveTab] = useState<AttendanceTabType>("khai-bao-ca");
   const [openTabs, setOpenTabs] = useState<AttendanceTabType[]>([
+    "khai-bao-ca",
     "du-lieu-vao-ra",
     "tong-hop-bao-cao",
   ]);
@@ -335,6 +748,155 @@ export default function ErpAttendanceView({
   const [absenceTypes, setAbsenceTypes] = useState<ErpAbsenceType[]>(DEFAULT_ABSENCE_TYPES);
   const [absenceRecords, setAbsenceRecords] = useState<ErpAbsenceRecord[]>(DEFAULT_ABSENCE_RECORDS);
 
+  // Ca đang được chọn trong Tab "Khai báo ca"
+  const [selectedShiftId, setSelectedShiftId] = useState<string>("shift-c1");
+  const selectedShift = useMemo(() => {
+    return shifts.find((s) => s.id === selectedShiftId) || shifts[0];
+  }, [shifts, selectedShiftId]);
+
+  // STATE FORM KHAI BÁO CA (Biding 100% các ô nhập theo media_1790769747877.png)
+  const [formCode, setFormCode] = useState(selectedShift?.code || "C1");
+  const [formName, setFormName] = useState(selectedShift?.name || "Ca sáng");
+  const [formShiftType, setFormShiftType] = useState(selectedShift?.shiftType || "Ca sáng");
+  const [formInOutStatus, setFormInOutStatus] = useState(selectedShift?.inOutStatus || "Xen kẽ trạng thái");
+  const [formWorkType, setFormWorkType] = useState(selectedShift?.workType || "Làm thêm ngày lễ (300%)");
+  const [formPairingMode, setFormPairingMode] = useState(selectedShift?.pairingMode || "Vào đầu - Ra cuối");
+  const [formLeaveTypeRef, setFormLeaveTypeRef] = useState(selectedShift?.leaveTypeRef || "");
+
+  // Nửa ca đầu
+  const [formFirstHalfStart, setFormFirstHalfStart] = useState(selectedShift?.firstHalfStart || "06:00:00");
+  const [formFirstHalfEnd, setFormFirstHalfEnd] = useState(selectedShift?.firstHalfEnd || "10:00:00");
+  const [formFirstHalfMinutes, setFormFirstHalfMinutes] = useState(selectedShift?.firstHalfMinutes || 240);
+
+  // Nửa ca sau
+  const [formSecondHalfStart, setFormSecondHalfStart] = useState(selectedShift?.secondHalfStart || "10:00:00");
+  const [formSecondHalfEnd, setFormSecondHalfEnd] = useState(selectedShift?.secondHalfEnd || "14:00:00");
+  const [formSecondHalfMinutes, setFormSecondHalfMinutes] = useState(selectedShift?.secondHalfMinutes || 240);
+  const [formOtStartTime, setFormOtStartTime] = useState(selectedShift?.otStartTimeAfterShift || "14:00:00");
+
+  // Thời gian xác định ca
+  const [formDetectStart, setFormDetectStart] = useState(selectedShift?.detectStart || "04:00:00");
+  const [formDetectEnd, setFormDetectEnd] = useState(selectedShift?.detectEnd || "21:30:00");
+
+  // Thông số quy định
+  const [formAllowLate, setFormAllowLate] = useState(selectedShift?.allowLateMinutes ?? 5);
+  const [formAllowEarly, setFormAllowEarly] = useState(selectedShift?.allowEarlyMinutes ?? 5);
+  const [formUnitAttendance, setFormUnitAttendance] = useState(selectedShift?.attendanceUnitMinutes ?? 1);
+  const [formUnitOt, setFormUnitOt] = useState(selectedShift?.otUnitMinutes ?? 1);
+  const [formBreakTotal, setFormBreakTotal] = useState(selectedShift?.breakTotalMinutes ?? 0);
+  const [formMinOtBefore, setFormMinOtBefore] = useState(selectedShift?.minOtBeforeShift ?? 60);
+  const [formMinOtAfter, setFormMinOtAfter] = useState(selectedShift?.minOtAfterShift ?? 30);
+
+  // Checkbox
+  const [formAddBreakToWork, setFormAddBreakToWork] = useState(selectedShift?.addBreakToWorkTime ?? true);
+  const [formSinglePunch, setFormSinglePunch] = useState(selectedShift?.singlePunchCounted ?? true);
+  const [formCompensateOt, setFormCompensateOt] = useState(selectedShift?.compensateOtToWorkTime ?? false);
+  const [formOutNoDeduction, setFormOutNoDeduction] = useState(selectedShift?.allowOutNoDeduction ?? false);
+
+  // Đồng bộ khi chọn ca khác trong danh sách
+  useEffect(() => {
+    if (selectedShift) {
+      setFormCode(selectedShift.code);
+      setFormName(selectedShift.name);
+      setFormShiftType(selectedShift.shiftType);
+      setFormInOutStatus(selectedShift.inOutStatus);
+      setFormWorkType(selectedShift.workType);
+      setFormPairingMode(selectedShift.pairingMode);
+      setFormLeaveTypeRef(selectedShift.leaveTypeRef || "");
+
+      setFormFirstHalfStart(selectedShift.firstHalfStart);
+      setFormFirstHalfEnd(selectedShift.firstHalfEnd);
+      setFormFirstHalfMinutes(selectedShift.firstHalfMinutes);
+
+      setFormSecondHalfStart(selectedShift.secondHalfStart);
+      setFormSecondHalfEnd(selectedShift.secondHalfEnd);
+      setFormSecondHalfMinutes(selectedShift.secondHalfMinutes);
+      setFormOtStartTime(selectedShift.otStartTimeAfterShift);
+
+      setFormDetectStart(selectedShift.detectStart);
+      setFormDetectEnd(selectedShift.detectEnd);
+
+      setFormAllowLate(selectedShift.allowLateMinutes);
+      setFormAllowEarly(selectedShift.allowEarlyMinutes);
+      setFormUnitAttendance(selectedShift.attendanceUnitMinutes);
+      setFormUnitOt(selectedShift.otUnitMinutes);
+      setFormBreakTotal(selectedShift.breakTotalMinutes);
+      setFormMinOtBefore(selectedShift.minOtBeforeShift);
+      setFormMinOtAfter(selectedShift.minOtAfterShift);
+
+      setFormAddBreakToWork(selectedShift.addBreakToWorkTime);
+      setFormSinglePunch(selectedShift.singlePunchCounted);
+      setFormCompensateOt(selectedShift.compensateOtToWorkTime);
+      setFormOutNoDeduction(selectedShift.allowOutNoDeduction);
+    }
+  }, [selectedShift]);
+
+  // Modal Giải thích nghiệp vụ chấm công
+  const [showExplanationModal, setShowExplanationModal] = useState(false);
+
+  // =========================================================================
+  // STATE CHO TAB "KHAI BÁO LỊCH TRÌNH LÀM VIỆC" (media_1790769824028.png)
+  // =========================================================================
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string>("sched-lt1");
+  const selectedSchedule = useMemo(() => {
+    return schedules.find((s) => s.id === selectedScheduleId) || schedules[0];
+  }, [schedules, selectedScheduleId]);
+
+  const [schedFormCode, setSchedFormCode] = useState(selectedSchedule?.code || "LT1");
+  const [schedFormName, setSchedFormName] = useState(selectedSchedule?.name || "Lịch trình 1");
+  const [schedFormInOutMode, setSchedFormInOutMode] = useState(selectedSchedule?.inOutMode || "Chọn giờ tự động - Đi qua đêm");
+  const [schedFormAllDays, setSchedFormAllDays] = useState(selectedSchedule?.allDays ?? true);
+  const [selectedShiftRowId, setSelectedShiftRowId] = useState<string>("s-1");
+
+  // Modal Chọn Ca cho Lịch trình
+  const [showShiftPickerModal, setShowShiftPickerModal] = useState(false);
+  const [pickerShiftCode, setPickerShiftCode] = useState("C1");
+  const [pickerDays, setPickerDays] = useState({
+    sun: true,
+    mon: true,
+    tue: true,
+    wed: true,
+    thu: true,
+    fri: true,
+    sat: true,
+  });
+
+  // Đồng bộ form lịch trình khi chọn lịch trình khác
+  useEffect(() => {
+    if (selectedSchedule) {
+      setSchedFormCode(selectedSchedule.code);
+      setSchedFormName(selectedSchedule.name);
+      setSchedFormInOutMode(selectedSchedule.inOutMode || "Chọn giờ tự động - Đi qua đêm");
+      setSchedFormAllDays(selectedSchedule.allDays ?? true);
+      if (selectedSchedule.shifts && selectedSchedule.shifts.length > 0) {
+        setSelectedShiftRowId(selectedSchedule.shifts[0].id);
+      } else {
+        setSelectedShiftRowId("");
+      }
+    }
+  }, [selectedSchedule]);
+
+  // =========================================================================
+  // STATE CHO TAB "KHAI BÁO LOẠI NGHỈ VẮNG" (media_1790769974204.png)
+  // =========================================================================
+  const [selectedAbsenceTypeId, setSelectedAbsenceTypeId] = useState<string>("abs-k");
+  const selectedAbsenceType = useMemo(() => {
+    return absenceTypes.find((a) => a.id === selectedAbsenceTypeId) || absenceTypes[0];
+  }, [absenceTypes, selectedAbsenceTypeId]);
+
+  const [absFormCode, setAbsFormCode] = useState(selectedAbsenceType?.code || "K");
+  const [absFormName, setAbsFormName] = useState(selectedAbsenceType?.name || "Nghỉ khác");
+  const [absFormAddToTotal, setAbsFormAddToTotal] = useState(selectedAbsenceType?.addToTotalWork ?? true);
+
+  // Đồng bộ form loại nghỉ vắng khi chọn dòng khác
+  useEffect(() => {
+    if (selectedAbsenceType) {
+      setAbsFormCode(selectedAbsenceType.code);
+      setAbsFormName(selectedAbsenceType.name);
+      setAbsFormAddToTotal(selectedAbsenceType.addToTotalWork ?? true);
+    }
+  }, [selectedAbsenceType]);
+
   // Lịch trình đã phân công
   const [assignments, setAssignments] = useState<ErpScheduleAssignment[]>(() => {
     return employees
@@ -344,8 +906,8 @@ export default function ErpAttendanceView({
         employeeCode: e.employee_code || "NV",
         employeeName: e.full_name,
         department: e.department || "Văn phòng",
-        scheduleId: "sched-hc",
-        scheduleName: "Lịch Hành Chính Chuẩn (T2-T6 full, T7 sáng, CN nghỉ)",
+        scheduleId: "sched-lt1",
+        scheduleName: "Lịch trình 1",
         effectiveDate: "2026-01-01",
       }));
   });
@@ -520,141 +1082,278 @@ export default function ErpAttendanceView({
     }
   };
 
-  // State form Khai báo ca
-  const [editingShift, setEditingShift] = useState<ErpShift | null>(null);
-  const [shiftCodeInput, setShiftCodeInput] = useState("");
-  const [shiftNameInput, setShiftNameInput] = useState("");
-  const [shiftStartInput, setShiftStartInput] = useState("08:00");
-  const [shiftEndInput, setShiftEndInput] = useState("17:00");
-  const [shiftBreakStart, setShiftBreakStart] = useState("12:00");
-  const [shiftBreakEnd, setShiftBreakEnd] = useState("13:00");
-  const [shiftCoeffInput, setShiftCoeffInput] = useState("1.0");
+  // =========================================================================
+  // CÁC THAO TÁC NÚT BẤM FORM KHAI BÁO CA (Tạo mới, Lưu, Xóa, Thoát)
+  // =========================================================================
 
-  const handleEditShift = (s: ErpShift) => {
-    setEditingShift(s);
-    setShiftCodeInput(s.code);
-    setShiftNameInput(s.name);
-    setShiftStartInput(s.startTime);
-    setShiftEndInput(s.endTime);
-    setShiftBreakStart(s.breakStart || "");
-    setShiftBreakEnd(s.breakEnd || "");
-    setShiftCoeffInput(String(s.workCoefficient));
+  // 1. Tạo mới ca
+  const handleShiftNew = () => {
+    const nextIndex = shifts.filter((s) => s.category === "WORK").length + 1;
+    const newCode = `C${nextIndex}`;
+    setSelectedShiftId("");
+    setFormCode(newCode);
+    setFormName(`Ca làm việc ${nextIndex}`);
+    setFormShiftType("Ca sáng");
+    setFormInOutStatus("Xen kẽ trạng thái");
+    setFormWorkType("Ngày thường (100%)");
+    setFormPairingMode("Vào đầu - Ra cuối");
+    setFormLeaveTypeRef("");
+
+    setFormFirstHalfStart("08:00:00");
+    setFormFirstHalfEnd("12:00:00");
+    setFormFirstHalfMinutes(240);
+    setFormSecondHalfStart("13:00:00");
+    setFormSecondHalfEnd("17:00:00");
+    setFormSecondHalfMinutes(240);
+    setFormOtStartTime("17:00:00");
+    setFormDetectStart("06:00:00");
+    setFormDetectEnd("22:00:00");
+
+    setFormAllowLate(5);
+    setFormAllowEarly(5);
+    setFormUnitAttendance(1);
+    setFormUnitOt(1);
+    setFormBreakTotal(60);
+    setFormMinOtBefore(60);
+    setFormMinOtAfter(30);
+
+    setFormAddBreakToWork(false);
+    setFormSinglePunch(true);
+    setFormCompensateOt(false);
+    setFormOutNoDeduction(false);
+
+    showToast("Đã chuyển sang chế độ tạo mới ca làm việc. Hãy chỉnh sửa thông số và bấm Lưu.");
   };
 
-  const handleNewShift = () => {
-    setEditingShift(null);
-    setShiftCodeInput(`CA_${shifts.length + 1}`);
-    setShiftNameInput(`Ca làm việc mới ${shifts.length + 1}`);
-    setShiftStartInput("08:30");
-    setShiftEndInput("17:30");
-    setShiftBreakStart("12:00");
-    setShiftBreakEnd("13:00");
-    setShiftCoeffInput("1.0");
-  };
-
-  const handleSaveShift = () => {
-    if (!shiftNameInput.trim() || !shiftCodeInput.trim()) {
-      showToast("Vui lòng điền mã ca và tên ca!", "error");
+  // 2. Lưu ca (Thêm mới hoặc Cập nhật)
+  const handleShiftSave = () => {
+    const trimmedCode = formCode.trim().toUpperCase();
+    const trimmedName = formName.trim();
+    if (!trimmedCode || !trimmedName) {
+      showToast("Vui lòng nhập Mã ca và Tên ca!", "error");
       return;
     }
-    if (editingShift) {
-      setShifts(
-        shifts.map((s) =>
-          s.id === editingShift.id
-            ? {
-                ...s,
-                code: shiftCodeInput.trim().toUpperCase(),
-                name: shiftNameInput.trim(),
-                startTime: shiftStartInput,
-                endTime: shiftEndInput,
-                breakStart: shiftBreakStart || undefined,
-                breakEnd: shiftBreakEnd || undefined,
-                workCoefficient: parseFloat(shiftCoeffInput) || 1.0,
-              }
-            : s
-        )
-      );
-      showToast(`Đã cập nhật thành công ca ${shiftNameInput}`);
+
+    const updatedShiftData: ErpShift = {
+      id: selectedShiftId || `shift-${Date.now()}`,
+      code: trimmedCode,
+      name: trimmedName,
+      category: formLeaveTypeRef ? "LEAVE" : "WORK",
+      shiftType: formShiftType,
+      inOutStatus: formInOutStatus,
+      workType: formWorkType,
+      pairingMode: formPairingMode,
+      leaveTypeRef: formLeaveTypeRef || undefined,
+
+      firstHalfStart: formFirstHalfStart,
+      firstHalfEnd: formFirstHalfEnd,
+      firstHalfMinutes: Number(formFirstHalfMinutes) || 240,
+
+      secondHalfStart: formSecondHalfStart,
+      secondHalfEnd: formSecondHalfEnd,
+      secondHalfMinutes: Number(formSecondHalfMinutes) || 240,
+      otStartTimeAfterShift: formOtStartTime,
+
+      detectStart: formDetectStart,
+      detectEnd: formDetectEnd,
+
+      allowLateMinutes: Number(formAllowLate) || 0,
+      allowEarlyMinutes: Number(formAllowEarly) || 0,
+      attendanceUnitMinutes: Number(formUnitAttendance) || 1,
+      otUnitMinutes: Number(formUnitOt) || 1,
+      breakTotalMinutes: Number(formBreakTotal) || 0,
+      minOtBeforeShift: Number(formMinOtBefore) || 0,
+      minOtAfterShift: Number(formMinOtAfter) || 0,
+
+      addBreakToWorkTime: formAddBreakToWork,
+      singlePunchCounted: formSinglePunch,
+      compensateOtToWorkTime: formCompensateOt,
+      allowOutNoDeduction: formOutNoDeduction,
+
+      workHours: 8.0,
+      workCoefficient: 1.0,
+    };
+
+    const exists = shifts.some((s) => s.id === updatedShiftData.id);
+    if (exists) {
+      setShifts(shifts.map((s) => (s.id === updatedShiftData.id ? updatedShiftData : s)));
+      showToast(`Đã lưu thành công cấu hình ca [${trimmedCode}] - ${trimmedName}`);
     } else {
-      const newShift: ErpShift = {
-        id: `shift-${Date.now()}`,
-        code: shiftCodeInput.trim().toUpperCase(),
-        name: shiftNameInput.trim(),
-        startTime: shiftStartInput,
-        endTime: shiftEndInput,
-        breakStart: shiftBreakStart || undefined,
-        breakEnd: shiftBreakEnd || undefined,
-        workHours: 8.0,
-        workCoefficient: parseFloat(shiftCoeffInput) || 1.0,
-        allowLateMinutes: 15,
-        allowEarlyMinutes: 15,
-      };
-      setShifts([...shifts, newShift]);
-      showToast(`Đã thêm mới ca làm việc ${shiftNameInput}`);
+      setShifts([...shifts, updatedShiftData]);
+      setSelectedShiftId(updatedShiftData.id);
+      showToast(`Đã thêm mới ca làm việc [${trimmedCode}] - ${trimmedName}`);
     }
   };
 
-  // State form Khai báo loại nghỉ vắng
-  const [newAbsCode, setNewAbsCode] = useState("");
-  const [newAbsName, setNewAbsName] = useState("");
-  const [newAbsRate, setNewAbsRate] = useState("100");
-  const [newAbsDesc, setNewAbsDesc] = useState("");
-
-  const handleAddAbsenceType = () => {
-    if (!newAbsCode.trim() || !newAbsName.trim()) {
-      showToast("Vui lòng nhập mã và tên loại nghỉ vắng!", "error");
+  // 3. Xóa ca
+  const handleShiftDelete = () => {
+    if (!selectedShift) {
+      showToast("Vui lòng chọn ca cần xóa!", "error");
       return;
     }
-    const newType: ErpAbsenceType = {
-      id: `abs-${Date.now()}`,
-      code: newAbsCode.trim().toUpperCase(),
-      name: newAbsName.trim(),
-      salaryRate: parseFloat(newAbsRate) || 0,
-      symbol: newAbsCode.trim().toUpperCase(),
-      description: newAbsDesc.trim() || "Chế độ nghỉ quy định theo chính sách doanh nghiệp",
-      color: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300",
-    };
-    setAbsenceTypes([...absenceTypes, newType]);
-    setNewAbsCode("");
-    setNewAbsName("");
-    setNewAbsDesc("");
-    showToast(`Đã thêm mới loại nghỉ vắng: ${newType.name}`);
-  };
-
-  // State Đăng ký chấm công vắng
-  const [selectedEmpForAbsence, setSelectedEmpForAbsence] = useState(employees[0]?.id || "");
-  const [selectedAbsType, setSelectedAbsType] = useState(absenceTypes[0]?.code || "AL");
-  const [absFromDate, setAbsFromDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [absToDate, setAbsToDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [absSession, setAbsSession] = useState<"Cả ngày" | "Buổi sáng" | "Buổi chiều">("Cả ngày");
-  const [absReason, setAbsReason] = useState("");
-
-  const handleAddAbsenceRecord = () => {
-    const emp = employees.find((e) => e.id === selectedEmpForAbsence);
-    const typeObj = absenceTypes.find((t) => t.code === selectedAbsType);
-    if (!emp) {
-      showToast("Vui lòng chọn nhân viên!", "error");
+    if (!confirm(`Bạn có chắc chắn muốn xóa ca [${selectedShift.code}] - ${selectedShift.name}?`)) {
       return;
     }
-    const newRec: ErpAbsenceRecord = {
-      id: `ar-${Date.now()}`,
-      employeeId: emp.id,
-      employeeCode: emp.employee_code || "NV",
-      employeeName: emp.full_name,
-      department: emp.department || "Văn phòng",
-      absenceTypeCode: selectedAbsType,
-      absenceTypeName: typeObj?.name || "Nghỉ phép",
-      fromDate: absFromDate,
-      toDate: absToDate,
-      session: absSession,
-      daysCount: absSession === "Cả ngày" ? 1 : 0.5,
-      reason: absReason || "Đăng ký nghỉ phép theo quy định",
-      status: "Đã duyệt",
-    };
-    setAbsenceRecords([newRec, ...absenceRecords]);
-    setAbsReason("");
-    showToast(`Đã chấm công vắng cho nhân viên [${emp.employee_code}] ${emp.full_name}`);
+    const nextShifts = shifts.filter((s) => s.id !== selectedShift.id);
+    setShifts(nextShifts);
+    if (nextShifts.length > 0) {
+      setSelectedShiftId(nextShifts[0].id);
+    }
+    showToast(`Đã xóa ca [${selectedShift.code}] - ${selectedShift.name}`);
   };
+
+  // 4. Thoát khỏi tab Khai báo ca
+  const handleShiftExit = () => {
+    handleCloseTab("khai-bao-ca", { stopPropagation: () => {} } as any);
+  };
+
+  // =========================================================================
+  // CÁC THAO TÁC TAB KHAI BÁO LỊCH TRÌNH (Tạo mới, Lưu, Xóa, Thoát, Thêm ca, Xóa ca)
+  // =========================================================================
+  const handleSchedNew = () => {
+    const nextIdx = schedules.length + 1;
+    const newCode = `LT${nextIdx}`;
+    setSelectedScheduleId("");
+    setSchedFormCode(newCode);
+    setSchedFormName(`Lịch trình ${nextIdx}`);
+    setSchedFormInOutMode("Chọn giờ tự động - Đi qua đêm");
+    setSchedFormAllDays(true);
+    setSelectedShiftRowId("");
+    showToast("Đã tạo mới lịch trình trống. Hãy thêm ca và bấm Lưu.");
+  };
+
+  const handleSchedSave = () => {
+    const trimmedCode = schedFormCode.trim().toUpperCase();
+    const trimmedName = schedFormName.trim();
+    if (!trimmedCode || !trimmedName) {
+      showToast("Vui lòng nhập Mã và Tên lịch trình!", "error");
+      return;
+    }
+
+    const currentShifts = selectedSchedule?.shifts || [];
+    const updatedSchedule: ErpSchedule = {
+      id: selectedScheduleId || `sched-${Date.now()}`,
+      code: trimmedCode,
+      name: trimmedName,
+      inOutMode: schedFormInOutMode,
+      allDays: schedFormAllDays,
+      shifts: currentShifts,
+      mondayShift: currentShifts[0]?.mon || "HC",
+      tuesdayShift: currentShifts[0]?.tue || "HC",
+      wednesdayShift: currentShifts[0]?.wed || "HC",
+      thursdayShift: currentShifts[0]?.thu || "HC",
+      fridayShift: currentShifts[0]?.fri || "HC",
+      saturdayShift: currentShifts[0]?.sat || "C1",
+      sundayShift: currentShifts[0]?.sun || "OFF",
+    };
+
+    const exists = schedules.some((s) => s.id === updatedSchedule.id);
+    if (exists) {
+      setSchedules(schedules.map((s) => (s.id === updatedSchedule.id ? updatedSchedule : s)));
+      showToast(`Đã lưu thành công lịch trình [${trimmedCode}] - ${trimmedName}`);
+    } else {
+      setSchedules([...schedules, updatedSchedule]);
+      setSelectedScheduleId(updatedSchedule.id);
+      showToast(`Đã thêm mới lịch trình [${trimmedCode}] - ${trimmedName}`);
+    }
+  };
+
+  const handleSchedDelete = () => {
+    if (!selectedSchedule) {
+      showToast("Vui lòng chọn lịch trình cần xóa!", "error");
+      return;
+    }
+    if (!confirm(`Bạn có chắc chắn muốn xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}?`)) {
+      return;
+    }
+    const nextSchedules = schedules.filter((s) => s.id !== selectedSchedule.id);
+    setSchedules(nextSchedules);
+    if (nextSchedules.length > 0) {
+      setSelectedScheduleId(nextSchedules[0].id);
+    }
+    showToast(`Đã xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}`);
+  };
+
+  const handleSchedExit = () => {
+    handleCloseTab("khai-bao-lich-trinh", { stopPropagation: () => {} } as any);
+  };
+
+  const handleConfirmAddShift = () => {
+    if (!selectedSchedule) return;
+    const newShiftRow: ErpScheduleShiftRow = {
+      id: `shift-row-${Date.now()}`,
+      sun: pickerDays.sun ? pickerShiftCode : "",
+      mon: pickerDays.mon ? pickerShiftCode : "",
+      tue: pickerDays.tue ? pickerShiftCode : "",
+      wed: pickerDays.wed ? pickerShiftCode : "",
+      thu: pickerDays.thu ? pickerShiftCode : "",
+      fri: pickerDays.fri ? pickerShiftCode : "",
+      sat: pickerDays.sat ? pickerShiftCode : "",
+    };
+
+    const currentShifts = selectedSchedule.shifts || [];
+    const nextShifts = [...currentShifts, newShiftRow];
+    setSchedules(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s))
+    );
+    setSelectedShiftRowId(newShiftRow.id);
+    setShowShiftPickerModal(false);
+    showToast(`Đã thêm ca [${pickerShiftCode}] vào lịch trình [${selectedSchedule.code}]`);
+  };
+
+  const handleSchedDeleteShift = () => {
+    if (!selectedSchedule || !selectedShiftRowId) {
+      showToast("Vui lòng chọn dòng ca cần xóa trong lịch trình!", "error");
+      return;
+    }
+    const currentShifts = selectedSchedule.shifts || [];
+    const nextShifts = currentShifts.filter((r) => r.id !== selectedShiftRowId);
+    setSchedules(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s))
+    );
+    if (nextShifts.length > 0) {
+      setSelectedShiftRowId(nextShifts[0].id);
+    } else {
+      setSelectedShiftRowId("");
+    }
+    showToast("Đã xóa ca khỏi lịch trình");
+  };
+
+  // =========================================================================
+  // CÁC THAO TÁC TAB KHAI BÁO LOẠI NGHỈ VẮNG (Lưu, Thoát)
+  // =========================================================================
+  const handleAbsenceSave = () => {
+    if (!selectedAbsenceType) return;
+    const trimmedCode = absFormCode.trim().toUpperCase();
+    const trimmedName = absFormName.trim();
+    if (!trimmedCode || !trimmedName) {
+      showToast("Vui lòng nhập Ký hiệu và Mô tả loại nghỉ!", "error");
+      return;
+    }
+
+    setAbsenceTypes(
+      absenceTypes.map((t) =>
+        t.id === selectedAbsenceType.id
+          ? {
+              ...t,
+              code: trimmedCode,
+              name: trimmedName,
+              symbol: trimmedCode,
+              addToTotalWork: absFormAddToTotal,
+            }
+          : t
+      )
+    );
+    showToast(`Đã lưu loại nghỉ vắng [${trimmedCode}] - ${trimmedName}`);
+  };
+
+  const handleAbsenceExit = () => {
+    handleCloseTab("khai-bao-nghi-vang", { stopPropagation: () => {} } as any);
+  };
+
+  // Phân nhóm danh sách Ca làm việc vs Ca nghỉ vắng (theo ảnh)
+  const workShifts = useMemo(() => shifts.filter((s) => s.category === "WORK"), [shifts]);
+  const leaveShifts = useMemo(() => shifts.filter((s) => s.category === "LEAVE"), [shifts]);
 
   return (
     <div className="w-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
@@ -834,14 +1533,14 @@ export default function ErpAttendanceView({
       {/* ========================================================================= */}
       <div className="flex items-center px-3 pt-1.5 bg-slate-100/70 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 select-none overflow-x-auto gap-1">
         {openTabs.map((tab) => {
-          let title = "Dữ liệu vào/ra";
-          let Icon = Timer;
-          if (tab === "tong-hop-bao-cao") {
+          let title = "Khai báo ca";
+          let Icon = CalendarCheck;
+          if (tab === "du-lieu-vao-ra") {
+            title = "Dữ liệu vào/ra";
+            Icon = Timer;
+          } else if (tab === "tong-hop-bao-cao") {
             title = "Tổng hợp Báo cáo";
             Icon = Calculator;
-          } else if (tab === "khai-bao-ca") {
-            title = "Khai báo ca";
-            Icon = CalendarCheck;
           } else if (tab === "khai-bao-lich-trinh") {
             title = "Khai báo lịch trình";
             Icon = CalendarPlus;
@@ -887,10 +1586,768 @@ export default function ErpAttendanceView({
       {/* ========================================================================= */}
       {/* 3. NỘI DUNG CHÍNH THEO TAB ĐANG MỞ                                       */}
       {/* ========================================================================= */}
-      <div className="flex-1 bg-slate-50/50 dark:bg-slate-900/60 p-4 sm:p-5 min-h-[640px] overflow-y-auto">
+      <div className="flex-1 bg-slate-50/50 dark:bg-slate-900/60 p-3 sm:p-4 min-h-[680px] overflow-y-auto">
 
         {/* ===================================================================== */}
-        {/* TAB 1: DỮ LIỆU VÀO / RA (Chấm công thực tế, quẹt thẻ)                 */}
+        {/* TAB 1: KHAI BÁO CA LÀM VIỆC (CHÍNH XÁC 100% media_1790769747877.png)   */}
+        {/* ===================================================================== */}
+        {activeTab === "khai-bao-ca" && (
+          <div className="bg-slate-100/80 dark:bg-slate-900/90 rounded-2xl border border-slate-300 dark:border-slate-700/80 shadow-lg p-3 sm:p-4 text-xs font-sans">
+            
+            {/* Header thanh cửa sổ nhỏ của Modal Khai báo ca */}
+            <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200/90 dark:border-slate-800 select-none">
+              <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5">
+                  <div className="bg-amber-500 rounded-2xs"></div>
+                  <div className="bg-red-500 rounded-2xs"></div>
+                  <div className="bg-blue-500 rounded-2xs"></div>
+                  <div className="bg-emerald-500 rounded-2xs"></div>
+                </div>
+                <h3 className="font-bold text-xs text-slate-800 dark:text-slate-100">
+                  Khai báo ca làm việc
+                </h3>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Đang cấu hình: <strong className="font-bold text-blue-600 dark:text-blue-400 font-mono">[{formCode}] {formName}</strong>
+              </div>
+            </div>
+
+            {/* BỐ CỤC 2 CỘT: BẢNG DANH SÁCH (TRÁI) & FORM CHI TIẾT (PHẢI) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+              
+              {/* CỘT TRÁI: BẢNG DANH SÁCH CA (3.5 Cột) */}
+              <div className="lg:col-span-4 xl:col-span-3.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-300 dark:border-slate-700 shadow-2xs overflow-hidden flex flex-col h-[640px]">
+                {/* Header bảng */}
+                <div className="flex items-center h-8 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300 dark:border-slate-700 select-none shrink-0 text-xs">
+                  <div className="w-16 px-2.5 py-1.5 border-r border-slate-300 dark:border-slate-700 text-center">
+                    Mã ca
+                  </div>
+                  <div className="flex-1 px-3 py-1.5">
+                    Tên ca
+                  </div>
+                </div>
+
+                {/* Danh sách cuộn */}
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900 select-none">
+                  
+                  {/* Nhóm 1: Danh sách: Ca làm việc */}
+                  <div className="sticky top-0 z-10 px-2.5 py-1 bg-cyan-100/90 dark:bg-cyan-950/80 text-cyan-900 dark:text-cyan-200 font-bold text-[11px] border-y border-cyan-200 dark:border-cyan-800/80">
+                    Danh sách: Ca làm việc
+                  </div>
+                  {workShifts.map((s) => {
+                    const isSelected = selectedShiftId === s.id;
+                    return (
+                      <div
+                        key={s.id}
+                        onClick={() => setSelectedShiftId(s.id)}
+                        className={`flex items-center h-7 px-1 text-xs cursor-pointer transition-colors ${
+                          isSelected
+                            ? "bg-amber-200/90 dark:bg-amber-950/70 text-amber-950 dark:text-amber-100 font-bold border-l-4 border-amber-600 shadow-2xs"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
+                        }`}
+                      >
+                        <div className="w-14 px-2 text-center font-mono font-bold text-[11px]">
+                          {s.code}
+                        </div>
+                        <div className="flex-1 px-2 truncate">
+                          {s.name}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Nhóm 2: Danh sách: Ca nghỉ vắng */}
+                  <div className="sticky top-0 z-10 px-2.5 py-1 bg-cyan-100/90 dark:bg-cyan-950/80 text-cyan-900 dark:text-cyan-200 font-bold text-[11px] border-y border-cyan-200 dark:border-cyan-800/80">
+                    Danh sách: Ca nghỉ vắng
+                  </div>
+                  {leaveShifts.map((s) => {
+                    const isSelected = selectedShiftId === s.id;
+                    return (
+                      <div
+                        key={s.id}
+                        onClick={() => setSelectedShiftId(s.id)}
+                        className={`flex items-center h-7 px-1 text-xs cursor-pointer transition-colors ${
+                          isSelected
+                            ? "bg-amber-200/90 dark:bg-amber-950/70 text-amber-950 dark:text-amber-100 font-bold border-l-4 border-amber-600 shadow-2xs"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
+                        }`}
+                      >
+                        <div className="w-14 px-2 text-center font-mono font-bold text-[11px]">
+                          {s.code}
+                        </div>
+                        <div className="flex-1 px-2 truncate">
+                          {s.name}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Vùng xám đáy danh sách */}
+                <div className="h-28 bg-slate-200/60 dark:bg-slate-800/60 border-t border-slate-300 dark:border-slate-700 shrink-0"></div>
+              </div>
+
+              {/* CỘT PHẢI: FORM CẤU HÌNH CHI TIẾT (8.5 Cột) */}
+              <div className="lg:col-span-8 xl:col-span-8.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-300 dark:border-slate-700 p-4 shadow-2xs flex flex-col justify-between min-h-[640px]">
+                
+                <div className="space-y-3.5">
+                  {/* HÀNG 1 & 2: Mã ca, Loại ca, Tên ca, Trạng thái vào ra */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                    {/* Mã ca */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium">
+                      Mã ca :
+                    </div>
+                    <div className="md:col-span-4">
+                      <input
+                        type="text"
+                        value={formCode}
+                        onChange={(e) => setFormCode(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs font-mono font-bold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Loại ca */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium md:pl-2">
+                      Loại ca :
+                    </div>
+                    <div className="md:col-span-4">
+                      <select
+                        value={formShiftType}
+                        onChange={(e) => setFormShiftType(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                      >
+                        <option value="Ca sáng">Ca sáng</option>
+                        <option value="Ca chiều">Ca chiều</option>
+                        <option value="Hành chính">Hành chính</option>
+                        <option value="Ca tối">Ca tối</option>
+                        <option value="Ca đêm">Ca đêm</option>
+                        <option value="Ca nghỉ vắng">Ca nghỉ vắng</option>
+                      </select>
+                    </div>
+
+                    {/* Tên ca */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium">
+                      Tên Ca :
+                    </div>
+                    <div className="md:col-span-4">
+                      <input
+                        type="text"
+                        value={formName}
+                        onChange={(e) => setFormName(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs font-medium bg-amber-50/60 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Trạng thái vào ra */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium md:pl-2">
+                      Trạng thái vào ra :
+                    </div>
+                    <div className="md:col-span-4">
+                      <select
+                        value={formInOutStatus}
+                        onChange={(e) => setFormInOutStatus(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                      >
+                        <option value="Xen kẽ trạng thái">Xen kẽ trạng thái</option>
+                        <option value="Tự động theo giờ">Tự động theo giờ</option>
+                        <option value="Theo phím máy chấm công">Theo phím máy chấm công</option>
+                        <option value="Cố định vào/ra">Cố định vào/ra</option>
+                      </select>
+                    </div>
+
+                    {/* Loại công */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium">
+                      Loại công :
+                    </div>
+                    <div className="md:col-span-4">
+                      <select
+                        value={formWorkType}
+                        onChange={(e) => setFormWorkType(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                      >
+                        <option value="Ngày thường (100%)">Ngày thường (100%)</option>
+                        <option value="Làm thêm ngày lễ (300%)">Làm thêm ngày lễ (300%)</option>
+                        <option value="Làm thêm ngày nghỉ (200%)">Làm thêm ngày nghỉ (200%)</option>
+                        <option value="Ca đêm (130%)">Ca đêm (130%)</option>
+                      </select>
+                    </div>
+
+                    {/* Cách chọn cặp vào ra */}
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium md:pl-2">
+                      Cách chọn cặp vào ra :
+                    </div>
+                    <div className="md:col-span-4">
+                      <select
+                        value={formPairingMode}
+                        onChange={(e) => setFormPairingMode(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                      >
+                        <option value="Vào đầu - Ra cuối">Vào đầu - Ra cuối</option>
+                        <option value="Theo từng cặp vào ra">Theo từng cặp vào ra</option>
+                        <option value="Lần đầu trong ngày">Lần đầu trong ngày</option>
+                      </select>
+                    </div>
+
+                    {/* Thuộc loại nghỉ */}
+                    <div className="md:col-span-6"></div>
+                    <div className="md:col-span-2 text-slate-700 dark:text-slate-300 font-medium md:pl-2">
+                      Thuộc loại nghỉ :
+                    </div>
+                    <div className="md:col-span-4">
+                      <select
+                        value={formLeaveTypeRef}
+                        onChange={(e) => setFormLeaveTypeRef(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs cursor-pointer"
+                      >
+                        <option value="">-- Không thuộc loại nghỉ --</option>
+                        {absenceTypes.map((t) => (
+                          <option key={t.id} value={t.name}>
+                            [{t.code}] {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* KHỐI 1: THỜI GIAN NỬA CA ĐẦU */}
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
+                      Thời gian nửa ca đầu :
+                    </span>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
+                        TG bắt đầu ca :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formFirstHalfStart}
+                          onChange={(e) => setFormFirstHalfStart(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
+                        TG kết thúc nửa ca đầu :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formFirstHalfEnd}
+                          onChange={(e) => setFormFirstHalfEnd(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
+                        TG quy định nửa ca đầu :
+                      </div>
+                      <div className="md:col-span-3.5 flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          value={formFirstHalfMinutes}
+                          onChange={(e) => setFormFirstHalfMinutes(Number(e.target.value))}
+                          className="w-24 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                        <span className="text-slate-500 font-medium">(Phút)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KHỐI 2: THỜI GIAN NỬA CA SAU */}
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
+                      Thời gian nửa ca sau :
+                    </span>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
+                        TG bắt đầu nửa ca sau :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formSecondHalfStart}
+                          onChange={(e) => setFormSecondHalfStart(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
+                        TG kết thúc ca :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formSecondHalfEnd}
+                          onChange={(e) => setFormSecondHalfEnd(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
+                        TG quy định nửa ca sau :
+                      </div>
+                      <div className="md:col-span-3.5 flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          value={formSecondHalfMinutes}
+                          onChange={(e) => setFormSecondHalfMinutes(Number(e.target.value))}
+                          className="w-24 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                        <span className="text-slate-500 font-medium">(Phút)</span>
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
+                        TG tính làm thêm sau ca :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formOtStartTime}
+                          onChange={(e) => setFormOtStartTime(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KHỐI 3: THỜI GIAN XÁC ĐỊNH CA */}
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
+                      Thời gian xác định ca :
+                    </span>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300">
+                        Mốc bắt đầu :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formDetectStart}
+                          onChange={(e) => setFormDetectStart(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2.5 text-slate-600 dark:text-slate-300 md:pl-2">
+                        Mốc kết thúc :
+                      </div>
+                      <div className="md:col-span-3.5">
+                        <input
+                          type="text"
+                          value={formDetectEnd}
+                          onChange={(e) => setFormDetectEnd(e.target.value)}
+                          className="w-full h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KHỐI 4: CÁC THÔNG SỐ ĐIỀU CHỈNH & CHECKBOX NÂNG CAO */}
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                      {/* Cột trái */}
+                      <div className="md:col-span-6 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Cho phép đi muộn :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formAllowLate}
+                              onChange={(e) => setFormAllowLate(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Đơn vị chấm công :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formUnitAttendance}
+                              onChange={(e) => setFormUnitAttendance(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Tổng nghỉ giữa ca :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formBreakTotal}
+                              onChange={(e) => setFormBreakTotal(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="pt-1 flex items-center justify-between">
+                          <span className="text-slate-700 dark:text-slate-200">Cộng nghỉ giữa ca vào TG làm :</span>
+                          <input
+                            type="checkbox"
+                            checked={formAddBreakToWork}
+                            onChange={(e) => setFormAddBreakToWork(e.target.checked)}
+                            className="size-4 text-blue-600 rounded border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-700 dark:text-slate-200">Quẹt 1 lần vẫn tính công :</span>
+                          <input
+                            type="checkbox"
+                            checked={formSinglePunch}
+                            onChange={(e) => setFormSinglePunch(e.target.checked)}
+                            className="size-4 text-blue-600 rounded border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-700 dark:text-slate-200">Bù làm thêm vào TG Làm :</span>
+                          <input
+                            type="checkbox"
+                            checked={formCompensateOt}
+                            onChange={(e) => setFormCompensateOt(e.target.checked)}
+                            className="size-4 text-blue-600 rounded border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Cột phải */}
+                      <div className="md:col-span-6 space-y-2 md:pl-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Cho phép về sớm :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formAllowEarly}
+                              onChange={(e) => setFormAllowEarly(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Đơn vị làm thêm :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formUnitOt}
+                              onChange={(e) => setFormUnitOt(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Làm thêm tối thiểu trước ca :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formMinOtBefore}
+                              onChange={(e) => setFormMinOtBefore(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600 dark:text-slate-300">Làm thêm tối thiểu sau ca :</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={formMinOtAfter}
+                              onChange={(e) => setFormMinOtAfter(Number(e.target.value))}
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded shadow-2xs"
+                            />
+                            <span className="text-slate-500 w-12 text-right">(Phút)</span>
+                          </div>
+                        </div>
+
+                        <div className="pt-1 flex items-center justify-between">
+                          <span className="text-slate-700 dark:text-slate-200">Ra ngoài không bị trừ giờ :</span>
+                          <input
+                            type="checkbox"
+                            checked={formOutNoDeduction}
+                            onChange={(e) => setFormOutNoDeduction(e.target.checked)}
+                            className="size-4 text-blue-600 rounded border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* HÀNG DƯỚI CÙNG: GIẢI THÍCH (TRÁI) VÀ 4 NÚT THAO TÁC (PHẢI) */}
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-700/80 flex items-center justify-between mt-4">
+                  {/* Bên trái: Link Giải thích */}
+                  <button
+                    type="button"
+                    onClick={() => setShowExplanationModal(true)}
+                    className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer flex items-center gap-1 text-xs"
+                  >
+                    <Info size={15} weight="bold" />
+                    <span>Giải thích</span>
+                  </button>
+
+                  {/* Bên phải: 4 Nút Lớn (Tạo mới, Lưu, Xóa, Thoát) */}
+                  <div className="flex items-center gap-2">
+                    {/* Nút 1: Tạo mới */}
+                    <button
+                      type="button"
+                      onClick={handleShiftNew}
+                      className="inline-flex flex-col items-center justify-center w-16 h-12 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    >
+                      <FilePlus size={18} weight="duotone" className="text-slate-600 dark:text-slate-300" />
+                      <span className="text-[10px] font-bold mt-0.5">Tạo mới</span>
+                    </button>
+
+                    {/* Nút 2: Lưu */}
+                    <button
+                      type="button"
+                      onClick={handleShiftSave}
+                      className="inline-flex flex-col items-center justify-center w-16 h-12 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    >
+                      <FloppyDisk size={18} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+                      <span className="text-[10px] font-bold mt-0.5">Lưu</span>
+                    </button>
+
+                    {/* Nút 3: Xóa */}
+                    <button
+                      type="button"
+                      onClick={handleShiftDelete}
+                      className="inline-flex flex-col items-center justify-center w-16 h-12 rounded-xl bg-slate-50 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 border border-slate-300 dark:border-slate-700 hover:border-rose-300 text-slate-700 hover:text-rose-600 dark:text-slate-200 dark:hover:text-rose-400 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    >
+                      <XCircle size={18} weight="fill" className="text-rose-600" />
+                      <span className="text-[10px] font-bold mt-0.5">Xóa</span>
+                    </button>
+
+                    {/* Nút 4: Thoát */}
+                    <button
+                      type="button"
+                      onClick={handleShiftExit}
+                      className="inline-flex flex-col items-center justify-center w-16 h-12 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    >
+                      <DoorOpen size={18} weight="duotone" className="text-red-500" />
+                      <span className="text-[10px] font-bold mt-0.5">Thoát</span>
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+        )}
+
+        {/* MODAL GIẢI THÍCH NGHIỆP VỤ CHẤM CÔNG CA */}
+        {showExplanationModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs font-sans">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Info size={18} weight="duotone" className="text-blue-600" />
+                  <span>Giải thích các quy tắc cấu hình Ca Chấm Công</span>
+                </h4>
+                <button
+                  onClick={() => setShowExplanationModal(false)}
+                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-slate-600 dark:text-slate-300 leading-relaxed overflow-y-auto max-h-[380px] pr-1">
+                <div>
+                  <strong className="text-slate-900 dark:text-white block font-semibold">• Vào đầu - Ra cuối:</strong>
+                  <span>Hệ thống chỉ lấy lần quẹt thẻ sớm nhất trong mốc xác định ca làm Giờ Vào, và lần quẹt thẻ muộn nhất làm Giờ Ra. Các lần quẹt trung gian sẽ tự động bỏ qua.</span>
+                </div>
+                <div>
+                  <strong className="text-slate-900 dark:text-white block font-semibold">• Mốc bắt đầu & Mốc kết thúc (Thời gian xác định ca):</strong>
+                  <span>Khoảng giờ máy chấm công chấp nhận dữ liệu để gán vào ca này. Bất kỳ lần quẹt nào nằm ngoài khoảng này sẽ không được tính cho ca.</span>
+                </div>
+                <div>
+                  <strong className="text-slate-900 dark:text-white block font-semibold">• Quẹt 1 lần vẫn tính công:</strong>
+                  <span>Nếu nhân viên chỉ quẹt vào mà quên quẹt ra (hoặc ngược lại), hệ thống vẫn tự động tính nửa ca (0.5 công) thay vì coi là vắng mặt hoàn toàn.</span>
+                </div>
+                <div>
+                  <strong className="text-slate-900 dark:text-white block font-semibold">• Cho phép đi muộn / về sớm:</strong>
+                  <span>Số phút châm chước không bị trừ lương. Ví dụ đặt 5 phút, nhân viên vào lúc 06:05 vẫn được coi là đúng giờ.</span>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowExplanationModal(false)}
+                  className="px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold text-xs hover:bg-slate-800"
+                >
+                  Đã hiểu
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL CHỌN CA CHO LỊCH TRÌNH */}
+        {showShiftPickerModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3.5 text-xs font-sans">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <CalendarPlus size={16} weight="duotone" className="text-blue-600" />
+                  <span>Chọn ca làm việc cho lịch trình</span>
+                </h4>
+                <button
+                  onClick={() => setShowShiftPickerModal(false)}
+                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                    Ca làm việc cần thêm:
+                  </label>
+                  <select
+                    value={pickerShiftCode}
+                    onChange={(e) => setPickerShiftCode(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none"
+                  >
+                    {shifts
+                      .filter((s) => s.category === "WORK")
+                      .map((s) => (
+                        <option key={s.id} value={s.code}>
+                          [{s.code}] {s.name} ({s.firstHalfStart?.slice(0, 5)} - {s.secondHalfEnd?.slice(0, 5)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-semibold text-slate-700 dark:text-slate-200">Áp dụng cho các thứ trong tuần:</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allChecked = Object.values(pickerDays).every(Boolean);
+                        setPickerDays({
+                          sun: !allChecked,
+                          mon: !allChecked,
+                          tue: !allChecked,
+                          wed: !allChecked,
+                          thu: !allChecked,
+                          fri: !allChecked,
+                          sat: !allChecked,
+                        });
+                      }}
+                      className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                    >
+                      {Object.values(pickerDays).every(Boolean) ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-850 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.sun}
+                        onChange={(e) => setPickerDays({ ...pickerDays, sun: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span className="font-medium text-amber-600">Chủ Nhật</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.mon}
+                        onChange={(e) => setPickerDays({ ...pickerDays, mon: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 2</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.tue}
+                        onChange={(e) => setPickerDays({ ...pickerDays, tue: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 3</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.wed}
+                        onChange={(e) => setPickerDays({ ...pickerDays, wed: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 4</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.thu}
+                        onChange={(e) => setPickerDays({ ...pickerDays, thu: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 5</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.fri}
+                        onChange={(e) => setPickerDays({ ...pickerDays, fri: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 6</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.sat}
+                        onChange={(e) => setPickerDays({ ...pickerDays, sat: e.target.checked })}
+                        className="size-3.5 text-blue-600 rounded"
+                      />
+                      <span>Thứ 7</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowShiftPickerModal(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 text-xs font-semibold cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmAddShift}
+                  className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Thêm Ca Vào Lịch Trình
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================================================== */}
+        {/* TAB 2: DỮ LIỆU VÀO / RA (Chấm công thực tế, quẹt thẻ)                 */}
         {/* ===================================================================== */}
         {activeTab === "du-lieu-vao-ra" && (
           <div className="space-y-4">
@@ -1079,7 +2536,7 @@ export default function ErpAttendanceView({
         )}
 
         {/* ===================================================================== */}
-        {/* TAB 2: TỔNG HỢP BÁO CÁO CÔNG THÁNG (Sigma Báo cáo)                    */}
+        {/* TAB 3: TỔNG HỢP BÁO CÁO CÔNG THÁNG (Sigma Báo cáo)                    */}
         {/* ===================================================================== */}
         {activeTab === "tong-hop-bao-cao" && (
           <div className="space-y-4">
@@ -1090,7 +2547,7 @@ export default function ErpAttendanceView({
                   <span>Bảng Tổng Hợp Công & Báo Cáo Chấm Công Tháng {selectedMonth}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tự động tổng hợp ngày công thực tế, ngày phép năm (AL), nghỉ ốm (SL), đi muộn/về sớm và giờ làm thêm OT.
+                  Tự động tổng hợp ngày công thực tế, ngày phép năm (P), nghỉ ốm (OM), đi muộn/về sớm và giờ làm thêm OT.
                 </p>
               </div>
 
@@ -1115,9 +2572,9 @@ export default function ErpAttendanceView({
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Công Chuẩn</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-emerald-600 whitespace-nowrap">Công Thực Tế</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-blue-600 whitespace-nowrap">Phép Năm (AL)</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-amber-600 whitespace-nowrap">Nghỉ Ốm (SL)</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-rose-600 whitespace-nowrap">Không Lương (UP)</th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-blue-600 whitespace-nowrap">Phép Năm (P)</th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-amber-600 whitespace-nowrap">Nghỉ Ốm (OM)</th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-rose-600 whitespace-nowrap">Không Lương (R0)</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Đi Muộn</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center text-purple-600 whitespace-nowrap">Giờ OT</th>
                       <th className="py-2.5 px-3 text-center whitespace-nowrap font-bold text-slate-900 dark:text-white">Tổng Công Tính Lương</th>
@@ -1127,7 +2584,6 @@ export default function ErpAttendanceView({
                     {employees
                       .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
                       .map((emp, idx) => {
-                        // Tính toán công thực tế
                         const empRecords = attendanceRecords.filter(
                           (r) => (r.employee_id === emp.id || r.employee_code === emp.employee_code) && (!selectedMonth || r.date.startsWith(selectedMonth))
                         );
@@ -1135,7 +2591,6 @@ export default function ErpAttendanceView({
                         const lateCount = empRecords.filter((r) => r.status === "late").length;
                         const otHours = empRecords.reduce((sum, r) => sum + (r.ot_hours || 0), 0);
 
-                        // Nghỉ vắng
                         const empAbsences = absenceRecords.filter((a) => a.employeeId === emp.id);
                         const alDays = empAbsences.filter((a) => a.absenceTypeCode === "AL").reduce((s, a) => s + a.daysCount, 0);
                         const slDays = empAbsences.filter((a) => a.absenceTypeCode === "SL").reduce((s, a) => s + a.daysCount, 0);
@@ -1192,207 +2647,301 @@ export default function ErpAttendanceView({
         )}
 
         {/* ===================================================================== */}
-        {/* TAB 3: KHAI BÁO CA (Cấu hình ca làm việc)                              */}
-        {/* ===================================================================== */}
-        {activeTab === "khai-bao-ca" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Cột trái: Danh sách ca (7 cột) */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs flex flex-col">
-              <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <CalendarCheck size={18} weight="duotone" className="text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Danh sách các Ca làm việc</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleNewShift}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                >
-                  <Plus size={13} weight="bold" />
-                  <span>Thêm ca mới</span>
-                </button>
-              </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80 overflow-y-auto">
-                {shifts.map((s) => (
-                  <div
-                    key={s.id}
-                    onClick={() => handleEditShift(s)}
-                    className={`p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                      editingShift?.id === s.id
-                        ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-blue-600"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                          {s.code}
-                        </span>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">{s.name}</h4>
-                      </div>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                        <span>Giờ làm: <strong className="text-slate-800 dark:text-slate-200 font-mono">{s.startTime} - {s.endTime}</strong></span>
-                        {s.breakStart && <span>Nghỉ trưa: <strong className="font-mono">{s.breakStart} - {s.breakEnd}</strong></span>}
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                        {s.workHours}h (hệ số {s.workCoefficient})
-                      </span>
-                      <p className="text-[10px] text-slate-400 mt-0.5">Muộn: ±{s.allowLateMinutes}p</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Cột phải: Form chỉnh sửa / thêm ca (5 cột) */}
-            <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
-              <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  {editingShift ? `Chỉnh sửa: [${editingShift.code}]` : "Khai báo ca làm việc mới"}
-                </h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Cấu hình thời gian bắt đầu, kết thúc ca và các mốc nghỉ trưa.
-                </p>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Mã ca:</label>
-                  <input
-                    type="text"
-                    value={shiftCodeInput}
-                    onChange={(e) => setShiftCodeInput(e.target.value)}
-                    placeholder="HC, SANG, CHIEU..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Tên ca làm việc:</label>
-                  <input
-                    type="text"
-                    value={shiftNameInput}
-                    onChange={(e) => setShiftNameInput(e.target.value)}
-                    placeholder="Ca Hành Chính Chuẩn..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Giờ vào ca:</label>
-                    <input
-                      type="time"
-                      value={shiftStartInput}
-                      onChange={(e) => setShiftStartInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Giờ ra ca:</label>
-                    <input
-                      type="time"
-                      value={shiftEndInput}
-                      onChange={(e) => setShiftEndInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Bắt đầu nghỉ:</label>
-                    <input
-                      type="time"
-                      value={shiftBreakStart}
-                      onChange={(e) => setShiftBreakStart(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Kết thúc nghỉ:</label>
-                    <input
-                      type="time"
-                      value={shiftBreakEnd}
-                      onChange={(e) => setShiftBreakEnd(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Hệ số tính công:</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={shiftCoeffInput}
-                    onChange={(e) => setShiftCoeffInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handleSaveShift}
-                  className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-                >
-                  <FloppyDisk size={15} weight="duotone" />
-                  <span>Lưu Cấu Hình Ca</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================================================================== */}
-        {/* TAB 4: KHAI BÁO LỊCH TRÌNH LÀM VIỆC                                  */}
+        {/* TAB 4: KHAI BÁO LỊCH TRÌNH LÀM VIỆC (Chuẩn 100% media_1790769824028.png) */}
         {/* ===================================================================== */}
         {activeTab === "khai-bao-lich-trinh" && (
-          <div className="space-y-4">
-            <div className="p-4 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <CalendarPlus size={18} weight="duotone" className="text-amber-600 dark:text-amber-400" />
-                  <span>Danh Mục Lịch Trình Làm Việc Theo Tuần</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Thiết lập các ca làm việc cho từng thứ trong tuần từ Thứ Hai đến Chủ Nhật.
-                </p>
-              </div>
-            </div>
+          <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-200 dark:bg-slate-900 overflow-hidden shadow-md">
+            {/* Split Pane: Cột trái (Lịch trình) & Cột phải (Thông tin & Bảng ca) */}
+            <div className="flex flex-col lg:flex-row min-h-[520px]">
+              
+              {/* CỘT TRÁI: DANH SÁCH LỊCH TRÌNH (w-72 lg:w-80) */}
+              <div className="w-full lg:w-72 shrink-0 bg-[#eef3f8] dark:bg-slate-850 border-b lg:border-b-0 lg:border-r border-slate-300 dark:border-slate-700 flex flex-col">
+                {/* Header xanh ngọc nhạt: "Lịch trình" */}
+                <div className="bg-gradient-to-b from-[#e3edf7] to-[#cbe0f4] dark:from-slate-800 dark:to-slate-850 px-3 py-1.5 border-b border-[#a3c2e3] dark:border-slate-700 flex items-center justify-between select-none">
+                  <span className="text-xs font-bold text-slate-850 dark:text-slate-200">Lịch trình</span>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {schedules.map((sch) => (
-                <div key={sch.id} className="p-4 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
-                  <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      {sch.code}
-                    </span>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mt-1.5 leading-snug">{sch.name}</h4>
+                {/* Bảng danh sách lịch trình */}
+                <div className="flex-1 bg-white dark:bg-slate-900 overflow-y-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
+                        <th className="w-6 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700 text-center"></th>
+                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-slate-950 font-bold border-r border-slate-300 dark:border-slate-700 w-24">
+                          Viết tắt
+                        </th>
+                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
+                          Mô tả
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {schedules.map((sch) => {
+                        const isSelected = sch.id === selectedSchedule?.id;
+                        return (
+                          <tr
+                            key={sch.id}
+                            onClick={() => setSelectedScheduleId(sch.id)}
+                            className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
+                              isSelected
+                                ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
+                                : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            <td className="w-6 text-center py-1.5 px-0.5 border-r border-slate-200 dark:border-slate-800">
+                              {isSelected && (
+                                <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              {sch.code}
+                            </td>
+                            <td className="py-1.5 px-2.5 truncate max-w-[150px]">
+                              {sch.name}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {/* Dòng trống tạo cảm giác grid ERP */}
+                      {Array.from({ length: Math.max(0, 10 - schedules.length) }).map((_, idx) => (
+                        <tr key={`empty-${idx}`} className="border-b border-slate-100 dark:border-slate-800/40">
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2"></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* CỘT PHẢI: FORM THÔNG TIN & BẢNG CA (media_1790769824028.png) */}
+              <div className="flex-1 bg-[#dbe8f5] dark:bg-slate-850 p-3 flex flex-col gap-3 overflow-y-auto">
+                
+                {/* GROUP 1: THÔNG TIN */}
+                <div className="bg-[#eaf1f8] dark:bg-slate-900 border border-[#9bbcdb] dark:border-slate-700 rounded p-3 space-y-2.5 text-xs text-slate-850 dark:text-slate-200 shadow-2xs">
+                  <div className="font-bold text-[#1e3a8a] dark:text-blue-300 border-b border-[#a3c2e3]/60 dark:border-slate-800 pb-1 -mt-1 select-none">
+                    Thông tin
                   </div>
 
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
-                      <span className="text-slate-500">Thứ 2 - Thứ 6:</span>
-                      <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{sch.mondayShift} (8h)</span>
+                  {/* Hàng 1: Mã */}
+                  <div className="flex items-center gap-3">
+                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Mã</label>
+                    <input
+                      type="text"
+                      value={schedFormCode}
+                      onChange={(e) => setSchedFormCode(e.target.value)}
+                      className="w-28 h-6 px-2 text-xs font-bold font-mono bg-[#fff7ed] dark:bg-amber-950/40 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                    />
+                  </div>
+
+                  {/* Hàng 2: Tên lịch trình */}
+                  <div className="flex items-center gap-3">
+                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Tên lịch trình</label>
+                    <input
+                      type="text"
+                      value={schedFormName}
+                      onChange={(e) => setSchedFormName(e.target.value)}
+                      className="w-72 max-w-full h-6 px-2 text-xs font-semibold bg-[#fff7ed] dark:bg-amber-950/40 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                    />
+                  </div>
+
+                  {/* Hàng 3: Cách chọn vào/ra */}
+                  <div className="flex items-center gap-3">
+                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">Cách chọn vào/ra :</label>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={schedFormInOutMode}
+                        onChange={(e) => setSchedFormInOutMode(e.target.value)}
+                        className="w-64 max-w-full h-6 px-2 text-xs bg-white dark:bg-slate-800 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                      >
+                        <option value="Chọn giờ tự động - Đi qua đêm">Chọn giờ tự động - Đi qua đêm</option>
+                        <option value="Theo phím bấm trên máy">Theo phím bấm trên máy</option>
+                        <option value="Theo giờ quy định ca">Theo giờ quy định ca</option>
+                        <option value="Vào đầu - Ra cuối">Vào đầu - Ra cuối</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => showToast("Cấu hình nâng cao phương thức nhận diện vào/ra")}
+                        className="w-6 h-6 flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-700 dark:text-slate-300 font-bold text-xs"
+                      >
+                        ...
+                      </button>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/60">
-                      <span className="text-slate-500">Thứ 7:</span>
-                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{sch.saturdayShift}</span>
-                    </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-slate-500">Chủ nhật:</span>
-                      <span className="font-mono text-slate-400">{sch.sundayShift === "OFF" ? "Nghỉ tuần" : sch.sundayShift}</span>
-                    </div>
+                  </div>
+
+                  {/* Hàng 4: Tất cả, Chọn Ca, Xóa Ca */}
+                  <div className="flex items-center gap-4 pt-1">
+                    <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={schedFormAllDays}
+                        onChange={(e) => setSchedFormAllDays(e.target.checked)}
+                        className="size-4 text-blue-600 rounded border-[#94a3b8]"
+                      />
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">Tất cả</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowShiftPickerModal(true)}
+                      className="px-4 py-1 bg-gradient-to-b from-[#f8fafc] to-[#e2e8f0] hover:from-[#f1f5f9] hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 dark:hover:from-slate-750 dark:hover:to-slate-700 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-xs shadow-2xs active:scale-95 cursor-pointer"
+                    >
+                      Chọn Ca
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSchedDeleteShift}
+                      className="px-4 py-1 bg-gradient-to-b from-[#f8fafc] to-[#e2e8f0] hover:from-[#f1f5f9] hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 dark:hover:from-slate-750 dark:hover:to-slate-700 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-xs shadow-2xs active:scale-95 cursor-pointer"
+                    >
+                      Xóa Ca
+                    </button>
                   </div>
                 </div>
-              ))}
+
+                {/* GROUP 2: DANH SÁCH CÁC CA TRONG LỊCH TRÌNH */}
+                <div className="bg-[#eaf1f8] dark:bg-slate-900 border border-[#9bbcdb] dark:border-slate-700 rounded flex-1 flex flex-col overflow-hidden shadow-2xs">
+                  <div className="font-bold text-[#1e3a8a] dark:text-blue-300 p-2.5 pb-1 border-b border-[#a3c2e3]/60 dark:border-slate-800 select-none">
+                    Danh sách các ca trong lịch trình
+                  </div>
+
+                  <div className="flex-1 overflow-x-auto bg-white dark:bg-slate-900">
+                    <table className="w-full text-center border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
+                          <th className="w-6 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700"></th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-slate-950 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Chủ Nhật
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Thứ 2
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Thứ 3
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Thứ 4
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Thứ 5
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                            Thứ 6
+                          </th>
+                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
+                            Thứ 7
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(selectedSchedule?.shifts || []).map((shRow, idx) => {
+                          const isSelected = shRow.id === selectedShiftRowId;
+                          return (
+                            <tr
+                              key={shRow.id}
+                              onClick={() => setSelectedShiftRowId(shRow.id)}
+                              className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
+                                isSelected
+                                  ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
+                                  : idx % 2 === 0
+                                  ? "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850"
+                                  : "bg-[#f8fafc] dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              }`}
+                            >
+                              <td className="w-6 py-1.5 px-0.5 border-r border-slate-200 dark:border-slate-800 text-center">
+                                {isSelected && (
+                                  <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.sun || ""}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.mon || ""}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.tue || ""}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.wed || ""}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.thu || ""}
+                              </td>
+                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                                {shRow.fri || ""}
+                              </td>
+                              <td className="py-1.5 px-2 font-mono">
+                                {shRow.sat || ""}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {/* Các hàng trống trải nghiệm desktop ERP */}
+                        {Array.from({ length: Math.max(0, 8 - (selectedSchedule?.shifts?.length || 0)) }).map((_, idx) => (
+                          <tr
+                            key={`sched-empty-${idx}`}
+                            className={`border-b border-slate-100 dark:border-slate-800/40 ${
+                              idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-[#f0f7ff]/70 dark:bg-slate-850/50"
+                            }`}
+                          >
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                            <td className="py-2"></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* THANH CÔNG CỤ THAO TÁC (Tạo mới, Lưu, Xóa, Thoát) */}
+                <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#9bbcdb] dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={handleSchedNew}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <Plus size={14} weight="bold" className="text-emerald-600" />
+                    <span>Tạo mới</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSchedSave}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <FloppyDisk size={14} weight="fill" />
+                    <span>Lưu</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSchedDelete}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 border border-slate-300 dark:border-slate-700 hover:border-rose-300 text-slate-700 hover:text-rose-600 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <XCircle size={14} weight="fill" className="text-rose-600" />
+                    <span>Xóa</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSchedExit}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <DoorOpen size={14} weight="duotone" className="text-red-500" />
+                    <span>Thoát</span>
+                  </button>
+                </div>
+
+              </div>
+
             </div>
           </div>
         )}
@@ -1478,104 +3027,152 @@ export default function ErpAttendanceView({
         )}
 
         {/* ===================================================================== */}
-        {/* TAB 6: KHAI BÁO LOẠI NGHỈ VẮNG                                       */}
+        {/* TAB 6: KHAI BÁO LOẠI NGHỈ VẮNG (Chuẩn 100% media_1790769974204.png)  */}
         {/* ===================================================================== */}
         {activeTab === "khai-bao-nghi-vang" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Cột trái: Danh mục loại vắng (7 cột) */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-              <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <FileText size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Danh Mục Loại Nghỉ Vắng Chuẩn 2026</span>
+          <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-200 dark:bg-slate-900 overflow-hidden shadow-md">
+            <div className="flex flex-col lg:flex-row min-h-[480px]">
+              
+              {/* CỘT TRÁI: BẢNG DANH MỤC NGHỈ VẮNG (w-full lg:w-[480px]) */}
+              <div className="w-full lg:w-[480px] shrink-0 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-300 dark:border-slate-700 flex flex-col">
+                <div className="flex-1 overflow-x-auto overflow-y-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
+                        <th className="w-7 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700 text-center font-bold text-slate-800">
+                          <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[5px] border-l-slate-700 ml-0.5"></span>
+                        </th>
+                        <th className="w-10 py-1 px-1.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700 text-center">
+                          STT
+                        </th>
+                        <th className="w-20 py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          Ký hiệu
+                        </th>
+                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          Mô tả
+                        </th>
+                        <th className="w-36 py-1 px-2 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold text-center">
+                          Cộng vào tổng công
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {absenceTypes.map((t, idx) => {
+                        const isSelected = t.id === selectedAbsenceType?.id;
+                        return (
+                          <tr
+                            key={t.id}
+                            onClick={() => setSelectedAbsenceTypeId(t.id)}
+                            className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
+                              isSelected
+                                ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
+                                : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            <td className="w-7 text-center py-1 px-0.5 border-r border-slate-200 dark:border-slate-800">
+                              {isSelected && (
+                                <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
+                              )}
+                            </td>
+                            <td className="py-1 px-1.5 border-r border-slate-200 dark:border-slate-800 text-center font-mono">
+                              {t.stt ?? idx + 1}
+                            </td>
+                            <td className="py-1 px-2.5 border-r border-slate-200 dark:border-slate-800 font-mono font-bold">
+                              {t.code}
+                            </td>
+                            <td className="py-1 px-2.5 border-r border-slate-200 dark:border-slate-800">
+                              {t.name}
+                            </td>
+                            <td className="py-1 px-2 text-center">
+                              <input
+                                type="checkbox"
+                                checked={t.addToTotalWork ?? true}
+                                readOnly
+                                className="size-3.5 text-blue-600 rounded border-[#94a3b8]"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {/* Hàng trống theo phong cách ERP */}
+                      {Array.from({ length: Math.max(0, 10 - absenceTypes.length) }).map((_, idx) => (
+                        <tr key={`abs-empty-${idx}`} className="border-b border-slate-100 dark:border-slate-800/40">
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
+                          <td className="py-2"></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {absenceTypes.map((t) => (
-                  <div key={t.id} className="p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${t.color}`}>
-                          {t.code}
-                        </span>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">{t.name}</h4>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t.description}</p>
-                    </div>
+              {/* CỘT PHẢI: FORM CHỈNH SỬA & 2 NÚT THAO TÁC (LƯU, THOÁT - media_1790769974204.png) */}
+              <div className="flex-1 bg-[#dbe8f5] dark:bg-slate-850 p-4 flex flex-col gap-4 text-xs text-slate-850 dark:text-slate-200">
+                
+                {/* THANH NÚT: LƯU & THOÁT */}
+                <div className="flex items-center gap-2 pb-3 border-b border-[#a3c2e3]/70 dark:border-slate-700">
+                  {/* Nút Lưu */}
+                  <button
+                    type="button"
+                    onClick={handleAbsenceSave}
+                    className="inline-flex flex-col items-center justify-center w-14 h-12 rounded bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <FloppyDisk size={18} weight="fill" className="text-emerald-600" />
+                    <span className="text-[10px] font-bold mt-0.5">Lưu</span>
+                  </button>
 
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                        {t.salaryRate}% lương
-                      </span>
-                    </div>
+                  {/* Nút Thoát */}
+                  <button
+                    type="button"
+                    onClick={handleAbsenceExit}
+                    className="inline-flex flex-col items-center justify-center w-14 h-12 rounded bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs active:scale-95 cursor-pointer"
+                  >
+                    <DoorOpen size={18} weight="duotone" className="text-red-500" />
+                    <span className="text-[10px] font-bold mt-0.5">Thoát</span>
+                  </button>
+                </div>
+
+                {/* CÁC TRƯỜNG NHẬP LIỆU */}
+                <div className="space-y-3 max-w-xl">
+                  <div className="flex items-center gap-3">
+                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Ký hiệu</label>
+                    <input
+                      type="text"
+                      value={absFormCode}
+                      onChange={(e) => setAbsFormCode(e.target.value)}
+                      className="flex-1 max-w-md h-7 px-2.5 text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                    />
                   </div>
-                ))}
-              </div>
-            </div>
 
-            {/* Cột phải: Thêm mới loại vắng (5 cột) */}
-            <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
-              <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">Khai báo loại nghỉ vắng mới</h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Tạo mã ký hiệu và tỷ lệ phần trăm hưởng lương theo chính sách công ty.
-                </p>
-              </div>
+                  <div className="flex items-center gap-3">
+                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Mô tả</label>
+                    <input
+                      type="text"
+                      value={absFormName}
+                      onChange={(e) => setAbsFormName(e.target.value)}
+                      className="flex-1 max-w-md h-7 px-2.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                    />
+                  </div>
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Mã ký hiệu:</label>
-                  <input
-                    type="text"
-                    value={newAbsCode}
-                    onChange={(e) => setNewAbsCode(e.target.value)}
-                    placeholder="VD: KH, TN, DT..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-white"
-                  />
+                  <div className="flex items-center gap-3 pt-1">
+                    <div className="w-24"></div>
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={absFormAddToTotal}
+                        onChange={(e) => setAbsFormAddToTotal(e.target.checked)}
+                        className="size-4 text-blue-600 rounded border-[#94a3b8]"
+                      />
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">Cộng vào tổng công</span>
+                    </label>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Tên loại nghỉ vắng:</label>
-                  <input
-                    type="text"
-                    value={newAbsName}
-                    onChange={(e) => setNewAbsName(e.target.value)}
-                    placeholder="VD: Nghỉ học tập, đào tạo nội bộ..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Tỷ lệ hưởng lương (%):</label>
-                  <input
-                    type="number"
-                    value={newAbsRate}
-                    onChange={(e) => setNewAbsRate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Mô tả chi tiết:</label>
-                  <textarea
-                    rows={2}
-                    value={newAbsDesc}
-                    onChange={(e) => setNewAbsDesc(e.target.value)}
-                    placeholder="Căn cứ áp dụng và điều kiện hưởng..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddAbsenceType}
-                className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-              >
-                <Plus size={15} weight="bold" />
-                <span>Thêm Loại Nghỉ Vắng</span>
-              </button>
             </div>
           </div>
         )}
@@ -1585,7 +3182,6 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {activeTab === "cham-cong-vang" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Cột trái: Danh sách đã chấm vắng (7 cột) */}
             <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
               <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1626,7 +3222,6 @@ export default function ErpAttendanceView({
               </div>
             </div>
 
-            {/* Cột phải: Form Đăng ký chấm công vắng (5 cột) */}
             <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
               <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white">Đăng ký Chấm công vắng</h4>
@@ -1639,8 +3234,6 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn nhân viên:</label>
                   <select
-                    value={selectedEmpForAbsence}
-                    onChange={(e) => setSelectedEmpForAbsence(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     {employees
@@ -1656,8 +3249,6 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
                   <select
-                    value={selectedAbsType}
-                    onChange={(e) => setSelectedAbsType(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     {absenceTypes.map((t) => (
@@ -1673,8 +3264,7 @@ export default function ErpAttendanceView({
                     <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Từ ngày:</label>
                     <input
                       type="date"
-                      value={absFromDate}
-                      onChange={(e) => setAbsFromDate(e.target.value)}
+                      defaultValue={new Date().toISOString().slice(0, 10)}
                       className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
@@ -1682,8 +3272,7 @@ export default function ErpAttendanceView({
                     <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Đến ngày:</label>
                     <input
                       type="date"
-                      value={absToDate}
-                      onChange={(e) => setAbsToDate(e.target.value)}
+                      defaultValue={new Date().toISOString().slice(0, 10)}
                       className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
@@ -1692,8 +3281,6 @@ export default function ErpAttendanceView({
                 <div>
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
                   <select
-                    value={absSession}
-                    onChange={(e) => setAbsSession(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
@@ -1706,8 +3293,6 @@ export default function ErpAttendanceView({
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
                   <input
                     type="text"
-                    value={absReason}
-                    onChange={(e) => setAbsReason(e.target.value)}
                     placeholder="Lý do cá nhân, công tác..."
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   />
@@ -1716,7 +3301,6 @@ export default function ErpAttendanceView({
 
               <button
                 type="button"
-                onClick={handleAddAbsenceRecord}
                 className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
               >
                 <CheckCircle size={15} weight="bold" />
