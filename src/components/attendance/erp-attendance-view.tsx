@@ -52,7 +52,7 @@ export interface ErpShift {
   code: string; // C1, C2, HC, OM, TS, R, R0, P, CT, CO, K...
   name: string; // Ca sáng, Ca chiều, Hành chính, Nghỉ ốm...
   category: "WORK" | "LEAVE"; // "Ca làm việc" hoặc "Ca nghỉ vắng"
-  shiftType: string; // "Ca sáng", "Ca chiều", "Hành chính", "Ca tối", "Ca đêm", "Ca nghỉ vắng"...
+  shiftType: string; // "Ca sáng", "Ca chiều", "Hành chính", "Ca tối"
   inOutStatus: string; // "Xen kẽ trạng thái", "Tự động", "Theo phím bấm", "Vào ra theo giờ"
   workType: string; // "Làm thêm ngày lễ (300%)", "Ngày thường (100%)", "Ngày nghỉ (200%)"
   pairingMode: string; // "Vào đầu - Ra cuối", "Theo từng cặp vào ra", "Lần đầu trong ngày"
@@ -271,7 +271,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "OM",
     name: "Nghỉ ốm",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -304,7 +304,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "TS",
     name: "Nghỉ thai sản",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -337,7 +337,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "R",
     name: "Việc riêng có lương",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -370,7 +370,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "R0",
     name: "Nghỉ việc riêng không lương",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -403,7 +403,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "P",
     name: "Nghỉ phép",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -436,7 +436,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "CT",
     name: "Nghỉ công tác",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -469,7 +469,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "CO",
     name: "Nghỉ con ốm",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -502,7 +502,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     code: "K",
     name: "Nghỉ khác",
     category: "LEAVE",
-    shiftType: "Ca nghỉ vắng",
+    shiftType: "Hành chính",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -767,7 +767,11 @@ export default function ErpAttendanceView({
     if (selectedShift) {
       setFormCode(selectedShift.code);
       setFormName(selectedShift.name);
-      setFormShiftType(selectedShift.shiftType);
+      setFormShiftType(
+        ["Ca sáng", "Ca chiều", "Hành chính", "Ca tối"].includes(selectedShift.shiftType)
+          ? selectedShift.shiftType
+          : "Hành chính"
+      );
       setFormInOutStatus(selectedShift.inOutStatus);
       setFormWorkType(selectedShift.workType);
       setFormPairingMode(selectedShift.pairingMode);
@@ -1980,8 +1984,6 @@ export default function ErpAttendanceView({
                         <option value="Ca chiều">Ca chiều</option>
                         <option value="Hành chính">Hành chính</option>
                         <option value="Ca tối">Ca tối</option>
-                        <option value="Ca đêm">Ca đêm</option>
-                        <option value="Ca nghỉ vắng">Ca nghỉ vắng</option>
                       </select>
                     </div>
 
