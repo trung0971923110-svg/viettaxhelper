@@ -562,96 +562,47 @@ export default function Header() {
                 />
               </button>
 
-              {/* Popover Card Quản lý (2 Cột Nghiệp vụ) */}
+              {/* Popover Card Quản lý (2 Cột Nghiệp vụ Tinh Gọn) */}
               {openDropdown === "admin" && (
-                <div className="absolute top-full left-0 mt-2.5 w-[520px] p-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800/90 rounded-3xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
-                  {/* Header Popover */}
-                  <div className="px-3 py-2 mb-2 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-purple-100 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400">
-                        <Shield size={16} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">
-                          Trung tâm Quản trị & Nghiệp vụ
-                        </p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                          Quản lý nhân sự, phòng ban, chấm công & bảng lương 2026
-                        </p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-full bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80">
-                      {managementData.roleTag}
-                    </span>
-                  </div>
-
+                <div className="absolute top-full left-0 mt-2.5 w-[500px] p-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
                   {/* Danh sách 2 Cột Nghiệp vụ */}
-                  <div className="grid grid-cols-2 gap-2">
-                    {managementData.groups.map((group) => {
-                      const GroupIcon = group.icon;
-                      return (
-                        <div key={group.title} className="flex flex-col gap-1">
-                          <div className="px-2 py-1 flex items-center gap-1.5">
-                            <GroupIcon size={12} className={group.color} />
-                            <p className={`text-[10px] font-extrabold ${group.color} uppercase tracking-wider`}>
-                              {group.title}
-                            </p>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            {group.items.map((item) => {
-                              const Icon = item.icon;
-                              const [basePath, searchParams] = item.href.split("?");
-                              const active =
-                                pathname.startsWith(basePath) &&
-                                (!searchParams || pathname.includes(searchParams));
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {managementData.groups.map((group) => (
+                      <div key={group.title} className="flex flex-col gap-1">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const [basePath, searchParams] = item.href.split("?");
+                          const active =
+                            pathname.startsWith(basePath) &&
+                            (!searchParams || pathname.includes(searchParams));
 
-                              return (
-                                <Link
-                                  key={item.href}
-                                  href={item.href}
-                                  onClick={() => setOpenDropdown(null)}
-                                  className={`flex items-start gap-2.5 p-2 rounded-2xl transition-all duration-150 active:scale-[0.98] ${
-                                    active
-                                      ? "bg-purple-50/90 dark:bg-purple-950/70 border border-purple-200/90 dark:border-purple-800/90 text-purple-700 dark:text-purple-300 shadow-2xs"
-                                      : "hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300"
-                                  }`}
-                                >
-                                  <div className={`p-1.5 rounded-xl shrink-0 ${item.bgColor} ${item.iconColor}`}>
-                                    <Icon size={16} />
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white truncate">
-                                      {item.name}
-                                    </p>
-                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 leading-snug">
-                                      {item.desc}
-                                    </p>
-                                  </div>
-                                </Link>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Chân Dropdown: Lối tắt vào trang Quản trị Toàn diện */}
-                  <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                    <Link
-                      href="/quan-ly-nhan-su"
-                      onClick={() => setOpenDropdown(null)}
-                      className="flex items-center justify-between w-full px-3 py-2 rounded-xl bg-purple-50/80 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 transition-all duration-150 active:scale-[0.98] group"
-                    >
-                      <span className="text-xs font-bold flex items-center gap-1.5">
-                        <Building2 size={14} className="text-purple-600 dark:text-purple-400" />
-                        <span>Vào Trung tâm Quản trị Toàn diện</span>
-                      </span>
-                      <span className="text-[11px] font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                        <span>Mở trang</span>
-                        <ArrowRight size={12} />
-                      </span>
-                    </Link>
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setOpenDropdown(null)}
+                              className={`flex items-start gap-2.5 p-2 rounded-xl transition-all duration-150 active:scale-[0.98] ${
+                                active
+                                  ? "bg-purple-50/90 dark:bg-purple-950/70 border border-purple-200/90 dark:border-purple-800/90 text-purple-700 dark:text-purple-300 shadow-2xs"
+                                  : "hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300"
+                              }`}
+                            >
+                              <div className={`p-1.5 rounded-lg shrink-0 ${item.bgColor} ${item.iconColor}`}>
+                                <Icon size={16} />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 leading-snug">
+                                  {item.desc}
+                                </p>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -906,22 +857,6 @@ export default function Header() {
 
               {/* Lối tắt quản trị */}
               <div className="flex flex-col gap-1">
-                <Link
-                  href="/quan-ly-nhan-su"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all duration-150 active:scale-[0.98] ${
-                    pathname === "/quan-ly-nhan-su"
-                      ? "bg-purple-600 text-white shadow-xs"
-                      : "bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-800 text-purple-900 dark:text-purple-200 border border-purple-200/60 dark:border-purple-800/60"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Building2 size={16} />
-                    <span>Trung tâm Quản trị Toàn diện</span>
-                  </div>
-                  <ArrowRight size={13} />
-                </Link>
-
                 {managementData.groups.flatMap((g) => g.items).map((item) => {
                   const Icon = item.icon;
                   const [basePath, searchParams] = item.href.split("?");
