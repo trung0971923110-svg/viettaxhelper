@@ -6,6 +6,8 @@ import {
   AttendanceAdjustmentRequest,
   SalaryAdvanceRequest,
   UserProfile,
+  RawPunchLog,
+  LeaveRecord,
 } from "@/types/attendance";
 import {
   sendPaymentDisbursementEmail,
@@ -193,15 +195,17 @@ export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
   },
 ];
 
-interface CompanyDataStore {
+export interface CompanyDataStore {
   employees: CompanyEmployee[];
   attendance: AttendanceRecord[];
   departments?: Department[];
   adjustments?: AttendanceAdjustmentRequest[];
   advances?: SalaryAdvanceRequest[];
+  raw_punch_logs?: RawPunchLog[];
+  leave_records?: LeaveRecord[];
 }
 
-function ensureDataFile(): CompanyDataStore {
+export function ensureDataFile(): CompanyDataStore {
   try {
     const dir = path.dirname(DATA_FILE_PATH);
     if (!fs.existsSync(dir)) {
@@ -214,6 +218,8 @@ function ensureDataFile(): CompanyDataStore {
         departments: DEFAULT_DEPARTMENTS,
         adjustments: DEFAULT_ADJUSTMENTS,
         advances: DEFAULT_ADVANCES,
+        raw_punch_logs: [],
+        leave_records: [],
       };
       fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(initial, null, 2), "utf-8");
       return initial;
@@ -234,6 +240,14 @@ function ensureDataFile(): CompanyDataStore {
       parsed.advances = DEFAULT_ADVANCES;
       changed = true;
     }
+    if (!parsed.raw_punch_logs) {
+      parsed.raw_punch_logs = [];
+      changed = true;
+    }
+    if (!parsed.leave_records) {
+      parsed.leave_records = [];
+      changed = true;
+    }
     if (changed) {
       saveDataFile(parsed);
     }
@@ -246,11 +260,13 @@ function ensureDataFile(): CompanyDataStore {
       departments: DEFAULT_DEPARTMENTS,
       adjustments: DEFAULT_ADJUSTMENTS,
       advances: DEFAULT_ADVANCES,
+      raw_punch_logs: [],
+      leave_records: [],
     };
   }
 }
 
-function saveDataFile(data: CompanyDataStore) {
+export function saveDataFile(data: CompanyDataStore) {
   try {
     const dir = path.dirname(DATA_FILE_PATH);
     if (!fs.existsSync(dir)) {

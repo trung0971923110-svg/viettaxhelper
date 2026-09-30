@@ -156,3 +156,74 @@ export interface SalaryAdvanceRequest {
   email_status?: string;
   created_at: string;
 }
+
+export interface RawPunchLog {
+  id: string;
+  employee_id: string;
+  employee_code?: string;
+  employee_name?: string;
+  department?: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:mm:ss
+  timestamp?: string;
+  device?: string;
+  machine_status?: "Vào" | "Ra" | "Tự động";
+  verify_type?: "Vân tay" | "Khuôn mặt" | "Thẻ cảm ứng" | "Mã số / Web";
+  source?: "machine" | "manual" | "web";
+  note?: string;
+  created_at: string;
+}
+
+export interface LeaveRecord {
+  id: string;
+  employee_id: string;
+  employee_code?: string;
+  employee_name?: string;
+  department?: string;
+  from_date: string; // YYYY-MM-DD
+  to_date: string; // YYYY-MM-DD
+  leave_type: string; // "P", "CT", "OM", "TS", "R0"...
+  leave_type_name: string;
+  session: "Cả ngày" | "Buổi sáng" | "Buổi chiều";
+  days_count: number;
+  is_paid_leave: boolean; // true = 1 công (P/CT), false = 0 công (R0)
+  status: "approved" | "pending" | "rejected";
+  reason: string;
+  approved_by?: string;
+  created_at: string;
+}
+
+export interface ProcessedAttendanceDay {
+  id: string;
+  employee_id: string;
+  employee_code: string;
+  employee_name: string;
+  department: string;
+  date: string;
+  date_display: string;
+  day_of_week: string;
+  shift_code: string;
+  time_in: string | null;
+  time_out: string | null;
+  work_minutes: number;
+  work_hours: number;
+  work_day: number;
+  ovt_hours: number;
+  late_minutes: number;
+  early_minutes: number;
+  is_paid_leave?: boolean;
+  leave_type?: string;
+  note: string;
+  khong_cc: string;
+  status: AttendanceStatus;
+}
+
+export interface MonthlyAttendanceSummaryResult {
+  month: string;
+  department_id?: string;
+  total_employees: number;
+  total_records: number;
+  total_work_days: number;
+  total_ot_hours: number;
+  records: ProcessedAttendanceDay[];
+}

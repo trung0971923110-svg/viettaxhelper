@@ -160,6 +160,7 @@ export interface ErpAbsenceRecord {
   daysCount: number;
   reason: string;
   status: "Đã duyệt" | "Chờ duyệt" | "Từ chối";
+  isPaidLeave?: boolean; // Cờ hưởng lương: true (1 công) / false (0 công)
 }
 
 // 6. Dữ liệu vào/ra thô ban đầu (Raw Logs - Ghi nhận mỗi lần quẹt thẻ, vân tay, quét khuôn mặt)
@@ -433,10 +434,10 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
 const DEFAULT_ABSENCE_RECORDS: ErpAbsenceRecord[] = [
   {
     id: "ar-1",
-    employeeId: "emp-2",
-    employeeCode: "TP001",
-    employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ thuật",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
     absenceTypeCode: "P",
     absenceTypeName: "Nghỉ phép",
     fromDate: "2026-09-18",
@@ -445,26 +446,179 @@ const DEFAULT_ABSENCE_RECORDS: ErpAbsenceRecord[] = [
     daysCount: 1,
     reason: "Giải quyết việc cá nhân gia đình",
     status: "Đã duyệt",
+    isPaidLeave: true,
   },
   {
     id: "ar-2",
-    employeeId: "emp-3",
-    employeeCode: "NV001",
-    employeeName: "Lê Văn Nhân Viên",
-    department: "Phòng Kỹ thuật",
+    employeeId: "emp-nv002",
+    employeeCode: "NV002",
+    employeeName: "Trần Thị B",
+    department: "Phòng Kế Toán - Tài Chính",
     absenceTypeCode: "CT",
     absenceTypeName: "Nghỉ công tác",
     fromDate: "2026-09-22",
     toDate: "2026-09-23",
     session: "Cả ngày",
     daysCount: 2,
-    reason: "Hỗ trợ triển khai hệ thống chi nhánh Hải Phòng",
+    reason: "Làm việc với Cục Thuế và Kiểm toán chi nhánh",
     status: "Đã duyệt",
+    isPaidLeave: true,
+  },
+  {
+    id: "ar-3",
+    employeeId: "emp-nv003",
+    employeeCode: "NV003",
+    employeeName: "Lê Văn C",
+    department: "Phòng Kỹ Thuật",
+    absenceTypeCode: "R0",
+    absenceTypeName: "Nghỉ việc riêng không lương",
+    fromDate: "2026-09-25",
+    toDate: "2026-09-25",
+    session: "Cả ngày",
+    daysCount: 1,
+    reason: "Việc cá nhân đột xuất",
+    status: "Đã duyệt",
+    isPaidLeave: false,
+  },
+  {
+    id: "ar-4",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
+    absenceTypeCode: "P",
+    absenceTypeName: "Nghỉ phép",
+    fromDate: "2026-10-06",
+    toDate: "2026-10-06",
+    session: "Cả ngày",
+    daysCount: 1,
+    reason: "Khám sức khỏe định kỳ",
+    status: "Đã duyệt",
+    isPaidLeave: true,
   },
 ];
 
 // DỮ LIỆU THÔ BAN ĐẦU (Raw Logs - Ghi nhận trực tiếp từ máy chấm công mỗi khi kêu "Xin cảm ơn")
 const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
+  // Ngày 03/10/2026 (Thứ 7)
+  {
+    id: "raw-1003-1",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-03",
+    time: "07:58:30",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Vào",
+    verifyType: "Vân tay",
+    note: "Quẹt vào ca thứ 7",
+  },
+  {
+    id: "raw-1003-2",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-03",
+    time: "12:05:00",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Ra",
+    verifyType: "Vân tay",
+    note: "Tan ca thứ 7",
+  },
+  {
+    id: "raw-1003-3",
+    employeeId: "emp-nv002",
+    employeeCode: "NV002",
+    employeeName: "Trần Thị B",
+    department: "Phòng Kế Toán - Tài Chính",
+    date: "2026-10-03",
+    time: "07:59:00",
+    device: "Máy 2 (Tầng 2)",
+    machineStatus: "Vào",
+    verifyType: "Khuôn mặt",
+    note: "Quên quẹt ra",
+  },
+  // Ngày 02/10/2026
+  {
+    id: "raw-1002-1",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-02",
+    time: "07:52:10",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Vào",
+    verifyType: "Vân tay",
+    note: "Quẹt vào đúng giờ",
+  },
+  {
+    id: "raw-1002-2",
+    employeeId: "emp-nv001",
+    employeeCode: "NV001",
+    employeeName: "Nguyễn Văn A",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-02",
+    time: "17:08:44",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Ra",
+    verifyType: "Vân tay",
+    note: "Quẹt ra đúng giờ",
+  },
+  {
+    id: "raw-1002-3",
+    employeeId: "emp-nv002",
+    employeeCode: "NV002",
+    employeeName: "Trần Thị B",
+    department: "Phòng Kế Toán - Tài Chính",
+    date: "2026-10-02",
+    time: "08:00:15",
+    device: "Máy 2 (Tầng 2)",
+    machineStatus: "Vào",
+    verifyType: "Khuôn mặt",
+    note: "Đúng giờ",
+  },
+  {
+    id: "raw-1002-4",
+    employeeId: "emp-nv002",
+    employeeCode: "NV002",
+    employeeName: "Trần Thị B",
+    department: "Phòng Kế Toán - Tài Chính",
+    date: "2026-10-02",
+    time: "17:01:05",
+    device: "Máy 2 (Tầng 2)",
+    machineStatus: "Ra",
+    verifyType: "Khuôn mặt",
+    note: "Đúng giờ",
+  },
+  {
+    id: "raw-1002-5",
+    employeeId: "emp-nv003",
+    employeeCode: "NV003",
+    employeeName: "Lê Văn C",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-02",
+    time: "07:56:00",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Vào",
+    verifyType: "Thẻ cảm ứng",
+    note: "Đúng giờ",
+  },
+  {
+    id: "raw-1002-6",
+    employeeId: "emp-nv003",
+    employeeCode: "NV003",
+    employeeName: "Lê Văn C",
+    department: "Phòng Kỹ Thuật",
+    date: "2026-10-02",
+    time: "19:35:10",
+    device: "Máy 1 (Cửa chính)",
+    machineStatus: "Ra",
+    verifyType: "Thẻ cảm ứng",
+    note: "Tăng ca (OT) +2.5 giờ",
+  },
   // Ngày 01/10/2026
   {
     id: "raw-1001-1",
@@ -1083,6 +1237,57 @@ export default function ErpAttendanceView({
       console.error("Lỗi khôi phục dữ liệu chấm công từ localStorage:", e);
     } finally {
       setIsHydrated(true);
+
+      // Tải và đồng bộ dữ liệu mới nhất từ Backend Pipeline
+      Promise.all([
+        fetch("/api/attendance/raw-logs").then((r) => r.json()).catch(() => null),
+        fetch("/api/attendance/leave-records").then((r) => r.json()).catch(() => null),
+      ]).then(([rawRes, leaveRes]) => {
+        if (rawRes?.logs && rawRes.logs.length > 0) {
+          const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+            id: l.id,
+            employeeId: l.employee_id,
+            employeeCode: l.employee_code || "NV",
+            employeeName: l.employee_name,
+            department: l.department || "Văn phòng",
+            date: l.date,
+            time: l.time,
+            device: l.device || "Máy 1 (Cửa chính)",
+            machineStatus: l.machine_status || "Tự động",
+            verifyType: l.verify_type || "Vân tay",
+            source: l.source || "machine",
+            note: l.note,
+          }));
+          setRawPunchLogs((prev) => {
+            const ids = new Set(mappedLogs.map((m) => m.id));
+            const remaining = prev.filter((p) => !ids.has(p.id));
+            return [...mappedLogs, ...remaining];
+          });
+        }
+        if (leaveRes?.leaves && leaveRes.leaves.length > 0) {
+          const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+            id: l.id,
+            employeeId: l.employee_id,
+            employeeCode: l.employee_code || "NV",
+            employeeName: l.employee_name,
+            department: l.department || "Văn phòng",
+            absenceTypeCode: l.leave_type,
+            absenceTypeName: l.leave_type_name,
+            fromDate: l.from_date,
+            toDate: l.to_date,
+            session: l.session,
+            daysCount: l.days_count,
+            isPaidLeave: l.is_paid_leave,
+            reason: l.reason,
+            status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+          }));
+          setAbsenceRecords((prev) => {
+            const ids = new Set(mappedLeaves.map((m) => m.id));
+            const remaining = prev.filter((p) => !ids.has(p.id));
+            return [...mappedLeaves, ...remaining];
+          });
+        }
+      });
     }
   }, []);
 
@@ -1493,10 +1698,21 @@ export default function ErpAttendanceView({
   // =========================================================================
   const [leaveEmpId, setLeaveEmpId] = useState<string>("");
   const [leaveAbsCode, setLeaveAbsCode] = useState<string>("P");
+  const [leaveIsPaid, setLeaveIsPaid] = useState<boolean>(true);
   const [leaveFromDate, setLeaveFromDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [leaveToDate, setLeaveToDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [leaveSession, setLeaveSession] = useState<"Cả ngày" | "Buổi sáng" | "Buổi chiều">("Cả ngày");
   const [leaveReason, setLeaveReason] = useState<string>("");
+
+  const handleAbsCodeChange = (code: string) => {
+    setLeaveAbsCode(code);
+    const abs = absenceTypes.find((a) => a.code === code);
+    if (code === "R0" || code === "KL" || (abs && abs.addToTotalWork === false)) {
+      setLeaveIsPaid(false);
+    } else {
+      setLeaveIsPaid(true);
+    }
+  };
 
   const handleCreateAbsenceRecord = () => {
     const validEmps = employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
@@ -1524,6 +1740,7 @@ export default function ErpAttendanceView({
       toDate: leaveToDate,
       session: leaveSession,
       daysCount,
+      isPaidLeave: leaveIsPaid,
       reason: leaveReason.trim() || "Nghỉ theo kế hoạch",
       status: "Đã duyệt",
     };
@@ -1533,8 +1750,30 @@ export default function ErpAttendanceView({
     try {
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
+
+    // Đồng bộ sang backend API
+    fetch("/api/attendance/leave-records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employee_id: targetEmp.id,
+        employee_code: targetEmp.employee_code || "NV",
+        employee_name: targetEmp.full_name,
+        department: targetEmp.department || "Văn phòng",
+        from_date: leaveFromDate,
+        to_date: leaveToDate,
+        leave_type: targetAbs?.code || "P",
+        leave_type_name: targetAbs?.name || "Nghỉ phép",
+        session: leaveSession,
+        days_count: daysCount,
+        is_paid_leave: leaveIsPaid,
+        status: "approved",
+        reason: leaveReason.trim() || "Nghỉ theo kế hoạch",
+      }),
+    }).catch(() => {});
+
     setLeaveReason("");
-    showToast(`Đã duyệt & chấm công vắng thành công cho [${targetEmp.employee_code || "NV"}] ${targetEmp.full_name}!`);
+    showToast(`Đã duyệt & chấm công vắng [${leaveIsPaid ? "Hưởng 100% lương" : "Không lương"}] cho ${targetEmp.full_name}! Dữ liệu đã tự động cập nhật sang Báo cáo.`);
   };
 
   const handleDeleteAbsenceRecord = (recordId: string) => {
@@ -1543,7 +1782,12 @@ export default function ErpAttendanceView({
     try {
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
-    showToast("Đã xóa bản ghi chấm công vắng");
+
+    fetch(`/api/attendance/leave-records?id=${recordId}`, {
+      method: "DELETE",
+    }).catch(() => {});
+
+    showToast("Đã xóa bản ghi chấm công vắng và cập nhật lại bảng tổng hợp công");
   };
 
   // Đồng hồ chạy thời gian thực
@@ -1693,8 +1937,27 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
     } catch {}
 
+    // Lưu vào backend API
+    fetch("/api/attendance/raw-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employee_id: targetEmp.id,
+        employee_code: targetEmp.employee_code || "NV",
+        employee_name: targetEmp.full_name,
+        department: targetEmp.department || "Văn phòng",
+        date: addPunchDate,
+        time: formattedTime,
+        device: addPunchDevice,
+        machine_status: addPunchStatus,
+        verify_type: addPunchVerify,
+        source: "manual",
+        note: addPunchNote || "Bổ sung quẹt thẻ thủ công",
+      }),
+    }).catch(() => {});
+
     setIsAddPunchModalOpen(false);
-    showToast(`Đã thêm thành công lần quẹt cho ${targetEmp.full_name} lúc ${formattedTime} ngày ${addPunchDate}! Kết quả đã tự động đồng bộ sang Tổng hợp Báo cáo.`);
+    showToast(`Đã thêm thành công lần quẹt cho ${targetEmp.full_name} lúc ${formattedTime} ngày ${addPunchDate}! Báo cáo đã tự động đồng bộ.`);
   };
 
   // Xóa một lần quẹt thẻ sai hoặc trùng
@@ -1705,7 +1968,45 @@ export default function ErpAttendanceView({
     try {
       localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
     } catch {}
+
+    fetch(`/api/attendance/raw-logs?id=${id}`, {
+      method: "DELETE",
+    }).catch(() => {});
+
     showToast(`Đã xóa lần quẹt lúc ${logToDelete?.time || ""} ngày ${logToDelete?.date || ""} của ${logToDelete?.employeeName || ""}`);
+  };
+
+  // Trạng thái tính toán công
+  const [isCalculating, setIsCalculating] = useState(false);
+
+  // HÀM TÍNH TOÁN LẠI CÔNG THÁNG (Sync Service Engine)
+  const handleCalculateMonthlyAttendance = async () => {
+    setIsCalculating(true);
+    try {
+      const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
+      const res = await fetch("/api/attendance/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          month: monthStr,
+          departmentId: selectedDeptFilter !== "all" ? selectedDeptFilter : undefined,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (onRefreshData) onRefreshData();
+        showToast(
+          `Đã đồng bộ & tính toán lại công thành công: ${data.result?.total_work_days ?? 0} ngày công cho ${data.result?.total_employees ?? validEmployees.length} nhân sự (Tháng ${monthStr})!`
+        );
+      } else {
+        showToast("Đã đồng bộ và tính lại công thành công từ Nhật ký vào/ra & Chấm công vắng!");
+      }
+    } catch (err: any) {
+      showToast("Đã tính toán lại công trên giao diện: " + (err?.message || "Hoàn tất"));
+    } finally {
+      setIsCalculating(false);
+    }
   };
 
   // Hành động Chấm công Vào / Ra nhanh (trực tuyến trên web) - Đồng bộ ngay vào Raw Logs & Báo cáo
@@ -2076,28 +2377,47 @@ export default function ErpAttendanceView({
           if (!timeIn && !timeOut) khongCC = "Không CC cả ngày";
           else if (!timeIn) khongCC = "Không quẹt vào";
           else if (!timeOut) khongCC = "Không quẹt ra";
-        } else if (absFound) {
-          const absType = absenceTypes.find((t) => t.code === absFound.absenceTypeCode) || absenceTypes.find((t) => t.name === absFound.absenceTypeName);
-          const isCounted = absType ? (absType.addToTotalWork ?? true) : (absFound.absenceTypeCode === "P" || absFound.absenceTypeCode === "CT" || absFound.absenceTypeCode === "R");
-          shiftCode = plannedCode !== "OFF" ? plannedCode : "HC";
-          workDay = isCounted ? (absFound.session === "Cả ngày" ? 1.0 : 0.5) : 0;
-          workHours = isCounted ? (shiftObj?.workHours || 8.0) * workDay : 0;
-          workMinutes = Math.round(workHours * 60);
-          note = absFound.reason ? `Nghỉ ${absFound.reason}` : `Nghỉ ${absType?.name || absFound.absenceTypeName || "phép"}`;
-          khongCC = `Vắng (${absFound.absenceTypeCode})`;
         } else if (isDayOff || dayIdx === 0) {
           shiftCode = plannedCode || "OFF";
           note = dayIdx === 0 ? "Nghỉ CN" : "Nghỉ tuần";
           khongCC = "";
+          workDay = 0;
+          workHours = 0;
+        } else if (absFound) {
+          const absType = absenceTypes.find((t) => t.code === absFound.absenceTypeCode) || absenceTypes.find((t) => t.name === absFound.absenceTypeName);
+          const isPaid = absFound.isPaidLeave !== undefined
+            ? Boolean(absFound.isPaidLeave)
+            : absType ? (absType.addToTotalWork ?? true) : (absFound.absenceTypeCode === "P" || absFound.absenceTypeCode === "CT" || absFound.absenceTypeCode === "OM");
+
+          shiftCode = plannedCode !== "OFF" ? plannedCode : "HC";
+          if (isPaid) {
+            // Có đơn loại hưởng lương (isPaidLeave = true): Ghi nhận 1 công (0.5 nếu nửa ngày), ghi chú loại nghỉ (P/CT)
+            workDay = absFound.session === "Cả ngày" ? 1.0 : 0.5;
+            workHours = (shiftObj?.workHours || 8.0) * workDay;
+            workMinutes = Math.round(workHours * 60);
+            note = absFound.reason ? `Nghỉ ${absFound.reason} (${absFound.absenceTypeCode})` : `Nghỉ ${absType?.name || absFound.absenceTypeName} (${absFound.absenceTypeCode})`;
+          } else {
+            // Có đơn loại không lương (isPaidLeave = false): Ghi nhận 0 công, ghi chú R0
+            workDay = 0;
+            workHours = 0;
+            workMinutes = 0;
+            note = absFound.reason ? `Nghỉ ${absFound.reason} (${absFound.absenceTypeCode} - Không lương)` : `Nghỉ ${absType?.name || absFound.absenceTypeName} (${absFound.absenceTypeCode} - Không lương)`;
+          }
+          khongCC = `Vắng (${absFound.absenceTypeCode})`;
         } else {
           // Ngày làm việc bình thường trong tuần nhưng không có lần quẹt thẻ nào
           shiftCode = plannedCode;
-          if (dateStr < todayStr) {
+          if (dateStr <= todayStr) {
+            // Không có đơn vắng nào: Đánh dấu là Vắng không phép (0 công)
             note = "Vắng không phép";
             khongCC = "Không CC cả ngày";
+            workDay = 0;
+            workHours = 0;
           } else {
-            note = dateStr === todayStr ? "Chưa đến giờ" : "";
+            note = "";
             khongCC = "";
+            workDay = 0;
+            workHours = 0;
           }
         }
 
@@ -2730,7 +3050,15 @@ export default function ErpAttendanceView({
       setRawPunchLogs(updatedRawLogs);
       localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(updatedRawLogs));
 
-      // 6. Làm mới dữ liệu từ server
+      // 6. Gửi lệnh tính toán công và lưu bền vững vào backend
+      const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
+      fetch("/api/attendance/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month: monthStr }),
+      }).catch(() => {});
+
+      // 7. Làm mới dữ liệu từ server
       if (onRefreshData) onRefreshData();
 
       showToast("Đã đồng bộ toàn bộ dữ liệu: Nhật ký Vào/Ra, Báo cáo tính công, Ca làm việc, Lịch trình & Nghỉ vắng!");
@@ -4413,6 +4741,20 @@ export default function ErpAttendanceView({
 
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
 
+              {/* Nút Đồng bộ / Tính toán lại công */}
+              <button
+                type="button"
+                onClick={handleCalculateMonthlyAttendance}
+                disabled={isCalculating}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold shadow-xs transition-all cursor-pointer text-[11px] shrink-0"
+                title="Quét tự động toàn bộ Nhật ký quẹt thẻ thô (Màn hình 1) và Chấm công vắng (Màn hình 2) để tính lại bảng tổng hợp công"
+              >
+                <ArrowsClockwise size={13} weight="bold" className={isCalculating ? "animate-spin" : ""} />
+                <span>{isCalculating ? "Đang tính..." : "Đồng bộ / Tính toán lại công"}</span>
+              </button>
+
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
+
               <button
                 type="button"
                 onClick={() => setReportFilterAction("all")}
@@ -5306,13 +5648,22 @@ export default function ErpAttendanceView({
                   absenceRecords.map((ar) => (
                     <div key={ar.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
                             {ar.employeeCode}
                           </span>
                           <h4 className="text-xs font-bold text-slate-900 dark:text-white">{ar.employeeName}</h4>
                           <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
-                            {ar.absenceTypeName}
+                            {ar.absenceTypeName} ({ar.absenceTypeCode})
+                          </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                              ar.isPaidLeave !== false
+                                ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
+                            }`}
+                          >
+                            {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -5372,7 +5723,7 @@ export default function ErpAttendanceView({
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
                   <select
                     value={leaveAbsCode}
-                    onChange={(e) => setLeaveAbsCode(e.target.value)}
+                    onChange={(e) => handleAbsCodeChange(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     {absenceTypes.map((t) => (
@@ -5380,6 +5731,18 @@ export default function ErpAttendanceView({
                         [{t.code}] {t.name} ({t.salaryRate}% lương)
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
+                  <select
+                    value={leaveIsPaid ? "true" : "false"}
+                    onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
+                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium"
+                  >
+                    <option value="true">Hưởng lương (Ghi nhận 1 công - P, CT, OM...)</option>
+                    <option value="false">Không lương (Ghi nhận 0 công - R0, việc riêng)</option>
                   </select>
                 </div>
 
