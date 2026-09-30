@@ -552,40 +552,6 @@ const DEFAULT_SCHEDULES: ErpSchedule[] = [
     saturdayShift: "HC",
     sundayShift: "C2",
   },
-  {
-    id: "sched-hc",
-    code: "LICH_HC",
-    name: "Lịch Hành Chính Chuẩn (T2-T6 full, T7 sáng, CN nghỉ)",
-    inOutMode: "Vào đầu - Ra cuối",
-    allDays: false,
-    shifts: [
-      { id: "s-hc-1", sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "C1" },
-    ],
-    mondayShift: "HC",
-    tuesdayShift: "HC",
-    wednesdayShift: "HC",
-    thursdayShift: "HC",
-    fridayShift: "HC",
-    saturdayShift: "C1",
-    sundayShift: "OFF",
-  },
-  {
-    id: "sched-kt",
-    code: "LICH_KY_THUAT",
-    name: "Lịch Kỹ Thuật Dự Án (T2-T7 full ca)",
-    inOutMode: "Chọn giờ tự động - Đi qua đêm",
-    allDays: false,
-    shifts: [
-      { id: "s-kt-1", sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
-    ],
-    mondayShift: "HC",
-    tuesdayShift: "HC",
-    wednesdayShift: "HC",
-    thursdayShift: "HC",
-    fridayShift: "HC",
-    saturdayShift: "HC",
-    sundayShift: "OFF",
-  },
 ];
 
 // Danh mục loại nghỉ vắng (Chuẩn 100% media_1790769974204.png)
@@ -3291,30 +3257,32 @@ export default function ErpAttendanceView({
         )}
 
         {/* ===================================================================== */}
-        {/* TAB 4: KHAI BÁO LỊCH TRÌNH LÀM VIỆC (Chuẩn 100% media_1790769824028.png) */}
+        {/* TAB 4: KHAI BÁO LỊCH TRÌNH LÀM VIỆC (Chuẩn 100% media_1790770524195.png) */}
         {/* ===================================================================== */}
         {activeTab === "khai-bao-lich-trinh" && (
-          <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-200 dark:bg-slate-900 overflow-hidden shadow-md">
+          <div className="flex flex-col border border-[#8faecf] dark:border-slate-700 bg-[#cbe0f4] dark:bg-slate-900 overflow-hidden shadow-xs font-sans text-xs select-none">
             {/* Split Pane: Cột trái (Lịch trình) & Cột phải (Thông tin & Bảng ca) */}
             <div className="flex flex-col lg:flex-row min-h-[520px]">
               
-              {/* CỘT TRÁI: DANH SÁCH LỊCH TRÌNH (w-72 lg:w-80) */}
-              <div className="w-full lg:w-72 shrink-0 bg-[#eef3f8] dark:bg-slate-850 border-b lg:border-b-0 lg:border-r border-slate-300 dark:border-slate-700 flex flex-col">
-                {/* Header xanh ngọc nhạt: "Lịch trình" */}
-                <div className="bg-gradient-to-b from-[#e3edf7] to-[#cbe0f4] dark:from-slate-800 dark:to-slate-850 px-3 py-1.5 border-b border-[#a3c2e3] dark:border-slate-700 flex items-center justify-between select-none">
-                  <span className="text-xs font-bold text-slate-850 dark:text-slate-200">Lịch trình</span>
+              {/* CỘT TRÁI: DANH SÁCH LỊCH TRÌNH (w-72 lg:w-72) */}
+              <div className="w-full lg:w-72 shrink-0 bg-[#cbe0f4] dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-[#8faecf] dark:border-slate-700 flex flex-col">
+                {/* Header: "Lịch trình" */}
+                <div className="px-2.5 py-1 text-slate-800 dark:text-slate-200 text-xs font-normal border-b border-[#8faecf] dark:border-slate-700 bg-[#cbe0f4] dark:bg-slate-900 select-none">
+                  Lịch trình
                 </div>
 
                 {/* Bảng danh sách lịch trình */}
-                <div className="flex-1 bg-white dark:bg-slate-900 overflow-y-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                <div className="flex-1 bg-[#94a3b8] dark:bg-slate-800 overflow-y-auto flex flex-col">
+                  <table className="w-full text-left border-collapse text-xs bg-white dark:bg-slate-900">
                     <thead>
-                      <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
-                        <th className="w-6 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700 text-center"></th>
-                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-slate-950 font-bold border-r border-slate-300 dark:border-slate-700 w-24">
+                      <tr className="border-b border-[#7f99b2] dark:border-slate-700 select-none">
+                        <th className="w-6 py-0.5 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#d8e2ed] dark:from-slate-800 dark:to-slate-750 border-r border-[#7f99b2] dark:border-slate-700 text-center text-[10px] text-slate-600">
+                          ▲
+                        </th>
+                        <th className="py-0.5 px-2 bg-gradient-to-b from-[#fed7aa] to-[#fba053] text-slate-950 font-bold border-r border-[#7f99b2] dark:border-slate-700 w-28">
                           Viết tắt
                         </th>
-                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
+                        <th className="py-0.5 px-2 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
                           Mô tả
                         </th>
                       </tr>
@@ -3326,78 +3294,85 @@ export default function ErpAttendanceView({
                           <tr
                             key={sch.id}
                             onClick={() => setSelectedScheduleId(sch.id)}
-                            className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
-                              isSelected
-                                ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
-                                : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
-                            }`}
+                            className="cursor-pointer transition-colors border-b border-[#cbd5e1] dark:border-slate-800 select-none bg-[#fed7aa] text-slate-950 font-normal"
                           >
-                            <td className="w-6 text-center py-1.5 px-0.5 border-r border-slate-200 dark:border-slate-800">
-                              {isSelected && (
-                                <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
-                              )}
+                            <td className="w-6 text-center py-0.5 px-0.5 border-r border-[#cbd5e1] dark:border-slate-800 bg-[#fed7aa] text-amber-950 font-bold text-[10px]">
+                              {isSelected ? "▶" : ""}
                             </td>
-                            <td className="py-1.5 px-2.5 border-r border-slate-200 dark:border-slate-800 font-mono">
+                            <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-mono font-medium">
                               {sch.code}
                             </td>
-                            <td className="py-1.5 px-2.5 truncate max-w-[150px]">
+                            <td className="py-0.5 px-2 truncate max-w-[150px] font-medium">
                               {sch.name}
                             </td>
                           </tr>
                         );
                       })}
-                      {/* Dòng trống tạo cảm giác grid ERP */}
-                      {Array.from({ length: Math.max(0, 10 - schedules.length) }).map((_, idx) => (
-                        <tr key={`empty-${idx}`} className="border-b border-slate-100 dark:border-slate-800/40">
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2"></td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
+                  
+                  {/* Khoảng xám đặc trưng phía dưới bảng lịch trình chuẩn media_1790770524195.png */}
+                  <div className="flex-1 bg-[#94a3b8] dark:bg-slate-800 min-h-[350px]"></div>
                 </div>
               </div>
 
-              {/* CỘT PHẢI: FORM THÔNG TIN & BẢNG CA (media_1790769824028.png) */}
-              <div className="flex-1 bg-[#dbe8f5] dark:bg-slate-850 p-3 flex flex-col gap-3 overflow-y-auto">
+              {/* CỘT PHẢI: FORM THÔNG TIN & BẢNG CA (media_1790770524195.png) */}
+              <div className="flex-1 bg-[#cbe0f4] dark:bg-slate-900 flex flex-col">
                 
-                {/* GROUP 1: THÔNG TIN */}
-                <div className="bg-[#eaf1f8] dark:bg-slate-900 border border-[#9bbcdb] dark:border-slate-700 rounded p-3 space-y-2.5 text-xs text-slate-850 dark:text-slate-200 shadow-2xs">
-                  <div className="font-bold text-[#1e3a8a] dark:text-blue-300 border-b border-[#a3c2e3]/60 dark:border-slate-800 pb-1 -mt-1 select-none">
+                {/* 1. KHUNG TRÊN: THÔNG TIN */}
+                <div className="p-3 flex flex-col gap-2.5 bg-[#cbe0f4] dark:bg-slate-900 border-b border-[#8faecf] dark:border-slate-700">
+                  <div className="text-slate-800 dark:text-slate-200 font-medium select-none mb-0.5">
                     Thông tin
                   </div>
 
                   {/* Hàng 1: Mã */}
                   <div className="flex items-center gap-3">
-                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Mã</label>
+                    <label className="w-28 text-slate-800 dark:text-slate-300 font-normal shrink-0">Mã</label>
                     <input
                       type="text"
                       value={schedFormCode}
-                      onChange={(e) => setSchedFormCode(e.target.value)}
-                      className="w-28 h-6 px-2 text-xs font-bold font-mono bg-[#fff7ed] dark:bg-amber-950/40 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSchedFormCode(val);
+                        setSchedules((prev) =>
+                          prev.map((s) => (s.id === selectedSchedule?.id ? { ...s, code: val } : s))
+                        );
+                      }}
+                      className="w-28 h-6 px-1.5 text-xs font-medium bg-[#ffedd5] dark:bg-amber-950/40 border border-[#475569] dark:border-slate-600 rounded-2xs text-slate-900 dark:text-slate-100 focus:outline-none"
                     />
                   </div>
 
                   {/* Hàng 2: Tên lịch trình */}
                   <div className="flex items-center gap-3">
-                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Tên lịch trình</label>
+                    <label className="w-28 text-slate-800 dark:text-slate-300 font-normal shrink-0">Tên lịch trình</label>
                     <input
                       type="text"
                       value={schedFormName}
-                      onChange={(e) => setSchedFormName(e.target.value)}
-                      className="w-72 max-w-full h-6 px-2 text-xs font-semibold bg-[#fff7ed] dark:bg-amber-950/40 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSchedFormName(val);
+                        setSchedules((prev) =>
+                          prev.map((s) => (s.id === selectedSchedule?.id ? { ...s, name: val } : s))
+                        );
+                      }}
+                      className="w-80 max-w-full h-6 px-1.5 text-xs font-medium bg-[#ffedd5] dark:bg-amber-950/40 border border-[#475569] dark:border-slate-600 rounded-2xs text-slate-900 dark:text-slate-100 focus:outline-none"
                     />
                   </div>
 
                   {/* Hàng 3: Cách chọn vào/ra */}
                   <div className="flex items-center gap-3">
-                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">Cách chọn vào/ra :</label>
+                    <label className="w-28 text-slate-800 dark:text-slate-300 font-normal shrink-0">Cách chọn vào/ra :</label>
                     <div className="flex items-center gap-1.5">
                       <select
                         value={schedFormInOutMode}
-                        onChange={(e) => setSchedFormInOutMode(e.target.value)}
-                        className="w-64 max-w-full h-6 px-2 text-xs bg-white dark:bg-slate-800 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSchedFormInOutMode(val);
+                          setSchedules((prev) =>
+                            prev.map((s) => (s.id === selectedSchedule?.id ? { ...s, inOutMode: val } : s))
+                          );
+                        }}
+                        className="w-80 max-w-full h-6 px-1.5 text-xs bg-white dark:bg-slate-800 border border-[#475569] dark:border-slate-600 rounded-2xs text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                       >
                         <option value="Chọn giờ tự động - Đi qua đêm">Chọn giờ tự động - Đi qua đêm</option>
                         <option value="Theo phím bấm trên máy">Theo phím bấm trên máy</option>
@@ -3407,7 +3382,7 @@ export default function ErpAttendanceView({
                       <button
                         type="button"
                         onClick={() => showToast("Cấu hình nâng cao phương thức nhận diện vào/ra")}
-                        className="w-6 h-6 flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-700 dark:text-slate-300 font-bold text-xs"
+                        className="w-7 h-6 flex items-center justify-center bg-[#f1f5f9] hover:bg-slate-200 dark:bg-slate-800 border border-[#78909c] dark:border-slate-600 rounded-2xs text-slate-700 dark:text-slate-300 font-bold text-xs"
                       >
                         ...
                       </button>
@@ -3415,21 +3390,21 @@ export default function ErpAttendanceView({
                   </div>
 
                   {/* Hàng 4: Tất cả, Chọn Ca, Xóa Ca */}
-                  <div className="flex items-center gap-4 pt-1">
+                  <div className="flex items-center gap-6 pt-0.5">
                     <label className="flex items-center gap-1.5 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={schedFormAllDays}
                         onChange={(e) => setSchedFormAllDays(e.target.checked)}
-                        className="size-4 text-blue-600 rounded border-[#94a3b8]"
+                        className="size-3.5 text-blue-600 rounded border-slate-400 cursor-pointer"
                       />
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Tất cả</span>
+                      <span className="font-normal text-slate-800 dark:text-slate-200">Tất cả</span>
                     </label>
 
                     <button
                       type="button"
                       onClick={() => setShowShiftPickerModal(true)}
-                      className="px-4 py-1 bg-gradient-to-b from-[#f8fafc] to-[#e2e8f0] hover:from-[#f1f5f9] hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 dark:hover:from-slate-750 dark:hover:to-slate-700 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-xs shadow-2xs active:scale-95 cursor-pointer"
+                      className="w-28 py-0.5 bg-gradient-to-b from-[#f8fafc] to-[#dbe2ea] hover:from-white hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-2xs shadow-2xs active:scale-95 cursor-pointer text-center"
                     >
                       Chọn Ca
                     </button>
@@ -3437,43 +3412,45 @@ export default function ErpAttendanceView({
                     <button
                       type="button"
                       onClick={handleSchedDeleteShift}
-                      className="px-4 py-1 bg-gradient-to-b from-[#f8fafc] to-[#e2e8f0] hover:from-[#f1f5f9] hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 dark:hover:from-slate-750 dark:hover:to-slate-700 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-xs shadow-2xs active:scale-95 cursor-pointer"
+                      className="w-28 py-0.5 bg-gradient-to-b from-[#f8fafc] to-[#dbe2ea] hover:from-white hover:to-[#cbd5e1] dark:from-slate-800 dark:to-slate-750 border border-[#78909c] dark:border-slate-600 text-slate-900 dark:text-slate-100 text-xs font-semibold rounded-2xs shadow-2xs active:scale-95 cursor-pointer text-center"
                     >
                       Xóa Ca
                     </button>
                   </div>
                 </div>
 
-                {/* GROUP 2: DANH SÁCH CÁC CA TRONG LỊCH TRÌNH */}
-                <div className="bg-[#eaf1f8] dark:bg-slate-900 border border-[#9bbcdb] dark:border-slate-700 rounded flex-1 flex flex-col overflow-hidden shadow-2xs">
-                  <div className="font-bold text-[#1e3a8a] dark:text-blue-300 p-2.5 pb-1 border-b border-[#a3c2e3]/60 dark:border-slate-800 select-none">
+                {/* 2. KHUNG DƯỚI: DANH SÁCH CÁC CA TRONG LỊCH TRÌNH */}
+                <div className="flex-1 flex flex-col bg-[#94a3b8] dark:bg-slate-800 overflow-hidden">
+                  <div className="bg-[#cbe0f4] dark:bg-slate-900 px-2.5 py-1 border-b border-[#8faecf] dark:border-slate-700 font-medium text-slate-800 dark:text-slate-200 select-none">
                     Danh sách các ca trong lịch trình
                   </div>
 
-                  <div className="flex-1 overflow-x-auto bg-white dark:bg-slate-900">
-                    <table className="w-full text-center border-collapse text-xs">
+                  <div className="overflow-x-auto bg-white dark:bg-slate-900">
+                    <table className="w-full text-center border-collapse text-xs font-sans">
                       <thead>
-                        <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
-                          <th className="w-6 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700"></th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-slate-950 font-bold border-r border-slate-300 dark:border-slate-700">
+                        <tr className="border-b border-[#7f99b2] dark:border-slate-700 select-none">
+                          <th className="w-6 py-0.5 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#d8e2ed] dark:from-slate-800 dark:to-slate-750 border-r border-[#7f99b2] dark:border-slate-700 text-center text-[10px] text-slate-600">
+                            ▲
+                          </th>
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#fed7aa] to-[#fba053] text-slate-950 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Chủ Nhật
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Thứ 2
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Thứ 3
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Thứ 4
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Thứ 5
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-[#7f99b2] dark:border-slate-700">
                             Thứ 6
                           </th>
-                          <th className="py-1 px-3 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
+                          <th className="py-0.5 px-3 bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold">
                             Thứ 7
                           </th>
                         </tr>
@@ -3485,107 +3462,62 @@ export default function ErpAttendanceView({
                             <tr
                               key={shRow.id}
                               onClick={() => setSelectedShiftRowId(shRow.id)}
-                              className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
-                                isSelected
-                                  ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
-                                  : idx % 2 === 0
-                                  ? "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850"
-                                  : "bg-[#f8fafc] dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800"
-                              }`}
+                              className="cursor-pointer border-b border-[#cbd5e1] dark:border-slate-800 select-none bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850"
                             >
-                              <td className="w-6 py-1.5 px-0.5 border-r border-slate-200 dark:border-slate-800 text-center">
-                                {isSelected && (
-                                  <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
-                                )}
+                              <td className={`w-6 py-0.5 px-0.5 border-r border-[#cbd5e1] dark:border-slate-800 text-center ${isSelected ? "bg-[#fed7aa] text-amber-950 font-bold" : "bg-[#f1f5f9] text-slate-400"}`}>
+                                {isSelected ? "▶" : ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.sun || ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.mon || ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.tue || ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.wed || ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.thu || ""}
                               </td>
-                              <td className="py-1.5 px-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                              <td className="py-0.5 px-2 border-r border-[#cbd5e1] dark:border-slate-800 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.fri || ""}
                               </td>
-                              <td className="py-1.5 px-2 font-mono">
+                              <td className="py-0.5 px-2 font-normal text-slate-900 dark:text-slate-100">
                                 {shRow.sat || ""}
                               </td>
                             </tr>
                           );
                         })}
-                        {/* Các hàng trống trải nghiệm desktop ERP */}
-                        {Array.from({ length: Math.max(0, 8 - (selectedSchedule?.shifts?.length || 0)) }).map((_, idx) => (
+                        {/* 7 dòng trống xen kẽ trắng và xanh nhạt chuẩn hình ảnh media_1790770524195.png */}
+                        {Array.from({ length: 7 }).map((_, idx) => (
                           <tr
                             key={`sched-empty-${idx}`}
-                            className={`border-b border-slate-100 dark:border-slate-800/40 ${
-                              idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-[#f0f7ff]/70 dark:bg-slate-850/50"
+                            className={`border-b border-[#cbd5e1] dark:border-slate-800 h-5.5 select-none ${
+                              idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-[#edf4fc] dark:bg-slate-850/50"
                             }`}
                           >
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                            <td className="py-2"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800 bg-[#f1f5f9] dark:bg-slate-800/80"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5 border-r border-[#cbd5e1] dark:border-slate-800"></td>
+                            <td className="py-0.5"></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
 
-                {/* THANH CÔNG CỤ THAO TÁC (Tạo mới, Lưu, Xóa, Thoát) */}
-                <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#9bbcdb] dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={handleSchedNew}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <Plus size={14} weight="bold" className="text-emerald-600" />
-                    <span>Tạo mới</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSchedSave}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <FloppyDisk size={14} weight="fill" />
-                    <span>Lưu</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSchedDelete}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 border border-slate-300 dark:border-slate-700 hover:border-rose-300 text-slate-700 hover:text-rose-600 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <XCircle size={14} weight="fill" className="text-rose-600" />
-                    <span>Xóa</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSchedExit}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <DoorOpen size={14} weight="duotone" className="text-red-500" />
-                    <span>Thoát</span>
-                  </button>
+                  {/* Khoảng xám đặc trưng phía dưới danh sách ca chuẩn media_1790770524195.png */}
+                  <div className="flex-1 bg-[#94a3b8] dark:bg-slate-800 min-h-[160px]"></div>
                 </div>
 
               </div>
-
             </div>
           </div>
         )}
