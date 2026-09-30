@@ -1281,14 +1281,14 @@ export default function ErpManagementView({
       {/* ========================================================================= */}
       {/* 3. KHUNG LÀM VIỆC CHÍNH (CỘT TRÁI CỐ ĐỊNH + NỘI DUNG THEO TAB ĐANG MỞ)     */}
       {/* ========================================================================= */}
-      <div className="flex flex-col lg:flex-row h-auto lg:h-[calc(100vh-175px)] min-h-[720px] lg:max-h-[940px] bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
+      <div className="flex flex-col lg:flex-row h-auto lg:h-[calc(100vh-140px)] min-h-[720px] 2xl:min-h-[820px] bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
         
         {/* ===================================================================== */}
         {/* CỘT TRÁI CỐ ĐỊNH: CÂY TỔ CHỨC PHÒNG BAN & NHÂN SỰ (media_1790721652306.png) */}
         {/* Luôn luôn hiển thị cố định ở TẤT CẢ các mục để nhà quản lý dễ dàng     */}
         {/* thấy và nắm bắt cấu trúc toàn bộ công ty                                */}
         {/* ===================================================================== */}
-        <div className="w-full lg:w-72 lg:min-w-[260px] lg:max-w-[290px] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 flex flex-col h-full overflow-hidden shrink-0 select-none text-xs">
+        <div className="w-full lg:w-72 lg:min-w-[260px] lg:max-w-[290px] 2xl:w-80 2xl:min-w-[280px] 2xl:max-w-[320px] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 flex flex-col h-full overflow-hidden shrink-0 select-none text-xs">
           {/* Hộp tìm kiếm nhanh */}
           <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 bg-slate-50/70 dark:bg-slate-850/60 shrink-0">
             <div className="relative flex-1">
@@ -1894,8 +1894,8 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {/* B2. MASTER-DETAIL FORM: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG (CỐ ĐỊNH Ở SÁT DƯỚI) */}
           {/* =================================================================== */}
-          <div className="shrink-0 p-3 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto max-h-[310px] shadow-inner scrollbar-thin">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="shrink-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto max-h-[380px] xl:max-h-none shadow-inner scrollbar-thin">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
               
               {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
               <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">

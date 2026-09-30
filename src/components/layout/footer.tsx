@@ -11,7 +11,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800/80 mt-auto transition-colors">
-      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1760px] 3xl:max-w-[1920px] mx-auto py-8 px-4 sm:px-6 lg:px-8">
         <div className="md:flex md:items-center md:justify-between gap-6">
           {/* Quick Links */}
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:order-2">
