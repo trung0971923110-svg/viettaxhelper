@@ -92,7 +92,13 @@ export interface AttendanceRecord {
   check_out_time: string | null; // HH:mm:ss
   status: AttendanceStatus;
   work_hours: number;
+  work_day?: number;
   ot_hours: number;
+  shift_code?: string;
+  leave_type?: string | null;
+  is_paid_leave?: boolean;
+  late_minutes?: number;
+  early_minutes?: number;
   note?: string;
   created_at: string;
   updated_at?: string;

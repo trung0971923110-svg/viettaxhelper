@@ -95,9 +95,16 @@
       "check_out_time": "17:02:00",
       "status": "late",
       "work_hours": 7.7,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 18,
+      "early_minutes": 0,
       "note": "Đi muộn 18p",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-02",
@@ -110,9 +117,16 @@
       "check_out_time": "17:01:00",
       "status": "on_time",
       "work_hours": 8,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Đúng giờ",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-03",
@@ -125,9 +139,16 @@
       "check_out_time": null,
       "status": "absent",
       "work_hours": 0,
+      "work_day": 0,
       "ot_hours": 0,
+      "shift_code": "C1",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Quên quẹt ra",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-01",
@@ -140,9 +161,16 @@
       "check_out_time": "17:05:00",
       "status": "on_time",
       "work_hours": 9,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Đúng giờ",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-02",
@@ -155,9 +183,16 @@
       "check_out_time": "17:08:00",
       "status": "on_time",
       "work_hours": 8.3,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Đúng giờ",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-03",
@@ -170,9 +205,38 @@
       "check_out_time": "12:05:00",
       "status": "early_leave",
       "work_hours": 3.1,
+      "work_day": 0,
       "ot_hours": 0,
+      "shift_code": "C1",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 295,
       "note": "Về sớm 295p",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
+    },
+    {
+      "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-05",
+      "employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
+      "employee_code": "TP001",
+      "employee_name": "Nguyễn Văn Trưởng Phòng",
+      "department": "văn phòng",
+      "date": "2026-10-05",
+      "check_in_time": "07:55:00",
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Quên quẹt ra",
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-06",
@@ -185,9 +249,16 @@
       "check_out_time": null,
       "status": "on_leave",
       "work_hours": 8,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": "P",
+      "is_paid_leave": true,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Nghỉ Nghỉ phép năm (P)",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-01",
@@ -200,9 +271,16 @@
       "check_out_time": "17:05:00",
       "status": "on_time",
       "work_hours": 9,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Đúng giờ",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-02",
@@ -215,9 +293,16 @@
       "check_out_time": "19:35:00",
       "status": "on_time",
       "work_hours": 10.7,
+      "work_day": 1,
       "ot_hours": 2.6,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Đúng giờ",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-03",
@@ -230,9 +315,16 @@
       "check_out_time": "12:05:00",
       "status": "early_leave",
       "work_hours": 3.1,
+      "work_day": 0,
       "ot_hours": 0,
+      "shift_code": "C1",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 295,
       "note": "Về sớm 295p",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-06",
@@ -245,9 +337,16 @@
       "check_out_time": null,
       "status": "on_leave",
       "work_hours": 8,
+      "work_day": 1,
       "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": "P",
+      "is_paid_leave": true,
+      "late_minutes": 0,
+      "early_minutes": 0,
       "note": "Nghỉ Nghỉ phép năm (P)",
-      "created_at": "2026-10-01T00:03:54.320Z"
+      "created_at": "2026-10-01T03:46:08.323Z",
+      "updated_at": "2026-10-01T03:46:08.323Z"
     }
   ],
   "departments": [
@@ -349,6 +448,21 @@
     }
   ],
   "raw_punch_logs": [
+    {
+      "id": "raw-1790826363711-ovre",
+      "employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
+      "employee_code": "TP001",
+      "employee_name": "Nguyễn Văn Trưởng Phòng",
+      "department": "Văn phòng",
+      "date": "2026-10-05",
+      "time": "07:55:00",
+      "device": "Kiosk QR Lễ Tân",
+      "machine_status": "Vào",
+      "verify_type": "Mã QR Động",
+      "source": "manual",
+      "timestamp": "2026-10-05T07:55:00.000Z",
+      "created_at": "2026-10-01T03:46:03.711Z"
+    },
     {
       "employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
       "employee_code": "TP001",

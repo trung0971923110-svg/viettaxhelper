@@ -620,7 +620,7 @@ export const DEFAULT_LEAVE_RECORDS_BACKEND: LeaveRecord[] = [
   },
 ];
 
-// Lấy danh sách quẹt thẻ thô (Raw Punch Logs)
+// Lấy danh sách quẹt thẻ thô (Raw Punch Logs) - Ưu tiên đọc từ Supabase
 export async function getRawPunchLogs(filter?: {
   employeeId?: string;
   fromDate?: string;
@@ -628,10 +628,58 @@ export async function getRawPunchLogs(filter?: {
   month?: string;
   department?: string;
 }): Promise<RawPunchLog[]> {
+  // 1. Thử đọc từ Supabase nếu đã cấu hình
+  if (isSupabaseConfigured) {
+    try {
+      let query = supabase
+        .from("raw_punch_logs")
+        .select("*")
+        .order("date", { ascending: false })
+        .order("time", { ascending: false });
+
+      if (filter?.employeeId) {
+        query = query.or(`employee_id.eq.${filter.employeeId},employee_code.eq.${filter.employeeId}`);
+      }
+      if (filter?.fromDate) {
+        query = query.gte("date", filter.fromDate);
+      }
+      if (filter?.toDate) {
+        query = query.lte("date", filter.toDate);
+      }
+      if (filter?.month) {
+        query = query.gte("date", `${filter.month}-01`).lte("date", `${filter.month}-31`);
+      }
+      if (filter?.department) {
+        query = query.eq("department", filter.department);
+      }
+
+      const { data, error } = await query;
+      if (!error && data) {
+        if (data.length > 0) {
+          // Đồng bộ cache local
+          const store = ensureDataFile();
+          const ids = new Set(data.map((d: any) => d.id));
+          const remaining = (store.raw_punch_logs || []).filter((l) => !ids.has(l.id));
+          store.raw_punch_logs = [...(data as RawPunchLog[]), ...remaining];
+          saveDataFile(store);
+          return data as RawPunchLog[];
+        }
+      }
+    } catch (err) {
+      console.warn("Lỗi đọc raw_punch_logs từ Supabase:", err);
+    }
+  }
+
+  // 2. Fallback đọc dữ liệu local cache
   const store = ensureDataFile();
   if (!store.raw_punch_logs || store.raw_punch_logs.length === 0) {
     store.raw_punch_logs = [...DEFAULT_RAW_PUNCH_LOGS_BACKEND];
     saveDataFile(store);
+
+    // Tự động đẩy dữ liệu khởi tạo lên Supabase nếu có kết nối
+    if (isSupabaseConfigured) {
+      Promise.resolve(supabase.from("raw_punch_logs").upsert(DEFAULT_RAW_PUNCH_LOGS_BACKEND)).catch(() => {});
+    }
   }
 
   let logs = store.raw_punch_logs || [];
@@ -661,7 +709,7 @@ export async function getRawPunchLogs(filter?: {
   });
 }
 
-// Lưu thêm lượt quẹt thẻ thô
+// Lưu thêm lượt quẹt thẻ thô (Ghi vào Supabase và Local Cache)
 export async function saveRawPunchLog(
   punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string }
 ): Promise<RawPunchLog> {
@@ -677,6 +725,17 @@ export async function saveRawPunchLog(
     created_at: punch.created_at || now,
   };
 
+  // 1. Lưu vào Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const { error: sbErr } = await supabase.from("raw_punch_logs").upsert(newLog);
+      if (sbErr) console.warn("Lỗi lưu raw_punch_logs lên Supabase:", sbErr.message);
+    } catch (err) {
+      console.warn("Ngoại lệ khi lưu raw_punch_logs lên Supabase:", err);
+    }
+  }
+
+  // 2. Lưu vào local cache
   const existingIdx = store.raw_punch_logs.findIndex((l) => l.id === id);
   if (existingIdx !== -1) {
     store.raw_punch_logs[existingIdx] = newLog;
@@ -688,30 +747,87 @@ export async function saveRawPunchLog(
   return newLog;
 }
 
-// Xóa lượt quẹt thẻ thô
+// Xóa lượt quẹt thẻ thô (Xóa trên Supabase và Local Cache)
 export async function deleteRawPunchLog(id: string): Promise<boolean> {
-  const store = ensureDataFile();
-  if (!store.raw_punch_logs) return false;
-  const initialLen = store.raw_punch_logs.length;
-  store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
-  if (store.raw_punch_logs.length !== initialLen) {
-    saveDataFile(store);
-    return true;
+  let deleted = false;
+
+  // 1. Xóa trên Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const { error } = await supabase.from("raw_punch_logs").delete().eq("id", id);
+      if (!error) deleted = true;
+    } catch (err) {
+      console.warn("Lỗi xóa raw_punch_logs trên Supabase:", err);
+    }
   }
-  return false;
+
+  // 2. Xóa trên local cache
+  const store = ensureDataFile();
+  if (store.raw_punch_logs) {
+    const initialLen = store.raw_punch_logs.length;
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
+    if (store.raw_punch_logs.length !== initialLen) {
+      saveDataFile(store);
+      deleted = true;
+    }
+  }
+  return deleted;
 }
 
-// Lấy danh sách đơn nghỉ / chấm công vắng
+// Lấy danh sách đơn nghỉ / chấm công vắng - Ưu tiên đọc từ Supabase
 export async function getLeaveRecords(filter?: {
   employeeId?: string;
   month?: string;
   status?: string;
   department?: string;
 }): Promise<LeaveRecord[]> {
+  // 1. Thử đọc từ Supabase nếu đã cấu hình
+  if (isSupabaseConfigured) {
+    try {
+      let query = supabase
+        .from("leave_records")
+        .select("*")
+        .order("from_date", { ascending: false });
+
+      if (filter?.employeeId) {
+        query = query.or(`employee_id.eq.${filter.employeeId},employee_code.eq.${filter.employeeId}`);
+      }
+      if (filter?.status) {
+        query = query.eq("status", filter.status);
+      }
+      if (filter?.department) {
+        query = query.eq("department", filter.department);
+      }
+      if (filter?.month) {
+        query = query.or(`from_date.gte.${filter.month}-01,to_date.gte.${filter.month}-01`);
+      }
+
+      const { data, error } = await query;
+      if (!error && data) {
+        if (data.length > 0) {
+          // Đồng bộ cache local
+          const store = ensureDataFile();
+          const ids = new Set(data.map((d: any) => d.id));
+          const remaining = (store.leave_records || []).filter((l) => !ids.has(l.id));
+          store.leave_records = [...(data as LeaveRecord[]), ...remaining];
+          saveDataFile(store);
+          return data as LeaveRecord[];
+        }
+      }
+    } catch (err) {
+      console.warn("Lỗi đọc leave_records từ Supabase:", err);
+    }
+  }
+
+  // 2. Fallback đọc dữ liệu local cache
   const store = ensureDataFile();
   if (!store.leave_records || store.leave_records.length === 0) {
     store.leave_records = [...DEFAULT_LEAVE_RECORDS_BACKEND];
     saveDataFile(store);
+
+    if (isSupabaseConfigured) {
+      Promise.resolve(supabase.from("leave_records").upsert(DEFAULT_LEAVE_RECORDS_BACKEND)).catch(() => {});
+    }
   }
 
   let leaves = store.leave_records || [];
@@ -736,7 +852,7 @@ export async function getLeaveRecords(filter?: {
   return leaves.sort((a, b) => b.from_date.localeCompare(a.from_date));
 }
 
-// Lưu đơn chấm công vắng mới
+// Lưu đơn chấm công vắng mới (Ghi vào Supabase và Local Cache)
 export async function saveLeaveRecord(
   leave: Omit<LeaveRecord, "id" | "created_at"> & { id?: string; created_at?: string }
 ): Promise<LeaveRecord> {
@@ -751,6 +867,17 @@ export async function saveLeaveRecord(
     created_at: leave.created_at || now,
   };
 
+  // 1. Lưu vào Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const { error: sbErr } = await supabase.from("leave_records").upsert(newLeave);
+      if (sbErr) console.warn("Lỗi lưu leave_records lên Supabase:", sbErr.message);
+    } catch (err) {
+      console.warn("Ngoại lệ khi lưu leave_records lên Supabase:", err);
+    }
+  }
+
+  // 2. Lưu vào local cache
   const existingIdx = store.leave_records.findIndex((l) => l.id === id);
   if (existingIdx !== -1) {
     store.leave_records[existingIdx] = newLeave;
@@ -762,12 +889,24 @@ export async function saveLeaveRecord(
   return newLeave;
 }
 
-// Cập nhật trạng thái duyệt đơn chấm công vắng
+// Cập nhật trạng thái duyệt đơn chấm công vắng (Cập nhật Supabase và Local Cache)
 export async function updateLeaveRecordStatus(
   id: string,
   status: "approved" | "pending" | "rejected",
   approvedBy?: string
 ): Promise<LeaveRecord | null> {
+  // 1. Cập nhật trên Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const updatePayload: Record<string, any> = { status };
+      if (approvedBy) updatePayload.approved_by = approvedBy;
+      await supabase.from("leave_records").update(updatePayload).eq("id", id);
+    } catch (err) {
+      console.warn("Lỗi update leave_records trên Supabase:", err);
+    }
+  }
+
+  // 2. Cập nhật local cache
   const store = ensureDataFile();
   if (!store.leave_records) return null;
 
@@ -783,17 +922,31 @@ export async function updateLeaveRecordStatus(
   return store.leave_records[idx];
 }
 
-// Xóa đơn chấm công vắng
+// Xóa đơn chấm công vắng (Xóa trên Supabase và Local Cache)
 export async function deleteLeaveRecord(id: string): Promise<boolean> {
-  const store = ensureDataFile();
-  if (!store.leave_records) return false;
-  const initialLen = store.leave_records.length;
-  store.leave_records = store.leave_records.filter((l) => l.id !== id);
-  if (store.leave_records.length !== initialLen) {
-    saveDataFile(store);
-    return true;
+  let deleted = false;
+
+  // 1. Xóa trên Supabase
+  if (isSupabaseConfigured) {
+    try {
+      const { error } = await supabase.from("leave_records").delete().eq("id", id);
+      if (!error) deleted = true;
+    } catch (err) {
+      console.warn("Lỗi xóa leave_records trên Supabase:", err);
+    }
   }
-  return false;
+
+  // 2. Xóa local cache
+  const store = ensureDataFile();
+  if (store.leave_records) {
+    const initialLen = store.leave_records.length;
+    store.leave_records = store.leave_records.filter((l) => l.id !== id);
+    if (store.leave_records.length !== initialLen) {
+      saveDataFile(store);
+      deleted = true;
+    }
+  }
+  return deleted;
 }
 
 // ============================================================================
@@ -827,8 +980,10 @@ export async function calculateMonthlyAttendance(
     );
   }
 
-  const rawLogs = store.raw_punch_logs.filter((l) => l.date.startsWith(month));
-  const leaveRecords = store.leave_records.filter(
+  // Đọc từ Supabase (có fallback local cache tự động)
+  const rawLogs = await getRawPunchLogs({ month });
+  const allLeaves = await getLeaveRecords({ month });
+  const leaveRecords = allLeaves.filter(
     (l) => l.status === "approved" && (l.from_date.startsWith(month) || l.to_date.startsWith(month))
   );
 
@@ -1076,7 +1231,8 @@ export async function calculateMonthlyAttendance(
     });
   });
 
-  // Đồng bộ kết quả tính toán vào store.attendance
+  // Đồng bộ kết quả tính toán vào store.attendance và Supabase attendance_records
+  const nowIso = new Date().toISOString();
   const newAttendanceRecords: AttendanceRecord[] = processedRows
     .filter((r) => r.time_in || r.time_out || r.work_day > 0 || r.note === "Vắng không phép")
     .map((r) => ({
@@ -1086,29 +1242,41 @@ export async function calculateMonthlyAttendance(
       employee_name: r.employee_name,
       department: r.department,
       date: r.date,
-      check_in_time: r.time_in ? `${r.time_in}:00` : null,
-      check_out_time: r.time_out ? `${r.time_out}:00` : null,
+      check_in_time: r.time_in ? (r.time_in.length === 5 ? `${r.time_in}:00` : r.time_in) : null,
+      check_out_time: r.time_out ? (r.time_out.length === 5 ? `${r.time_out}:00` : r.time_out) : null,
       status: r.status,
       work_hours: r.work_hours,
+      work_day: r.work_day,
       ot_hours: r.ovt_hours,
+      shift_code: r.shift_code,
+      leave_type: r.leave_type || null,
+      is_paid_leave: r.is_paid_leave,
+      late_minutes: r.late_minutes || 0,
+      early_minutes: r.early_minutes || 0,
       note: r.note,
-      created_at: new Date().toISOString(),
+      created_at: nowIso,
+      updated_at: nowIso,
     }));
 
-  // Ghi đè hoặc cập nhật các bản ghi của tháng này
+  // Ghi đè hoặc cập nhật các bản ghi của tháng này vào local cache
   const otherMonthAttendance = (store.attendance || []).filter(
     (a) => !a.date.startsWith(month)
   );
   store.attendance = [...newAttendanceRecords, ...otherMonthAttendance];
   saveDataFile(store);
 
-  // Đồng bộ Supabase nếu có
-  if (isSupabaseConfigured) {
+  // Đồng bộ Supabase nếu đã kết nối
+  if (isSupabaseConfigured && newAttendanceRecords.length > 0) {
     try {
-      await supabase.from("attendance_records").upsert(newAttendanceRecords, {
+      const { error: sbErr } = await supabase.from("attendance_records").upsert(newAttendanceRecords, {
         onConflict: "employee_id,date",
       });
-    } catch {}
+      if (sbErr) {
+        console.warn("Lỗi lưu attendance_records lên Supabase:", sbErr.message);
+      }
+    } catch (sbEx: any) {
+      console.warn("Ngoại lệ khi upsert attendance_records lên Supabase:", sbEx?.message);
+    }
   }
 
   return {
@@ -1119,5 +1287,63 @@ export async function calculateMonthlyAttendance(
     total_work_days: Math.round(totalWorkDays * 10) / 10,
     total_ot_hours: Math.round(totalOtHours * 10) / 10,
     records: processedRows,
+  };
+}
+
+/**
+ * Đồng bộ toàn bộ dữ liệu 3 mục (Raw logs, Leave records, Attendance summary) lên Supabase
+ */
+export async function syncAllAttendanceToSupabase(): Promise<{
+  rawLogsCount: number;
+  leaveRecordsCount: number;
+  attendanceCount: number;
+  message: string;
+}> {
+  if (!isSupabaseConfigured) {
+    return {
+      rawLogsCount: 0,
+      leaveRecordsCount: 0,
+      attendanceCount: 0,
+      message: "Chưa cấu hình Supabase (thiếu URL hoặc ANON KEY)",
+    };
+  }
+
+  const store = ensureDataFile();
+  const rawLogs = store.raw_punch_logs || DEFAULT_RAW_PUNCH_LOGS_BACKEND;
+  const leaveRecords = store.leave_records || DEFAULT_LEAVE_RECORDS_BACKEND;
+
+  // 1. Đồng bộ Raw Punch Logs lên Supabase
+  let rawCount = 0;
+  try {
+    const { data, error } = await supabase.from("raw_punch_logs").upsert(rawLogs);
+    if (!error) rawCount = rawLogs.length;
+  } catch (e) {
+    console.warn("Lỗi sync raw_punch_logs:", e);
+  }
+
+  // 2. Đồng bộ Leave Records lên Supabase
+  let leaveCount = 0;
+  try {
+    const { data, error } = await supabase.from("leave_records").upsert(leaveRecords);
+    if (!error) leaveCount = leaveRecords.length;
+  } catch (e) {
+    console.warn("Lỗi sync leave_records:", e);
+  }
+
+  // 3. Tính toán và đồng bộ Báo cáo công cho cả tháng 09/2026 và 10/2026
+  let attCount = 0;
+  try {
+    const res10 = await calculateMonthlyAttendance("2026-10");
+    const res09 = await calculateMonthlyAttendance("2026-09");
+    attCount = (res10.records.length || 0) + (res09.records.length || 0);
+  } catch (e) {
+    console.warn("Lỗi sync attendance_records:", e);
+  }
+
+  return {
+    rawLogsCount: rawCount,
+    leaveRecordsCount: leaveCount,
+    attendanceCount: attCount,
+    message: `Đã đồng bộ thành công sang Supabase: ${rawCount} lượt vào/ra, ${leaveCount} đơn vắng, và toàn bộ bảng tổng hợp công!`,
   };
 }

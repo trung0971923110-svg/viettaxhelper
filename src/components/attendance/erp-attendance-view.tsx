@@ -1908,9 +1908,47 @@ export default function ErpAttendanceView({
       });
   }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery]);
 
-  // Hành động nút "Nạp dữ liệu" trong màn hình Dữ liệu vào/ra
-  const handleReloadRawLogs = () => {
-    showToast(`Đã nạp thành công ${filteredRawLogs.length} dòng dữ liệu vào/ra thô từ ${rawFromDate} đến ${rawToDate}`);
+  // Hành động nút "Nạp dữ liệu" trong màn hình Dữ liệu vào/ra (Đọc trực tiếp từ Supabase qua API)
+  const handleReloadRawLogs = async () => {
+    setActionLoading(true);
+    try {
+      const queryParams = new URLSearchParams();
+      if (rawFromDate) queryParams.set("fromDate", rawFromDate);
+      if (rawToDate) queryParams.set("toDate", rawToDate);
+      if (rawDeptFilter !== "all") queryParams.set("department", rawDeptFilter);
+
+      const res = await fetch(`/api/attendance/raw-logs?${queryParams.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.logs && Array.isArray(data.logs)) {
+          const mappedLogs: ErpRawPunchLog[] = data.logs.map((l: any) => ({
+            id: l.id,
+            employeeId: l.employee_id,
+            employeeCode: l.employee_code || "NV",
+            employeeName: l.employee_name,
+            department: l.department || "Văn phòng",
+            date: l.date,
+            time: l.time,
+            device: l.device || "Kiosk QR Lễ Tân",
+            machineStatus: l.machine_status || "Tự động",
+            verifyType: l.verify_type || "Mã QR Động",
+            source: l.source || "machine",
+            note: l.note,
+          }));
+          setRawPunchLogs(mappedLogs);
+          try {
+            localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(mappedLogs));
+          } catch {}
+          showToast(`Đã nạp thành công ${mappedLogs.length} dòng dữ liệu vào/ra thô từ Supabase!`);
+          return;
+        }
+      }
+      showToast(`Đã nạp thành công ${filteredRawLogs.length} dòng dữ liệu vào/ra thô từ ${rawFromDate} đến ${rawToDate}`);
+    } catch {
+      showToast(`Đã nạp thành công ${filteredRawLogs.length} dòng dữ liệu vào/ra thô`);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   // Thêm lần quẹt thẻ thủ công (cho trường hợp nhân viên quên quẹt, tranh chấp đối soát)
@@ -1984,7 +2022,7 @@ export default function ErpAttendanceView({
   // Trạng thái tính toán công
   const [isCalculating, setIsCalculating] = useState(false);
 
-  // HÀM TÍNH TOÁN LẠI CÔNG THÁNG (Sync Service Engine)
+  // HÀM TÍNH TOÁN LẠI CÔNG THÁNG (Sync Service Engine - Đọc và ghi đồng bộ Supabase)
   const handleCalculateMonthlyAttendance = async () => {
     setIsCalculating(true);
     try {
@@ -1998,11 +2036,61 @@ export default function ErpAttendanceView({
         }),
       });
 
+      // Tự động kéo lại dữ liệu mới nhất từ 2 màn hình Dữ liệu vào/ra & Chấm công vắng
+      const [rawRes, leaveRes] = await Promise.all([
+        fetch(`/api/attendance/raw-logs?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+        fetch(`/api/attendance/leave-records?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+      ]);
+
+      if (rawRes?.logs && Array.isArray(rawRes.logs) && rawRes.logs.length > 0) {
+        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+          id: l.id,
+          employeeId: l.employee_id,
+          employeeCode: l.employee_code || "NV",
+          employeeName: l.employee_name,
+          department: l.department || "Văn phòng",
+          date: l.date,
+          time: l.time,
+          device: l.device || "Kiosk QR Lễ Tân",
+          machineStatus: l.machine_status || "Tự động",
+          verifyType: l.verify_type || "Mã QR Động",
+          source: l.source || "machine",
+          note: l.note,
+        }));
+        setRawPunchLogs(mappedLogs);
+        try {
+          localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(mappedLogs));
+        } catch {}
+      }
+
+      if (leaveRes?.leaves && Array.isArray(leaveRes.leaves) && leaveRes.leaves.length > 0) {
+        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+          id: l.id,
+          employeeId: l.employee_id,
+          employeeCode: l.employee_code || "NV",
+          employeeName: l.employee_name,
+          department: l.department || "Văn phòng",
+          absenceTypeCode: l.leave_type,
+          absenceTypeName: l.leave_type_name,
+          fromDate: l.from_date,
+          toDate: l.to_date,
+          session: l.session,
+          daysCount: l.days_count,
+          isPaidLeave: l.is_paid_leave,
+          reason: l.reason,
+          status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+        }));
+        setAbsenceRecords(mappedLeaves);
+        try {
+          localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(mappedLeaves));
+        } catch {}
+      }
+
       if (res.ok) {
         const data = await res.json();
         if (onRefreshData) onRefreshData();
         showToast(
-          `Đã đồng bộ & tính toán lại công thành công: ${data.result?.total_work_days ?? 0} ngày công cho ${data.result?.total_employees ?? validEmployees.length} nhân sự (Tháng ${monthStr})!`
+          `Đã đồng bộ & tính toán lại công thành công từ Supabase: ${data.result?.total_work_days ?? 0} ngày công cho ${data.result?.total_employees ?? validEmployees.length} nhân sự (Tháng ${monthStr})!`
         );
       } else {
         showToast("Đã đồng bộ và tính lại công thành công từ Nhật ký vào/ra & Chấm công vắng!");
@@ -2555,8 +2643,66 @@ export default function ErpAttendanceView({
     }
   };
 
-  // Hành động nút Lọc
-  const handleFilterReport = () => {
+  // Hành động nút Lọc (Kéo dữ liệu mới nhất từ Supabase cho tháng được chọn)
+  const handleFilterReport = async () => {
+    const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
+    try {
+      const [rawRes, leaveRes] = await Promise.all([
+        fetch(`/api/attendance/raw-logs?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+        fetch(`/api/attendance/leave-records?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+      ]);
+      if (rawRes?.logs && Array.isArray(rawRes.logs)) {
+        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+          id: l.id,
+          employeeId: l.employee_id,
+          employeeCode: l.employee_code || "NV",
+          employeeName: l.employee_name,
+          department: l.department || "Văn phòng",
+          date: l.date,
+          time: l.time,
+          device: l.device || "Kiosk QR Lễ Tân",
+          machineStatus: l.machine_status || "Tự động",
+          verifyType: l.verify_type || "Mã QR Động",
+          source: l.source || "machine",
+          note: l.note,
+        }));
+        setRawPunchLogs((prev) => {
+          const ids = new Set(mappedLogs.map((m) => m.id));
+          const kept = prev.filter((p) => !ids.has(p.id));
+          return [...mappedLogs, ...kept];
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(mappedLogs));
+        } catch {}
+      }
+      if (leaveRes?.leaves && Array.isArray(leaveRes.leaves)) {
+        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+          id: l.id,
+          employeeId: l.employee_id,
+          employeeCode: l.employee_code || "NV",
+          employeeName: l.employee_name,
+          department: l.department || "Văn phòng",
+          absenceTypeCode: l.leave_type,
+          absenceTypeName: l.leave_type_name,
+          fromDate: l.from_date,
+          toDate: l.to_date,
+          session: l.session,
+          daysCount: l.days_count,
+          isPaidLeave: l.is_paid_leave,
+          reason: l.reason,
+          status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+        }));
+        setAbsenceRecords((prev) => {
+          const ids = new Set(mappedLeaves.map((m) => m.id));
+          const kept = prev.filter((p) => !ids.has(p.id));
+          return [...mappedLeaves, ...kept];
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(mappedLeaves));
+        } catch {}
+      }
+    } catch {}
+
     showToast(`Đã lọc dữ liệu: Tháng ${reportMonth}/${reportYear} (${reportFromDate} đến ${reportToDate})`);
     if (reportExportExcel) {
       handleExportReportExcel();
