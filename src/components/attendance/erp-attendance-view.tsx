@@ -1381,6 +1381,22 @@ export default function ErpAttendanceView({
   // Danh sách dòng quẹt thẻ thô (Raw Logs) được lọc theo khoảng ngày, phòng ban, máy, trạng thái, từ khóa
   const filteredRawLogs = useMemo(() => {
     return rawPunchLogs
+      .map((log) => {
+        const emp = validEmployees.find(
+          (ve) =>
+            ve.id === log.employeeId ||
+            (ve.employee_code && (log.employeeCode || "").trim().toLowerCase() === ve.employee_code.trim().toLowerCase())
+        );
+        if (emp) {
+          return {
+            ...log,
+            employeeName: emp.full_name || log.employeeName,
+            employeeCode: emp.employee_code || log.employeeCode,
+            department: emp.department || log.department,
+          };
+        }
+        return log;
+      })
       .filter((log) => {
         // Chỉ chấp nhận nhân viên có trong danh sách quản lý hợp lệ
         const isLegacy = (log.employeeName || "").toLowerCase().includes("nguyễn văn a") ||
@@ -1437,7 +1453,24 @@ export default function ErpAttendanceView({
 
   // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)
   const filteredAbsenceRecords = useMemo(() => {
-    return absenceRecords.filter((ar) => {
+    return absenceRecords
+      .map((ar) => {
+        const emp = validEmployees.find(
+          (ve) =>
+            ve.id === ar.employeeId ||
+            (ve.employee_code && (ar.employeeCode || "").trim().toLowerCase() === ve.employee_code.trim().toLowerCase())
+        );
+        if (emp) {
+          return {
+            ...ar,
+            employeeName: emp.full_name || ar.employeeName,
+            employeeCode: emp.employee_code || ar.employeeCode,
+            department: emp.department || ar.department,
+          };
+        }
+        return ar;
+      })
+      .filter((ar) => {
       // Chỉ chấp nhận nhân viên có trong danh sách quản lý hợp lệ
       const isLegacy = (ar.employeeName || "").toLowerCase().includes("nguyễn văn a") ||
                        (ar.employeeName || "").toLowerCase().includes("trần thị b") ||

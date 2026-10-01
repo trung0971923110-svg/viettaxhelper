@@ -110,7 +110,26 @@ export async function getRawPunchLogs(filter?: {
     logs = logs.filter((l) => l.department === filter.department);
   }
 
-  return logs.sort((a, b) => {
+  const empMap = new Map((store.employees || []).map((e) => [e.id, e]));
+  const empCodeMap = new Map(
+    (store.employees || [])
+      .filter((e) => e.employee_code)
+      .map((e) => [e.employee_code!.toLowerCase(), e])
+  );
+
+  const enrichedLogs = logs.map((l) => {
+    const emp = empMap.get(l.employee_id) || (l.employee_code ? empCodeMap.get(l.employee_code.toLowerCase()) : undefined);
+    if (emp) {
+      return {
+        ...l,
+        employee_name: emp.full_name || l.employee_name,
+        department: emp.department || l.department,
+      };
+    }
+    return l;
+  });
+
+  return enrichedLogs.sort((a, b) => {
     const cmp = b.date.localeCompare(a.date);
     if (cmp !== 0) return cmp;
     return b.time.localeCompare(a.time);
@@ -260,7 +279,26 @@ export async function getLeaveRecords(filter?: {
     leaves = leaves.filter((l) => l.department === filter.department);
   }
 
-  return leaves.sort((a, b) => b.from_date.localeCompare(a.from_date));
+  const empMap = new Map((store.employees || []).map((e) => [e.id, e]));
+  const empCodeMap = new Map(
+    (store.employees || [])
+      .filter((e) => e.employee_code)
+      .map((e) => [e.employee_code!.toLowerCase(), e])
+  );
+
+  const enrichedLeaves = leaves.map((l) => {
+    const emp = empMap.get(l.employee_id) || (l.employee_code ? empCodeMap.get(l.employee_code.toLowerCase()) : undefined);
+    if (emp) {
+      return {
+        ...l,
+        employee_name: emp.full_name || l.employee_name,
+        department: emp.department || l.department,
+      };
+    }
+    return l;
+  });
+
+  return enrichedLeaves.sort((a, b) => b.from_date.localeCompare(a.from_date));
 }
 
 // Lưu đơn chấm công vắng mới - LOCAL-FIRST: Ghi vào dự án trước, đồng bộ Supabase sau
