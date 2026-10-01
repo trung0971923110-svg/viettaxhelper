@@ -1,12 +1,7 @@
-import type { Metadata } from "next";
+"use client";
+
 import { Suspense } from "react";
 import LoginPageContent from "./login-content";
-
-export const metadata: Metadata = {
-  title: "Đăng nhập & Đăng ký | VietTaxHelper",
-  description:
-    "Đăng nhập hoặc đăng ký tài khoản VietTaxHelper để đồng bộ đám mây dữ liệu tính thuế TNCN, bảng lương và kế hoạch tài chính cá nhân.",
-};
 
 export default function DangNhapPage() {
   return (

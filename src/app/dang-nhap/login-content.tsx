@@ -18,7 +18,6 @@ import {
   SignOut as LogOut,
   ArrowRight,
   ArrowLeft,
-  IconContext,
   Key,
   IdentificationCard,
   Building,
@@ -270,7 +269,7 @@ export default function LoginPageContent() {
 
   // GIAO DIỆN CHÍNH (ĐĂNG NHẬP / QUÊN MẬT KHẨU)
   return (
-    <IconContext.Provider value={{ weight: "duotone" }}>
+    <div className="w-full">
       <div className="min-h-[85vh] flex flex-col items-center justify-center px-4 py-8 relative">
         {/* Nút chuyển đổi sáng/tối tinh tế góc trên bên phải */}
         <div className="w-full max-w-md flex justify-end mb-4">
@@ -635,6 +634,6 @@ export default function LoginPageContent() {
           </div>
         </div>
       </div>
-    </IconContext.Provider>
+    </div>
   );
 }
