@@ -25,8 +25,11 @@ export async function GET(request: Request) {
   const date = searchParams.get("date") || undefined;
   const month = searchParams.get("month") || undefined;
 
-  // Nếu không phải admin, chỉ được xem chấm công của chính mình
-  if (user.role !== "admin") {
+  const roleUpper = String(user.role || "").toUpperCase();
+  const isElevated = roleUpper === "ADMIN" || roleUpper === "SUPER_ADMIN" || roleUpper === "ACCOUNTANT";
+
+  // Nếu không phải quản trị viên hoặc kế toán, chỉ được xem chấm công của chính mình
+  if (!isElevated) {
     employeeId = user.id;
   }
 

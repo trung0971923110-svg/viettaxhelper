@@ -620,7 +620,7 @@ export const DEFAULT_LEAVE_RECORDS_BACKEND: LeaveRecord[] = [
   },
 ];
 
-// Lấy danh sách quẹt thẻ thô (Raw Punch Logs) - Ưu tiên đọc từ Supabase
+// Lấy danh sách quẹt thẻ thô (Raw Punch Logs) - LOCAL-FIRST: Đọc từ dự án trước, đồng bộ Supabase nền
 export async function getRawPunchLogs(filter?: {
   employeeId?: string;
   fromDate?: string;
@@ -628,7 +628,14 @@ export async function getRawPunchLogs(filter?: {
   month?: string;
   department?: string;
 }): Promise<RawPunchLog[]> {
-  // 1. Thử đọc từ Supabase nếu đã cấu hình
+  // 1. ĐỌC TỪ LOCAL CACHE TRƯỚC (nguồn sự thật chính - dự án)
+  const store = ensureDataFile();
+  if (!store.raw_punch_logs || store.raw_punch_logs.length === 0) {
+    store.raw_punch_logs = [...DEFAULT_RAW_PUNCH_LOGS_BACKEND];
+    saveDataFile(store);
+  }
+
+  // 2. Đồng bộ nền từ Supabase để bổ sung dữ liệu chưa có trong local (nếu có kết nối)
   if (isSupabaseConfigured) {
     try {
       let query = supabase
@@ -654,34 +661,26 @@ export async function getRawPunchLogs(filter?: {
       }
 
       const { data, error } = await query;
-      if (!error && data) {
-        if (data.length > 0) {
-          // Đồng bộ cache local
-          const store = ensureDataFile();
-          const ids = new Set(data.map((d: any) => d.id));
-          const remaining = (store.raw_punch_logs || []).filter((l) => !ids.has(l.id));
-          store.raw_punch_logs = [...(data as RawPunchLog[]), ...remaining];
+      if (!error && data && data.length > 0) {
+        // Merge: thêm các bản ghi từ Supabase mà local chưa có
+        const localIds = new Set((store.raw_punch_logs || []).map((l) => l.id));
+        let hasNew = false;
+        for (const sbLog of data as RawPunchLog[]) {
+          if (!localIds.has(sbLog.id)) {
+            store.raw_punch_logs.push(sbLog);
+            hasNew = true;
+          }
+        }
+        if (hasNew) {
           saveDataFile(store);
-          return data as RawPunchLog[];
         }
       }
     } catch (err) {
-      console.warn("Lỗi đọc raw_punch_logs từ Supabase:", err);
+      console.warn("Lỗi đồng bộ nền raw_punch_logs từ Supabase:", err);
     }
   }
 
-  // 2. Fallback đọc dữ liệu local cache
-  const store = ensureDataFile();
-  if (!store.raw_punch_logs || store.raw_punch_logs.length === 0) {
-    store.raw_punch_logs = [...DEFAULT_RAW_PUNCH_LOGS_BACKEND];
-    saveDataFile(store);
-
-    // Tự động đẩy dữ liệu khởi tạo lên Supabase nếu có kết nối
-    if (isSupabaseConfigured) {
-      Promise.resolve(supabase.from("raw_punch_logs").upsert(DEFAULT_RAW_PUNCH_LOGS_BACKEND)).catch(() => {});
-    }
-  }
-
+  // 3. Lọc dữ liệu local theo bộ lọc
   let logs = store.raw_punch_logs || [];
 
   if (filter?.employeeId) {
@@ -709,7 +708,7 @@ export async function getRawPunchLogs(filter?: {
   });
 }
 
-// Lưu thêm lượt quẹt thẻ thô (Ghi vào Supabase và Local Cache)
+// Lưu thêm lượt quẹt thẻ thô - LOCAL-FIRST: Ghi vào dự án trước, đồng bộ Supabase sau
 export async function saveRawPunchLog(
   punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string }
 ): Promise<RawPunchLog> {
@@ -725,44 +724,35 @@ export async function saveRawPunchLog(
     created_at: punch.created_at || now,
   };
 
-  // 1. Lưu vào Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const { error: sbErr } = await supabase.from("raw_punch_logs").upsert(newLog);
-      if (sbErr) console.warn("Lỗi lưu raw_punch_logs lên Supabase:", sbErr.message);
-    } catch (err) {
-      console.warn("Ngoại lệ khi lưu raw_punch_logs lên Supabase:", err);
-    }
-  }
-
-  // 2. Lưu vào local cache
+  // 1. LƯU VÀO DỰ ÁN TRƯỚC (local cache - nguồn sự thật chính)
   const existingIdx = store.raw_punch_logs.findIndex((l) => l.id === id);
   if (existingIdx !== -1) {
     store.raw_punch_logs[existingIdx] = newLog;
   } else {
     store.raw_punch_logs.unshift(newLog);
   }
-
   saveDataFile(store);
+
+  // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
+  if (isSupabaseConfigured) {
+    Promise.resolve(
+      supabase.from("raw_punch_logs").upsert(newLog)
+    ).then(({ error: sbErr }) => {
+      if (sbErr) console.warn("Lỗi đồng bộ raw_punch_logs lên Supabase:", sbErr.message);
+      else console.log(`✓ Đã đồng bộ quẹt thẻ ${newLog.id} lên Supabase`);
+    }).catch((err: any) => {
+      console.warn("Ngoại lệ khi đồng bộ raw_punch_logs lên Supabase:", err);
+    });
+  }
+
   return newLog;
 }
 
-// Xóa lượt quẹt thẻ thô (Xóa trên Supabase và Local Cache)
+// Xóa lượt quẹt thẻ thô - LOCAL-FIRST: Xóa trên dự án trước, đồng bộ Supabase sau
 export async function deleteRawPunchLog(id: string): Promise<boolean> {
-  let deleted = false;
-
-  // 1. Xóa trên Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const { error } = await supabase.from("raw_punch_logs").delete().eq("id", id);
-      if (!error) deleted = true;
-    } catch (err) {
-      console.warn("Lỗi xóa raw_punch_logs trên Supabase:", err);
-    }
-  }
-
-  // 2. Xóa trên local cache
+  // 1. XÓA TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
+  let deleted = false;
   if (store.raw_punch_logs) {
     const initialLen = store.raw_punch_logs.length;
     store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
@@ -771,17 +761,37 @@ export async function deleteRawPunchLog(id: string): Promise<boolean> {
       deleted = true;
     }
   }
+
+  // 2. ĐỒNG BỘ XÓA TRÊN SUPABASE SAU (async, không chặn)
+  if (isSupabaseConfigured && deleted) {
+    Promise.resolve(
+      supabase.from("raw_punch_logs").delete().eq("id", id)
+    ).then(({ error }) => {
+      if (error) console.warn("Lỗi đồng bộ xóa raw_punch_logs trên Supabase:", error.message);
+      else console.log(`✓ Đã đồng bộ xóa quẹt thẻ ${id} trên Supabase`);
+    }).catch((err: any) => {
+      console.warn("Ngoại lệ khi đồng bộ xóa raw_punch_logs trên Supabase:", err);
+    });
+  }
+
   return deleted;
 }
 
-// Lấy danh sách đơn nghỉ / chấm công vắng - Ưu tiên đọc từ Supabase
+// Lấy danh sách đơn nghỉ / chấm công vắng - LOCAL-FIRST: Đọc từ dự án trước, đồng bộ Supabase nền
 export async function getLeaveRecords(filter?: {
   employeeId?: string;
   month?: string;
   status?: string;
   department?: string;
 }): Promise<LeaveRecord[]> {
-  // 1. Thử đọc từ Supabase nếu đã cấu hình
+  // 1. ĐỌC TỪ LOCAL CACHE TRƯỚC (nguồn sự thật chính - dự án)
+  const store = ensureDataFile();
+  if (!store.leave_records || store.leave_records.length === 0) {
+    store.leave_records = [...DEFAULT_LEAVE_RECORDS_BACKEND];
+    saveDataFile(store);
+  }
+
+  // 2. Đồng bộ nền từ Supabase để bổ sung dữ liệu chưa có trong local
   if (isSupabaseConfigured) {
     try {
       let query = supabase
@@ -803,33 +813,25 @@ export async function getLeaveRecords(filter?: {
       }
 
       const { data, error } = await query;
-      if (!error && data) {
-        if (data.length > 0) {
-          // Đồng bộ cache local
-          const store = ensureDataFile();
-          const ids = new Set(data.map((d: any) => d.id));
-          const remaining = (store.leave_records || []).filter((l) => !ids.has(l.id));
-          store.leave_records = [...(data as LeaveRecord[]), ...remaining];
+      if (!error && data && data.length > 0) {
+        const localIds = new Set((store.leave_records || []).map((l) => l.id));
+        let hasNew = false;
+        for (const sbLeave of data as LeaveRecord[]) {
+          if (!localIds.has(sbLeave.id)) {
+            store.leave_records.push(sbLeave);
+            hasNew = true;
+          }
+        }
+        if (hasNew) {
           saveDataFile(store);
-          return data as LeaveRecord[];
         }
       }
     } catch (err) {
-      console.warn("Lỗi đọc leave_records từ Supabase:", err);
+      console.warn("Lỗi đồng bộ nền leave_records từ Supabase:", err);
     }
   }
 
-  // 2. Fallback đọc dữ liệu local cache
-  const store = ensureDataFile();
-  if (!store.leave_records || store.leave_records.length === 0) {
-    store.leave_records = [...DEFAULT_LEAVE_RECORDS_BACKEND];
-    saveDataFile(store);
-
-    if (isSupabaseConfigured) {
-      Promise.resolve(supabase.from("leave_records").upsert(DEFAULT_LEAVE_RECORDS_BACKEND)).catch(() => {});
-    }
-  }
-
+  // 3. Lọc dữ liệu local theo bộ lọc
   let leaves = store.leave_records || [];
 
   if (filter?.employeeId) {
@@ -852,7 +854,7 @@ export async function getLeaveRecords(filter?: {
   return leaves.sort((a, b) => b.from_date.localeCompare(a.from_date));
 }
 
-// Lưu đơn chấm công vắng mới (Ghi vào Supabase và Local Cache)
+// Lưu đơn chấm công vắng mới - LOCAL-FIRST: Ghi vào dự án trước, đồng bộ Supabase sau
 export async function saveLeaveRecord(
   leave: Omit<LeaveRecord, "id" | "created_at"> & { id?: string; created_at?: string }
 ): Promise<LeaveRecord> {
@@ -867,46 +869,37 @@ export async function saveLeaveRecord(
     created_at: leave.created_at || now,
   };
 
-  // 1. Lưu vào Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const { error: sbErr } = await supabase.from("leave_records").upsert(newLeave);
-      if (sbErr) console.warn("Lỗi lưu leave_records lên Supabase:", sbErr.message);
-    } catch (err) {
-      console.warn("Ngoại lệ khi lưu leave_records lên Supabase:", err);
-    }
-  }
-
-  // 2. Lưu vào local cache
+  // 1. LƯU VÀO DỰ ÁN TRƯỚC (local cache - nguồn sự thật chính)
   const existingIdx = store.leave_records.findIndex((l) => l.id === id);
   if (existingIdx !== -1) {
     store.leave_records[existingIdx] = newLeave;
   } else {
     store.leave_records.unshift(newLeave);
   }
-
   saveDataFile(store);
+
+  // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
+  if (isSupabaseConfigured) {
+    Promise.resolve(
+      supabase.from("leave_records").upsert(newLeave)
+    ).then(({ error: sbErr }) => {
+      if (sbErr) console.warn("Lỗi đồng bộ leave_records lên Supabase:", sbErr.message);
+      else console.log(`✓ Đã đồng bộ đơn vắng ${newLeave.id} lên Supabase`);
+    }).catch((err: any) => {
+      console.warn("Ngoại lệ khi đồng bộ leave_records lên Supabase:", err);
+    });
+  }
+
   return newLeave;
 }
 
-// Cập nhật trạng thái duyệt đơn chấm công vắng (Cập nhật Supabase và Local Cache)
+// Cập nhật trạng thái duyệt đơn chấm công vắng - LOCAL-FIRST: Cập nhật dự án trước, đồng bộ Supabase sau
 export async function updateLeaveRecordStatus(
   id: string,
   status: "approved" | "pending" | "rejected",
   approvedBy?: string
 ): Promise<LeaveRecord | null> {
-  // 1. Cập nhật trên Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const updatePayload: Record<string, any> = { status };
-      if (approvedBy) updatePayload.approved_by = approvedBy;
-      await supabase.from("leave_records").update(updatePayload).eq("id", id);
-    } catch (err) {
-      console.warn("Lỗi update leave_records trên Supabase:", err);
-    }
-  }
-
-  // 2. Cập nhật local cache
+  // 1. CẬP NHẬT TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
   if (!store.leave_records) return null;
 
@@ -917,27 +910,30 @@ export async function updateLeaveRecordStatus(
   if (approvedBy) {
     store.leave_records[idx].approved_by = approvedBy;
   }
-
   saveDataFile(store);
+
+  // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
+  if (isSupabaseConfigured) {
+    const updatePayload: Record<string, any> = { status };
+    if (approvedBy) updatePayload.approved_by = approvedBy;
+    Promise.resolve(
+      supabase.from("leave_records").update(updatePayload).eq("id", id)
+    ).then(({ error }) => {
+      if (error) console.warn("Lỗi đồng bộ update leave_records trên Supabase:", error.message);
+      else console.log(`✓ Đã đồng bộ cập nhật đơn vắng ${id} lên Supabase`);
+    }).catch((err: any) => {
+      console.warn("Ngoại lệ khi đồng bộ update leave_records trên Supabase:", err);
+    });
+  }
+
   return store.leave_records[idx];
 }
 
-// Xóa đơn chấm công vắng (Xóa trên Supabase và Local Cache)
+// Xóa đơn chấm công vắng - LOCAL-FIRST: Xóa trên dự án trước, đồng bộ Supabase sau
 export async function deleteLeaveRecord(id: string): Promise<boolean> {
-  let deleted = false;
-
-  // 1. Xóa trên Supabase
-  if (isSupabaseConfigured) {
-    try {
-      const { error } = await supabase.from("leave_records").delete().eq("id", id);
-      if (!error) deleted = true;
-    } catch (err) {
-      console.warn("Lỗi xóa leave_records trên Supabase:", err);
-    }
-  }
-
-  // 2. Xóa local cache
+  // 1. XÓA TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
+  let deleted = false;
   if (store.leave_records) {
     const initialLen = store.leave_records.length;
     store.leave_records = store.leave_records.filter((l) => l.id !== id);
@@ -946,6 +942,19 @@ export async function deleteLeaveRecord(id: string): Promise<boolean> {
       deleted = true;
     }
   }
+
+  // 2. ĐỒNG BỘ XÓA TRÊN SUPABASE SAU (async, không chặn)
+  if (isSupabaseConfigured && deleted) {
+    Promise.resolve(
+      supabase.from("leave_records").delete().eq("id", id)
+    ).then(({ error }) => {
+      if (error) console.warn("Lỗi đồng bộ xóa leave_records trên Supabase:", error.message);
+      else console.log(`✓ Đã đồng bộ xóa đơn vắng ${id} trên Supabase`);
+    }).catch((err: any) => {
+      console.warn("Ngoại lệ khi đồng bộ xóa leave_records trên Supabase:", err);
+    });
+  }
+
   return deleted;
 }
 
@@ -1080,11 +1089,24 @@ export async function calculateMonthlyAttendance(
 
         if (empPunches.length === 1) {
           const punchMins = timeStringToMinutes(firstPunch.time) ?? SHIFT_START_MINS;
-          if (punchMins < 12 * 60 + 30) {
+          const isExplicitIn = firstPunch.machine_status === "Vào";
+          const isExplicitOut = firstPunch.machine_status === "Ra";
+          const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
+
+          if (isPunchIn) {
             timeIn = firstPunch.time.slice(0, 5);
             timeOut = null;
-            khongCc = "Không quẹt ra";
-            note = "Quên quẹt ra";
+            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+            note = dateStr === todayStr ? "Đã quẹt vào" : "Quên quẹt ra";
+
+            const inM = timeStringToMinutes(timeIn) ?? SHIFT_START_MINS;
+            if (inM > SHIFT_START_MINS + ALLOW_LATE_MINS) {
+              lateMinutes = inM - SHIFT_START_MINS;
+              note = `Đi muộn ${lateMinutes}p`;
+              status = "late";
+            } else {
+              status = "on_time";
+            }
             workDay = 0;
             workHours = 0;
           } else {
@@ -1094,8 +1116,8 @@ export async function calculateMonthlyAttendance(
             note = "Quên quẹt vào";
             workDay = 0;
             workHours = 0;
+            status = "absent";
           }
-          status = "absent";
         } else {
           // Vào đầu - Ra cuối
           timeIn = firstPunch.time.slice(0, 5);
@@ -1330,12 +1352,16 @@ export async function syncAllAttendanceToSupabase(): Promise<{
     console.warn("Lỗi sync leave_records:", e);
   }
 
-  // 3. Tính toán và đồng bộ Báo cáo công cho cả tháng 09/2026 và 10/2026
+  // 3. Tính toán và đồng bộ Báo cáo công cho tháng hiện tại và tháng trước
   let attCount = 0;
   try {
-    const res10 = await calculateMonthlyAttendance("2026-10");
-    const res09 = await calculateMonthlyAttendance("2026-09");
-    attCount = (res10.records.length || 0) + (res09.records.length || 0);
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`;
+    const resCurrent = await calculateMonthlyAttendance(currentMonth);
+    const resPrev = await calculateMonthlyAttendance(prevMonth);
+    attCount = (resCurrent.records.length || 0) + (resPrev.records.length || 0);
   } catch (e) {
     console.warn("Lỗi sync attendance_records:", e);
   }

@@ -1152,8 +1152,18 @@ export default function ErpAttendanceView({
   });
 
   // Bộ lọc dữ liệu thô (Tab 2: Dữ liệu vào/ra - Raw Logs)
-  const [rawFromDate, setRawFromDate] = useState<string>("2026-09-25");
-  const [rawToDate, setRawToDate] = useState<string>("2026-10-31");
+  const [rawFromDate, setRawFromDate] = useState<string>(() => {
+    const d = new Date();
+    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+    const m = String(prev.getMonth() + 1).padStart(2, "0");
+    return `${prev.getFullYear()}-${m}-01`;
+  });
+  const [rawToDate, setRawToDate] = useState<string>(() => {
+    const d = new Date();
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    return `${d.getFullYear()}-${m}-${String(lastDay).padStart(2, "0")}`;
+  });
   const [rawDeptFilter, setRawDeptFilter] = useState<string>("all");
   const [rawSearchQuery, setRawSearchQuery] = useState<string>("");
   const [rawDeviceFilter, setRawDeviceFilter] = useState<string>("all");
@@ -1182,6 +1192,35 @@ export default function ErpAttendanceView({
       })
       .catch(() => {});
   }, []);
+
+  // Nếu là tài khoản nhân viên (không phải admin/kế toán), tự động chọn chính mình trên cây nhân sự & chuyển tab mặc định
+  useEffect(() => {
+    if (!isAdmin && user?.id) {
+      if (!treeSelectedEmpId) {
+        setTreeSelectedEmpId(user.id);
+      }
+      if (
+        activeTab === "khai-bao-ca" ||
+        activeTab === "khai-bao-lich-trinh" ||
+        activeTab === "sap-xep-lich-trinh" ||
+        activeTab === "khai-bao-nghi-vang"
+      ) {
+        setActiveTab("du-lieu-vao-ra");
+        setOpenTabs((prev) => {
+          const list = prev.filter(
+            (t) =>
+              t !== "khai-bao-ca" &&
+              t !== "khai-bao-lich-trinh" &&
+              t !== "sap-xep-lich-trinh" &&
+              t !== "khai-bao-nghi-vang"
+          );
+          if (!list.includes("du-lieu-vao-ra")) list.push("du-lieu-vao-ra");
+          if (!list.includes("tong-hop-bao-cao")) list.push("tong-hop-bao-cao");
+          return list;
+        });
+      }
+    }
+  }, [isAdmin, user, treeSelectedEmpId, activeTab]);
 
   // Modal Quét mã QR Chấm Công (Dynamic QR Kiosk)
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
@@ -1907,10 +1946,16 @@ export default function ErpAttendanceView({
   // =========================================================================
   // STATE CHO TAB "TỔNG HỢP BÁO CÁO" (media_1790770109033.png)
   // =========================================================================
-  const [reportMonth, setReportMonth] = useState<number>(9);
-  const [reportYear, setReportYear] = useState<number>(2026);
-  const [reportFromDate, setReportFromDate] = useState<string>("2026-09-01");
-  const [reportToDate, setReportToDate] = useState<string>("2026-09-30");
+  const curDateObj = new Date();
+  const curMonthNum = curDateObj.getMonth() + 1;
+  const curYearNum = curDateObj.getFullYear();
+  const curLastDay = new Date(curYearNum, curMonthNum, 0).getDate();
+  const curMStr = String(curMonthNum).padStart(2, "0");
+
+  const [reportMonth, setReportMonth] = useState<number>(curMonthNum);
+  const [reportYear, setReportYear] = useState<number>(curYearNum);
+  const [reportFromDate, setReportFromDate] = useState<string>(`${curYearNum}-${curMStr}-01`);
+  const [reportToDate, setReportToDate] = useState<string>(`${curYearNum}-${curMStr}-${String(curLastDay).padStart(2, "0")}`);
   const [reportExportExcel, setReportExportExcel] = useState<boolean>(false);
   const [reportGroupByDept, setReportGroupByDept] = useState<boolean>(true);
   const [reportSubTab, setReportSubTab] = useState<"gio-nguon" | "gio-chia-2-cot" | "chi-tiet-2-cot" | "chi-tiet-4-cot">("chi-tiet-2-cot");
@@ -2063,7 +2108,7 @@ export default function ErpAttendanceView({
           try {
             localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(mappedLogs));
           } catch {}
-          showToast(`Đã nạp thành công ${mappedLogs.length} dòng dữ liệu vào/ra thô từ Supabase!`);
+          showToast(`Đã nạp thành công ${mappedLogs.length} dòng dữ liệu vào/ra thô!`);
           return;
         }
       }
@@ -2330,16 +2375,20 @@ export default function ErpAttendanceView({
 
           if (empPunches.length === 1) {
             const punchMins = parseTimeToMins(firstPunch.time) ?? 480;
-            // Nếu quẹt trước 12:30 -> coi là Giờ Vào (quên quẹt ra)
-            if (punchMins < 12 * 60 + 30) {
+            const isExplicitIn = firstPunch.machineStatus === "Vào" || (firstPunch as any).machine_status === "Vào";
+            const isExplicitOut = firstPunch.machineStatus === "Ra" || (firstPunch as any).machine_status === "Ra";
+            const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
+
+            if (isPunchIn) {
               timeIn = firstPunch.time.slice(0, 5);
               timeOut = "";
-              khongCC = "Không quẹt ra";
+              khongCC = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+              note = dateStr === todayStr ? "Đã quẹt vào" : "Quên quẹt ra";
             } else {
-              // Quẹt sau 12:30 -> coi là Giờ Ra (quên quẹt vào)
               timeIn = "";
               timeOut = firstPunch.time.slice(0, 5);
               khongCC = "Không quẹt vào";
+              note = "Quên quẹt vào";
             }
           } else {
             // Từ 2 lần quẹt trở lên trong ngày: Lấy lần quẹt đầu tiên làm Vào, lần cuối cùng làm Ra
