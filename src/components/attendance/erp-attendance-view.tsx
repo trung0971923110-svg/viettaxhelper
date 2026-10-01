@@ -437,651 +437,10 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
   },
 ];
 
-const DEFAULT_ABSENCE_RECORDS: ErpAbsenceRecord[] = [
-  {
-    id: "ar-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    absenceTypeCode: "P",
-    absenceTypeName: "Nghỉ phép",
-    fromDate: "2026-09-18",
-    toDate: "2026-09-18",
-    session: "Cả ngày",
-    daysCount: 1,
-    reason: "Giải quyết việc cá nhân gia đình",
-    status: "Đã duyệt",
-    isPaidLeave: true,
-  },
-  {
-    id: "ar-2",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    absenceTypeCode: "CT",
-    absenceTypeName: "Nghỉ công tác",
-    fromDate: "2026-09-22",
-    toDate: "2026-09-23",
-    session: "Cả ngày",
-    daysCount: 2,
-    reason: "Làm việc với Cục Thuế và Kiểm toán chi nhánh",
-    status: "Đã duyệt",
-    isPaidLeave: true,
-  },
-  {
-    id: "ar-3",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    absenceTypeCode: "R0",
-    absenceTypeName: "Nghỉ việc riêng không lương",
-    fromDate: "2026-09-25",
-    toDate: "2026-09-25",
-    session: "Cả ngày",
-    daysCount: 1,
-    reason: "Việc cá nhân đột xuất",
-    status: "Đã duyệt",
-    isPaidLeave: false,
-  },
-  {
-    id: "ar-4",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    absenceTypeCode: "P",
-    absenceTypeName: "Nghỉ phép",
-    fromDate: "2026-10-06",
-    toDate: "2026-10-06",
-    session: "Cả ngày",
-    daysCount: 1,
-    reason: "Khám sức khỏe định kỳ",
-    status: "Đã duyệt",
-    isPaidLeave: true,
-  },
-];
+const DEFAULT_ABSENCE_RECORDS: ErpAbsenceRecord[] = [];
 
 // DỮ LIỆU THÔ BAN ĐẦU (Raw Logs - Ghi nhận trực tiếp từ máy chấm công mỗi khi kêu "Xin cảm ơn")
-const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
-  // Ngày 03/10/2026 (Thứ 7)
-  {
-    id: "raw-1003-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-03",
-    time: "07:58:30",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quẹt vào ca thứ 7",
-  },
-  {
-    id: "raw-1003-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-03",
-    time: "12:05:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Tan ca thứ 7",
-  },
-  {
-    id: "raw-1003-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-10-03",
-    time: "07:59:00",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-    note: "Quên quẹt ra",
-  },
-  // Ngày 02/10/2026
-  {
-    id: "raw-1002-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-02",
-    time: "07:52:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quẹt vào đúng giờ",
-  },
-  {
-    id: "raw-1002-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-02",
-    time: "17:08:44",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Quẹt ra đúng giờ",
-  },
-  {
-    id: "raw-1002-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-10-02",
-    time: "08:00:15",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-    note: "Đúng giờ",
-  },
-  {
-    id: "raw-1002-4",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-10-02",
-    time: "17:01:05",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-    note: "Đúng giờ",
-  },
-  {
-    id: "raw-1002-5",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-02",
-    time: "07:56:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Đúng giờ",
-  },
-  {
-    id: "raw-1002-6",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-02",
-    time: "19:35:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Tăng ca (OT) +2.5 giờ",
-  },
-  // Ngày 01/10/2026
-  {
-    id: "raw-1001-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "07:54:12",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quẹt vào đầu ca sáng",
-  },
-  {
-    id: "raw-1001-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "11:58:30",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Quẹt ra nghỉ trưa",
-  },
-  {
-    id: "raw-1001-3",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "12:56:45",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quẹt vào làm việc ca chiều",
-  },
-  {
-    id: "raw-1001-4",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "17:05:18",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Quẹt ra kết thúc ngày làm",
-  },
-  {
-    id: "raw-1001-5",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-10-01",
-    time: "08:18:22",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-    note: "Quẹt vào (Muộn 18 phút)",
-  },
-  {
-    id: "raw-1001-6",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-10-01",
-    time: "17:08:40",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-    note: "Quẹt ra đúng giờ",
-  },
-  {
-    id: "raw-1001-7",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "07:50:15",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quẹt vào đúng giờ",
-  },
-  {
-    id: "raw-1001-8",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "16:32:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Quẹt ra (Về sớm 28 phút)",
-  },
-  {
-    id: "raw-1001-9",
-    employeeId: "emp-2",
-    employeeCode: "TP001",
-    employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "07:48:30",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-1001-10",
-    employeeId: "emp-2",
-    employeeCode: "TP001",
-    employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "19:35:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Tăng ca dự án (+2.5h OT)",
-  },
-  {
-    id: "raw-1001-11",
-    employeeId: "emp-3",
-    employeeCode: "NV001",
-    employeeName: "Lê Văn Nhân Viên",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-10-01",
-    time: "07:55:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quên quẹt thẻ ra",
-  },
-
-  // Ngày 30/09/2026
-  {
-    id: "raw-0930-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-30",
-    time: "07:52:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0930-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-30",
-    time: "17:04:30",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0930-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-30",
-    time: "07:58:15",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0930-4",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-30",
-    time: "17:06:20",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0930-5",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-30",
-    time: "07:55:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Quên quẹt ra",
-  },
-  {
-    id: "raw-0930-6",
-    employeeId: "emp-2",
-    employeeCode: "TP001",
-    employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-30",
-    time: "07:51:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0930-7",
-    employeeId: "emp-2",
-    employeeCode: "TP001",
-    employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-30",
-    time: "17:05:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-
-  // Ngày 29/09/2026
-  {
-    id: "raw-0929-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-29",
-    time: "07:55:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0929-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-29",
-    time: "17:03:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0929-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-29",
-    time: "07:51:20",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0929-4",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-29",
-    time: "19:30:00",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-    note: "Tăng ca kế toán (+2.5h OT)",
-  },
-  {
-    id: "raw-0929-5",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-29",
-    time: "07:54:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0929-6",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-29",
-    time: "17:01:40",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-
-  // Ngày 28/09/2026
-  {
-    id: "raw-0928-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-28",
-    time: "08:15:20",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-    note: "Đi muộn 15p",
-  },
-  {
-    id: "raw-0928-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-28",
-    time: "17:05:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0928-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-28",
-    time: "07:56:00",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0928-4",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-28",
-    time: "16:30:15",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-    note: "Về sớm 30p",
-  },
-  {
-    id: "raw-0928-5",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-28",
-    time: "07:53:10",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0928-6",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-28",
-    time: "17:04:50",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-
-  // Ngày 25/09/2026
-  {
-    id: "raw-0925-1",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-25",
-    time: "07:50:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0925-2",
-    employeeId: "emp-nv001",
-    employeeCode: "NV001",
-    employeeName: "Nguyễn Văn A",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-25",
-    time: "17:05:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0925-3",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-25",
-    time: "07:55:00",
-    device: "Web Terminal",
-    machineStatus: "Vào",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0925-4",
-    employeeId: "emp-nv002",
-    employeeCode: "NV002",
-    employeeName: "Trần Thị B",
-    department: "Phòng Kế Toán - Tài Chính",
-    date: "2026-09-25",
-    time: "17:00:00",
-    device: "Web Terminal",
-    machineStatus: "Ra",
-    verifyType: "Web Terminal",
-  },
-  {
-    id: "raw-0925-5",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-25",
-    time: "07:48:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Vào",
-    verifyType: "Mã QR Động",
-  },
-  {
-    id: "raw-0925-6",
-    employeeId: "emp-nv003",
-    employeeCode: "NV003",
-    employeeName: "Lê Văn C",
-    department: "Phòng Kỹ Thuật",
-    date: "2026-09-25",
-    time: "18:30:00",
-    device: "Kiosk QR Lễ Tân",
-    machineStatus: "Ra",
-    verifyType: "Mã QR Động",
-    note: "Tăng ca (+1.5h OT)",
-  },
-];
+const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [];
 
 // Định nghĩa 7 Tab Chấm công
 export type AttendanceTabType =
@@ -1260,12 +619,18 @@ export default function ErpAttendanceView({
         if (Array.isArray(parsed) && parsed.length > 0) setAbsenceTypes(parsed);
       }
 
+            const isLegacyEmp = (name?: string) => {
+        const n = (name || "").trim().toLowerCase();
+        return n.includes("nguyễn văn a") || n.includes("trần thị b") || n.includes("lê văn c") || n.includes("nguyen van a") || n.includes("tran thi b") || n.includes("le van c");
+      };
+
       const savedAbsenceRecords = localStorage.getItem(STORAGE_KEY_ABSENCE_RECORDS);
       if (savedAbsenceRecords) {
         const parsed = JSON.parse(savedAbsenceRecords);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Tự động chuẩn hóa các ký hiệu vắng legacy (AL -> P, BT -> CT, SL -> OM, UP -> R0)
-          const normalized = parsed.map((ar: ErpAbsenceRecord) => {
+          // Lọc bỏ sạch mọi bản ghi nhân viên cũ/mẫu
+          const cleaned = parsed.filter((ar: ErpAbsenceRecord) => !isLegacyEmp(ar.employeeName));
+          const normalized = cleaned.map((ar: ErpAbsenceRecord) => {
             let code = ar.absenceTypeCode;
             let name = ar.absenceTypeName;
             if (code === "AL") { code = "P"; name = "Nghỉ phép"; }
@@ -1275,6 +640,9 @@ export default function ErpAttendanceView({
             return { ...ar, absenceTypeCode: code, absenceTypeName: name };
           });
           setAbsenceRecords(normalized);
+          try {
+            localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(normalized));
+          } catch {}
         }
       }
 
@@ -1282,7 +650,12 @@ export default function ErpAttendanceView({
       if (savedRawLogs) {
         const parsed = JSON.parse(savedRawLogs);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setRawPunchLogs(parsed);
+          // Lọc bỏ sạch mọi bản ghi nhân viên cũ/mẫu
+          const cleaned = parsed.filter((l: ErpRawPunchLog) => !isLegacyEmp(l.employeeName));
+          setRawPunchLogs(cleaned);
+          try {
+            localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(cleaned));
+          } catch {}
         }
       }
 
@@ -1327,11 +700,7 @@ export default function ErpAttendanceView({
             source: l.source || "machine",
             note: l.note,
           }));
-          setRawPunchLogs((prev) => {
-            const ids = new Set(mappedLogs.map((m) => m.id));
-            const remaining = prev.filter((p) => !ids.has(p.id));
-            return [...mappedLogs, ...remaining];
-          });
+          setRawPunchLogs(mappedLogs);
         }
         if (leaveRes?.leaves && leaveRes.leaves.length > 0) {
           const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
@@ -1350,11 +719,7 @@ export default function ErpAttendanceView({
             reason: l.reason,
             status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
           }));
-          setAbsenceRecords((prev) => {
-            const ids = new Set(mappedLeaves.map((m) => m.id));
-            const remaining = prev.filter((p) => !ids.has(p.id));
-            return [...mappedLeaves, ...remaining];
-          });
+          setAbsenceRecords(mappedLeaves);
         }
       });
     }
@@ -2017,6 +1382,18 @@ export default function ErpAttendanceView({
   const filteredRawLogs = useMemo(() => {
     return rawPunchLogs
       .filter((log) => {
+        // Chỉ chấp nhận nhân viên có trong danh sách quản lý hợp lệ
+        const isLegacy = (log.employeeName || "").toLowerCase().includes("nguyễn văn a") ||
+                         (log.employeeName || "").toLowerCase().includes("trần thị b") ||
+                         (log.employeeName || "").toLowerCase().includes("lê văn c");
+        if (isLegacy) return false;
+
+        const matchEmp = validEmployees.some(
+          (ve) =>
+            ve.id === log.employeeId ||
+            (ve.employee_code && (log.employeeCode || "").trim().toLowerCase() === ve.employee_code.trim().toLowerCase())
+        );
+        if (!matchEmp) return false;
         // Lọc ngày
         if (rawFromDate && log.date < rawFromDate) return false;
         if (rawToDate && log.date > rawToDate) return false;
@@ -2061,6 +1438,18 @@ export default function ErpAttendanceView({
   // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)
   const filteredAbsenceRecords = useMemo(() => {
     return absenceRecords.filter((ar) => {
+      // Chỉ chấp nhận nhân viên có trong danh sách quản lý hợp lệ
+      const isLegacy = (ar.employeeName || "").toLowerCase().includes("nguyễn văn a") ||
+                       (ar.employeeName || "").toLowerCase().includes("trần thị b") ||
+                       (ar.employeeName || "").toLowerCase().includes("lê văn c");
+      if (isLegacy) return false;
+
+      const matchEmp = validEmployees.some(
+        (ve) =>
+          ve.id === ar.employeeId ||
+          (ve.employee_code && (ar.employeeCode || "").trim().toLowerCase() === ve.employee_code.trim().toLowerCase())
+      );
+      if (!matchEmp) return false;
       if (treeSelectedEmp) {
         const matchId = ar.employeeId && ar.employeeId === treeSelectedEmp.id;
         const matchCode =
