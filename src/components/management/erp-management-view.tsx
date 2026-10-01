@@ -187,6 +187,23 @@ const isSuperAdminAccount = (emp: { role?: string; username?: string; employee_c
   return r === "SUPER_ADMIN" || emp.username === "admin" || emp.employee_code === "ADMIN01";
 };
 
+const resolveEmployeeGender = (emp: any, idx: number): "Nam" | "Nữ" => {
+  if (emp.gender === "Nam" || emp.gender === "Nữ") return emp.gender;
+  if (typeof emp.gender === "string") {
+    const g = emp.gender.toLowerCase().trim();
+    if (g === "female" || g === "nữ" || g === "nu") return "Nữ";
+    if (g === "male" || g === "nam") return "Nam";
+  }
+  const name = String(emp.full_name || emp.fullName || emp.name || "").toLowerCase();
+  if (name.includes(" thị ") || name.startsWith("thị ") || name.includes(" thi ") || name.includes("kế toán")) {
+    return "Nữ";
+  }
+  if (name.includes(" văn ") || name.includes(" van ") || name.includes("trưởng phòng") || name.includes("nhân viên")) {
+    return "Nam";
+  }
+  return idx % 2 === 0 ? "Nam" : "Nữ";
+};
+
 export default function ErpManagementView({
   initialEmployees,
   initialDepartments,
@@ -204,9 +221,9 @@ export default function ErpManagementView({
         fullName: emp.full_name,
         username: emp.username || emp.employee_code?.toLowerCase() || `nv${String(idx + 1).padStart(3, "0")}`,
         password: (emp as any).password || "123456",
-        dept: emp.department || "Kế toán",
+        dept: emp.department || "Phòng Kỹ Thuật",
         position: emp.position || "Nhân viên",
-        gender: idx % 2 === 0 ? "Nam" : "Nữ",
+        gender: resolveEmployeeGender(emp, idx),
         birthDate: "1995-01-01",
         joinDate: emp.created_at ? emp.created_at.slice(0, 10) : "2020-01-01",
         leaveDate: "9990-12-31",
@@ -251,9 +268,9 @@ export default function ErpManagementView({
           fullName: emp.full_name,
           username: emp.username || emp.employee_code?.toLowerCase() || `nv${String(idx + 1).padStart(3, "0")}`,
           password: (emp as any).password || "123456",
-          dept: emp.department || "Kế toán",
+          dept: emp.department || "Phòng Kỹ Thuật",
           position: emp.position || "Nhân viên",
-          gender: idx % 2 === 0 ? "Nam" : "Nữ",
+          gender: resolveEmployeeGender(emp, idx),
           birthDate: "1995-01-01",
           joinDate: emp.created_at ? emp.created_at.slice(0, 10) : "2020-01-01",
           leaveDate: "9990-12-31",

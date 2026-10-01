@@ -37,12 +37,16 @@ import {
   Binoculars,
   Briefcase,
   Warning,
+  User,
+  Folder,
+  FolderOpen,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 import { useAuth } from "@/hooks/use-auth";
 import QrScannerModal from "./qr-scanner-modal";
 import { QrCode as QrIcon, Camera as CameraIcon, Monitor as MonitorIcon } from "lucide-react";
+import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
 
 // =============================================================================
 // CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769747877.png & media_1790769572933.png)
@@ -731,7 +735,7 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     employeeId: "emp-2",
     employeeCode: "TP001",
     employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ thuật",
+    department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "07:48:30",
     device: "Kiosk QR Lễ Tân",
@@ -743,7 +747,7 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     employeeId: "emp-2",
     employeeCode: "TP001",
     employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ thuật",
+    department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "19:35:10",
     device: "Kiosk QR Lễ Tân",
@@ -756,7 +760,7 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     employeeId: "emp-3",
     employeeCode: "NV001",
     employeeName: "Lê Văn Nhân Viên",
-    department: "Phòng Kỹ thuật",
+    department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "07:55:00",
     device: "Kiosk QR Lễ Tân",
@@ -832,7 +836,7 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     employeeId: "emp-2",
     employeeCode: "TP001",
     employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ thuật",
+    department: "Phòng Kỹ Thuật",
     date: "2026-09-30",
     time: "07:51:00",
     device: "Kiosk QR Lễ Tân",
@@ -844,7 +848,7 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     employeeId: "emp-2",
     employeeCode: "TP001",
     employeeName: "Nguyễn Văn Trưởng Phòng",
-    department: "Phòng Kỹ thuật",
+    department: "Phòng Kỹ Thuật",
     date: "2026-09-30",
     time: "17:05:00",
     device: "Kiosk QR Lễ Tân",
@@ -1131,7 +1135,7 @@ export default function ErpAttendanceView({
         employeeId: e.id,
         employeeCode: e.employee_code || "NV",
         employeeName: e.full_name,
-        department: e.department || "Văn phòng",
+        department: e.department || "Phòng Kỹ Thuật",
         scheduleId: "sched-lt1",
         scheduleName: "Lịch trình 1",
         effectiveDate: "2026-01-01",
@@ -1147,19 +1151,31 @@ export default function ErpAttendanceView({
   const [rawStatusFilter, setRawStatusFilter] = useState<string>("all");
   const [selectedRawLogId, setSelectedRawLogId] = useState<string | null>(null);
 
+  // Bộ lọc theo cây cơ cấu nhân sự (Tree View) dùng cho Tab Dữ liệu vào/ra & Chấm công vắng
+  const [treeSelectedEmpId, setTreeSelectedEmpId] = useState<string | null>(null);
+  const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
+  const [apiDepartments, setApiDepartments] = useState<AttendanceDepartmentItem[]>([]);
+
+  // Tải danh sách phòng ban từ API
+  useEffect(() => {
+    fetch("/api/departments")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.departments && Array.isArray(data.departments)) {
+          setApiDepartments(
+            data.departments.map((d: any) => ({
+              id: d.id,
+              name: d.name,
+              code: d.code,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Modal Quét mã QR Chấm Công (Dynamic QR Kiosk)
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
-
-  // Modal Thêm lượt quẹt thẻ thủ công
-  const [isAddPunchModalOpen, setIsAddPunchModalOpen] = useState(false);
-  const [addPunchEmpId, setAddPunchEmpId] = useState<string>("");
-  const [addPunchDate, setAddPunchDate] = useState<string>("2026-10-01");
-  const [addPunchTime, setAddPunchTime] = useState<string>("07:55:00");
-  const [addPunchDevice, setAddPunchDevice] = useState<string>("Kiosk QR Lễ Tân");
-  const [addPunchStatus, setAddPunchStatus] = useState<"Vào" | "Ra" | "Tự động">("Vào");
-  const [addPunchVerify, setAddPunchVerify] = useState<string>("Mã QR Động");
-  const [addPunchNote, setAddPunchNote] = useState<string>("Nhân viên giải trình quên quẹt thẻ");
-
   // Khóa lưu trữ dữ liệu vĩnh viễn (LocalStorage Keys)
   const STORAGE_KEY_SHIFTS = "viettax_erp_shifts_v2";
   const STORAGE_KEY_SCHEDULES = "viettax_erp_schedules_v2";
@@ -1375,7 +1391,7 @@ export default function ErpAttendanceView({
           if (
             existing.employeeName !== emp.full_name ||
             existing.employeeCode !== (emp.employee_code || "NV") ||
-            existing.department !== (emp.department || "Văn phòng") ||
+            existing.department !== (emp.department || "Phòng Kỹ Thuật") ||
             existing.scheduleId !== validSchedId ||
             existing.scheduleName !== validSchedName
           ) {
@@ -1384,7 +1400,7 @@ export default function ErpAttendanceView({
               ...existing,
               employeeName: emp.full_name,
               employeeCode: emp.employee_code || "NV",
-              department: emp.department || "Văn phòng",
+              department: emp.department || "Phòng Kỹ Thuật",
               scheduleId: validSchedId,
               scheduleName: validSchedName,
             });
@@ -1397,7 +1413,7 @@ export default function ErpAttendanceView({
             employeeId: emp.id,
             employeeCode: emp.employee_code || "NV",
             employeeName: emp.full_name,
-            department: emp.department || "Văn phòng",
+            department: emp.department || "Phòng Kỹ Thuật",
             scheduleId: defaultSched.id,
             scheduleName: defaultSched.name,
             effectiveDate: "2026-01-01",
@@ -1418,6 +1434,41 @@ export default function ErpAttendanceView({
       return prevAssignments;
     });
   }, [validEmployees, schedules, isHydrated]);
+
+  // 4. TỰ ĐỘNG ĐỒNG BỘ PHÒNG BAN CHO NHẬT KÝ QUẸT THẺ (RAW PUNCH LOGS)
+  // Đảm bảo dữ liệu phòng ban của nhân viên luôn chính xác 100% giữa các màn hình
+  useEffect(() => {
+    if (!isHydrated || validEmployees.length === 0) return;
+
+    setRawPunchLogs((prevLogs) => {
+      let hasChanges = false;
+      const updated = prevLogs.map((log) => {
+        const matchedEmp = validEmployees.find(
+          (e) => e.id === log.employeeId || (e.employee_code && e.employee_code === log.employeeCode)
+        );
+        const correctDept = matchedEmp?.department || (log.department === "Phòng Kỹ thuật" || log.department === "văn phòng" || log.department === "Văn phòng" ? "Phòng Kỹ Thuật" : log.department);
+        const correctName = matchedEmp?.full_name || log.employeeName;
+
+        if (log.department !== correctDept || log.employeeName !== correctName) {
+          hasChanges = true;
+          return {
+            ...log,
+            employeeName: correctName,
+            department: correctDept,
+          };
+        }
+        return log;
+      });
+
+      if (hasChanges) {
+        try {
+          localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      }
+      return prevLogs;
+    });
+  }, [validEmployees, isHydrated]);
 
   // Ca đang được chọn trong Tab "Khai báo ca"
   const [selectedShiftId, setSelectedShiftId] = useState<string>("shift-c1");
@@ -1719,6 +1770,37 @@ export default function ErpAttendanceView({
     }
   };
 
+  // Thông tin nhân viên đang được chọn trên cây nhân sự (Tree View)
+  const treeSelectedEmp = useMemo(() => {
+    if (!treeSelectedEmpId) return null;
+    return (
+      validEmployees.find(
+        (e) =>
+          e.id === treeSelectedEmpId ||
+          (e.employee_code && e.employee_code.toLowerCase() === treeSelectedEmpId.toLowerCase())
+      ) || null
+    );
+  }, [treeSelectedEmpId, validEmployees]);
+
+  const handleSelectTreeEmployee = (emp: CompanyEmployee) => {
+    setTreeSelectedEmpId(emp.id);
+    setTreeSelectedDept(emp.department || null);
+    // Khi đang ở tab Chấm công vắng, tự động điền nhân viên này vào form đăng ký
+    setLeaveEmpId(emp.id);
+  };
+
+  const handleSelectTreeDepartment = (deptName: string) => {
+    setTreeSelectedEmpId(null);
+    setTreeSelectedDept(deptName);
+    setRawDeptFilter(deptName);
+  };
+
+  const handleSelectAllTree = () => {
+    setTreeSelectedEmpId(null);
+    setTreeSelectedDept(null);
+    setRawDeptFilter("all");
+  };
+
   const handleCreateAbsenceRecord = () => {
     const validEmps = employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
     const targetEmp = employees.find((e) => e.id === leaveEmpId) || validEmps[0];
@@ -1899,6 +1981,20 @@ export default function ErpAttendanceView({
           const matchDevice = (log.device || "").toLowerCase().includes(q);
           if (!matchCode && !matchName && !matchDept && !matchDevice) return false;
         }
+        // Lọc theo cây nhân sự (Tree View)
+        if (treeSelectedEmp) {
+          const matchId = log.employeeId && log.employeeId === treeSelectedEmp.id;
+          const matchCode =
+            treeSelectedEmp.employee_code &&
+            (log.employeeCode || "").trim().toLowerCase() === treeSelectedEmp.employee_code.trim().toLowerCase();
+          const matchName =
+            treeSelectedEmp.full_name &&
+            (log.employeeName || "").trim().toLowerCase().includes(treeSelectedEmp.full_name.trim().toLowerCase());
+          if (!matchId && !matchCode && !matchName) return false;
+        } else if (treeSelectedDept && rawDeptFilter === "all") {
+          if ((log.department || "").trim().toLowerCase() !== treeSelectedDept.trim().toLowerCase()) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -1906,7 +2002,26 @@ export default function ErpAttendanceView({
         if (dateCmp !== 0) return dateCmp;
         return b.time.localeCompare(a.time);
       });
-  }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery]);
+  }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept]);
+
+  // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)
+  const filteredAbsenceRecords = useMemo(() => {
+    return absenceRecords.filter((ar) => {
+      if (treeSelectedEmp) {
+        const matchId = ar.employeeId && ar.employeeId === treeSelectedEmp.id;
+        const matchCode =
+          treeSelectedEmp.employee_code &&
+          (ar.employeeCode || "").trim().toLowerCase() === treeSelectedEmp.employee_code.trim().toLowerCase();
+        const matchName =
+          treeSelectedEmp.full_name &&
+          (ar.employeeName || "").trim().toLowerCase().includes(treeSelectedEmp.full_name.trim().toLowerCase());
+        if (!matchId && !matchCode && !matchName) return false;
+      } else if (treeSelectedDept) {
+        if ((ar.department || "").trim().toLowerCase() !== treeSelectedDept.trim().toLowerCase()) return false;
+      }
+      return true;
+    });
+  }, [absenceRecords, treeSelectedEmp, treeSelectedDept]);
 
   // Hành động nút "Nạp dữ liệu" trong màn hình Dữ liệu vào/ra (Đọc trực tiếp từ Supabase qua API)
   const handleReloadRawLogs = async () => {
@@ -1951,57 +2066,6 @@ export default function ErpAttendanceView({
     }
   };
 
-  // Thêm lần quẹt thẻ thủ công (cho trường hợp nhân viên quên quẹt, tranh chấp đối soát)
-  const handleAddManualPunch = () => {
-    const targetEmp = validEmployees.find((e) => e.id === addPunchEmpId) || validEmployees[0];
-    if (!targetEmp) {
-      showToast("Vui lòng chọn nhân viên!", "error");
-      return;
-    }
-    const formattedTime = addPunchTime.length === 5 ? `${addPunchTime}:00` : addPunchTime;
-    const newLog: ErpRawPunchLog = {
-      id: `raw-manual-${Date.now()}`,
-      employeeId: targetEmp.id,
-      employeeCode: targetEmp.employee_code || "NV",
-      employeeName: targetEmp.full_name,
-      department: targetEmp.department || "Văn phòng",
-      date: addPunchDate,
-      time: formattedTime,
-      device: addPunchDevice,
-      machineStatus: addPunchStatus,
-      verifyType: addPunchVerify,
-      source: "manual",
-      note: addPunchNote || "Bổ sung quẹt thẻ thủ công",
-    };
-
-    const nextLogs = [newLog, ...rawPunchLogs];
-    setRawPunchLogs(nextLogs);
-    try {
-      localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
-    } catch {}
-
-    // Lưu vào backend API
-    fetch("/api/attendance/raw-logs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        employee_id: targetEmp.id,
-        employee_code: targetEmp.employee_code || "NV",
-        employee_name: targetEmp.full_name,
-        department: targetEmp.department || "Văn phòng",
-        date: addPunchDate,
-        time: formattedTime,
-        device: addPunchDevice,
-        machine_status: addPunchStatus,
-        verify_type: addPunchVerify,
-        source: "manual",
-        note: addPunchNote || "Bổ sung quẹt thẻ thủ công",
-      }),
-    }).catch(() => {});
-
-    setIsAddPunchModalOpen(false);
-    showToast(`Đã thêm thành công lần quẹt cho ${targetEmp.full_name} lúc ${formattedTime} ngày ${addPunchDate}! Báo cáo đã tự động đồng bộ.`);
-  };
 
   // Xóa một lần quẹt thẻ sai hoặc trùng
   const handleDeleteRawLog = (id: string) => {
@@ -2099,109 +2163,6 @@ export default function ErpAttendanceView({
       showToast("Đã tính toán lại công trên giao diện: " + (err?.message || "Hoàn tất"));
     } finally {
       setIsCalculating(false);
-    }
-  };
-
-  // Hành động Chấm công Vào / Ra nhanh (trực tuyến trên web) - Đồng bộ ngay vào Raw Logs & Báo cáo
-  const handleCheckInNow = async () => {
-    if (isSuperAdmin) {
-      showToast("Tài khoản Quản trị viên (Super Admin) không nằm trong danh sách chấm công.", "error");
-      return;
-    }
-    setActionLoading(true);
-    try {
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-      const currentEmp = validEmployees.find((e) => e.id === user?.id) || validEmployees[0];
-
-      // Ghi ngay 1 dòng nhật ký quẹt thô (Raw Log)
-      const newPunch: ErpRawPunchLog = {
-        id: `raw-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        employeeId: currentEmp.id,
-        employeeCode: currentEmp.employee_code || "NV",
-        employeeName: currentEmp.full_name,
-        department: currentEmp.department || "Văn phòng",
-        date: todayStr,
-        time: timeStr,
-        device: "Web Terminal (Trực tuyến)",
-        machineStatus: "Vào",
-        verifyType: "Mã số / Web",
-        source: "web",
-        note: "Chấm công trực tiếp qua hệ thống Web ERP",
-      };
-
-      const nextLogs = [newPunch, ...rawPunchLogs];
-      setRawPunchLogs(nextLogs);
-      try {
-        localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
-      } catch {}
-
-      const res = await fetch("/api/attendance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "check_in", note: "Chấm công trực tiếp qua hệ thống Web ERP" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Lỗi chấm công vào");
-      showToast(`Đã ghi nhận lần quẹt Vào lúc ${timeStr} cho ${currentEmp.full_name}! Dữ liệu đã đồng bộ sang Báo cáo.`);
-      if (onRefreshData) await onRefreshData();
-    } catch (err: any) {
-      showToast(err.message || "Lỗi khi chấm công vào", "error");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleCheckOutNow = async () => {
-    if (isSuperAdmin) {
-      showToast("Tài khoản Quản trị viên (Super Admin) không nằm trong danh sách chấm công.", "error");
-      return;
-    }
-    setActionLoading(true);
-    try {
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-      const currentEmp = validEmployees.find((e) => e.id === user?.id) || validEmployees[0];
-
-      // Ghi ngay 1 dòng nhật ký quẹt thô (Raw Log)
-      const newPunch: ErpRawPunchLog = {
-        id: `raw-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        employeeId: currentEmp.id,
-        employeeCode: currentEmp.employee_code || "NV",
-        employeeName: currentEmp.full_name,
-        department: currentEmp.department || "Văn phòng",
-        date: todayStr,
-        time: timeStr,
-        device: "Web Terminal (Trực tuyến)",
-        machineStatus: "Ra",
-        verifyType: "Mã số / Web",
-        source: "web",
-        note: "Chấm công trực tiếp qua hệ thống Web ERP",
-      };
-
-      const nextLogs = [newPunch, ...rawPunchLogs];
-      setRawPunchLogs(nextLogs);
-      try {
-        localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
-      } catch {}
-
-      const res = await fetch("/api/attendance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "check_out", note: "Chấm công trực tiếp qua hệ thống Web ERP" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Lỗi chấm công ra");
-      showToast(`Đã ghi nhận lần quẹt Ra lúc ${timeStr} cho ${currentEmp.full_name}! Dữ liệu đã đồng bộ sang Báo cáo.`);
-      if (onRefreshData) await onRefreshData();
-    } catch (err: any) {
-      showToast(err.message || "Lỗi khi chấm công ra", "error");
-    } finally {
-      setActionLoading(false);
     }
   };
 
@@ -2542,22 +2503,44 @@ export default function ErpAttendanceView({
     return rows;
   }, [validEmployees, rawPunchLogs, attendanceRecords, absenceRecords, assignments, schedules, shifts, absenceTypes, reportFromDate, reportToDate, reportMonth, reportYear]);
 
-  // Bộ lọc dữ liệu theo Sub-Toolbar Action
+  // Danh sách nhân sự lọc theo Cây nhân sự cho Báo Cáo Tổng Hợp
+  const reportEmployees = useMemo(() => {
+    if (treeSelectedEmpId) {
+      return validEmployees.filter(
+        (e) => e.id === treeSelectedEmpId || e.employee_code === treeSelectedEmpId
+      );
+    }
+    if (treeSelectedDept) {
+      return validEmployees.filter((e) => (e.department || "").trim() === treeSelectedDept.trim());
+    }
+    return validEmployees;
+  }, [validEmployees, treeSelectedEmpId, treeSelectedDept]);
+
+  // Bộ lọc dữ liệu theo Sub-Toolbar Action & Cây nhân sự
   const filteredReportRows = useMemo(() => {
+    let list = detailedReportRows;
+    if (treeSelectedEmpId) {
+      list = list.filter(
+        (r) => r.employeeId === treeSelectedEmpId || r.employeeCode === treeSelectedEmpId
+      );
+    } else if (treeSelectedDept) {
+      list = list.filter((r) => (r.department || "").trim() === treeSelectedDept.trim());
+    }
+
     if (reportFilterAction === "in_out") {
-      return detailedReportRows.filter((r) => r.timeIn || r.timeOut);
+      return list.filter((r) => r.timeIn || r.timeOut);
     }
     if (reportFilterAction === "late_early") {
-      return detailedReportRows.filter((r) => r.lateMinutes > 0 || r.earlyMinutes > 0);
+      return list.filter((r) => r.lateMinutes > 0 || r.earlyMinutes > 0);
     }
     if (reportFilterAction === "absent") {
-      return detailedReportRows.filter((r) => r.khongCC !== "" || (r.workDay === 0 && r.dayOfWeek !== "CN"));
+      return list.filter((r) => r.khongCC !== "" || (r.workDay === 0 && r.dayOfWeek !== "CN"));
     }
     if (reportFilterAction === "ot") {
-      return detailedReportRows.filter((r) => r.ovtHours > 0);
+      return list.filter((r) => r.ovtHours > 0);
     }
-    return detailedReportRows;
-  }, [detailedReportRows, reportFilterAction]);
+    return list;
+  }, [detailedReportRows, reportFilterAction, treeSelectedEmpId, treeSelectedDept]);
 
   // Phân nhóm theo bộ phận khi reportGroupByDept === true
   const groupedReportData = useMemo(() => {
@@ -4234,120 +4217,69 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {activeTab === "du-lieu-vao-ra" && (
           <div className="space-y-3.5">
-            {/* 1. Header Banner giới thiệu bản chất Raw Logs */}
-            <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-3.5 rounded-2xl shadow-sm border border-blue-800/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="size-11 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
-                  <Clock size={24} weight="duotone" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold tracking-tight text-white">
-                      Dữ liệu vào/ra (Raw Logs - Dữ liệu thô ban đầu)
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                      Chưa qua tính toán
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">
-                      Chính xác từng giây
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    Hiển thị tất cả những lần nhân viên quét mã Dynamic QR tại Kiosk Lễ tân hoặc chấm công qua Web Terminal (mỗi lần chấm công là 1 dòng độc lập chính xác từng giây). Dùng để đối soát khi có thắc mắc về thời gian làm việc.
-                  </p>
-                </div>
+            {/* Bố cục 2 cột: Cây nhân sự bên trái + Bảng nhật ký vào/ra bên phải */}
+            <div className="flex flex-col xl:flex-row gap-4 items-start">
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
+              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                <AttendanceEmployeeTree
+                  employees={validEmployees}
+                  departments={apiDepartments}
+                  selectedEmployeeId={treeSelectedEmpId}
+                  selectedDept={treeSelectedDept}
+                  onSelectEmployee={handleSelectTreeEmployee}
+                  onSelectDepartment={handleSelectTreeDepartment}
+                  onSelectAll={handleSelectAllTree}
+                  onRefresh={onRefreshData}
+                  isRefreshing={actionLoading}
+                />
               </div>
 
-              {/* Nút thao tác nhanh trên banner */}
-              <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsQrScannerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-sm border border-emerald-400/40"
-                >
-                  <CameraIcon className="w-3.5 h-3.5" />
-                  <span>Quét QR Chấm công</span>
-                </button>
-                <a
-                  href="/admin/qr-kiosk"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-sm border border-purple-400/40"
-                >
-                  <QrIcon className="w-3.5 h-3.5" />
-                  <span>Mở Kiosk Lễ Tân</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (validEmployees.length > 0 && !addPunchEmpId) {
-                      setAddPunchEmpId(validEmployees[0].id);
-                    }
-                    setIsAddPunchModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs"
-                >
-                  <Plus size={14} weight="bold" />
-                  <span>Thêm lần quẹt</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenTab("tong-hop-bao-cao")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer border border-white/20"
-                >
-                  <Calculator size={14} weight="bold" />
-                  <span>Xem Báo cáo</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 2. Widget Chấm công trực tuyến hôm nay (cho nhân viên trên Web) */}
-            {!isSuperAdmin && (
-              <div className="bg-white dark:bg-slate-850 p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="size-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-mono font-bold text-base shadow-2xs">
-                    <CheckCircle size={20} weight="duotone" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                        Chấm công trực tuyến hôm nay
-                      </h4>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                        {currentTime ? currentTime.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }) : ""}
-                      </span>
+              {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + BỘ LỌC + BẢNG DỮ LIỆU */}
+              <div className="flex-1 min-w-0 space-y-3.5 w-full">
+                {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
+                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-xs shadow-2xs">
+                    <div className="flex items-center gap-2 text-blue-900 dark:text-blue-100">
+                      {treeSelectedEmp ? (
+                        <>
+                          <span className="p-1 rounded-lg bg-blue-600 text-white shrink-0">
+                            <User size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc nhật ký quẹt thẻ của nhân viên:{" "}
+                            <strong className="font-bold">
+                              [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                            </strong>
+                            {treeSelectedEmp.department ? (
+                              <span className="text-blue-600 dark:text-blue-400 font-medium"> ({treeSelectedEmp.department})</span>
+                            ) : null}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="p-1 rounded-lg bg-amber-500 text-white shrink-0">
+                            <Folder size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc nhật ký quẹt thẻ theo phòng ban:{" "}
+                            <strong className="font-bold">{treeSelectedDept}</strong>
+                          </span>
+                        </>
+                      )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      Giờ hệ thống: <strong className="font-mono text-slate-800 dark:text-slate-200">{currentTime ? currentTime.toLocaleTimeString("vi-VN") : "--:--"}</strong> (Ghi nhận tức thì vào Dữ liệu vào/ra)
-                    </p>
+                    <button
+                      type="button"
+                      onClick={handleSelectAllTree}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-blue-200 dark:border-blue-800 shadow-2xs shrink-0"
+                    >
+                      <X size={12} weight="bold" />
+                      <span>Xem tất cả nhân sự</span>
+                    </button>
                   </div>
-                </div>
+                )}
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCheckInNow}
-                    disabled={actionLoading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    <CheckCircle size={14} weight="bold" />
-                    <span>Quẹt Vào (IN)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCheckOutNow}
-                    disabled={actionLoading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    <Clock size={14} weight="bold" />
-                    <span>Quẹt Ra (OUT)</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 3. Thanh công cụ lọc, đối soát & nút Nạp dữ liệu */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+                {/* 3. Thanh công cụ lọc, đối soát & nút Nạp dữ liệu */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {/* Từ ngày */}
                 <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
@@ -4395,9 +4327,9 @@ export default function ErpAttendanceView({
                     onChange={(e) => setRawDeviceFilter(e.target.value)}
                     className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
-                    <option value="all">Tất cả thiết bị</option>
+                    <option value="all">Tất cả thiết bị QR</option>
                     <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
-                    <option value="Web Terminal">Web Terminal</option>
+                    <option value="Camera Quét QR">Camera Quét QR</option>
                   </select>
                 </div>
 
@@ -4428,8 +4360,31 @@ export default function ErpAttendanceView({
                 </div>
               </div>
 
-              {/* Nhóm nút Nạp & Xuất Excel */}
-              <div className="flex items-center gap-2">
+              {/* Nhóm nút Quét QR, Nạp & Xuất Excel */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* NÚT QUÉT MÃ QR */}
+                <button
+                  type="button"
+                  onClick={() => setIsQrScannerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-emerald-400/40"
+                  title="Mở camera quét mã QR chấm công"
+                >
+                  <CameraIcon className="w-3.5 h-3.5" />
+                  <span>Quét QR Chấm Công</span>
+                </button>
+
+                {/* NÚT MỞ KIOSK LỄ TÂN */}
+                <a
+                  href="/admin/qr-kiosk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-purple-400/40"
+                  title="Mở màn hình Kiosk Lễ tân phát mã Dynamic QR"
+                >
+                  <QrIcon className="w-3.5 h-3.5" />
+                  <span>Mở Kiosk Lễ Tân</span>
+                </a>
+
                 {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT */}
                 <button
                   type="button"
@@ -4500,7 +4455,17 @@ export default function ErpAttendanceView({
                         <td colSpan={11} className="py-12 text-center text-slate-400">
                           <div className="flex flex-col items-center gap-2">
                             <Clock size={32} className="text-slate-300 dark:text-slate-600" />
-                            <p>Không tìm thấy bản ghi quẹt thẻ thô nào từ ngày {rawFromDate} đến ngày {rawToDate}.</p>
+                            {treeSelectedEmp ? (
+                              <p>
+                                Không tìm thấy bản ghi quẹt thẻ nào của nhân viên{" "}
+                                <strong className="text-slate-700 dark:text-slate-200">
+                                  [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                </strong>{" "}
+                                từ ngày {rawFromDate} đến ngày {rawToDate}.
+                              </p>
+                            ) : (
+                              <p>Không tìm thấy bản ghi quẹt thẻ thô nào từ ngày {rawFromDate} đến ngày {rawToDate}.</p>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -4510,6 +4475,7 @@ export default function ErpAttendanceView({
                                 setRawSearchQuery("");
                                 setRawDeviceFilter("all");
                                 setRawStatusFilter("all");
+                                handleSelectAllTree();
                               }}
                               className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
                             >
@@ -4591,154 +4557,9 @@ export default function ErpAttendanceView({
               </div>
             </div>
 
-            {/* 5. MODAL THÊM LƯỢT QUẸT THỦ CÔNG */}
-            {isAddPunchModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-                <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs font-sans">
-                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Plus size={18} weight="bold" className="text-blue-600" />
-                      <span>Thêm Lượt Quẹt Thẻ / Bổ Sung Giờ Quẹt</span>
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddPunchModalOpen(false)}
-                      className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {/* Chọn nhân viên */}
-                    <div>
-                      <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                        Nhân viên:
-                      </label>
-                      <select
-                        value={addPunchEmpId}
-                        onChange={(e) => setAddPunchEmpId(e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-medium text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                      >
-                        <option value="">-- Chọn nhân sự --</option>
-                        {validEmployees.map((e) => (
-                          <option key={e.id} value={e.id}>
-                            [{e.employee_code || "NV"}] {e.full_name} ({e.department || "Văn phòng"})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Ngày & Giờ */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                          Ngày quẹt:
-                        </label>
-                        <input
-                          type="date"
-                          value={addPunchDate}
-                          onChange={(e) => setAddPunchDate(e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-slate-900 dark:text-white focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                          Giờ quẹt (hh:mm:ss):
-                        </label>
-                        <input
-                          type="text"
-                          value={addPunchTime}
-                          onChange={(e) => setAddPunchTime(e.target.value)}
-                          placeholder="07:55:00"
-                          className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-white focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Đầu đọc & Trạng thái */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                          Thiết bị / Điểm chấm công:
-                        </label>
-                        <select
-                          value={addPunchDevice}
-                          onChange={(e) => setAddPunchDevice(e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                        >
-                          <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
-                          <option value="Web Terminal (Trực tuyến)">Web Terminal (Trực tuyến)</option>
-                          <option value="Xác nhận đối soát thủ công">Xác nhận đối soát thủ công</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                          Trạng thái máy:
-                        </label>
-                        <select
-                          value={addPunchStatus}
-                          onChange={(e) => setAddPunchStatus(e.target.value as any)}
-                          className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                        >
-                          <option value="Vào">Vào (Check-In)</option>
-                          <option value="Ra">Ra (Check-Out)</option>
-                          <option value="Tự động">Tự động</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Kiểu xác thực */}
-                    <div>
-                      <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                        Kiểu xác thực:
-                      </label>
-                      <select
-                        value={addPunchVerify}
-                        onChange={(e) => setAddPunchVerify(e.target.value as any)}
-                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-                      >
-                        <option value="Mã QR Động">Mã QR Động (Dynamic QR)</option>
-                        <option value="Web Terminal">Web Terminal</option>
-                        <option value="Mã số / Web">Mã số / Web</option>
-                        <option value="Hệ thống tự động">Hệ thống tự động</option>
-                      </select>
-                    </div>
-
-                    {/* Ghi chú lý do */}
-                    <div>
-                      <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                        Lý do / Ghi chú đối soát:
-                      </label>
-                      <input
-                        type="text"
-                        value={addPunchNote}
-                        onChange={(e) => setAddPunchNote(e.target.value)}
-                        placeholder="Ví dụ: Nhân viên giải trình quên quẹt thẻ lúc 07:55"
-                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddPunchModalOpen(false)}
-                      className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs transition-colors cursor-pointer"
-                    >
-                      Hủy bỏ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleAddManualPunch}
-                      className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-xs"
-                    >
-                      Lưu Lượt Quẹt
-                    </button>
-                  </div>
-                </div>
               </div>
-            )}
+            </div>
+
           </div>
         )}
 
@@ -4746,10 +4567,71 @@ export default function ErpAttendanceView({
         {/* TAB 3: TỔNG HỢP BÁO CÁO (Chuẩn 100% media_1790770109033.png)          */}
         {/* ===================================================================== */}
         {activeTab === "tong-hop-bao-cao" && (
-          <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded bg-[#d9e5f3] dark:bg-slate-900 overflow-hidden shadow-sm font-sans select-none">
-            
-            {/* 1. HAI NHÓM ĐIỀU KHIỂN TRÊN CÙNG: CHỌN THỜI GIAN & PHẦN XỬ LÝ DỮ LIỆU */}
-            <div className="p-2.5 bg-gradient-to-b from-[#eaf1f8] to-[#d6e3f2] dark:from-slate-900 dark:to-slate-850 border-b border-[#a8c3de] dark:border-slate-700 flex flex-col md:flex-row gap-3">
+          <div className="space-y-3.5">
+            {/* Bố cục 2 cột: Cây nhân sự bên trái + Bảng Tổng hợp Báo cáo bên phải */}
+            <div className="flex flex-col xl:flex-row gap-4 items-start">
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
+              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                <AttendanceEmployeeTree
+                  employees={validEmployees}
+                  departments={apiDepartments}
+                  selectedEmployeeId={treeSelectedEmpId}
+                  selectedDept={treeSelectedDept}
+                  onSelectEmployee={handleSelectTreeEmployee}
+                  onSelectDepartment={handleSelectTreeDepartment}
+                  onSelectAll={handleSelectAllTree}
+                  onRefresh={onRefreshData}
+                  isRefreshing={actionLoading}
+                />
+              </div>
+
+              {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + BẢNG TỔNG HỢP BÁO CÁO */}
+              <div className="flex-1 min-w-0 space-y-3.5 w-full">
+                {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
+                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900/60 text-xs shadow-2xs">
+                    <div className="flex items-center gap-2 text-purple-900 dark:text-purple-100">
+                      {treeSelectedEmp ? (
+                        <>
+                          <span className="p-1 rounded-lg bg-purple-600 text-white shrink-0">
+                            <User size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc báo cáo tổng hợp của nhân viên:{" "}
+                            <strong className="font-bold">
+                              [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                            </strong>
+                            {treeSelectedEmp.department ? (
+                              <span className="text-purple-600 dark:text-purple-400 font-medium"> ({treeSelectedEmp.department})</span>
+                            ) : null}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="p-1 rounded-lg bg-amber-500 text-white shrink-0">
+                            <Folder size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc báo cáo tổng hợp theo phòng ban:{" "}
+                            <strong className="font-bold">{treeSelectedDept}</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSelectAllTree}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 shadow-2xs shrink-0"
+                    >
+                      <X size={12} weight="bold" />
+                      <span>Xem tất cả nhân sự</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded bg-[#d9e5f3] dark:bg-slate-900 overflow-hidden shadow-sm font-sans select-none">
+                  {/* 1. HAI NHÓM ĐIỀU KHIỂN TRÊN CÙNG: CHỌN THỜI GIAN & PHẦN XỬ LÝ DỮ LIỆU */}
+                  <div className="p-2.5 bg-gradient-to-b from-[#eaf1f8] to-[#d6e3f2] dark:from-slate-900 dark:to-slate-850 border-b border-[#a8c3de] dark:border-slate-700 flex flex-col md:flex-row gap-3">
               
               {/* Group Box 1: Chọn thời gian */}
               <fieldset className="border border-[#9cbada] dark:border-slate-700 rounded px-3 py-1.5 bg-white/60 dark:bg-slate-800/60 shadow-2xs flex-1">
@@ -5062,7 +4944,7 @@ export default function ErpAttendanceView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                    {validEmployees.map((emp, idx) => {
+                    {reportEmployees.map((emp, idx) => {
                       const empRows = detailedReportRows.filter((r) => r.employeeId === emp.id);
                       const standardWorkDays = empRows.filter((r) => r.dayOfWeek !== "CN" && r.shiftCode !== "OFF").length || 26;
                       const actualDays = Math.round(empRows.filter((r) => r.timeIn && r.timeOut && r.workDay > 0).reduce((sum, r) => sum + r.workDay, 0) * 10) / 10;
@@ -5146,6 +5028,15 @@ export default function ErpAttendanceView({
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
                       {rawPunchLogs
                         .filter((p) => (!reportFromDate || p.date >= reportFromDate) && (!reportToDate || p.date <= reportToDate))
+                        .filter((p) => {
+                          if (treeSelectedEmpId) {
+                            return p.employeeId === treeSelectedEmpId || p.employeeCode === treeSelectedEmpId;
+                          }
+                          if (treeSelectedDept) {
+                            return (p.department || "").trim() === treeSelectedDept.trim();
+                          }
+                          return true;
+                        })
                         .slice(0, 100)
                         .map((p, idx) => (
                           <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
@@ -5284,6 +5175,9 @@ export default function ErpAttendanceView({
               )}
             </div>
 
+          </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -5822,25 +5716,108 @@ export default function ErpAttendanceView({
         {/* TAB 7: CHẤM CÔNG VẮNG (Đăng ký & Duyệt nghỉ)                          */}
         {/* ===================================================================== */}
         {activeTab === "cham-cong-vang" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-              <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Danh Sách Nhân Sự Chấm Công Vắng</span>
-                </div>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600">
-                  {absenceRecords.length} đợt nghỉ
-                </span>
+          <div className="space-y-3.5">
+            {/* Bố cục 2 cột: Cây nhân sự bên trái + Danh sách & Form đăng ký bên phải */}
+            <div className="flex flex-col xl:flex-row gap-4 items-start">
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
+              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                <AttendanceEmployeeTree
+                  employees={validEmployees}
+                  departments={apiDepartments}
+                  selectedEmployeeId={treeSelectedEmpId}
+                  selectedDept={treeSelectedDept}
+                  onSelectEmployee={handleSelectTreeEmployee}
+                  onSelectDepartment={handleSelectTreeDepartment}
+                  onSelectAll={handleSelectAllTree}
+                  onRefresh={onRefreshData}
+                  isRefreshing={actionLoading}
+                />
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {absenceRecords.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-500">
-                    Chưa có đợt chấm công vắng nào. Bạn có thể đăng ký mới ở khung bên phải.
+              {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + GRID DANH SÁCH & FORM ĐĂNG KÝ */}
+              <div className="flex-1 min-w-0 space-y-3.5 w-full">
+                {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
+                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs shadow-2xs">
+                    <div className="flex items-center gap-2 text-rose-900 dark:text-rose-100">
+                      {treeSelectedEmp ? (
+                        <>
+                          <span className="p-1 rounded-lg bg-rose-600 text-white shrink-0">
+                            <User size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc đơn chấm công vắng của nhân viên:{" "}
+                            <strong className="font-bold">
+                              [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                            </strong>
+                            {treeSelectedEmp.department ? (
+                              <span className="text-rose-600 dark:text-rose-400 font-medium"> ({treeSelectedEmp.department})</span>
+                            ) : null}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="p-1 rounded-lg bg-amber-500 text-white shrink-0">
+                            <Folder size={13} weight="bold" />
+                          </span>
+                          <span>
+                            Đang lọc đơn chấm công vắng theo phòng ban:{" "}
+                            <strong className="font-bold">{treeSelectedDept}</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSelectAllTree}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-rose-200 dark:border-rose-800 shadow-2xs shrink-0"
+                    >
+                      <X size={12} weight="bold" />
+                      <span>Xem tất cả nhân sự</span>
+                    </button>
                   </div>
-                ) : (
-                  absenceRecords.map((ar) => (
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
+                    <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">Danh Sách Nhân Sự Chấm Công Vắng</span>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600">
+                        {filteredAbsenceRecords.length} {treeSelectedEmp || treeSelectedDept ? `/ ${absenceRecords.length}` : ""} đợt nghỉ
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {filteredAbsenceRecords.length === 0 ? (
+                        <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+                          <UserMinus size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                          {treeSelectedEmp ? (
+                            <>
+                              <p>
+                                Nhân sự <strong className="text-slate-700 dark:text-slate-300">[{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}</strong> chưa có đợt chấm công vắng nào.
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                Bạn có thể đăng ký mới cho nhân sự này ở biểu mẫu bên phải.
+                              </p>
+                            </>
+                          ) : (
+                            <p>Chưa có đợt chấm công vắng nào. Bạn có thể đăng ký mới ở khung bên phải.</p>
+                          )}
+                          {(treeSelectedEmp || treeSelectedDept) && (
+                            <button
+                              type="button"
+                              onClick={handleSelectAllTree}
+                              className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Xem danh sách toàn bộ nhân sự
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        filteredAbsenceRecords.map((ar) => (
                     <div key={ar.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -5997,7 +5974,10 @@ export default function ErpAttendanceView({
               </button>
             </div>
           </div>
-        )}
+        </div>
+      </div>
+    </div>
+  )}
 
         {/* MODAL QUÉT MÃ QR CHẤM CÔNG (DYNAMIC QR KIOSK) */}
         <QrScannerModal

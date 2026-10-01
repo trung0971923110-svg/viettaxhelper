@@ -1209,7 +1209,7 @@ export async function calculateMonthlyAttendance(
         employee_id: emp.id,
         employee_code: emp.employee_code || "NV",
         employee_name: emp.full_name,
-        department: emp.department || "Văn phòng",
+        department: emp.department || "Phòng Kỹ Thuật",
         date: dateStr,
         date_display: dateDisplay,
         day_of_week: dayOfWeek,
