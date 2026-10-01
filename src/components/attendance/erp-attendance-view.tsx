@@ -1104,8 +1104,17 @@ export default function ErpAttendanceView({
   attendanceRecords,
   onRefreshData,
 }: ErpAttendanceViewProps) {
-  const { user } = useAuth();
-  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "admin";
+  const { user, isAdmin: authIsAdmin, isSuperAdmin: authIsSuperAdmin } = useAuth();
+  const isAdmin =
+    authIsAdmin ||
+    authIsSuperAdmin ||
+    !user ||
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "admin" ||
+    user?.role === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01";
+  const isSuperAdmin = isAdmin;
 
   // Danh sách nhân sự hợp lệ trong hệ thống (loại bỏ Super Admin và tài khoản hệ thống)
   const validEmployees = useMemo(() => {
@@ -3385,32 +3394,35 @@ export default function ErpAttendanceView({
           </button>
         </div>
 
-        {/* CỤM 5: CHẤM CÔNG QR ĐỘNG (KIOSK & CAMERA SCANNER) */}
+        {/* CỤM 5: CHẤM CÔNG QR ĐỘNG (QR CHẤM CÔNG & CAMERA SCANNER) */}
         <div className="flex items-center gap-2 pl-2.5 border-l border-slate-200 dark:border-slate-800 ml-auto">
-          {/* Nút: Quét mã QR chấm công */}
-          <button
-            type="button"
-            onClick={() => setIsQrScannerOpen(true)}
-            className="group flex flex-col items-center justify-center px-3.5 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[94px] bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold shadow-md shadow-emerald-600/25 active:scale-95 border border-emerald-400/40"
-          >
-            <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-              <CameraIcon className="w-4 h-4" />
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Quét mã QR</span>
-          </button>
+          {/* Nút: Quét mã QR chấm công - Chỉ tài khoản nhân viên mới cần, tài khoản admin không cần nên ẩn */}
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="group flex flex-col items-center justify-center px-3.5 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[94px] bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold shadow-md shadow-emerald-600/25 active:scale-95 border border-emerald-400/40"
+              title="Mở camera quét mã QR chấm công (dành cho nhân viên)"
+            >
+              <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
+                <CameraIcon className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] leading-tight whitespace-nowrap">Quét mã QR</span>
+            </button>
+          )}
 
-          {/* Nút: Mở Kiosk Lễ Tân */}
+          {/* Nút: QR Chấm Công (màn hình phát mã QR) */}
           <a
             href="/admin/qr-kiosk"
             target="_blank"
             rel="noopener noreferrer"
-            title="Mở màn hình Kiosk phát mã Dynamic QR trên tablet lễ tân (tự động làm mới mỗi 8s)"
+            title="Mở màn hình phát mã Dynamic QR chấm công (tự động làm mới mỗi 8s)"
             className="group flex flex-col items-center justify-center px-3 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[84px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 active:scale-95"
           >
             <div className="size-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform border border-purple-500/30">
               <QrIcon className="w-4 h-4" />
             </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Kiosk Lễ Tân</span>
+            <span className="text-[11px] leading-tight whitespace-nowrap">QR chấm công</span>
           </a>
         </div>
       </div>
@@ -4328,6 +4340,7 @@ export default function ErpAttendanceView({
                     className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
                     <option value="all">Tất cả thiết bị QR</option>
+                    <option value="QR Chấm Công">QR Chấm Công</option>
                     <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
                     <option value="Camera Quét QR">Camera Quét QR</option>
                   </select>
@@ -4362,27 +4375,29 @@ export default function ErpAttendanceView({
 
               {/* Nhóm nút Quét QR, Nạp & Xuất Excel */}
               <div className="flex flex-wrap items-center gap-2">
-                {/* NÚT QUÉT MÃ QR */}
-                <button
-                  type="button"
-                  onClick={() => setIsQrScannerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-emerald-400/40"
-                  title="Mở camera quét mã QR chấm công"
-                >
-                  <CameraIcon className="w-3.5 h-3.5" />
-                  <span>Quét QR Chấm Công</span>
-                </button>
+                {/* NÚT QUÉT MÃ QR (Chỉ hiển thị cho tài khoản nhân viên, tài khoản admin không cần) */}
+                {!isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setIsQrScannerOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-emerald-400/40"
+                    title="Mở camera quét mã QR chấm công (dành cho nhân viên)"
+                  >
+                    <CameraIcon className="w-3.5 h-3.5" />
+                    <span>Quét QR Chấm Công</span>
+                  </button>
+                )}
 
-                {/* NÚT MỞ KIOSK LỄ TÂN */}
+                {/* NÚT QR CHẤM CÔNG */}
                 <a
                   href="/admin/qr-kiosk"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-purple-400/40"
-                  title="Mở màn hình Kiosk Lễ tân phát mã Dynamic QR"
+                  title="Mở màn hình phát mã Dynamic QR chấm công"
                 >
                   <QrIcon className="w-3.5 h-3.5" />
-                  <span>Mở Kiosk Lễ Tân</span>
+                  <span>QR Chấm Công</span>
                 </a>
 
                 {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT */}

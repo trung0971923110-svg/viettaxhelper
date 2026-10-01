@@ -17,41 +17,46 @@ import {
   Moon,
   SignOut as LogOut,
   ArrowRight,
+  ArrowLeft,
   IconContext,
-  Envelope,
-  Phone,
-  Buildings,
+  Key,
   IdentificationCard,
-  UserPlus,
-  SignIn,
+  Building,
 } from "@phosphor-icons/react";
+
+interface VerifiedEmployee {
+  id: string;
+  username: string;
+  fullName: string;
+  employeeCode: string;
+  department: string;
+  position?: string;
+}
 
 export default function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get("redirect") || "/";
 
-  const { user, loading: authLoading, signIn, signUp, signOut } = useAuth();
+  const { user, loading: authLoading, signIn, signOut } = useAuth();
 
-  // Chế độ: 'login' (Đăng nhập) hoặc 'register' (Đăng ký tài khoản)
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  // Chế độ hiển thị: 'login' (Đăng nhập) hoặc 'forgot_password' (Quên mật khẩu)
+  const [authView, setAuthView] = useState<"login" | "forgot_password">("login");
 
   // State form Đăng nhập
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // State form Đăng ký
-  const [regFullName, setRegFullName] = useState("");
-  const [regUsername, setRegUsername] = useState("");
-  const [regPassword, setRegPassword] = useState("");
-  const [regConfirmPassword, setRegConfirmPassword] = useState("");
-  const [regEmail, setRegEmail] = useState("");
-  const [regPhone, setRegPhone] = useState("");
-  const [regDept, setRegDept] = useState("Phòng Kỹ Thuật");
-  const [regPosition, setRegPosition] = useState("Nhân viên");
-  const [showRegPassword, setShowRegPassword] = useState(false);
+  // State form Quên mật khẩu
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [verifiedEmployee, setVerifiedEmployee] = useState<VerifiedEmployee | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
+  // Thông báo & loading
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -59,7 +64,8 @@ export default function LoginPageContent() {
   const [mounted, setMounted] = useState(false);
 
   const usernameRef = useRef<HTMLInputElement>(null);
-  const regFullNameRef = useRef<HTMLInputElement>(null);
+  const forgotIdentifierRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -81,16 +87,16 @@ export default function LoginPageContent() {
     }
   };
 
-  // Xử lý đăng nhập
+  // 1. Xử lý đăng nhập tài khoản
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!username.trim()) {
-      setErrorMsg("Vui lòng nhập Tên đăng nhập");
+      setErrorMsg("Vui lòng nhập Tên đăng nhập hoặc Mã nhân viên.");
       return;
     }
     if (!password) {
-      setErrorMsg("Vui lòng nhập Mật khẩu");
+      setErrorMsg("Vui lòng nhập Mật khẩu.");
       return;
     }
 
@@ -102,7 +108,7 @@ export default function LoginPageContent() {
       const { data, error } = await signIn(username.trim(), password);
 
       if (error || !data) {
-        setErrorMsg(error?.message || "Tên đăng nhập hoặc mật khẩu không chính xác");
+        setErrorMsg(error?.message || "Tên đăng nhập hoặc mật khẩu không chính xác.");
       } else {
         setSuccessMsg("Đăng nhập thành công! Đang chuyển hướng...");
         setTimeout(() => {
@@ -111,30 +117,18 @@ export default function LoginPageContent() {
         }, 400);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi xử lý xác thực");
+      setErrorMsg(err?.message || "Lỗi xử lý xác thực đăng nhập.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Xử lý đăng ký tài khoản mới (đồng bộ trực tiếp Supabase)
-  const handleRegister = async (e: React.FormEvent) => {
+  // 2. Xử lý kiểm tra tài khoản khi Quên mật khẩu (Bước 1)
+  const handleVerifyAccount = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!regFullName.trim()) {
-      setErrorMsg("Vui lòng nhập Họ và tên.");
-      return;
-    }
-    if (!regUsername.trim()) {
-      setErrorMsg("Vui lòng nhập Tên đăng nhập.");
-      return;
-    }
-    if (!regPassword || regPassword.length < 6) {
-      setErrorMsg("Mật khẩu phải có ít nhất 6 ký tự.");
-      return;
-    }
-    if (regPassword !== regConfirmPassword) {
-      setErrorMsg("Mật khẩu xác nhận không trùng khớp.");
+    if (!forgotIdentifier.trim()) {
+      setErrorMsg("Vui lòng nhập Tên đăng nhập, Mã nhân viên hoặc Email.");
       return;
     }
 
@@ -143,33 +137,90 @@ export default function LoginPageContent() {
       setErrorMsg(null);
       setSuccessMsg(null);
 
-      const { data, error } = await signUp({
-        username: regUsername.trim().toLowerCase(),
-        password: regPassword,
-        full_name: regFullName.trim(),
-        email: regEmail.trim(),
-        phone: regPhone.trim(),
-        department: regDept,
-        position: regPosition.trim() || "Nhân viên",
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          identifier: forgotIdentifier.trim(),
+        }),
       });
 
-      if (error || !data) {
-        setErrorMsg(error?.message || "Đăng ký tài khoản không thành công.");
+      const data = await res.json();
+
+      if (res.ok && data.success && data.employee) {
+        setVerifiedEmployee(data.employee);
+        setForgotStep(2);
+        setSuccessMsg("Đã tìm thấy thông tin tài khoản nhân viên. Vui lòng nhập mật khẩu mới.");
+        setTimeout(() => newPasswordRef.current?.focus(), 200);
       } else {
-        setSuccessMsg("Đăng ký tài khoản thành công! Dữ liệu đã đồng bộ lên Supabase. Đang chuyển hướng...");
-        setTimeout(() => {
-          router.push(redirectParam);
-          router.refresh();
-        }, 600);
+        setErrorMsg(data.message || "Không tìm thấy thông tin tài khoản nhân viên trong hệ thống.");
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi xử lý đăng ký tài khoản");
+      setErrorMsg(err?.message || "Lỗi kết nối máy chủ khi kiểm tra tài khoản.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Loading skeleton khi khởi tạo
+  // 3. Xử lý đặt lại mật khẩu mới (Bước 2)
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!newPassword || newPassword.length < 6) {
+      setErrorMsg("Mật khẩu mới phải có ít nhất 6 ký tự.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("Mật khẩu xác nhận không trùng khớp với mật khẩu mới.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset",
+          identifier: verifiedEmployee?.username || forgotIdentifier.trim(),
+          newPassword: newPassword.trim(),
+          confirmPassword: confirmPassword.trim(),
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setSuccessMsg("Đặt lại mật khẩu thành công! Bạn có thể sử dụng mật khẩu mới để đăng nhập.");
+        if (verifiedEmployee?.username) {
+          setUsername(verifiedEmployee.username);
+        }
+        setPassword("");
+
+        // Chuyển lại về màn hình đăng nhập sau 1.5 giây
+        setTimeout(() => {
+          setAuthView("login");
+          setForgotStep(1);
+          setVerifiedEmployee(null);
+          setNewPassword("");
+          setConfirmPassword("");
+          setSuccessMsg("Đã cập nhật mật khẩu mới! Vui lòng nhập mật khẩu vừa tạo để đăng nhập.");
+        }, 1500);
+      } else {
+        setErrorMsg(data.message || "Không thể cập nhật mật khẩu mới. Vui lòng thử lại.");
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Lỗi xử lý đặt lại mật khẩu.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Loading skeleton khi kiểm tra session khởi tạo
   if (authLoading) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
@@ -181,7 +232,7 @@ export default function LoginPageContent() {
     );
   }
 
-  // Trường hợp đã đăng nhập
+  // Trường hợp người dùng đã đăng nhập từ trước
   if (user) {
     return (
       <div className="min-h-[75vh] flex flex-col items-center justify-center px-4 py-8">
@@ -217,7 +268,7 @@ export default function LoginPageContent() {
     );
   }
 
-  // Giao diện Đăng nhập / Đăng ký
+  // GIAO DIỆN CHÍNH (ĐĂNG NHẬP / QUÊN MẬT KHẨU)
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
       <div className="min-h-[85vh] flex flex-col items-center justify-center px-4 py-8 relative">
@@ -260,369 +311,326 @@ export default function LoginPageContent() {
           </p>
         </div>
 
-        {/* 2. KHỐI FORM CHÍNH */}
+        {/* 2. KHỐI THẺ CHÍNH */}
         <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
           <div className="p-6 sm:p-8">
-            {/* Tab chuyển đổi Đăng nhập / Đăng ký */}
-            <div className="flex bg-slate-100 dark:bg-slate-900/80 p-1.5 rounded-2xl mb-6 border border-slate-200/80 dark:border-slate-700/80">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("login");
-                  setErrorMsg(null);
-                  setSuccessMsg(null);
-                }}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                  authMode === "login"
-                    ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-                }`}
-              >
-                <SignIn size={16} />
-                <span>Đăng Nhập</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode("register");
-                  setErrorMsg(null);
-                  setSuccessMsg(null);
-                  setTimeout(() => regFullNameRef.current?.focus(), 150);
-                }}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                  authMode === "register"
-                    ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-                }`}
-              >
-                <UserPlus size={16} />
-                <span>Đăng Ký Tài Khoản</span>
-              </button>
-            </div>
-
-            <div className="mb-5 text-center">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-                {authMode === "login" ? "Đăng Nhập Hệ Thống" : "Tạo Tài Khoản Mới"}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {authMode === "login"
-                  ? "Nhập tên đăng nhập và mật khẩu để tiếp tục"
-                  : "Dữ liệu đăng ký được đồng bộ 2 chiều trực tiếp với Supabase"}
-              </p>
-            </div>
-
-            {/* Thông báo lỗi / thành công */}
+            {/* THÔNG BÁO LỖI HOẶC THÀNH CÔNG */}
             {errorMsg && (
-              <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
+              <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl text-xs text-red-600 dark:text-red-400 flex items-start gap-2 animate-in fade-in-50">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span className="leading-relaxed font-medium">{errorMsg}</span>
               </div>
             )}
 
             {successMsg && (
-              <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
+              <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs text-emerald-700 dark:text-emerald-300 flex items-start gap-2 animate-in fade-in-50">
                 <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
                 <span className="leading-relaxed font-medium">{successMsg}</span>
               </div>
             )}
 
-            {/* A. FORM ĐĂNG NHẬP */}
-            {authMode === "login" ? (
-              <form onSubmit={handleLogin} className="flex flex-col gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Tên đăng nhập hoặc Email
-                  </label>
-                  <div className="relative">
-                    <User
-                      className="absolute left-3.5 top-3.5 text-slate-400"
-                      size={18}
-                    />
-                    <input
-                      ref={usernameRef}
-                      type="text"
-                      required
-                      autoComplete="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Nhập tên đăng nhập hoặc email"
-                      className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                    />
-                  </div>
+            {/* TRƯỜNG HỢP A: FORM ĐĂNG NHẬP (DUY NHẤT) */}
+            {authView === "login" && (
+              <div>
+                <div className="mb-6 text-center">
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                    Đăng Nhập Hệ Thống
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Nhập tên đăng nhập hoặc mã nhân viên và mật khẩu để tiếp tục
+                  </p>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock
-                      className="absolute left-3.5 top-3.5 text-slate-400"
-                      size={18}
-                    />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu"
-                      className="w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5"
-                      tabIndex={-1}
-                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 mt-2"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      <span>Đang xác thực...</span>
-                    </>
-                  ) : (
-                    <span>Đăng nhập</span>
-                  )}
-                </button>
-              </form>
-            ) : (
-              /* B. FORM ĐĂNG KÝ TÀI KHOẢN MỚI */
-              <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Họ và tên <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <IdentificationCard
-                      className="absolute left-3.5 top-3.5 text-slate-400"
-                      size={18}
-                    />
-                    <input
-                      ref={regFullNameRef}
-                      type="text"
-                      required
-                      value={regFullName}
-                      onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder="Ví dụ: Nguyễn Văn An"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Tên đăng nhập <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <User
-                      className="absolute left-3.5 top-3.5 text-slate-400"
-                      size={18}
-                    />
-                    <input
-                      type="text"
-                      required
-                      autoComplete="username"
-                      value={regUsername}
-                      onChange={(e) => setRegUsername(e.target.value.toLowerCase().replace(/\s+/g, ""))}
-                      placeholder="Ví dụ: nguyenvana"
-                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <form onSubmit={handleLogin} className="flex flex-col gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Mật khẩu <span className="text-red-500">*</span>
+                      Tên đăng nhập, Mã NV hoặc Email
                     </label>
+                    <div className="relative">
+                      <User
+                        className="absolute left-3.5 top-3.5 text-slate-400"
+                        size={18}
+                      />
+                      <input
+                        ref={usernameRef}
+                        type="text"
+                        required
+                        autoComplete="username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="Ví dụ: admin hoặc KT001 hoặc ketoan01"
+                        className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Mật khẩu
+                      </label>
+                      {/* NÚT QUÊN MẬT KHẨU DUY NHẤT */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthView("forgot_password");
+                          setForgotStep(1);
+                          setVerifiedEmployee(null);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          setForgotIdentifier(username.trim());
+                          setTimeout(() => forgotIdentifierRef.current?.focus(), 150);
+                        }}
+                        className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        Quên mật khẩu?
+                      </button>
+                    </div>
+
                     <div className="relative">
                       <Lock
                         className="absolute left-3.5 top-3.5 text-slate-400"
                         size={18}
                       />
                       <input
-                        type={showRegPassword ? "text" : "password"}
+                        type={showPassword ? "text" : "password"}
                         required
-                        value={regPassword}
-                        onChange={(e) => setRegPassword(e.target.value)}
-                        placeholder="Tối thiểu 6 ký tự"
-                        className="w-full pl-10 pr-9 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu"
+                        className="w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
                       />
                       <button
                         type="button"
-                        onClick={() => setShowRegPassword(!showRegPassword)}
-                        className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 cursor-pointer"
                         tabIndex={-1}
+                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                       >
-                        {showRegPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Xác nhận mật khẩu <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Lock
-                        className="absolute left-3.5 top-3.5 text-slate-400"
-                        size={18}
-                      />
-                      <input
-                        type={showRegPassword ? "text" : "password"}
-                        required
-                        value={regConfirmPassword}
-                        onChange={(e) => setRegConfirmPassword(e.target.value)}
-                        placeholder="Nhập lại mật khẩu"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 mt-2"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin" />
+                        <span>Đang xác thực...</span>
+                      </>
+                    ) : (
+                      <span>Đăng nhập</span>
+                    )}
+                  </button>
+                </form>
+
+                {/* Ghi chú về tài khoản nội bộ cấp bởi Admin */}
+                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700/80 text-center space-y-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tài khoản và mật khẩu do Ban Quản trị (Admin) cấp và quản lý.
+                  </p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    Nếu chưa có tài khoản, vui lòng liên hệ phòng Nhân sự / Kế toán.
+                  </p>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Email
-                    </label>
-                    <div className="relative">
-                      <Envelope
-                        className="absolute left-3.5 top-3.5 text-slate-400"
-                        size={18}
-                      />
-                      <input
-                        type="email"
-                        value={regEmail}
-                        onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="email@company.vn"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Số điện thoại
-                    </label>
-                    <div className="relative">
-                      <Phone
-                        className="absolute left-3.5 top-3.5 text-slate-400"
-                        size={18}
-                      />
-                      <input
-                        type="tel"
-                        value={regPhone}
-                        onChange={(e) => setRegPhone(e.target.value)}
-                        placeholder="0912..."
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Phòng ban
-                    </label>
-                    <div className="relative">
-                      <Buildings
-                        className="absolute left-3.5 top-3.5 text-slate-400"
-                        size={18}
-                      />
-                      <select
-                        value={regDept}
-                        onChange={(e) => setRegDept(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white appearance-none"
-                      >
-                        <option value="Phòng Kỹ Thuật">Phòng Kỹ Thuật</option>
-                        <option value="Phòng Kế Toán - Tài Chính">Phòng Kế Toán - Tài Chính</option>
-                        <option value="Phòng Kinh Doanh">Phòng Kinh Doanh</option>
-                        <option value="Hành chính">Hành chính</option>
-                        <option value="Ban Giám Đốc">Ban Giám Đốc</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Chức vụ
-                    </label>
-                    <input
-                      type="text"
-                      value={regPosition}
-                      onChange={(e) => setRegPosition(e.target.value)}
-                      placeholder="Ví dụ: Nhân viên"
-                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 mt-2"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      <span>Đang tạo tài khoản & đồng bộ Supabase...</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus size={18} />
-                      <span>Đăng Ký Tài Khoản</span>
-                    </>
-                  )}
-                </button>
-              </form>
+              </div>
             )}
 
-            {/* Chuyển nhanh giữa 2 form */}
-            <div className="mt-5 text-center">
-              {authMode === "login" ? (
+            {/* TRƯỜNG HỢP B: QUÊN MẬT KHẨU (KHÔI PHỤC MẬT KHẨU) */}
+            {authView === "forgot_password" && (
+              <div>
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode("register");
+                    setAuthView("login");
                     setErrorMsg(null);
                     setSuccessMsg(null);
-                    setTimeout(() => regFullNameRef.current?.focus(), 150);
+                    setTimeout(() => usernameRef.current?.focus(), 150);
                   }}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 mb-4 transition-colors cursor-pointer"
                 >
-                  Chưa có tài khoản? Đăng ký tài khoản nhân viên mới
+                  <ArrowLeft size={14} />
+                  <span>Quay lại đăng nhập</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode("login");
-                    setErrorMsg(null);
-                    setSuccessMsg(null);
-                  }}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
-                >
-                  Đã có tài khoản? Quay lại đăng nhập
-                </button>
-              )}
-            </div>
 
-            {/* Bảo mật nội bộ */}
+                <div className="mb-5 text-center">
+                  <div className="size-10 mx-auto mb-2 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <Key size={20} />
+                  </div>
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                    Khôi Phục Mật Khẩu
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {forgotStep === 1
+                      ? "Xác thực tài khoản nhân viên để đặt lại mật khẩu"
+                      : "Thiết lập mật khẩu mới cho tài khoản của bạn"}
+                  </p>
+                </div>
+
+                {/* BƯỚC 1: NHẬP THÔNG TIN TÀI KHOẢN ĐỂ XÁC THỰC */}
+                {forgotStep === 1 && (
+                  <form onSubmit={handleVerifyAccount} className="flex flex-col gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Tên đăng nhập, Mã NV hoặc Email
+                      </label>
+                      <div className="relative">
+                        <User
+                          className="absolute left-3.5 top-3.5 text-slate-400"
+                          size={18}
+                        />
+                        <input
+                          ref={forgotIdentifierRef}
+                          type="text"
+                          required
+                          value={forgotIdentifier}
+                          onChange={(e) => setForgotIdentifier(e.target.value)}
+                          placeholder="Ví dụ: KT001 hoặc ketoan01 hoặc admin"
+                          className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1.5">
+                        Nhập Tên đăng nhập hoặc Mã nhân viên (e.g. KT001, NV001) đã được Admin cấp.
+                      </p>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 mt-1"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={18} className="animate-spin" />
+                          <span>Đang kiểm tra...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Kiểm tra tài khoản</span>
+                          <ArrowRight size={16} />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {/* BƯỚC 2: ĐẶT MẬT KHẨU MỚI CHO TÀI KHOẢN ĐÃ TÌM THẤY */}
+                {forgotStep === 2 && verifiedEmployee && (
+                  <form onSubmit={handleResetPassword} className="flex flex-col gap-4 animate-in fade-in-50">
+                    {/* THẺ THÔNG TIN NHÂN VIÊN ĐÃ XÁC NHẬN */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/80">
+                      <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
+                          {(verifiedEmployee.username || "NV").slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-emerald-950 dark:text-emerald-200 truncate">
+                            {verifiedEmployee.fullName}
+                          </p>
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-2 mt-0.5">
+                            <span>Mã: <strong>{verifiedEmployee.employeeCode}</strong></span>
+                            <span>•</span>
+                            <span>{verifiedEmployee.department}</span>
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200/70 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+                          Hợp lệ
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Mật khẩu mới <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock
+                          className="absolute left-3.5 top-3.5 text-slate-400"
+                          size={18}
+                        />
+                        <input
+                          ref={newPasswordRef}
+                          type={showNewPassword ? "text" : "password"}
+                          required
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Tối thiểu 6 ký tự"
+                          className="w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 cursor-pointer"
+                          tabIndex={-1}
+                          aria-label={showNewPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Xác nhận mật khẩu mới <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock
+                          className="absolute left-3.5 top-3.5 text-slate-400"
+                          size={18}
+                        />
+                        <input
+                          type={showNewPassword ? "text" : "password"}
+                          required
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Nhập lại mật khẩu mới"
+                          className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotStep(1);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                        }}
+                        className="py-3 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      >
+                        Đổi tài khoản khác
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang lưu...</span>
+                          </>
+                        ) : (
+                          <span>Cập nhật mật khẩu mới</span>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* BẢO MẬT & ĐỒNG BỘ NỘI BỘ */}
             <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
               <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
-              <span>Đồng bộ dữ liệu hai chiều trực tiếp với Supabase Database</span>
+              <span>Đồng bộ bảo mật trực tiếp với cơ sở dữ liệu nội bộ</span>
             </div>
           </div>
         </div>

@@ -266,7 +266,7 @@ export default function QrScannerModal({
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Hướng camera về phía màn hình Kiosk Lễ tân để chấm công
+                Hướng camera về phía màn hình QR chấm công để chấm công
               </p>
             </div>
           </div>
@@ -474,7 +474,7 @@ export default function QrScannerModal({
               {/* Hướng dẫn ngắn */}
               <div className="text-center space-y-1">
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Căn chỉnh mã QR trên màn hình Kiosk vào giữa khung ngắm
+                  Căn chỉnh mã QR trên màn hình QR chấm công vào giữa khung ngắm
                 </p>
                 <p className="text-[11px] text-slate-400">
                   Mã QR đổi liên tục mỗi 8 giây để chống gian lận. Quét ngay khi mã hiển thị.

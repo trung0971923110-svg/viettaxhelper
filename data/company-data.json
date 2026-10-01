@@ -1,6 +1,38 @@
 {
   "employees": [
     {
+      "id": "86046d6b-8d36-4a28-a223-6175b9113bf9",
+      "username": "admin",
+      "password": "Admin123",
+      "full_name": "Quản trị viên Hệ thống (Super Admin)",
+      "employee_code": "ADMIN01",
+      "email": "admin@company.local",
+      "phone": "0988888888",
+      "role": "SUPER_ADMIN",
+      "department": "Ban Giám Đốc",
+      "position": "Tổng Quản Trị Hệ Thống",
+      "base_salary": 50000000,
+      "permissions": [
+        "ALL",
+        "cham_cong",
+        "xem_luong",
+        "quan_ly_cham_cong",
+        "quan_ly_nhan_su",
+        "tinh_luong_hang_loat",
+        "duyet_tam_ung"
+      ],
+      "status": "active",
+      "created_at": "2026-09-01T00:00:00.000000+00:00",
+      "updated_at": "2026-09-01T00:00:00.000000+00:00",
+      "phone_number": "0988888888",
+      "bank_name": null,
+      "bank_account_number": null,
+      "bank_account_name": null,
+      "email_notifications": true,
+      "sms_notifications": false,
+      "gender": "Nam"
+    },
+    {
       "id": "b64348c0-88de-4da2-9f13-35f37af0206c",
       "username": "ketoan01",
       "password": "123456",
@@ -21,7 +53,7 @@
       ],
       "status": "active",
       "created_at": "2026-09-29T11:20:31.512158+00:00",
-      "updated_at": "2026-09-29T11:20:31.512158+00:00",
+      "updated_at": "2026-10-01T12:38:45.069Z",
       "phone_number": null,
       "bank_name": null,
       "bank_account_number": null,
