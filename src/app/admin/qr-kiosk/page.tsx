@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Clock,
-  Users,
   ArrowLeft,
   Sparkles,
   Radio,
@@ -45,7 +44,6 @@ export default function AdminQrKioskPage() {
   const [countdown, setCountdown] = useState<number>(8);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [recentScans, setRecentScans] = useState<RecentScan[]>([]);
   const [latestScanNotification, setLatestScanNotification] = useState<RecentScan | null>(null);
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDate, setCurrentDate] = useState<string>("");
@@ -140,26 +138,23 @@ export default function AdminQrKioskPage() {
           setToken(data.token);
           setCountdown(8); // Reset bộ đếm lùi 8 giây
 
-          // Kiểm tra xem có lượt quẹt mới không
-          if (Array.isArray(data.recentScans)) {
-            setRecentScans(data.recentScans);
-            if (data.recentScans.length > 0) {
-              const latest = data.recentScans[0];
-              // Nếu xuất hiện bản ghi mới so với lần trước
-              if (
-                prevScansCountRef.current > 0 &&
-                data.recentScans.length >= prevScansCountRef.current &&
-                latest.id !== latestScanNotification?.id
-              ) {
-                setLatestScanNotification(latest);
-                playKioskSound("success");
-                // Tự ẩn thông báo sau 5 giây
-                setTimeout(() => {
-                  setLatestScanNotification((prev) => (prev?.id === latest.id ? null : prev));
-                }, 5000);
-              }
-              prevScansCountRef.current = data.recentScans.length;
+          // Kiểm tra xem có lượt quẹt mới không để thông báo và phát âm thanh
+          if (Array.isArray(data.recentScans) && data.recentScans.length > 0) {
+            const latest = data.recentScans[0];
+            // Nếu xuất hiện bản ghi mới so với lần trước
+            if (
+              prevScansCountRef.current > 0 &&
+              data.recentScans.length >= prevScansCountRef.current &&
+              latest.id !== latestScanNotification?.id
+            ) {
+              setLatestScanNotification(latest);
+              playKioskSound("success");
+              // Tự ẩn thông báo sau 5 giây
+              setTimeout(() => {
+                setLatestScanNotification((prev) => (prev?.id === latest.id ? null : prev));
+              }, 5000);
             }
+            prevScansCountRef.current = data.recentScans.length;
           }
         }
       }
@@ -332,13 +327,14 @@ export default function AdminQrKioskPage() {
       )}
 
       {/* MAIN CONTENT AREA */}
-      <main className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-center p-6 gap-8 max-w-7xl mx-auto w-full">
-        {/* LEFT / CENTER: QR STAGE */}
-        <div className="flex-1 flex flex-col items-center justify-center w-full max-w-lg">
+      {/* MAIN CONTENT AREA (CĂN GIỮA MÀN HÌNH TỐI GIẢN & TẬP TRUNG MÃ QR) */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 max-w-3xl mx-auto w-full">
+        {/* CENTER: QR STAGE */}
+        <div className="flex flex-col items-center justify-center w-full max-w-md">
           {isActive ? (
             <div className="flex flex-col items-center">
               {/* QR Container with High-tech Target Frame */}
-              <div className="relative p-6 rounded-3xl bg-slate-900/80 border border-slate-700/80 shadow-2xl backdrop-blur-xl flex flex-col items-center">
+              <div className="relative p-6 sm:p-7 rounded-3xl bg-slate-900/80 border border-slate-700/80 shadow-2xl backdrop-blur-xl flex flex-col items-center">
                 {/* Target Corners */}
                 <div className="absolute top-3 left-3 w-6 h-6 border-t-2 border-l-2 border-emerald-400 rounded-tl-lg" />
                 <div className="absolute top-3 right-3 w-6 h-6 border-t-2 border-r-2 border-emerald-400 rounded-tr-lg" />
@@ -425,72 +421,6 @@ export default function AdminQrKioskPage() {
               </button>
             </div>
           )}
-        </div>
-
-        {/* RIGHT: REALTIME CHECK-IN FEED */}
-        <div className="w-full lg:w-96 flex flex-col h-[480px] bg-slate-900/80 rounded-3xl border border-slate-800 p-5 shadow-xl backdrop-blur-md">
-          {/* Feed Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-400" />
-              <h3 className="font-bold text-sm text-slate-200">Lượt Chấm Công Hôm Nay</h3>
-            </div>
-            <span className="text-[11px] font-mono bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">
-              {recentScans.length} lượt
-            </span>
-          </div>
-
-          {/* Feed List */}
-          <div className="flex-1 overflow-y-auto mt-3 space-y-2 pr-1 custom-scrollbar">
-            {recentScans.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 gap-2">
-                <Clock className="w-8 h-8 stroke-1 text-slate-600" />
-                <p className="text-xs">Chưa có lượt quét nào hôm nay qua Kiosk này.</p>
-              </div>
-            ) : (
-              recentScans.map((scan, idx) => (
-                <div
-                  key={scan.id || idx}
-                  className={`p-3 rounded-xl border transition-all ${
-                    idx === 0
-                      ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-100 shadow-sm"
-                      : "bg-slate-800/40 border-slate-800 text-slate-300 hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs text-white">
-                      {scan.employee_name}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        scan.scan_type === "CHECK_IN"
-                          ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                          : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      }`}
-                    >
-                      {scan.scan_type === "CHECK_IN" ? "VÀO" : "RA"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                    <span>{scan.department || "Văn phòng"}</span>
-                    <div className="flex items-center gap-1.5 font-mono">
-                      <span className="text-slate-200 font-bold">{scan.time}</span>
-                      <span className="text-[10px] text-emerald-400">({scan.status_text})</span>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Feed Footer */}
-          <div className="pt-3 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Thiết bị: {kioskId}</span>
-            <span className="text-emerald-500 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              Trực tiếp
-            </span>
-          </div>
         </div>
       </main>
 
