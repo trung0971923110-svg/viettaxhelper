@@ -41,6 +41,8 @@ import {
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 import { useAuth } from "@/hooks/use-auth";
+import QrScannerModal from "./qr-scanner-modal";
+import { QrCode as QrIcon, Camera as CameraIcon, Monitor as MonitorIcon } from "lucide-react";
 
 // =============================================================================
 // CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769747877.png & media_1790769572933.png)
@@ -163,7 +165,7 @@ export interface ErpAbsenceRecord {
   isPaidLeave?: boolean; // Cờ hưởng lương: true (1 công) / false (0 công)
 }
 
-// 6. Dữ liệu vào/ra thô ban đầu (Raw Logs - Ghi nhận mỗi lần quẹt thẻ, vân tay, quét khuôn mặt)
+// 6. Dữ liệu vào/ra thô ban đầu (Raw Logs - Ghi nhận mỗi lần chấm công QR Động, Web Terminal)
 export interface ErpRawPunchLog {
   id: string;
   employeeId: string;
@@ -172,9 +174,9 @@ export interface ErpRawPunchLog {
   department: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm:ss (chính xác đến từng giây)
-  device: string; // "Máy 1 (Cửa chính)", "Máy 2 (Tầng 2)", "Web Terminal"
+  device: string; // "Kiosk QR Lễ Tân", "Web Terminal"
   machineStatus: "Vào" | "Ra" | "Tự động";
-  verifyType: "Vân tay" | "Khuôn mặt" | "Thẻ cảm ứng" | "Mã số / Web";
+  verifyType: "Mã QR Động" | "Web Terminal" | "Mã số / Web" | string;
   source?: "machine" | "manual" | "web";
   note?: string;
 }
@@ -509,9 +511,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-03",
     time: "07:58:30",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt vào ca thứ 7",
   },
   {
@@ -522,9 +524,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-03",
     time: "12:05:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Tan ca thứ 7",
   },
   {
@@ -535,9 +537,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-10-03",
     time: "07:59:00",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Quên quẹt ra",
   },
   // Ngày 02/10/2026
@@ -549,9 +551,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-02",
     time: "07:52:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt vào đúng giờ",
   },
   {
@@ -562,9 +564,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-02",
     time: "17:08:44",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt ra đúng giờ",
   },
   {
@@ -575,9 +577,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-10-02",
     time: "08:00:15",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Đúng giờ",
   },
   {
@@ -588,9 +590,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-10-02",
     time: "17:01:05",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Đúng giờ",
   },
   {
@@ -601,9 +603,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-02",
     time: "07:56:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Đúng giờ",
   },
   {
@@ -614,9 +616,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-02",
     time: "19:35:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Tăng ca (OT) +2.5 giờ",
   },
   // Ngày 01/10/2026
@@ -628,9 +630,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "07:54:12",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt vào đầu ca sáng",
   },
   {
@@ -641,9 +643,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "11:58:30",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt ra nghỉ trưa",
   },
   {
@@ -654,9 +656,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "12:56:45",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt vào làm việc ca chiều",
   },
   {
@@ -667,9 +669,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "17:05:18",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quẹt ra kết thúc ngày làm",
   },
   {
@@ -680,9 +682,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-10-01",
     time: "08:18:22",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Quẹt vào (Muộn 18 phút)",
   },
   {
@@ -693,9 +695,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-10-01",
     time: "17:08:40",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Quẹt ra đúng giờ",
   },
   {
@@ -706,9 +708,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "07:50:15",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Quẹt vào đúng giờ",
   },
   {
@@ -719,9 +721,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-10-01",
     time: "16:32:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Quẹt ra (Về sớm 28 phút)",
   },
   {
@@ -732,9 +734,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ thuật",
     date: "2026-10-01",
     time: "07:48:30",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-1001-10",
@@ -744,9 +746,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ thuật",
     date: "2026-10-01",
     time: "19:35:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Tăng ca dự án (+2.5h OT)",
   },
   {
@@ -757,9 +759,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ thuật",
     date: "2026-10-01",
     time: "07:55:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Quên quẹt thẻ ra",
   },
 
@@ -772,9 +774,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-30",
     time: "07:52:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0930-2",
@@ -784,9 +786,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-30",
     time: "17:04:30",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0930-3",
@@ -796,9 +798,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-30",
     time: "07:58:15",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0930-4",
@@ -808,9 +810,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-30",
     time: "17:06:20",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0930-5",
@@ -820,9 +822,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-30",
     time: "07:55:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Quên quẹt ra",
   },
   {
@@ -833,9 +835,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ thuật",
     date: "2026-09-30",
     time: "07:51:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0930-7",
@@ -845,9 +847,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ thuật",
     date: "2026-09-30",
     time: "17:05:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
 
   // Ngày 29/09/2026
@@ -859,9 +861,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-29",
     time: "07:55:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0929-2",
@@ -871,9 +873,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-29",
     time: "17:03:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0929-3",
@@ -883,9 +885,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-29",
     time: "07:51:20",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0929-4",
@@ -895,9 +897,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-29",
     time: "19:30:00",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Tăng ca kế toán (+2.5h OT)",
   },
   {
@@ -908,9 +910,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-29",
     time: "07:54:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0929-6",
@@ -920,9 +922,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-29",
     time: "17:01:40",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
   },
 
   // Ngày 28/09/2026
@@ -934,9 +936,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-28",
     time: "08:15:20",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
     note: "Đi muộn 15p",
   },
   {
@@ -947,9 +949,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-28",
     time: "17:05:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0928-3",
@@ -959,9 +961,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-28",
     time: "07:56:00",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0928-4",
@@ -971,9 +973,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-28",
     time: "16:30:15",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
     note: "Về sớm 30p",
   },
   {
@@ -984,9 +986,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-28",
     time: "07:53:10",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0928-6",
@@ -996,9 +998,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-28",
     time: "17:04:50",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
   },
 
   // Ngày 25/09/2026
@@ -1010,9 +1012,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-25",
     time: "07:50:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0925-2",
@@ -1022,9 +1024,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-25",
     time: "17:05:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Vân tay",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0925-3",
@@ -1034,9 +1036,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-25",
     time: "07:55:00",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Vào",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0925-4",
@@ -1046,9 +1048,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kế Toán - Tài Chính",
     date: "2026-09-25",
     time: "17:00:00",
-    device: "Máy 2 (Tầng 2)",
+    device: "Web Terminal",
     machineStatus: "Ra",
-    verifyType: "Khuôn mặt",
+    verifyType: "Web Terminal",
   },
   {
     id: "raw-0925-5",
@@ -1058,9 +1060,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-25",
     time: "07:48:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Vào",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
   },
   {
     id: "raw-0925-6",
@@ -1070,9 +1072,9 @@ const DEFAULT_RAW_PUNCH_LOGS: ErpRawPunchLog[] = [
     department: "Phòng Kỹ Thuật",
     date: "2026-09-25",
     time: "18:30:00",
-    device: "Máy 1 (Cửa chính)",
+    device: "Kiosk QR Lễ Tân",
     machineStatus: "Ra",
-    verifyType: "Thẻ cảm ứng",
+    verifyType: "Mã QR Động",
     note: "Tăng ca (+1.5h OT)",
   },
 ];
@@ -1145,14 +1147,17 @@ export default function ErpAttendanceView({
   const [rawStatusFilter, setRawStatusFilter] = useState<string>("all");
   const [selectedRawLogId, setSelectedRawLogId] = useState<string | null>(null);
 
+  // Modal Quét mã QR Chấm Công (Dynamic QR Kiosk)
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+
   // Modal Thêm lượt quẹt thẻ thủ công
   const [isAddPunchModalOpen, setIsAddPunchModalOpen] = useState(false);
   const [addPunchEmpId, setAddPunchEmpId] = useState<string>("");
   const [addPunchDate, setAddPunchDate] = useState<string>("2026-10-01");
   const [addPunchTime, setAddPunchTime] = useState<string>("07:55:00");
-  const [addPunchDevice, setAddPunchDevice] = useState<string>("Máy 1 (Cửa chính)");
+  const [addPunchDevice, setAddPunchDevice] = useState<string>("Kiosk QR Lễ Tân");
   const [addPunchStatus, setAddPunchStatus] = useState<"Vào" | "Ra" | "Tự động">("Vào");
-  const [addPunchVerify, setAddPunchVerify] = useState<"Vân tay" | "Khuôn mặt" | "Thẻ cảm ứng" | "Mã số / Web">("Vân tay");
+  const [addPunchVerify, setAddPunchVerify] = useState<string>("Mã QR Động");
   const [addPunchNote, setAddPunchNote] = useState<string>("Nhân viên giải trình quên quẹt thẻ");
 
   // Khóa lưu trữ dữ liệu vĩnh viễn (LocalStorage Keys)
@@ -1252,9 +1257,9 @@ export default function ErpAttendanceView({
             department: l.department || "Văn phòng",
             date: l.date,
             time: l.time,
-            device: l.device || "Máy 1 (Cửa chính)",
+            device: l.device || "Kiosk QR Lễ Tân",
             machineStatus: l.machine_status || "Tự động",
-            verifyType: l.verify_type || "Vân tay",
+            verifyType: l.verify_type || "Mã QR Động",
             source: l.source || "machine",
             note: l.note,
           }));
@@ -2129,7 +2134,7 @@ export default function ErpAttendanceView({
         "Phòng Ban",
         "Ngày Quẹt",
         "Thời Gian (hh:mm:ss)",
-        "Đầu Đọc / Máy Chấm Công",
+        "Thiết Bị / Điểm Chấm Công",
         "Trạng Thái Máy",
         "Kiểu Xác Thực",
         "Ghi Chú",
@@ -3250,6 +3255,35 @@ export default function ErpAttendanceView({
             <span className="text-[11px] leading-tight whitespace-nowrap">Tổng hợp Báo cáo</span>
           </button>
         </div>
+
+        {/* CỤM 5: CHẤM CÔNG QR ĐỘNG (KIOSK & CAMERA SCANNER) */}
+        <div className="flex items-center gap-2 pl-2.5 border-l border-slate-200 dark:border-slate-800 ml-auto">
+          {/* Nút: Quét mã QR chấm công */}
+          <button
+            type="button"
+            onClick={() => setIsQrScannerOpen(true)}
+            className="group flex flex-col items-center justify-center px-3.5 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[94px] bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold shadow-md shadow-emerald-600/25 active:scale-95 border border-emerald-400/40"
+          >
+            <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
+              <CameraIcon className="w-4 h-4" />
+            </div>
+            <span className="text-[11px] leading-tight whitespace-nowrap">Quét mã QR</span>
+          </button>
+
+          {/* Nút: Mở Kiosk Lễ Tân */}
+          <a
+            href="/admin/qr-kiosk"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở màn hình Kiosk phát mã Dynamic QR trên tablet lễ tân (tự động làm mới mỗi 8s)"
+            className="group flex flex-col items-center justify-center px-3 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[84px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 active:scale-95"
+          >
+            <div className="size-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform border border-purple-500/30">
+              <QrIcon className="w-4 h-4" />
+            </div>
+            <span className="text-[11px] leading-tight whitespace-nowrap">Kiosk Lễ Tân</span>
+          </a>
+        </div>
       </div>
 
       {/* ========================================================================= */}
@@ -4050,7 +4084,7 @@ export default function ErpAttendanceView({
         )}
 
         {/* ===================================================================== */}
-        {/* TAB 2: DỮ LIỆU VÀO / RA (Raw Logs - Nhật ký quẹt vân tay, khuôn mặt thô ban đầu) */}
+        {/* TAB 2: DỮ LIỆU VÀO / RA (Raw Logs - Nhật ký chấm công QR Động & Web thô ban đầu) */}
         {/* ===================================================================== */}
         {activeTab === "du-lieu-vao-ra" && (
           <div className="space-y-3.5">
@@ -4073,13 +4107,30 @@ export default function ErpAttendanceView({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    Hiển thị tất cả những lần nhân viên đặt tay hoặc quét mặt vào máy chấm công (cứ mỗi lần máy kêu <em>"Xin cảm ơn"</em> là 1 dòng độc lập). Dùng để đối soát khi có tranh chấp hoặc thắc mắc về thời gian làm việc.
+                    Hiển thị tất cả những lần nhân viên quét mã Dynamic QR tại Kiosk Lễ tân hoặc chấm công qua Web Terminal (mỗi lần chấm công là 1 dòng độc lập chính xác từng giây). Dùng để đối soát khi có thắc mắc về thời gian làm việc.
                   </p>
                 </div>
               </div>
 
               {/* Nút thao tác nhanh trên banner */}
-              <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+              <div className="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsQrScannerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-sm border border-emerald-400/40"
+                >
+                  <CameraIcon className="w-3.5 h-3.5" />
+                  <span>Quét QR Chấm công</span>
+                </button>
+                <a
+                  href="/admin/qr-kiosk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-sm border border-purple-400/40"
+                >
+                  <QrIcon className="w-3.5 h-3.5" />
+                  <span>Mở Kiosk Lễ Tân</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => {
@@ -4099,7 +4150,7 @@ export default function ErpAttendanceView({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer border border-white/20"
                 >
                   <Calculator size={14} weight="bold" />
-                  <span>Xem Tổng hợp Báo cáo</span>
+                  <span>Xem Báo cáo</span>
                 </button>
               </div>
             </div>
@@ -4191,17 +4242,16 @@ export default function ErpAttendanceView({
                   </select>
                 </div>
 
-                {/* Đầu đọc / Máy */}
+                {/* Thiết bị chấm công */}
                 <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
                   <select
                     value={rawDeviceFilter}
                     onChange={(e) => setRawDeviceFilter(e.target.value)}
                     className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
-                    <option value="all">Tất cả đầu đọc / máy</option>
-                    <option value="Máy 1 (Cửa chính)">Máy 1 (Cửa chính)</option>
-                    <option value="Máy 2 (Tầng 2)">Máy 2 (Tầng 2)</option>
-                    <option value="Web Terminal (Trực tuyến)">Web Terminal (Trực tuyến)</option>
+                    <option value="all">Tất cả thiết bị</option>
+                    <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
+                    <option value="Web Terminal">Web Terminal</option>
                   </select>
                 </div>
 
@@ -4291,7 +4341,7 @@ export default function ErpAttendanceView({
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-extrabold">
                         Thời Gian (hh:mm:ss)
                       </th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Đầu Đọc / Máy Chấm Công</th>
+                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Điểm Chấm Công</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Kiểu Xác Thực</th>
                       <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Ghi Chú</th>
@@ -4464,15 +4514,14 @@ export default function ErpAttendanceView({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                          Đầu đọc / Máy:
+                          Thiết bị / Điểm chấm công:
                         </label>
                         <select
                           value={addPunchDevice}
                           onChange={(e) => setAddPunchDevice(e.target.value)}
                           className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none cursor-pointer"
                         >
-                          <option value="Máy 1 (Cửa chính)">Máy 1 (Cửa chính)</option>
-                          <option value="Máy 2 (Tầng 2)">Máy 2 (Tầng 2)</option>
+                          <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
                           <option value="Web Terminal (Trực tuyến)">Web Terminal (Trực tuyến)</option>
                           <option value="Xác nhận đối soát thủ công">Xác nhận đối soát thủ công</option>
                         </select>
@@ -4503,10 +4552,10 @@ export default function ErpAttendanceView({
                         onChange={(e) => setAddPunchVerify(e.target.value as any)}
                         className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none cursor-pointer"
                       >
-                        <option value="Vân tay">Vân tay</option>
-                        <option value="Khuôn mặt">Khuôn mặt</option>
-                        <option value="Thẻ cảm ứng">Thẻ cảm ứng</option>
+                        <option value="Mã QR Động">Mã QR Động (Dynamic QR)</option>
+                        <option value="Web Terminal">Web Terminal</option>
                         <option value="Mã số / Web">Mã số / Web</option>
+                        <option value="Hệ thống tự động">Hệ thống tự động</option>
                       </select>
                     </div>
 
@@ -5803,6 +5852,18 @@ export default function ErpAttendanceView({
             </div>
           </div>
         )}
+
+        {/* MODAL QUÉT MÃ QR CHẤM CÔNG (DYNAMIC QR KIOSK) */}
+        <QrScannerModal
+          isOpen={isQrScannerOpen}
+          onClose={() => setIsQrScannerOpen(false)}
+          currentUser={user}
+          employees={validEmployees}
+          onAttendanceSuccess={() => {
+            handleReloadRawLogs();
+            if (onRefreshData) onRefreshData();
+          }}
+        />
 
       </div>
     </div>

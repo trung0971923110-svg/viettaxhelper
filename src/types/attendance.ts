@@ -168,7 +168,7 @@ export interface RawPunchLog {
   timestamp?: string;
   device?: string;
   machine_status?: "Vào" | "Ra" | "Tự động";
-  verify_type?: "Vân tay" | "Khuôn mặt" | "Thẻ cảm ứng" | "Mã số / Web";
+  verify_type?: "Mã QR Động" | "Web Terminal" | "Mã số / Web" | string;
   source?: "machine" | "manual" | "web";
   note?: string;
   created_at: string;

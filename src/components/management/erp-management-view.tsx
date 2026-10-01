@@ -2650,8 +2650,8 @@ export default function ErpManagementView({
                 <p className="text-[11px] text-slate-500 mt-1">Trạng thái: Đã kết nối thời gian thực • Sao lưu tự động 2 chiều</p>
               </div>
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
-                <p className="font-semibold text-slate-800 dark:text-slate-200">Máy chấm công vân tay / FaceID (BioMetric Sync)</p>
-                <p className="text-[11px] text-slate-400 mt-1">Cổng kết nối TCP/IP: 192.168.1.201:4370</p>
+                <p className="font-semibold text-slate-800 dark:text-slate-200">Kiosk Chấm Công QR Động (Dynamic Anti-Fraud Kiosk)</p>
+                <p className="text-[11px] text-slate-400 mt-1">Mã QR đổi mới 8s/lần • Chống gian lận vị trí & chụp ảnh từ xa</p>
               </div>
             </div>
             <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
