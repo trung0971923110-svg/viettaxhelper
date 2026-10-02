@@ -293,22 +293,30 @@ export function calculatePayrollDetail(
   const minWage = policy.regionalMinWages[region] || policy.regionalMinWages['I'];
   const bhtnCapD = new Decimal(minWage).times(20);
 
-  // Mức lương đóng bảo hiểm (theo lương hợp đồng hoặc lương thực tế)
+  // Mức lương đóng bảo hiểm (theo lương hợp đồng)
   const insuranceBaseD = contractSalaryD;
   const baseForBhxhBhytD = Decimal.min(insuranceBaseD, bhxhCapD);
   const baseForBhtnD = Decimal.min(insuranceBaseD, bhtnCapD);
 
+  // Kiểm tra điều kiện tham gia BHXH bắt buộc theo Khoản 3 Điều 85 Luật BHXH 2014 & Điều 42 QĐ 595/QĐ-BHXH:
+  // "Người lao động không làm việc và không hưởng tiền lương từ 14 ngày làm việc trở lên trong tháng thì không đóng BHXH tháng đó."
+  // Tức là: Số ngày công tính lương (totalPaidDays) phải >= 14 ngày VÀ số ngày nghỉ không hưởng lương < 14 ngày.
+  const unpaidDaysD = standardDaysD.minus(totalPaidDaysD);
+  const qualifiesForInsurance = unpaidDaysD.lessThan(14) && totalPaidDaysD.greaterThanOrEqualTo(14);
+
   // Người lao động đóng: 8% BHXH, 1.5% BHYT, 1% BHTN (Tổng 10.5%)
-  const bhxhEmployeeD = baseForBhxhBhytD.times(policy.employeeInsuranceRates.bhxh);
-  const bhytEmployeeD = baseForBhxhBhytD.times(policy.employeeInsuranceRates.bhyt);
-  const bhtnEmployeeD = baseForBhtnD.times(policy.employeeInsuranceRates.bhtn);
-  const totalInsuranceEmployeeD = bhxhEmployeeD.plus(bhytEmployeeD).plus(bhtnEmployeeD);
+  const bhxhEmployeeD = qualifiesForInsurance ? baseForBhxhBhytD.times(policy.employeeInsuranceRates.bhxh) : new Decimal(0);
+  const bhytEmployeeD = qualifiesForInsurance ? baseForBhxhBhytD.times(policy.employeeInsuranceRates.bhyt) : new Decimal(0);
+  const bhtnEmployeeD = qualifiesForInsurance ? baseForBhtnD.times(policy.employeeInsuranceRates.bhtn) : new Decimal(0);
+  const rawInsuranceEmployeeD = bhxhEmployeeD.plus(bhytEmployeeD).plus(bhtnEmployeeD);
+  // Bảo hiểm NLĐ đóng không vượt quá thu nhập thực tế trong tháng
+  const totalInsuranceEmployeeD = Decimal.min(rawInsuranceEmployeeD, grossSalaryD);
 
   // Doanh nghiệp đóng: 17.5% BHXH, 3% BHYT, 1% BHTN, 0.5% TNLĐ-BNN (Tổng 22%)
-  const bhxhEmployerD = baseForBhxhBhytD.times(policy.employerInsuranceRates.bhxh);
-  const bhytEmployerD = baseForBhxhBhytD.times(policy.employerInsuranceRates.bhyt);
-  const bhtnEmployerD = baseForBhtnD.times(policy.employerInsuranceRates.bhtn);
-  const bhtnldEmployerD = baseForBhxhBhytD.times(policy.employerInsuranceRates.bhtnldEmployer || 0.005);
+  const bhxhEmployerD = qualifiesForInsurance ? baseForBhxhBhytD.times(policy.employerInsuranceRates.bhxh) : new Decimal(0);
+  const bhytEmployerD = qualifiesForInsurance ? baseForBhxhBhytD.times(policy.employerInsuranceRates.bhyt) : new Decimal(0);
+  const bhtnEmployerD = qualifiesForInsurance ? baseForBhtnD.times(policy.employerInsuranceRates.bhtn) : new Decimal(0);
+  const bhtnldEmployerD = qualifiesForInsurance ? baseForBhxhBhytD.times(policy.employerInsuranceRates.bhtnldEmployer || 0.005) : new Decimal(0);
   const totalInsuranceEmployerD = bhxhEmployerD.plus(bhytEmployerD).plus(bhtnEmployerD).plus(bhtnldEmployerD);
   const totalEmployerCostD = grossSalaryD.plus(totalInsuranceEmployerD);
 

@@ -287,4 +287,37 @@ describe('Vietnam Tax & Payroll Rule Engine (Enterprise Decimal.js)', () => {
       expect(elapsed).toBeLessThan(150);
     });
   });
+
+  // TEST CASE 8: Miễn đóng BHXH cho NLĐ làm việc dưới 14 ngày/tháng (Khoản 3 Điều 85 Luật BHXH 2014)
+  describe('8. Insurance exemption for employees working less than 14 days (Clause 3 Article 85 BHXH Law)', () => {
+    it('should exempt both employee and employer insurance when total paid days < 14', () => {
+      const input: PayrollInputItem = {
+        employeeCode: 'NV004',
+        fullName: 'Nguyễn Thành Trung',
+        contractSalary: 12000000,
+        standardWorkDays: 26,
+        actualWorkDays: 1, // Đi làm 1 ngày
+        paidLeaveDays: 0,
+        dependents: 0,
+      };
+
+      const result = calculatePayrollDetail(input, CURRENT_TAX_POLICY_2026);
+      expect(result.actualWorkDays).toBe(1);
+      expect(result.totalPaidDays).toBe(1);
+      expect(result.actualBaseSalary).toBe(Math.round(12000000 / 26));
+
+      // Không tham gia đóng bảo hiểm tháng này
+      expect(result.bhxhEmployee).toBe(0);
+      expect(result.bhytEmployee).toBe(0);
+      expect(result.bhtnEmployee).toBe(0);
+      expect(result.totalInsuranceEmployee).toBe(0);
+      expect(result.totalInsuranceEmployer).toBe(0);
+
+      // Thuế = 0 và Thực lĩnh nhận trọn vẹn tiền lương làm việc thực tế
+      expect(result.pitAmount).toBe(0);
+      expect(result.netSalary).toBe(result.actualBaseSalary);
+      expect(result.finalTakeHome).toBe(result.actualBaseSalary);
+    });
+  });
 });
+

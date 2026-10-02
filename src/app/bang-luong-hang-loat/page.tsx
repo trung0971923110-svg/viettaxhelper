@@ -67,32 +67,6 @@ export default function BatchPayrollPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   };
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthStr());
-  const [isManualMonthInput, setIsManualMonthInput] = useState(false);
-  const [manualMonthText, setManualMonthText] = useState(() => {
-    const d = new Date();
-    return `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-  });
-
-  const handleSelectMonthChange = (val: string) => {
-    setSelectedMonth(val);
-    const parts = val.split("-");
-    if (parts.length === 2) {
-      setManualMonthText(`${parts[1]}/${parts[0]}`);
-    }
-  };
-
-  const handleManualMonthChange = (val: string) => {
-    setManualMonthText(val);
-    const clean = val.trim();
-    const parts = clean.split("/");
-    if (parts.length === 2 && parts[0].length <= 2 && parts[1].length === 4) {
-      const m = parseInt(parts[0], 10);
-      const y = parseInt(parts[1], 10);
-      if (m >= 1 && m <= 12 && y >= 2000 && y <= 2100) {
-        setSelectedMonth(`${y}-${String(m).padStart(2, "0")}`);
-      }
-    }
-  };
 
   const [isSyncingERP, setIsSyncingERP] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -353,74 +327,48 @@ export default function BatchPayrollPage() {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Tháng chốt công ERP
-            </label>
-            <button
-              type="button"
-              onClick={() => setIsManualMonthInput(!isManualMonthInput)}
-              className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer font-medium"
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Tháng chốt công ERP
+          </label>
+          <div className="relative">
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="w-full appearance-none pl-3 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
             >
-              {isManualMonthInput ? "Chọn danh sách" : "Nhập tay"}
-            </button>
+              <optgroup label="Năm 2026">
+                {MONTH_OPTIONS.filter((o) => o.year === 2026).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Năm 2025">
+                {MONTH_OPTIONS.filter((o) => o.year === 2025).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Năm 2027">
+                {MONTH_OPTIONS.filter((o) => o.year === 2027).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Năm khác (2024, 2028)">
+                {MONTH_OPTIONS.filter((o) => o.year === 2024 || o.year === 2028).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <div className="absolute right-3 top-2.5 pointer-events-none text-slate-400">
+              <CalendarCheck size={18} />
+            </div>
           </div>
-
-          {isManualMonthInput ? (
-            <div className="relative">
-              <input
-                type="text"
-                value={manualMonthText}
-                onChange={(e) => handleManualMonthChange(e.target.value)}
-                placeholder="mm/yyyy (vd: 10/2026)"
-                maxLength={7}
-                className="w-full pl-3 pr-10 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-              <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-mono pointer-events-none">
-                mm/yyyy
-              </span>
-            </div>
-          ) : (
-            <div className="relative">
-              <select
-                value={selectedMonth}
-                onChange={(e) => handleSelectMonthChange(e.target.value)}
-                className="w-full appearance-none pl-3 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
-              >
-                <optgroup label="Năm 2026">
-                  {MONTH_OPTIONS.filter((o) => o.year === 2026).map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Năm 2025">
-                  {MONTH_OPTIONS.filter((o) => o.year === 2025).map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Năm 2027">
-                  {MONTH_OPTIONS.filter((o) => o.year === 2027).map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Năm khác (2024, 2028)">
-                  {MONTH_OPTIONS.filter((o) => o.year === 2024 || o.year === 2028).map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-              <div className="absolute right-3 top-2.5 pointer-events-none text-slate-400">
-                <CalendarCheck size={18} />
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="flex flex-col justify-end gap-1.5">
@@ -781,29 +729,29 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
-              <table className="w-full text-left text-xs whitespace-nowrap">
+            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+              <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
                   <tr>
-                    <th className="p-3 sticky left-0 bg-slate-50 dark:bg-slate-800 z-20">Mã NV</th>
-                    <th className="p-3 sticky left-[72px] bg-slate-50 dark:bg-slate-800 z-20">Họ và Tên</th>
-                    <th className="p-3">Bộ Phận</th>
-                    <th className="p-3 text-right">Lương CB</th>
-                    <th className="p-3 text-right">Tiền OT</th>
-                    <th className="p-3 text-right font-bold text-slate-900 dark:text-white bg-slate-100/50 dark:bg-slate-800/50">
+                    <th className="px-2.5 py-2.5 w-[70px] min-w-[70px] sticky left-0 bg-slate-50 dark:bg-slate-800 z-20 font-bold">Mã NV</th>
+                    <th className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] sticky left-[70px] bg-slate-50 dark:bg-slate-800 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-bold">Họ và Tên</th>
+                    <th className="px-2.5 py-2.5 min-w-[110px] max-w-[140px]">Bộ Phận</th>
+                    <th className="px-2.5 py-2.5 text-right min-w-[90px]">Lương CB</th>
+                    <th className="px-2.5 py-2.5 text-right min-w-[75px]">Tiền OT</th>
+                    <th className="px-2.5 py-2.5 text-right font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/70 min-w-[100px]">
                       Tổng Gross
                     </th>
-                    <th className="p-3 text-right text-amber-600 dark:text-amber-400">BH NLĐ (10.5%)</th>
-                    <th className="p-3 text-center">NPT</th>
-                    <th className="p-3 text-right text-purple-600 dark:text-purple-400 font-bold">Thuế TNCN</th>
-                    <th className="p-3 text-right font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20">
+                    <th className="px-2.5 py-2.5 text-right text-amber-600 dark:text-amber-400 min-w-[95px]">BH NLĐ (10.5%)</th>
+                    <th className="px-1.5 py-2.5 text-center w-[40px] min-w-[40px]">NPT</th>
+                    <th className="px-2.5 py-2.5 text-right text-purple-600 dark:text-purple-400 font-bold min-w-[90px]">Thuế TNCN</th>
+                    <th className="px-2.5 py-2.5 text-right font-bold text-blue-700 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/30 min-w-[105px]">
                       Lương NET
                     </th>
-                    <th className="p-3 text-right text-red-500 dark:text-red-400">Tạm Ứng</th>
-                    <th className="p-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30">
+                    <th className="px-2.5 py-2.5 text-right text-red-500 dark:text-red-400 min-w-[80px]">Tạm Ứng</th>
+                    <th className="px-3 py-2.5 text-right font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 min-w-[125px] whitespace-nowrap">
                       Thực Lĩnh
                     </th>
-                    <th className="p-3 text-center">Chi tiết</th>
+                    <th className="px-2 py-2.5 text-center w-[48px] min-w-[48px]">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -820,50 +768,56 @@ export default function BatchPayrollPage() {
                         onClick={() => setSelectedEmployeeForPayslip(emp)}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                       >
-                        <td className="p-3 font-mono font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10">
+                        <td className="px-2.5 py-2.5 w-[70px] min-w-[70px] font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10">
                           {emp.employeeCode}
                         </td>
-                        <td className="p-3 font-semibold text-slate-800 dark:text-slate-200 sticky left-[72px] bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                        <td className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-[70px] bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                           {emp.fullName}
                         </td>
-                        <td className="p-3 text-slate-500 dark:text-slate-400">{emp.department}</td>
-                        <td className="p-3 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(emp.baseSalary)}</td>
-                        <td className="p-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] truncate text-slate-500 dark:text-slate-400" title={emp.department}>
+                          {emp.department}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                          {formatVND(emp.baseSalary)}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                           {emp.totalOTAmount > 0 ? (
                             <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
                               {formatVND(emp.totalOTAmount)}
                             </span>
                           ) : (
-                            "-"
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/30">
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40">
                           {formatVND(emp.grossSalary)}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
-                          {formatVND(emp.totalInsuranceEmployee)}
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                          {emp.totalInsuranceEmployee > 0 ? formatVND(emp.totalInsuranceEmployee) : <span className="text-slate-300 dark:text-slate-600">-</span>}
                         </td>
-                        <td className="p-3 text-center text-slate-700 dark:text-slate-300 font-mono tabular-nums">{emp.dependentsCount}</td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
-                          {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
+                        <td className="px-1.5 py-2.5 text-center text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+                          {emp.dependentsCount}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/30 dark:bg-blue-950/10">
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
+                          {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">
                           {formatVND(emp.netSalary)}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums text-red-500 dark:text-red-400">
-                          {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
+                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-red-500 dark:text-red-400">
+                          {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 whitespace-nowrap">
                           {formatVND(emp.finalTakeHome)}
                         </td>
-                        <td className="p-3 text-center">
+                        <td className="px-2 py-2.5 text-center w-[48px] min-w-[48px]">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedEmployeeForPayslip(emp);
                             }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                             title="Xem chi tiết phiếu lương Gross - Net"
                           >
                             <Eye size={16} />
