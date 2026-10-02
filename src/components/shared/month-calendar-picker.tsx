@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CaretLeft,
   CaretRight,
+  CaretDown,
   ArrowLeft,
   Check,
 } from "@phosphor-icons/react";
@@ -41,10 +42,16 @@ export default function MonthCalendarPicker({
   const [selectedYear, setSelectedYear] = useState<number>(initial.year);
   const [selectedMonth, setSelectedMonth] = useState<number>(initial.month);
 
-  // Chế độ xem: 'months' (chọn tháng) hoặc 'days' (sổ ra các ngày trong tháng)
-  const [viewMode, setViewMode] = useState<"months" | "days">("months");
+  // Chế độ xem: 'months' (chọn tháng), 'days' (sổ ra các ngày), hoặc 'years' (chọn các năm gần đây)
+  const [viewMode, setViewMode] = useState<"months" | "days" | "years">("months");
   const [viewingMonth, setViewingMonth] = useState<number>(initial.month);
   const [viewingYear, setViewingYear] = useState<number>(initial.year);
+
+  // Tính khoảng 12 năm gần đây (ví dụ: 2020 - 2031)
+  const getInitialYearRangeStart = (y: number) => {
+    return Math.floor((y - 2020) / 12) * 12 + 2020;
+  };
+  const [yearRangeStart, setYearRangeStart] = useState<number>(() => getInitialYearRangeStart(initial.year));
 
   // Đồng bộ khi prop `value` thay đổi từ bên ngoài
   useEffect(() => {
@@ -162,10 +169,82 @@ export default function MonthCalendarPicker({
       {/* Ô LỊCH HÌNH CHỮ NHẬT POPUP */}
       {isOpen && (
         <div className="absolute top-full left-0 mt-2 z-50 w-80 sm:w-84 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150">
+          {/* CHẾ ĐỘ 0: BẢNG CHỌN NĂM (LƯỚI CÁC NĂM GẦN ĐÂY) */}
+          {viewMode === "years" && (
+            <div>
+              {/* Header chuyển khoảng năm */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setYearRangeStart((prev) => prev - 12)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                  title="12 năm trước"
+                >
+                  <CaretLeft size={16} />
+                </button>
+
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white font-mono">
+                  {yearRangeStart} - {yearRangeStart + 11}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setYearRangeStart((prev) => prev + 12)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                  title="12 năm kế tiếp"
+                >
+                  <CaretRight size={16} />
+                </button>
+              </div>
+
+              {/* Lưới các năm gần đây */}
+              <div className="grid grid-cols-3 gap-2.5 mt-3">
+                {Array.from({ length: 12 }, (_, i) => yearRangeStart + i).map((y) => {
+                  const isSelected = y === viewingYear;
+                  const isCurrent = y === new Date().getFullYear();
+                  return (
+                    <button
+                      key={y}
+                      type="button"
+                      onClick={() => {
+                        setViewingYear(y);
+                        setViewMode("months");
+                      }}
+                      className={`py-3 px-2 rounded-xl text-sm font-bold font-mono transition-all flex flex-col items-center justify-center cursor-pointer ${
+                        isSelected
+                          ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30 scale-105"
+                          : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200/60 dark:border-slate-700/60"
+                      }`}
+                    >
+                      <span>{y}</span>
+                      {isCurrent && !isSelected && (
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans font-medium">
+                          Năm nay
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("months")}
+                  className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Quay lại chọn tháng</span>
+                </button>
+                <span className="text-[11px] text-slate-400 font-mono">12 năm</span>
+              </div>
+            </div>
+          )}
+
           {/* CHẾ ĐỘ 1: BẢNG CHỌN THÁNG (12 THÁNG) */}
           {viewMode === "months" && (
             <div>
-              {/* Header chuyển năm */}
+              {/* Header chuyển năm kèm nút nhấn vào năm để mở ô chọn các năm */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
@@ -176,9 +255,18 @@ export default function MonthCalendarPicker({
                   <CaretLeft size={16} />
                 </button>
 
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white font-mono">
-                  Năm {viewingYear}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setYearRangeStart(getInitialYearRangeStart(viewingYear));
+                    setViewMode("years");
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-sm font-extrabold text-slate-900 dark:text-white font-mono hover:bg-emerald-50 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer group border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800"
+                  title="Nhấn để chọn năm gần đây"
+                >
+                  <span>Năm {viewingYear}</span>
+                  <CaretDown size={14} className="text-slate-400 group-hover:text-emerald-600 transition-transform" />
+                </button>
 
                 <button
                   type="button"
@@ -190,8 +278,8 @@ export default function MonthCalendarPicker({
                 </button>
               </div>
 
-              {/* Lưới 12 tháng: Bấm vào tháng nào thì sổ ra các ngày tháng đó */}
-              <div className="grid grid-cols-3 gap-2 mt-3">
+              {/* Lưới 12 tháng: Bỏ chữ xem ngày đi, hiển thị tên tháng rõ ràng */}
+              <div className="grid grid-cols-3 gap-2.5 mt-3">
                 {MONTHS_LIST.map((m) => {
                   const isSelected =
                     m.num === selectedMonth && viewingYear === selectedYear;
@@ -200,16 +288,13 @@ export default function MonthCalendarPicker({
                       key={m.num}
                       type="button"
                       onClick={() => handleMonthClick(m.num)}
-                      className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                      className={`py-3.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                         isSelected
                           ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30 scale-105"
                           : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200/60 dark:border-slate-700/60"
                       }`}
                     >
                       <span>{m.label}</span>
-                      <span className={`text-[10px] ${isSelected ? "text-emerald-100" : "text-slate-400"}`}>
-                        {m.num === selectedMonth && viewingYear === selectedYear ? "Đang chọn" : "Xem ngày →"}
-                      </span>
                     </button>
                   );
                 })}
@@ -235,9 +320,18 @@ export default function MonthCalendarPicker({
                   <span>Chọn tháng</span>
                 </button>
 
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white font-mono">
-                  {String(viewingMonth).padStart(2, "0")}/{viewingYear}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setYearRangeStart(getInitialYearRangeStart(viewingYear));
+                    setViewMode("years");
+                  }}
+                  className="text-sm font-extrabold text-slate-900 dark:text-white font-mono hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer flex items-center gap-1"
+                  title="Nhấn để chọn năm"
+                >
+                  <span>{String(viewingMonth).padStart(2, "0")}/{viewingYear}</span>
+                  <CaretDown size={13} className="text-slate-400" />
+                </button>
 
                 <div className="flex items-center gap-0.5">
                   <button
