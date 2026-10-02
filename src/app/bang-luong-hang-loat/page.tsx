@@ -27,6 +27,7 @@ import {
   Printer,
   X,
   Receipt,
+  CaretDown,
 } from "@phosphor-icons/react";
 import {
   RawEmployeeRow,
@@ -46,6 +47,167 @@ import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
 import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
+
+// CỤM MENU EXCEL THÔNG MINH GỘP TẤT CẢ TÁC VỤ EXCEL (XUẤT BÁO CÁO, TẢI MẪU NHẬP LIỆU, MẪU TEST)
+interface ExcelActionsMenuProps {
+  onExport: () => void;
+  onDownloadTemplate: () => void;
+  onLoadSample?: () => void;
+  canExport: boolean;
+  variant?: "primary" | "secondary";
+}
+
+function ExcelActionsMenu({
+  onExport,
+  onDownloadTemplate,
+  onLoadSample,
+  canExport,
+  variant = "primary",
+}: ExcelActionsMenuProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
+
+  return (
+    <div className="relative inline-block text-left" ref={menuRef}>
+      {variant === "primary" ? (
+        <div className="inline-flex rounded-xl shadow-lg shadow-emerald-600/20 overflow-hidden">
+          {/* Nút hành động chính: Xuất Báo Cáo Excel Đầy Đủ */}
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={!canExport}
+            title={canExport ? "Bấm để xuất Báo Cáo Excel Đầy Đủ" : "Cần có dữ liệu để xuất báo cáo"}
+            className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition-all disabled:opacity-50 cursor-pointer"
+          >
+            <FileDown size={18} />
+            <span>Xuất Báo Cáo Excel Đầy Đủ (.xlsx)</span>
+          </button>
+
+          {/* Mũi tên mở Dropdown Menu thao tác Excel gộp */}
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            className="px-3 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white border-l border-emerald-500/40 transition-colors cursor-pointer"
+            title="Thêm tùy chọn Excel: Tải mẫu trống, Nạp mẫu test..."
+          >
+            <CaretDown size={14} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+      ) : (
+        /* Nút phụ gọn gàng ở thanh thiết lập (Col 4) */
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="w-full flex items-center justify-between gap-1.5 py-1.5 px-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+        >
+          <span className="flex items-center gap-1.5">
+            <FileSpreadsheet size={14} />
+            <span>Thao tác Excel</span>
+          </span>
+          <CaretDown size={12} className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+        </button>
+      )}
+
+      {/* POPUP MENU CÁC TÙY CHỌN EXCEL */}
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            Tùy chọn thao tác Excel
+          </div>
+
+          <div className="flex flex-col gap-1 mt-1">
+            {/* 1. Xuất báo cáo kết quả đầy đủ */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onExport();
+              }}
+              disabled={!canExport}
+              className={`w-full flex items-start gap-3 p-2.5 rounded-xl text-left transition-all ${
+                canExport
+                  ? "hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-800 dark:text-slate-200 cursor-pointer group"
+                  : "opacity-50 cursor-not-allowed text-slate-400"
+              }`}
+            >
+              <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <FileDown size={18} />
+              </div>
+              <div className="flex-1">
+                <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
+                  Xuất Báo Cáo Excel Đầy Đủ (.xlsx)
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Bảng lương chi tiết, phiếu lương từng người &amp; tổng quỹ lương
+                </p>
+              </div>
+            </button>
+
+            {/* 2. Tải file mẫu trống để nhập dữ liệu */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onDownloadTemplate();
+              }}
+              className="w-full flex items-start gap-3 p-2.5 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer group transition-all"
+            >
+              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shrink-0">
+                <FileSpreadsheet size={18} />
+              </div>
+              <div className="flex-1">
+                <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                  Tải file mẫu Excel trống (.xlsx)
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Mẫu bảng lương chuẩn để điền dữ liệu nhân viên mới
+                </p>
+              </div>
+            </button>
+
+            {/* 3. Nạp mẫu test demo */}
+            {onLoadSample && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onLoadSample();
+                }}
+                className="w-full flex items-start gap-3 p-2.5 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer group transition-all border-t border-slate-100 dark:border-slate-800 mt-0.5 pt-2"
+              >
+                <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 shrink-0">
+                  <Sparkles size={18} />
+                </div>
+                <div className="flex-1">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                    Nạp dữ liệu mẫu thử nghiệm
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Nạp thử 6 nhân sự mẫu để trải nghiệm
+                  </p>
+                </div>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function BatchPayrollPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
@@ -477,24 +639,13 @@ export default function BatchPayrollPage() {
             )}
           </button>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={handleDownloadTemplate}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 rounded-xl text-[11px] font-semibold shadow-sm transition-all"
-            >
-              <FileSpreadsheet size={13} />
-              <span>Tải mẫu Excel</span>
-            </button>
-
-            <button
-              onClick={handleLoadSampleData}
-              title="Thử nghiệm nạp 6 nhân viên mẫu"
-              className="flex items-center gap-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-[11px] font-semibold transition-all shrink-0"
-            >
-              <Sparkles size={13} />
-              <span>Mẫu test</span>
-            </button>
-          </div>
+          <ExcelActionsMenu
+            onExport={handleExportExcel}
+            onDownloadTemplate={handleDownloadTemplate}
+            onLoadSample={handleLoadSampleData}
+            canExport={calculatedList.length > 0}
+            variant="secondary"
+          />
         </div>
       </div>
 
@@ -677,14 +828,14 @@ export default function BatchPayrollPage() {
               </p>
             </div>
 
-            {/* Nút Xuất Excel Kết Quả */}
-            <button
-              onClick={handleExportExcel}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
-            >
-              <FileDown size={18} />
-              <span>Xuất Báo Cáo Excel Đầy Đủ (.xlsx)</span>
-            </button>
+            {/* Cụm Menu Thao Tác Excel Thông Minh */}
+            <ExcelActionsMenu
+              onExport={handleExportExcel}
+              onDownloadTemplate={handleDownloadTemplate}
+              onLoadSample={handleLoadSampleData}
+              canExport={calculatedList.length > 0}
+              variant="primary"
+            />
           </div>
 
           {/* 7 THẺ KPI TỔNG HỢP QUỸ LƯƠNG GROSS - NET TOÀN DOANH NGHIỆP */}
