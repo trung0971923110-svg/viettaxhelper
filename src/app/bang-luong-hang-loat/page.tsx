@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef } from "react";
-import Link from "next/link";
 import {
   Table as FileSpreadsheet,
   UploadSimple as Upload,
@@ -20,7 +19,6 @@ import {
   Funnel as Filter,
   ArrowsClockwise as RefreshCw,
   Sparkle as Sparkles,
-  ArrowRight,
   Info,
   ChartBar as BarChart3,
   CalendarCheck,
@@ -281,15 +279,6 @@ export default function BatchPayrollPage() {
             Tự động bóc tách OT <TermHelp term="OT" size="sm" /> miễn thuế, trích nộp BHXH/YT/TN <TermHelp term="BHXH" size="sm" />, khấu trừ tạm ứng <TermHelp term="EWA" size="sm" /> và xuất file Excel chuẩn Kế toán.
           </p>
         </div>
-
-        {/* Nút chuyển sang Tính nhanh cá nhân */}
-        <Link
-          href="/gross-net"
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors"
-        >
-          <span>Chuyển sang tính Lương Cá Nhân</span>
-          <ArrowRight size={14} />
-        </Link>
       </div>
 
       {/* THÔNG BÁO KẾT QUẢ ĐỒNG BỘ */}
