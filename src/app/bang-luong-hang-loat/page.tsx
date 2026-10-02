@@ -48,6 +48,19 @@ import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
 
+// Danh sách các tháng định dạng mm/yyyy (2024 - 2028)
+const YEARS_LIST = [2026, 2025, 2027, 2024, 2028];
+const MONTH_OPTIONS = YEARS_LIST.flatMap((y) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const m = String(12 - i).padStart(2, "0");
+    return {
+      value: `${y}-${m}`,
+      label: `${m}/${y}`,
+      year: y,
+    };
+  })
+);
+
 export default function BatchPayrollPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
   const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
@@ -56,6 +69,33 @@ export default function BatchPayrollPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   };
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthStr());
+  const [isManualMonthInput, setIsManualMonthInput] = useState(false);
+  const [manualMonthText, setManualMonthText] = useState(() => {
+    const d = new Date();
+    return `${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  });
+
+  const handleSelectMonthChange = (val: string) => {
+    setSelectedMonth(val);
+    const parts = val.split("-");
+    if (parts.length === 2) {
+      setManualMonthText(`${parts[1]}/${parts[0]}`);
+    }
+  };
+
+  const handleManualMonthChange = (val: string) => {
+    setManualMonthText(val);
+    const clean = val.trim();
+    const parts = clean.split("/");
+    if (parts.length === 2 && parts[0].length <= 2 && parts[1].length === 4) {
+      const m = parseInt(parts[0], 10);
+      const y = parseInt(parts[1], 10);
+      if (m >= 1 && m <= 12 && y >= 2000 && y <= 2100) {
+        setSelectedMonth(`${y}-${String(m).padStart(2, "0")}`);
+      }
+    }
+  };
+
   const [isSyncingERP, setIsSyncingERP] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   
@@ -324,15 +364,74 @@ export default function BatchPayrollPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Tháng chốt công ERP
-          </label>
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
-          />
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Tháng chốt công ERP
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsManualMonthInput(!isManualMonthInput)}
+              className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer font-medium"
+            >
+              {isManualMonthInput ? "Chọn danh sách" : "Nhập tay"}
+            </button>
+          </div>
+
+          {isManualMonthInput ? (
+            <div className="relative">
+              <input
+                type="text"
+                value={manualMonthText}
+                onChange={(e) => handleManualMonthChange(e.target.value)}
+                placeholder="mm/yyyy (vd: 10/2026)"
+                maxLength={7}
+                className="w-full pl-3 pr-10 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+              <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-mono pointer-events-none">
+                mm/yyyy
+              </span>
+            </div>
+          ) : (
+            <div className="relative">
+              <select
+                value={selectedMonth}
+                onChange={(e) => handleSelectMonthChange(e.target.value)}
+                className="w-full appearance-none pl-3 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+              >
+                <optgroup label="Năm 2026">
+                  {MONTH_OPTIONS.filter((o) => o.year === 2026).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Năm 2025">
+                  {MONTH_OPTIONS.filter((o) => o.year === 2025).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Năm 2027">
+                  {MONTH_OPTIONS.filter((o) => o.year === 2027).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Năm khác (2024, 2028)">
+                  {MONTH_OPTIONS.filter((o) => o.year === 2024 || o.year === 2028).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+              <div className="absolute right-3 top-2.5 pointer-events-none text-slate-400">
+                <CalendarCheck size={18} />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col justify-end gap-1.5">
