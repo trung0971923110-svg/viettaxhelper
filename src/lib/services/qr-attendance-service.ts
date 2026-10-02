@@ -159,6 +159,9 @@ export function verifyDynamicQrToken(tokenString: string): {
  * - Ghi nhận Raw log (device: Kiosk QR Lễ Tân, verify_type: Mã QR Động)
  * - Đồng bộ tức thì sang Bảng tổng hợp công tháng & Supabase
  */
+// Khóa chống quét đúp đồng thời trong bộ nhớ server (In-Memory Concurrency Lock)
+const recentScansLockMap = new Map<string, { timestamp: number; result: any }>();
+
 export async function processQrAttendanceScan({
   token,
   employeeId,
@@ -216,6 +219,15 @@ export async function processQrAttendanceScan({
       success: false,
       error: "Không tìm thấy thông tin nhân viên trong hệ thống!",
     };
+  }
+
+  // Khóa chống quét trùng trong vòng 5 giây cho cùng một nhân viên
+  const nowMs = Date.now();
+  const lockKey = `emp-${employee.id}`;
+  const existingLock = recentScansLockMap.get(lockKey);
+  if (existingLock && nowMs - existingLock.timestamp < 5000) {
+    console.log(`[QR Lock] Chặn request quét đúp trong vòng 5s cho nhân viên ${employee.employee_code} (${employee.full_name})`);
+    return existingLock.result;
   }
 
   // 3. Xác định ngày và giờ hiện tại theo múi giờ Việt Nam (UTC+7)
@@ -372,7 +384,7 @@ export async function processQrAttendanceScan({
 
   recentScansCache = [recentItem, ...recentScansCache.slice(0, 19)];
 
-  return {
+  const scanResult = {
     success: true,
     scanType,
     scanTypeLabel: scanType === "CHECK_IN" ? "VÀO CA" : "RA CA",
@@ -395,6 +407,10 @@ export async function processQrAttendanceScan({
       employee.full_name
     } lúc ${vnTimeStr} - ${statusText}`,
   };
+
+  recentScansLockMap.set(lockKey, { timestamp: nowMs, result: scanResult });
+
+  return scanResult;
 }
 
 /**

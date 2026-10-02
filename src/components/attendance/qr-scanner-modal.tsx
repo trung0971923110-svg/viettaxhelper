@@ -69,6 +69,9 @@ export default function QrScannerModal({
   );
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isProcessingLockRef = useRef<boolean>(false);
+  const lastScanTimestampRef = useRef<number>(0);
+  const lastScannedTokenRef = useRef<string>("");
   const audioCtxRef = useRef<AudioContext | null>(null);
   const containerId = "html5qr-camera-viewport";
 
@@ -128,7 +131,15 @@ export default function QrScannerModal({
   // Xử lý gửi mã QR lên backend
   const handleTokenScanned = useCallback(
     async (decodedText: string) => {
-      if (isProcessing) return;
+      const now = Date.now();
+      // Khóa đồng bộ tức thì (Synchronous Ref Lock): Chặn 100% các frame tiếp theo từ camera
+      if (isProcessingLockRef.current) return;
+      if (now - lastScanTimestampRef.current < 3000) return;
+      if (lastScannedTokenRef.current === decodedText && now - lastScanTimestampRef.current < 8000) return;
+
+      isProcessingLockRef.current = true;
+      lastScanTimestampRef.current = now;
+      lastScannedTokenRef.current = decodedText;
       setIsProcessing(true);
       playBeep("success");
 
@@ -167,7 +178,10 @@ export default function QrScannerModal({
         setErrorMessage(err?.message || "Lỗi kết nối máy chủ khi xử lý chấm công");
         playBeep("error");
       } finally {
-        setIsProcessing(false);
+        setTimeout(() => {
+          isProcessingLockRef.current = false;
+          setIsProcessing(false);
+        }, 1500);
       }
     },
     [currentUser, employees, isProcessing, onAttendanceSuccess, playBeep, selectedEmpId]

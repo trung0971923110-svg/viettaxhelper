@@ -141,7 +141,22 @@ export async function saveRawPunchLog(
   punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string }
 ): Promise<RawPunchLog> {
   const store = ensureDataFile();
-  if (!store.raw_punch_logs) store.raw_punch_logs = [...DEFAULT_RAW_PUNCH_LOGS_BACKEND];
+  if (!store.raw_punch_logs) store.raw_punch_logs = [];
+
+  // Kiểm tra chống lưu bản ghi quét trùng lặp trong vòng 30 giây cho cùng nhân viên
+  const dupLog = (store.raw_punch_logs || []).find((l) => {
+    if (punch.id && l.id === punch.id) return false;
+    const sameEmp = l.employee_id === punch.employee_id || (l.employee_code && l.employee_code === punch.employee_code);
+    if (!sameEmp || l.date !== punch.date) return false;
+    const t1 = timeStringToMinutes(l.time) ?? 0;
+    const t2 = timeStringToMinutes(punch.time) ?? 0;
+    return Math.abs(t1 - t2) < 1;
+  });
+
+  if (dupLog) {
+    console.log(`[Deduplication] Bỏ qua lượt quét trùng cho ${punch.employee_code} (${punch.time} trùng với ${dupLog.time})`);
+    return dupLog;
+  }
 
   const id = punch.id || `raw-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();

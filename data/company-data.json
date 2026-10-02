@@ -2238,6 +2238,38 @@
       "created_at": "2026-10-01T03:46:03.711+00:00"
     },
     {
+      "id": "raw-1790898866569-ez6w",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-02",
+      "time": "06:54:26",
+      "device": "Kiosk QR Lễ Tân",
+      "machine_status": "Vào",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Chấm công Vào qua Kiosk QR (Đúng giờ)",
+      "timestamp": "2026-10-02T06:54:26.000Z",
+      "created_at": "2026-10-01T23:54:26.569+00:00"
+    },
+    {
+      "id": "raw-1790873443217-fhqn",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-01",
+      "time": "23:50:41",
+      "device": "Kiosk QR Lễ Tân",
+      "machine_status": "Ra",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Chấm công Ra qua Kiosk QR (Tăng ca (+6.8h OT))",
+      "timestamp": "2026-10-01T23:50:41.000Z",
+      "created_at": "2026-10-01T16:50:43.217+00:00"
+    },
+    {
       "id": "raw-1790865324984-1fi9",
       "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
       "employee_code": "NV004",
@@ -2268,22 +2300,6 @@
       "note": "Chấm công Vào qua Kiosk QR (Đúng giờ)",
       "timestamp": "2026-10-01T07:03:54.000Z",
       "created_at": "2026-10-01T00:03:54.13+00:00"
-    },
-    {
-      "id": "raw-1790813011909-0gr2",
-      "employee_id": "f286d5f4-e25e-45a1-8e40-32d72759e13c",
-      "employee_code": "NV001",
-      "employee_name": "NV kĩ thuật 1",
-      "department": "Phòng Kỹ Thuật",
-      "date": "2026-10-01",
-      "time": "07:03:31",
-      "device": "Kiosk QR Lễ Tân",
-      "machine_status": "Vào",
-      "verify_type": "Mã QR Động",
-      "source": "machine",
-      "note": "Chấm công Vào qua Kiosk QR (Đúng giờ)",
-      "timestamp": "2026-10-01T07:03:31.000Z",
-      "created_at": "2026-10-01T00:03:31.909+00:00"
     }
   ],
   "leave_records": []
