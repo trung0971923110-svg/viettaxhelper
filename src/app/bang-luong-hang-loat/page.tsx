@@ -45,19 +45,7 @@ import {
 import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
-
-// Danh sách các tháng định dạng mm/yyyy (2024 - 2028)
-const YEARS_LIST = [2026, 2025, 2027, 2024, 2028];
-const MONTH_OPTIONS = YEARS_LIST.flatMap((y) =>
-  Array.from({ length: 12 }, (_, i) => {
-    const m = String(12 - i).padStart(2, "0");
-    return {
-      value: `${y}-${m}`,
-      label: `${m}/${y}`,
-      year: y,
-    };
-  })
-);
+import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
 
 export default function BatchPayrollPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
@@ -326,50 +314,11 @@ export default function BatchPayrollPage() {
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Tháng chốt công ERP
-          </label>
-          <div className="relative">
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="w-full appearance-none pl-3 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
-            >
-              <optgroup label="Năm 2026">
-                {MONTH_OPTIONS.filter((o) => o.year === 2026).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Năm 2025">
-                {MONTH_OPTIONS.filter((o) => o.year === 2025).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Năm 2027">
-                {MONTH_OPTIONS.filter((o) => o.year === 2027).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Năm khác (2024, 2028)">
-                {MONTH_OPTIONS.filter((o) => o.year === 2024 || o.year === 2028).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-            <div className="absolute right-3 top-2.5 pointer-events-none text-slate-400">
-              <CalendarCheck size={18} />
-            </div>
-          </div>
-        </div>
+        <MonthCalendarPicker
+          label="Tháng chốt công ERP"
+          value={selectedMonth}
+          onChange={(val) => setSelectedMonth(val)}
+        />
 
         <div className="flex flex-col justify-end gap-1.5">
           <button
