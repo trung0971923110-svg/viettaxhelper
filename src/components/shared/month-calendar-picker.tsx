@@ -147,28 +147,28 @@ export default function MonthCalendarPicker({
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
-      {label && (
+      {label ? (
         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
           {label}
         </label>
-      )}
+      ) : null}
 
       {/* Ô HIỂN THỊ KÈM NÚT BẤM MỞ LỊCH */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between pl-3 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-slate-100 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer text-left"
+        className="w-full h-[38px] flex items-center justify-between pl-3 pr-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl text-xs sm:text-sm font-bold font-mono text-slate-900 dark:text-slate-100 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer text-left"
         title="Nhấn để mở lịch chọn tháng"
       >
         <span>{displayLabel}</span>
-        <span className="p-1 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors">
+        <span className="p-0.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors shrink-0">
           <CalendarCheck size={18} />
         </span>
       </button>
 
       {/* Ô LỊCH HÌNH CHỮ NHẬT POPUP */}
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 z-50 w-80 sm:w-84 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute top-full left-0 mt-2 z-50 w-80 sm:w-84 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150">
           {/* CHẾ ĐỘ 0: BẢNG CHỌN NĂM (LƯỚI CÁC NĂM GẦN ĐÂY) */}
           {viewMode === "years" && (
             <div>
