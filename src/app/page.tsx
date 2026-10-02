@@ -23,12 +23,19 @@ import { Region } from "@/types/salary";
 import { calculateSalaryDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
+import { useAuth } from "@/hooks/use-auth";
+import MobileEmployeePortal from "@/components/mobile/mobile-employee-portal";
 
 export default function Home() {
+  const { user, isAdmin, isSuperAdmin } = useAuth();
   const [gross, setGross] = useState<number>(0);
   const [region, setRegion] = useState<Region>("I");
   const [dependents, setDependents] = useState<number>(0);
   const [netResult, setNetResult] = useState<number | null>(null);
+  const [previewMobileOnDesktop, setPreviewMobileOnDesktop] = useState(false);
+
+  // Tài khoản từ dưới admin trở xuống (Nhân sự, Kế toán, Trưởng phòng, v.v.)
+  const isAccountBelowAdmin = !isAdmin && !isSuperAdmin;
 
   const handleQuickCalc = () => {
     if (gross <= 0) return;
@@ -43,9 +50,40 @@ export default function Home() {
   };
 
   return (
-    <div className="flex flex-col gap-12 sm:gap-16 py-4 sm:py-6">
-      {/* Hero Section */}
-      <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 text-white shadow-xl border border-emerald-600/30">
+    <>
+      {/* 1. GIAO DIỆN TRÊN ĐIỆN THOẠI CỦA CÁC TÀI KHOẢN TỪ DƯỚI ADMIN TRỞ XUỐNG */}
+      <div className={`${previewMobileOnDesktop ? "block" : "block md:hidden"} w-full`}>
+        {/* Nút chuyển đổi xem trước trên máy tính (nếu đang bật) */}
+        {previewMobileOnDesktop && (
+          <div className="hidden md:flex items-center justify-between p-3 mb-4 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-2xl text-xs">
+            <span className="font-semibold text-blue-800 dark:text-blue-300">
+              Đang mô phỏng Giao diện Điện thoại (Tài khoản Nhân viên / Dưới Admin)
+            </span>
+            <button
+              onClick={() => setPreviewMobileOnDesktop(false)}
+              className="px-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+            >
+              Quay lại giao diện máy tính
+            </button>
+          </div>
+        )}
+        <MobileEmployeePortal />
+      </div>
+
+      {/* 2. GIAO DIỆN TRÊN MÁY TÍNH (DESKTOP) */}
+      <div className={`${previewMobileOnDesktop ? "hidden" : "hidden md:flex"} flex-col gap-12 sm:gap-16 py-4 sm:py-6`}>
+        {/* Nút xem thử giao diện điện thoại trên máy tính */}
+        <div className="flex justify-end -mb-6">
+          <button
+            onClick={() => setPreviewMobileOnDesktop(true)}
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            <span>📱 Xem giao diện điện thoại (Nhân sự)</span>
+          </button>
+        </div>
+
+        {/* Hero Section */}
+        <section className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 text-white shadow-xl border border-emerald-600/30">
         <div className="relative z-10 px-6 py-12 md:py-16 md:px-12 flex flex-col md:flex-row items-center justify-between gap-10">
           <div className="flex-1 flex flex-col gap-4 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-emerald-200 text-xs font-semibold self-start shadow-xs">
@@ -386,6 +424,7 @@ export default function Home() {
           </Link>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }
