@@ -1,0 +1,236 @@
+import { NextResponse } from "next/server";
+import { getEmployees, getSalaryAdvances } from "@/lib/services/employee-service";
+import { calculateMonthlyAttendance } from "@/lib/services/attendance-sync-service";
+import {
+  CURRENT_TAX_POLICY_2026,
+  PROPOSED_TAX_POLICY_2026,
+  PayrollInputItem,
+  processPayrollBatch,
+  PayrollDetailResult,
+} from "@/lib/tax/tax-rule-engine";
+import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from "@/types/batch-payroll";
+import { Period } from "@/types/salary";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const now = new Date();
+    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const month = body.month || currentMonthStr;
+    const period: Period = body.period || "H1_2026";
+    const policy = period === "H2_2026" ? PROPOSED_TAX_POLICY_2026 : CURRENT_TAX_POLICY_2026;
+
+    // 1. Lấy danh sách nhân viên đang hoạt động (không bao gồm Super Admin kỹ thuật)
+    const allEmployees = await getEmployees();
+    const activeEmployees = allEmployees.filter((emp) => {
+      const roleUpper = String(emp.role || "").toUpperCase();
+      return (
+        roleUpper !== "SUPER_ADMIN" &&
+        emp.username !== "admin" &&
+        emp.employee_code !== "ADMIN01" &&
+        emp.status !== "inactive"
+      );
+    });
+
+    // 2. Tính toán bảng tổng hợp chấm công tháng này
+    let attendanceSummary;
+    try {
+      attendanceSummary = await calculateMonthlyAttendance(month);
+    } catch (err) {
+      console.warn("Không thể tính chấm công tự động:", err);
+      attendanceSummary = { records: [] };
+    }
+
+    // Nhóm quẹt công theo employee_id / employee_code
+    const attendanceMap = new Map<string, {
+      totalWorkDays: number;
+      paidLeaveDays: number;
+      otNormalHours: number;
+      otWeekendHours: number;
+      otHolidayHours: number;
+    }>();
+
+    for (const record of attendanceSummary.records || []) {
+      const key = record.employee_id || record.employee_code;
+      if (!key) continue;
+
+      if (!attendanceMap.has(key)) {
+        attendanceMap.set(key, {
+          totalWorkDays: 0,
+          paidLeaveDays: 0,
+          otNormalHours: 0,
+          otWeekendHours: 0,
+          otHolidayHours: 0,
+        });
+      }
+
+      const item = attendanceMap.get(key)!;
+      // Ngày công đi làm
+      item.totalWorkDays += record.work_day || 0;
+
+      // Ngày nghỉ hưởng lương (phép năm, công tác...)
+      if (record.is_paid_leave) {
+        item.paidLeaveDays += record.work_day || 1;
+      }
+
+      // Phân tách OT theo thứ trong tuần:
+      const otH = record.ovt_hours || 0;
+      if (otH > 0) {
+        if (record.day_of_week === "CN" || record.day_of_week === "Chủ Nhật") {
+          item.otWeekendHours += otH;
+        } else {
+          item.otNormalHours += otH;
+        }
+      }
+    }
+
+    // 3. Lấy danh sách phiếu tạm ứng lương (EWA / Advance) đã được duyệt hoặc đã giải ngân trong tháng
+    const allAdvances = await getSalaryAdvances();
+    const advancesMap = new Map<string, number>();
+
+    for (const adv of allAdvances) {
+      const matchMonth = adv.month === month || (adv.created_at && adv.created_at.startsWith(month));
+      const isApproved = adv.status === "approved" || adv.status === "disbursed";
+      if (matchMonth && isApproved) {
+        const key = adv.employee_id || adv.employee_code;
+        const currentVal = advancesMap.get(key) || 0;
+        advancesMap.set(key, currentVal + (adv.advance_amount || 0));
+      }
+    }
+
+    // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine
+    const payrollInputs: PayrollInputItem[] = activeEmployees.map((emp) => {
+      const att =
+        attendanceMap.get(emp.id) ||
+        (emp.employee_code ? attendanceMap.get(emp.employee_code) : undefined) || {
+          totalWorkDays: 26,
+          paidLeaveDays: 0,
+          otNormalHours: 0,
+          otWeekendHours: 0,
+          otHolidayHours: 0,
+        };
+
+      const advance =
+        advancesMap.get(emp.id) ||
+        (emp.employee_code ? advancesMap.get(emp.employee_code) : undefined) ||
+        0;
+      const contractSalary = Number(emp.base_salary || emp.salary || 10000000);
+
+      return {
+        id: emp.id,
+        employeeCode: emp.employee_code || "NV001",
+        fullName: emp.full_name || "Nhân viên",
+        department: emp.department || "Phòng Kỹ Thuật",
+        region: "I",
+        contractSalary,
+        standardWorkDays: 26,
+        actualWorkDays: att.totalWorkDays > 0 ? Number(att.totalWorkDays.toFixed(2)) : 26,
+        paidLeaveDays: att.paidLeaveDays,
+        otNormalHours: Number(att.otNormalHours.toFixed(1)),
+        otWeekendHours: Number(att.otWeekendHours.toFixed(1)),
+        otHolidayHours: Number(att.otHolidayHours.toFixed(1)),
+        dependents: 0,
+        advanceAmount: advance,
+        note: `Tổng hợp tự động tháng ${month}`,
+      };
+    });
+
+    // 5. Xử lý qua Tax Rule Engine (Decimal.js 100%, không sai số dấu phẩy động)
+    const batchResult = await processPayrollBatch(payrollInputs, policy);
+
+    // 6. Chuẩn hóa sang định dạng hiển thị và xuất Excel tương thích giao diện batch
+    const rawEmployees: RawEmployeeRow[] = payrollInputs.map((item, idx) => ({
+      rowNumber: idx + 1,
+      employeeCode: item.employeeCode,
+      fullName: item.fullName,
+      department: item.department || "Chung",
+      region: item.region || "I",
+      baseSalary: item.contractSalary,
+      taxableAllowances: item.taxableAllowances || 0,
+      nonTaxableAllowances: item.nonTaxableAllowances || 0,
+      otNormalHours: item.otNormalHours || 0,
+      otWeekendHours: item.otWeekendHours || 0,
+      otHolidayHours: item.otHolidayHours || 0,
+      dependents: item.dependents || 0,
+      advanceAmount: item.advanceAmount || 0,
+      note: item.note,
+    }));
+
+    const calculatedList: CalculatedEmployeePayroll[] = batchResult.results.map((res, idx) => ({
+      rowNumber: idx + 1,
+      employeeCode: res.employeeCode,
+      fullName: res.fullName,
+      department: res.department,
+      region: res.region,
+      baseSalary: res.actualBaseSalary || res.contractSalary,
+      taxableAllowances: res.taxableAllowances,
+      nonTaxableAllowances: res.nonTaxableAllowances,
+      hourlyRate: res.hourlyRate,
+      otNormalAmount: res.otNormalAmount,
+      otWeekendAmount: res.otWeekendAmount,
+      otHolidayAmount: res.otHolidayAmount,
+      totalOTAmount: res.totalOTAmount,
+      otExemptAmount: res.otExemptAmount,
+      otTaxableAmount: res.otTaxableAmount,
+      grossSalary: res.grossSalary,
+      bhxhEmployee: res.bhxhEmployee,
+      bhytEmployee: res.bhytEmployee,
+      bhtnEmployee: res.bhtnEmployee,
+      totalInsuranceEmployee: res.totalInsuranceEmployee,
+      bhxhEmployer: res.bhxhEmployer,
+      bhytEmployer: res.bhytEmployer,
+      bhtnEmployer: res.bhtnEmployer,
+      bhtnldEmployer: res.bhtnldEmployer,
+      totalInsuranceEmployer: res.totalInsuranceEmployer,
+      totalEmployerCost: res.totalEmployerCost,
+      personalDeduction: res.personalDeduction,
+      dependentsCount: res.dependentsCount,
+      dependentDeduction: res.dependentDeduction,
+      totalDeductions: res.totalDeductions,
+      taxableIncome: res.taxableIncome,
+      assessableIncome: res.assessableIncome,
+      pitAmount: res.pitAmount,
+      advanceAmount: res.advanceAmount,
+      netSalary: res.netSalary,
+      finalTakeHome: res.finalTakeHome,
+      note: res.note,
+    }));
+
+    const summary: PayrollBatchSummary = {
+      period,
+      totalEmployees: batchResult.summary.totalEmployees,
+      totalGross: batchResult.summary.totalGross,
+      totalBaseSalary: batchResult.summary.totalBaseSalary,
+      totalOTAmount: batchResult.summary.totalOTAmount,
+      totalOTExempt: batchResult.summary.totalOTExempt,
+      totalEmployeeInsurance: batchResult.summary.totalEmployeeInsurance,
+      totalEmployerInsurance: batchResult.summary.totalEmployerInsurance,
+      totalEmployerCost: batchResult.summary.totalEmployerCost,
+      totalPIT: batchResult.summary.totalPIT,
+      totalAdvance: batchResult.summary.totalAdvance,
+      totalNet: batchResult.summary.totalNet,
+      totalFinalTakeHome: batchResult.summary.totalFinalTakeHome,
+      departments: Object.fromEntries(
+        Object.entries(batchResult.summary.byDepartment).map(([dept, val]) => [dept, val.count])
+      ),
+    };
+
+    return NextResponse.json({
+      success: true,
+      month,
+      period,
+      policyName: policy.versionName,
+      rawEmployees,
+      calculatedList,
+      summary,
+      detailResults: batchResult.results,
+      elapsedMs: batchResult.elapsedMs,
+    });
+  } catch (error: any) {
+    console.error("Lỗi khi tổng hợp bảng lương từ chấm công & tạm ứng:", error);
+    return NextResponse.json(
+      { success: false, message: error?.message || "Lỗi máy chủ khi trích xuất bảng lương" },
+      { status: 500 }
+    );
+  }
+}

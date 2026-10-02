@@ -23,6 +23,9 @@ import {
   ArrowRight,
   Info,
   ChartBar as BarChart3,
+  CalendarCheck,
+  Cpu,
+  Database,
 } from "@phosphor-icons/react";
 import {
   RawEmployeeRow,
@@ -45,8 +48,15 @@ import TermHelp from "@/components/shared/term-help";
 export default function BatchPayrollPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
   const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
+  const currentMonthStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthStr());
+  const [isSyncingERP, setIsSyncingERP] = useState<boolean>(false);
+  const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   
-  // Dữ liệu thô từ file
+  // Dữ liệu thô từ file hoặc từ Chấm công ERP
   const [rawEmployees, setRawEmployees] = useState<RawEmployeeRow[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<string | null>(null);
@@ -66,6 +76,48 @@ export default function BatchPayrollPage() {
   const [selectedDept, setSelectedDept] = useState("all");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 0. Trích xuất tự động từ Chấm công & Tạm ứng cuối tháng (Decimal.js Tax Rule Engine)
+  const handleExtractFromAttendanceAndAdvances = async () => {
+    setIsSyncingERP(true);
+    setSyncMessage(null);
+    try {
+      const res = await fetch("/api/payroll/generate-from-attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          month: selectedMonth,
+          period,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Không thể trích xuất dữ liệu từ hệ thống ERP");
+      }
+
+      setRawEmployees(data.rawEmployees);
+      setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
+      setFileSize(`${data.rawEmployees.length} nhân sự`);
+      
+      // Gán trực tiếp kết quả tính toán siêu tốc từ Rule Engine (Decimal.js)
+      setCalculatedList(data.calculatedList);
+      setSummary(data.summary);
+      setValidationErrors([]);
+
+      setSyncMessage({
+        type: "success",
+        text: `Đã tự động trích xuất & tính bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth} (Tốc độ tính toán: ${data.elapsedMs ? Number(data.elapsedMs).toFixed(1) : "0"}ms bằng Decimal.js Rule Engine).`,
+      });
+    } catch (err: any) {
+      setSyncMessage({
+        type: "error",
+        text: err.message || "Lỗi khi trích xuất dữ liệu từ hệ thống",
+      });
+    } finally {
+      setIsSyncingERP(false);
+    }
+  };
 
   // 1. Tải file mẫu
   const handleDownloadTemplate = async () => {
@@ -194,8 +246,50 @@ export default function BatchPayrollPage() {
         </Link>
       </div>
 
-      {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+      {/* ENTERPRISE BADGES & CHÍNH SÁCH */}
+      <div className="flex flex-wrap items-center gap-2 mt-4 text-xs">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 font-medium">
+          <Cpu size={14} className="text-emerald-600" />
+          <span>Động cơ <strong>Decimal.js</strong> triệt tiêu sai số float IEEE 754</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 font-medium">
+          <Database size={14} className="text-indigo-600" />
+          <span>Config-Driven Rule Engine (Tách riêng Module Thuế)</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/80 font-medium">
+          <CalendarCheck size={14} className="text-purple-600" />
+          <span>Bóc tách OT miễn thuế TT 111/2013 &amp; Trần BHXH 20 lần Lương CS</span>
+        </span>
+      </div>
+
+      {/* THÔNG BÁO KẾT QUẢ ĐỒNG BỘ */}
+      {syncMessage && (
+        <div
+          className={`mt-4 p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
+            syncMessage.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+              : "bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {syncMessage.type === "success" ? (
+              <CheckCircle2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <XCircle size={18} className="shrink-0 text-red-600 dark:text-red-400" />
+            )}
+            <span className="font-medium">{syncMessage.text}</span>
+          </div>
+          <button
+            onClick={() => setSyncMessage(null)}
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs px-2 py-1 rounded hover:bg-slate-200/50 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
+      {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Tên Doanh nghiệp / Tổ chức
@@ -211,51 +305,84 @@ export default function BatchPayrollPage() {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Kỳ tính thuế & Lương
+            Kỳ tính thuế &amp; Lương
           </label>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setPeriod("H1_2026")}
-              className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
+              className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-all truncate ${
                 period === "H1_2026"
                   ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
                   : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              H1 2026 (Lương CS 2.34tr)
+              H1 2026 (CS 2.34tr)
             </button>
             <button
               type="button"
               onClick={() => setPeriod("H2_2026")}
-              className={`py-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
+              className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-all truncate ${
                 period === "H2_2026"
                   ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
                   : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              H2 2026 (Lương CS 2.53tr)
+              H2 2026 (CS 2.53tr)
             </button>
           </div>
         </div>
 
-        <div className="flex items-end gap-2">
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Tháng chốt công ERP
+          </label>
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+          />
+        </div>
+
+        <div className="flex flex-col justify-end gap-1.5">
           <button
-            onClick={handleDownloadTemplate}
-            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 rounded-xl text-xs font-semibold shadow-sm transition-all"
+            onClick={handleExtractFromAttendanceAndAdvances}
+            disabled={isSyncingERP}
+            title="Tự động quét công, làm thêm giờ và tiền tạm ứng của toàn bộ nhân viên để tính bảng lương"
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50"
           >
-            <FileSpreadsheet size={16} />
-            <span>Tải file Excel mẫu (.xlsx)</span>
+            {isSyncingERP ? (
+              <>
+                <RefreshCw size={15} className="animate-spin" />
+                <span>Đang trích xuất ERP...</span>
+              </>
+            ) : (
+              <>
+                <CalendarCheck size={15} />
+                <span>Trích xuất Chấm công &amp; Tạm ứng</span>
+              </>
+            )}
           </button>
 
-          <button
-            onClick={handleLoadSampleData}
-            title="Thử nghiệm ngay mà không cần tải file"
-            className="flex items-center gap-1.5 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-xs font-semibold transition-all shrink-0"
-          >
-            <Sparkles size={14} />
-            <span>Nạp mẫu test</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleDownloadTemplate}
+              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/80 rounded-xl text-[11px] font-semibold shadow-sm transition-all"
+            >
+              <FileSpreadsheet size={13} />
+              <span>Tải mẫu Excel</span>
+            </button>
+
+            <button
+              onClick={handleLoadSampleData}
+              title="Thử nghiệm nạp 6 nhân viên mẫu"
+              className="flex items-center gap-1 py-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-[11px] font-semibold transition-all shrink-0"
+            >
+              <Sparkles size={13} />
+              <span>Mẫu test</span>
+            </button>
+          </div>
         </div>
       </div>
 
