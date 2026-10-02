@@ -11,13 +11,12 @@ import {
 import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from "@/types/batch-payroll";
 import { Period } from "@/types/salary";
 
-export async function POST(request: Request) {
+async function generatePayroll(options: { month?: string; period?: Period }) {
   try {
-    const body = await request.json().catch(() => ({}));
     const now = new Date();
     const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const month = body.month || currentMonthStr;
-    const period: Period = body.period || "H1_2026";
+    const month = options.month || currentMonthStr;
+    const period: Period = options.period || "H1_2026";
     const policy = period === "H2_2026" ? PROPOSED_TAX_POLICY_2026 : CURRENT_TAX_POLICY_2026;
 
     // 1. Lấy danh sách nhân viên đang hoạt động (không bao gồm Super Admin kỹ thuật)
@@ -233,4 +232,16 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const month = searchParams.get("month") || undefined;
+  const period = (searchParams.get("period") as Period) || undefined;
+  return generatePayroll({ month, period });
+}
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => ({}));
+  return generatePayroll(body);
 }

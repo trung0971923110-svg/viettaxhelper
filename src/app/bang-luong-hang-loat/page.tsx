@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Table as FileSpreadsheet,
   UploadSimple as Upload,
@@ -56,6 +56,12 @@ export default function BatchPayrollPage() {
   };
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthStr());
 
+  // Nguồn dữ liệu: 'system' (Tự động đồng bộ Realtime từ Chấm công, Nhân sự, Tạm ứng) hoặc 'custom_file' (File Excel tải lên)
+  const [dataSource, setDataSource] = useState<"system" | "custom_file">("system");
+  const [isAutoSyncEnabled, setIsAutoSyncEnabled] = useState<boolean>(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const isSyncingRef = useRef<boolean>(false);
+
   const [isSyncingERP, setIsSyncingERP] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   
@@ -83,10 +89,14 @@ export default function BatchPayrollPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 0. Trích xuất tự động từ Chấm công & Tạm ứng cuối tháng (Decimal.js Tax Rule Engine)
-  const handleExtractFromAttendanceAndAdvances = async () => {
-    setIsSyncingERP(true);
-    setSyncMessage(null);
+  // 0. Hàm trích xuất & tính toán tự động từ Chấm công, Nhân sự và Tạm ứng ERP
+  const fetchPayrollFromERP = useCallback(async (silent = false) => {
+    if (isSyncingRef.current) return;
+    isSyncingRef.current = true;
+    if (!silent) {
+      setIsSyncingERP(true);
+      setSyncMessage(null);
+    }
     try {
       const res = await fetch("/api/payroll/generate-from-attendance", {
         method: "POST",
@@ -110,19 +120,69 @@ export default function BatchPayrollPage() {
       setCalculatedList(data.calculatedList);
       setSummary(data.summary);
       setValidationErrors([]);
+      setLastSyncedAt(new Date());
 
-      setSyncMessage({
-        type: "success",
-        text: `Đã tự động trích xuất và tính toán bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
-      });
+      if (!silent) {
+        setSyncMessage({
+          type: "success",
+          text: `Đã tự động trích xuất và tính toán bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
+        });
+      }
     } catch (err: any) {
-      setSyncMessage({
-        type: "error",
-        text: err.message || "Lỗi khi trích xuất dữ liệu từ hệ thống",
-      });
+      if (!silent) {
+        setSyncMessage({
+          type: "error",
+          text: err.message || "Lỗi khi trích xuất dữ liệu từ hệ thống",
+        });
+      }
     } finally {
-      setIsSyncingERP(false);
+      isSyncingRef.current = false;
+      if (!silent) {
+        setIsSyncingERP(false);
+      }
     }
+  }, [selectedMonth, period]);
+
+  // 1. Tự động đồng bộ ngay khi vào trang hoặc khi đổi tháng / kỳ tính thuế
+  useEffect(() => {
+    if (dataSource === "system") {
+      fetchPayrollFromERP(false);
+    }
+  }, [selectedMonth, period, dataSource, fetchPayrollFromERP]);
+
+  // 2. Tự động cập nhật ngầm liên tục khi có thay đổi từ Chấm công, Quản lý nhân sự hoặc Tạm ứng lương
+  useEffect(() => {
+    if (dataSource !== "system" || !isAutoSyncEnabled) return;
+
+    // Polling định kỳ mỗi 5 giây
+    const interval = setInterval(() => {
+      fetchPayrollFromERP(true);
+    }, 5000);
+
+    // Khi người dùng quay lại tab này (từ tab Chấm công / Quét QR / Tạm ứng)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchPayrollFromERP(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    // Khi có sự kiện storage từ cửa sổ/tab khác
+    const handleStorage = () => {
+      fetchPayrollFromERP(true);
+    };
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [dataSource, isAutoSyncEnabled, fetchPayrollFromERP]);
+
+  const handleExtractFromAttendanceAndAdvances = () => {
+    setDataSource("system");
+    fetchPayrollFromERP(false);
   };
 
   // 1. Tải file mẫu
@@ -141,6 +201,7 @@ export default function BatchPayrollPage() {
       rowNumber: index + 3,
     }));
     setRawEmployees(formattedSample);
+    setDataSource("custom_file");
     setFileName("Du_Lieu_Mau_Doanh_Nghiep.xlsx");
     setFileSize("14.5 KB");
     const errors = validatePayrollData(formattedSample);
@@ -159,6 +220,7 @@ export default function BatchPayrollPage() {
       setFileSize((file.size / 1024).toFixed(1) + " KB");
       const rows = await parsePayrollExcel(file);
       setRawEmployees(rows);
+      setDataSource("custom_file");
       
       const errors = validatePayrollData(rows);
       setValidationErrors(errors);
@@ -240,6 +302,81 @@ export default function BatchPayrollPage() {
             Giải pháp tính toán hàng loạt bảng lương hàng trăm/hàng nghìn nhân viên trong tích tắc:
             Tự động bóc tách OT <TermHelp term="OT" size="sm" /> miễn thuế, trích nộp BHXH/YT/TN <TermHelp term="BHXH" size="sm" />, khấu trừ tạm ứng <TermHelp term="EWA" size="sm" /> và xuất file Excel chuẩn Kế toán.
           </p>
+        </div>
+      </div>
+
+      {/* THANH TRẠNG THÁI ĐỒNG BỘ REALTIME TỪ CÁC PHÂN HỆ */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm">
+        <div className="flex items-center gap-3">
+          {dataSource === "system" ? (
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                    Tự động đồng bộ thời gian thực
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
+                    Live ERP
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Dữ liệu tự động cập nhật liên tục từ{" "}
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Chấm công</span>,{" "}
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Hồ sơ Nhân sự</span> và{" "}
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Tạm ứng lương</span>.
+                  {lastSyncedAt && (
+                    <span className="ml-1 text-slate-500 dark:text-slate-400 font-mono">
+                      (Đã đồng bộ: {lastSyncedAt.toLocaleTimeString("vi-VN")})
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <span className="h-3 w-3 rounded-full bg-amber-500 shrink-0"></span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    Đang xem file ngoại bộ ({fileName || "File tải lên"})
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
+                    Tải lên thủ công
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Đã tạm dừng tự động đồng bộ để bạn xử lý file Excel riêng.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {dataSource === "custom_file" && (
+            <button
+              onClick={handleExtractFromAttendanceAndAdvances}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              <span>Quay lại Dữ liệu Hệ thống</span>
+            </button>
+          )}
+
+          {dataSource === "system" && (
+            <button
+              onClick={() => fetchPayrollFromERP(false)}
+              disabled={isSyncingERP}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={isSyncingERP ? "animate-spin text-emerald-600" : ""} />
+              <span>{isSyncingERP ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -330,12 +467,12 @@ export default function BatchPayrollPage() {
             {isSyncingERP ? (
               <>
                 <RefreshCw size={15} className="animate-spin" />
-                <span>Đang trích xuất ERP...</span>
+                <span>Đang đồng bộ ERP...</span>
               </>
             ) : (
               <>
                 <CalendarCheck size={15} />
-                <span>Trích xuất Chấm công &amp; Tạm ứng</span>
+                <span>Đồng bộ Chấm công &amp; Tạm ứng</span>
               </>
             )}
           </button>
