@@ -604,6 +604,11 @@ export default function ErpAttendanceView({
   const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
   const [apiDepartments, setApiDepartments] = useState<AttendanceDepartmentItem[]>([]);
 
+  // Trạng thái cho Tab Sắp xếp lịch trình (Cây nhân sự & gán lịch nhanh)
+  const [bulkScheduleId, setBulkScheduleId] = useState<string>("sched-lt1");
+  const [assignTableSearch, setAssignTableSearch] = useState<string>("");
+  const [selectedAssignEmpIds, setSelectedAssignEmpIds] = useState<string[]>([]);
+
   // Tải danh sách phòng ban từ API
   useEffect(() => {
     fetch("/api/departments")
@@ -5024,108 +5029,403 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {/* TAB 5: SẮP XẾP LỊCH TRÌNH CHO NHÂN VIÊN                              */}
         {/* ===================================================================== */}
-        {activeTab === "sap-xep-lich-trinh" && (
-          <div className="space-y-4">
-            <div className="p-4 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <UsersThree size={18} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
-                  <span>Phân Công Lịch Trình Làm Việc Cho Nhân Sự</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Gán lịch trình chuẩn cho từng nhân viên hoặc toàn bộ phòng ban trong công ty.
-                </p>
-              </div>
+        {activeTab === "sap-xep-lich-trinh" && (() => {
+          // Đồng bộ danh sách phân công với danh sách nhân sự thực tế
+          const synchronizedAssignments = validEmployees.map((emp) => {
+            const existing = assignments.find((a) => a.employeeId === emp.id || a.employeeCode === emp.employee_code);
+            const sched = schedules.find((s) => s.id === existing?.scheduleId) || schedules[0];
+            return {
+              employeeId: emp.id,
+              employeeCode: emp.employee_code || "NV",
+              employeeName: emp.full_name,
+              department: emp.department || "Phòng Kỹ Thuật",
+              scheduleId: existing?.scheduleId || sched?.id || "sched-lt1",
+              scheduleName: sched?.name || existing?.scheduleName || "Lịch trình 1",
+              effectiveDate: existing?.effectiveDate || "2026-01-01",
+            };
+          });
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSynchronizeAllData}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer"
-                >
-                  <ArrowsClockwise size={14} weight="bold" />
-                  <span>Đồng Bộ Dữ Liệu</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(assignments));
-                    } catch {}
-                    showToast("Đã lưu tất cả phân công lịch trình thành công!");
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer"
-                >
-                  <FloppyDisk size={14} weight="bold" />
-                  <span>Lưu Phân Công</span>
-                </button>
-              </div>
-            </div>
+          // Lọc danh sách theo Cây nhân sự & Ô tìm kiếm
+          const filteredAssignments = synchronizedAssignments.filter((a) => {
+            if (treeSelectedEmpId) {
+              if (a.employeeId !== treeSelectedEmpId && a.employeeCode !== treeSelectedEmpId) return false;
+            } else if (treeSelectedDept) {
+              if ((a.department || "").trim().toLowerCase() !== treeSelectedDept.trim().toLowerCase()) return false;
+            }
 
-            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none">
-                  <tr>
-                    <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-10">STT</th>
-                    <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV</th>
-                    <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
-                    <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
-                    <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Lịch Trình Đang Áp Dụng</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap text-center">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
-                  {assignments.map((as, idx) => (
-                    <tr key={as.employeeId} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
-                        {idx + 1}
-                      </td>
-                      <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                        {as.employeeCode}
-                      </td>
-                      <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                        {as.employeeName}
-                      </td>
-                      <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        {as.department}
-                      </td>
-                      <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                        <select
-                          value={as.scheduleId}
-                          onChange={(e) => {
-                            const newSched = schedules.find((s) => s.id === e.target.value);
-                            const nextAssignments = assignments.map((item) =>
-                              item.employeeId === as.employeeId
-                                ? { ...item, scheduleId: e.target.value, scheduleName: newSched?.name || item.scheduleName }
-                                : item
-                            );
-                            setAssignments(nextAssignments);
-                            try {
-                              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
-                            } catch {}
-                            showToast(`Đã gán lịch trình [${newSched?.name || e.target.value}] cho ${as.employeeName}`);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
-                        >
-                          {schedules.map((sch) => (
+            if (assignTableSearch.trim()) {
+              const q = assignTableSearch.trim().toLowerCase();
+              return (
+                a.employeeName.toLowerCase().includes(q) ||
+                a.employeeCode.toLowerCase().includes(q) ||
+                a.department.toLowerCase().includes(q) ||
+                a.scheduleName.toLowerCase().includes(q)
+              );
+            }
+            return true;
+          });
+
+          const isAllFilteredSelected =
+            filteredAssignments.length > 0 &&
+            filteredAssignments.every((a) => selectedAssignEmpIds.includes(a.employeeId));
+
+          const handleToggleSelectAll = () => {
+            if (isAllFilteredSelected) {
+              const filteredIds = new Set(filteredAssignments.map((a) => a.employeeId));
+              setSelectedAssignEmpIds((prev) => prev.filter((id) => !filteredIds.has(id)));
+            } else {
+              const allFilteredIds = filteredAssignments.map((a) => a.employeeId);
+              setSelectedAssignEmpIds((prev) => Array.from(new Set([...prev, ...allFilteredIds])));
+            }
+          };
+
+          const handleToggleRow = (empId: string) => {
+            setSelectedAssignEmpIds((prev) =>
+              prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
+            );
+          };
+
+          const handleBulkAssign = () => {
+            const targetSched = schedules.find((s) => s.id === bulkScheduleId) || schedules[0];
+            if (!targetSched) {
+              showToast("Vui lòng chọn lịch trình!", "error");
+              return;
+            }
+
+            let targetEmpIds: string[] = [];
+            let scopeLabel = "";
+
+            if (selectedAssignEmpIds.length > 0) {
+              targetEmpIds = selectedAssignEmpIds;
+              scopeLabel = `${selectedAssignEmpIds.length} nhân viên đã tích chọn`;
+            } else if (treeSelectedEmpId) {
+              targetEmpIds = [treeSelectedEmpId];
+              const emp = validEmployees.find((e) => e.id === treeSelectedEmpId);
+              scopeLabel = `nhân viên ${emp?.full_name || treeSelectedEmpId}`;
+            } else if (treeSelectedDept) {
+              targetEmpIds = validEmployees
+                .filter((e) => (e.department || "").trim().toLowerCase() === treeSelectedDept.trim().toLowerCase())
+                .map((e) => e.id);
+              scopeLabel = `cả phòng "${treeSelectedDept}" (${targetEmpIds.length} nhân viên)`;
+            } else {
+              targetEmpIds = filteredAssignments.map((a) => a.employeeId);
+              scopeLabel = `tất cả ${targetEmpIds.length} nhân sự`;
+            }
+
+            if (targetEmpIds.length === 0) {
+              showToast("Không tìm thấy nhân viên nào để gán lịch trình!", "error");
+              return;
+            }
+
+            const nextAssignments = synchronizedAssignments.map((item) => {
+              if (targetEmpIds.includes(item.employeeId) || targetEmpIds.includes(item.employeeCode)) {
+                return {
+                  ...item,
+                  scheduleId: targetSched.id,
+                  scheduleName: targetSched.name,
+                };
+              }
+              return item;
+            });
+
+            setAssignments(nextAssignments);
+            try {
+              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+            } catch {}
+
+            showToast(`Đã gán lịch trình [${targetSched.name}] cho ${scopeLabel} thành công!`);
+            setSelectedAssignEmpIds([]);
+          };
+
+          const handleIndividualChange = (empId: string, schedId: string) => {
+            const targetSched = schedules.find((s) => s.id === schedId);
+            const nextAssignments = synchronizedAssignments.map((item) => {
+              if (item.employeeId === empId) {
+                return {
+                  ...item,
+                  scheduleId: schedId,
+                  scheduleName: targetSched?.name || item.scheduleName,
+                };
+              }
+              return item;
+            });
+
+            setAssignments(nextAssignments);
+            try {
+              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+            } catch {}
+
+            const emp = validEmployees.find((e) => e.id === empId);
+            showToast(`Đã gán lịch trình [${targetSched?.name || schedId}] cho ${emp?.full_name || "nhân viên"}!`);
+          };
+
+          return (
+            <div className="space-y-3.5">
+              {/* Bố cục 2 cột: Cây nhân sự bên trái + Bảng sắp xếp lịch trình bên phải */}
+              <div className="flex flex-col xl:flex-row gap-4 items-start">
+                
+                {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                  <AttendanceEmployeeTree
+                    employees={validEmployees}
+                    departments={apiDepartments}
+                    selectedEmployeeId={treeSelectedEmpId}
+                    selectedDept={treeSelectedDept}
+                    onSelectEmployee={handleSelectTreeEmployee}
+                    onSelectDepartment={handleSelectTreeDepartment}
+                    onSelectAll={handleSelectAllTree}
+                    onRefresh={onRefreshData}
+                    isRefreshing={actionLoading}
+                    title="Cơ Cấu Phòng Ban"
+                  />
+                </div>
+
+                {/* CỘT PHẢI: BẢNG SẮP XẾP LỊCH TRÌNH & THANH CÔNG CỤ GÁN NHANH */}
+                <div className="flex-1 min-w-0 space-y-3.5 w-full">
+                  
+                  {/* 1. Header Card với nút Đồng bộ & Lưu */}
+                  <div className="p-4 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <UsersThree size={18} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
+                        <span>Sắp Xếp & Phân Công Lịch Trình Làm Việc</span>
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Chọn nhân viên đơn lẻ hoặc cả phòng ban từ cây bên trái để gán ca làm việc nhanh chóng, tiện lợi.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSynchronizeAllData}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
+                      >
+                        <ArrowsClockwise size={14} weight="bold" />
+                        <span>Đồng Bộ Dữ Liệu</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(synchronizedAssignments));
+                          } catch {}
+                          showToast("Đã lưu toàn bộ phân công lịch trình thành công!");
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
+                      >
+                        <FloppyDisk size={14} weight="bold" />
+                        <span>Lưu Phân Công</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 2. Banner hiển thị phạm vi đang chọn từ Cây nhân sự */}
+                  {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) ? (
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 text-xs shadow-2xs">
+                      <div className="flex items-center gap-2 text-indigo-900 dark:text-indigo-100">
+                        {treeSelectedEmp ? (
+                          <>
+                            <span className="p-1.5 rounded-lg bg-indigo-600 text-white shrink-0">
+                              <User size={14} weight="bold" />
+                            </span>
+                            <span>
+                              Đang chọn sắp xếp lịch cho nhân viên:{" "}
+                              <strong className="font-bold text-indigo-950 dark:text-white">
+                                [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                              </strong>
+                              {treeSelectedEmp.department ? (
+                                <span className="text-indigo-600 dark:text-indigo-300 font-medium"> ({treeSelectedEmp.department})</span>
+                              ) : null}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="p-1.5 rounded-lg bg-amber-500 text-white shrink-0">
+                              <Folder size={14} weight="bold" />
+                            </span>
+                            <span>
+                              Đang chọn sắp xếp lịch cho cả phòng:{" "}
+                              <strong className="font-bold text-indigo-950 dark:text-white">{treeSelectedDept}</strong>
+                              <span className="text-slate-500 dark:text-slate-400 font-medium"> ({filteredAssignments.length} nhân viên)</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSelectAllTree}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800 shadow-2xs shrink-0"
+                      >
+                        <X size={12} weight="bold" />
+                        <span>Xem tất cả phòng ban</span>
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {/* 3. Thanh công cụ GÁN LỊCH TRÌNH NHANH (Quick Bulk Assign Toolbar) */}
+                  <div className="p-3.5 bg-gradient-to-r from-indigo-50/60 via-white to-blue-50/60 dark:from-slate-850 dark:via-slate-850 dark:to-slate-850 rounded-2xl border border-indigo-200/80 dark:border-slate-800 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                        <CalendarPlus size={16} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
+                        <span>Gán lịch trình nhanh:</span>
+                      </div>
+
+                      <select
+                        value={bulkScheduleId}
+                        onChange={(e) => setBulkScheduleId(e.target.value)}
+                        className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                      >
+                        {schedules.map((sch) => {
+                          const isFixed = sch.inOutMode?.toLowerCase().includes("cố định") || sch.code.startsWith("CD-");
+                          return (
                             <option key={sch.id} value={sch.id}>
-                              {sch.name}
+                              [{sch.code}] {sch.name} {isFixed ? "(Ca cố định)" : "(Tự động nhận diện ca)"}
                             </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                          Đang hoạt động
+                          );
+                        })}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={handleBulkAssign}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer"
+                      >
+                        <CheckCircle size={15} weight="bold" />
+                        <span>
+                          {selectedAssignEmpIds.length > 0
+                            ? `Gán cho ${selectedAssignEmpIds.length} NV đã chọn`
+                            : treeSelectedEmp
+                            ? `Gán cho ${treeSelectedEmp.full_name}`
+                            : treeSelectedDept
+                            ? `Gán cho cả ${treeSelectedDept}`
+                            : "Gán cho tất cả nhân sự"}
                         </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </button>
+                    </div>
+
+                    <div className="relative min-w-[220px]">
+                      <MagnifyingGlass size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Tìm nhân viên trong bảng..."
+                        value={assignTableSearch}
+                        onChange={(e) => setAssignTableSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 4. Bảng danh sách phân công lịch trình */}
+                  <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
+                    <div className="overflow-x-auto min-h-[380px] max-h-[580px] overflow-y-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-xs">
+                          <tr>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-10">
+                              <input
+                                type="checkbox"
+                                checked={isAllFilteredSelected}
+                                onChange={handleToggleSelectAll}
+                                className="size-3.5 text-indigo-600 rounded cursor-pointer"
+                                title="Chọn tất cả nhân viên trong bảng"
+                              />
+                            </th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-12">STT</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Lịch Trình Đang Áp Dụng</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">Chế Độ Ca</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap text-center">Trạng Thái</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
+                          {filteredAssignments.length === 0 ? (
+                            <tr>
+                              <td colSpan={8} className="py-12 text-center text-slate-400">
+                                <UsersThree size={32} weight="duotone" className="mx-auto mb-2 opacity-50 text-slate-400" />
+                                <span>Không tìm thấy nhân viên nào phù hợp với bộ lọc hiện tại.</span>
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredAssignments.map((as, idx) => {
+                              const isChecked = selectedAssignEmpIds.includes(as.employeeId);
+                              const schedObj = schedules.find((s) => s.id === as.scheduleId);
+                              const isFixed = schedObj?.inOutMode?.toLowerCase().includes("cố định") || (schedObj?.code || "").startsWith("CD-");
+
+                              return (
+                                <tr
+                                  key={as.employeeId}
+                                  className={`hover:bg-indigo-50/50 dark:hover:bg-slate-800/60 transition-colors ${
+                                    isChecked ? "bg-indigo-50/70 dark:bg-indigo-950/30" : ""
+                                  }`}
+                                >
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center">
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleToggleRow(as.employeeId)}
+                                      className="size-3.5 text-indigo-600 rounded cursor-pointer"
+                                    />
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                                    {as.employeeCode}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                                    {as.employeeName}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-[11px]">
+                                      {as.department}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                                    <select
+                                      value={as.scheduleId}
+                                      onChange={(e) => handleIndividualChange(as.employeeId, e.target.value)}
+                                      className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                                    >
+                                      {schedules.map((sch) => (
+                                        <option key={sch.id} value={sch.id}>
+                                          [{sch.code}] {sch.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center">
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                        isFixed
+                                          ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
+                                          : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                      }`}
+                                    >
+                                      {isFixed ? "Ca Cố Định" : "Tự Động Nhận Diện"}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                      <CheckCircle size={13} weight="fill" />
+                                      <span>Đang áp dụng</span>
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ===================================================================== */}
         {/* TAB 6: KHAI BÁO LOẠI NGHỈ VẮNG (Chuẩn 100% media_1790769974204.png)  */}
