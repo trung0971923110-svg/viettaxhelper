@@ -47,6 +47,7 @@ import { useAuth } from "@/hooks/use-auth";
 import QrScannerModal from "./qr-scanner-modal";
 import { QrCode as QrIcon, Camera as CameraIcon, Monitor as MonitorIcon } from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
+import { resolveEmployeeShift } from "@/lib/services/shift-resolver-service";
 
 // =============================================================================
 // CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769747877.png & media_1790769572933.png)
@@ -327,13 +328,14 @@ const DEFAULT_SCHEDULES: ErpSchedule[] = [
   {
     id: "sched-lt1",
     code: "LT1",
-    name: "Lịch trình 1",
+    name: "Lịch trình 1 (Tự động nhận diện ca)",
     inOutMode: "Chọn giờ tự động - Đi qua đêm",
     allDays: true,
     shifts: [
-      { id: "s-1", sun: "C2", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "C2" },
-      { id: "s-2", sun: "C3", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "C3" },
-      { id: "s-3", sun: "HC", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+      { id: "s-1", sun: "C1", mon: "C1", tue: "C1", wed: "C1", thu: "C1", fri: "C1", sat: "C1" },
+      { id: "s-2", sun: "HC", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+      { id: "s-3", sun: "C2", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "C2" },
+      { id: "s-4", sun: "C3", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "C3" },
     ],
     mondayShift: "HC",
     tuesdayShift: "HC",
@@ -341,7 +343,75 @@ const DEFAULT_SCHEDULES: ErpSchedule[] = [
     thursdayShift: "HC",
     fridayShift: "HC",
     saturdayShift: "HC",
-    sundayShift: "C2",
+    sundayShift: "OFF",
+  },
+  {
+    id: "sched-cd-hc",
+    code: "CD-HC",
+    name: "Lịch trình Cố định - Ca Hành chính (HC)",
+    inOutMode: "Theo ca cố định",
+    allDays: false,
+    shifts: [
+      { id: "s-cd-hc", sun: "OFF", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+    ],
+    mondayShift: "HC",
+    tuesdayShift: "HC",
+    wednesdayShift: "HC",
+    thursdayShift: "HC",
+    fridayShift: "HC",
+    saturdayShift: "HC",
+    sundayShift: "OFF",
+  },
+  {
+    id: "sched-cd-c1",
+    code: "CD-C1",
+    name: "Lịch trình Cố định - Ca Sáng (C1)",
+    inOutMode: "Theo ca cố định",
+    allDays: false,
+    shifts: [
+      { id: "s-cd-c1", sun: "OFF", mon: "C1", tue: "C1", wed: "C1", thu: "C1", fri: "C1", sat: "C1" },
+    ],
+    mondayShift: "C1",
+    tuesdayShift: "C1",
+    wednesdayShift: "C1",
+    thursdayShift: "C1",
+    fridayShift: "C1",
+    saturdayShift: "C1",
+    sundayShift: "OFF",
+  },
+  {
+    id: "sched-cd-c2",
+    code: "CD-C2",
+    name: "Lịch trình Cố định - Ca Chiều (C2)",
+    inOutMode: "Theo ca cố định",
+    allDays: false,
+    shifts: [
+      { id: "s-cd-c2", sun: "OFF", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "C2" },
+    ],
+    mondayShift: "C2",
+    tuesdayShift: "C2",
+    wednesdayShift: "C2",
+    thursdayShift: "C2",
+    fridayShift: "C2",
+    saturdayShift: "C2",
+    sundayShift: "OFF",
+  },
+  {
+    id: "sched-cd-c3",
+    code: "CD-C3",
+    name: "Lịch trình Cố định - Ca Tối (C3)",
+    inOutMode: "Theo ca cố định",
+    allDays: false,
+    shifts: [
+      { id: "s-cd-c3", sun: "OFF", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "C3" },
+    ],
+    mondayShift: "C3",
+    tuesdayShift: "C3",
+    wednesdayShift: "C3",
+    thursdayShift: "C3",
+    fridayShift: "C3",
+    saturdayShift: "C3",
+    sundayShift: "OFF",
   },
 ];
 
@@ -610,7 +680,32 @@ export default function ErpAttendanceView({
       const savedSchedules = localStorage.getItem(STORAGE_KEY_SCHEDULES);
       if (savedSchedules) {
         const parsed = JSON.parse(savedSchedules);
-        if (Array.isArray(parsed) && parsed.length > 0) setSchedules(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Chuẩn hóa và bổ sung ca tự động C1, HC, C2, C3 cho lịch trình
+          const normalizedSchedules = parsed.map((sched: ErpSchedule) => {
+            if (sched.id === "sched-lt1" || sched.code === "LT1") {
+              const hasC1 = sched.shifts?.some(
+                (r) => r.mon === "C1" || r.tue === "C1" || r.wed === "C1"
+              );
+              if (!hasC1) {
+                return {
+                  ...sched,
+                  name: "Lịch trình 1 (Tự động nhận diện ca)",
+                  inOutMode: "Chọn giờ tự động - Đi qua đêm",
+                  sundayShift: sched.sundayShift === "C2" ? "OFF" : sched.sundayShift,
+                  shifts: [
+                    { id: "s-1", sun: "C1", mon: "C1", tue: "C1", wed: "C1", thu: "C1", fri: "C1", sat: "C1" },
+                    { id: "s-2", sun: "HC", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+                    { id: "s-3", sun: "C2", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "C2" },
+                    { id: "s-4", sun: "C3", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "C3" },
+                  ],
+                };
+              }
+            }
+            return sched;
+          });
+          setSchedules(normalizedSchedules);
+        }
       }
 
       const savedAbsenceTypes = localStorage.getItem(STORAGE_KEY_ABSENCE_TYPES);
@@ -952,65 +1047,40 @@ export default function ErpAttendanceView({
     return parts[0] * 60 + parts[1];
   };
 
-  // Helper xác định ca làm việc thực tế theo lịch trình đã phân công của nhân viên
-  const getEmployeeShiftForDate = (empId: string, dateObj: Date) => {
-    const dayIdx = dateObj.getDay(); // 0 = CN, 1 = T2, 2 = T3, 3 = T4, 4 = T5, 5 = T6, 6 = T7
-    const empAssign = assignments.find((a) => a.employeeId === empId);
-    const empSchedule = schedules.find((s) => s.id === empAssign?.scheduleId) || schedules[0];
+  // Helper xác định ca làm việc thông minh:
+  // - Nếu nhân viên đã được xếp ca cố định trước đó (lịch trình 'Theo ca cố định'): Giữ nguyên ca được xếp.
+  // - Nếu ở chế độ 'Chọn giờ tự động' hoặc chưa được xếp ca: Tự động chọn ca phù hợp với khoảng thời gian chấm công quét mã QR/thẻ thô.
+  const getEmployeeShiftForDate = (
+    empId: string,
+    dateObj: Date,
+    timeIn?: string | null,
+    timeOut?: string | null
+  ) => {
+    const res = resolveEmployeeShift({
+      empId,
+      dateObj,
+      timeIn,
+      timeOut,
+      assignments,
+      schedules,
+      shifts: shifts.map(s => ({
+        ...s,
+        firstHalfStart: s.firstHalfStart || "08:00:00",
+        firstHalfEnd: s.firstHalfEnd || "12:00:00",
+        secondHalfStart: s.secondHalfStart || "13:00:00",
+        secondHalfEnd: s.secondHalfEnd || "17:00:00",
+      })),
+    });
 
-    let plannedCode = "";
-    if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
-      for (const row of empSchedule.shifts) {
-        const codeForDay =
-          dayIdx === 0
-            ? row.sun
-            : dayIdx === 1
-            ? row.mon
-            : dayIdx === 2
-            ? row.tue
-            : dayIdx === 3
-            ? row.wed
-            : dayIdx === 4
-            ? row.thu
-            : dayIdx === 5
-            ? row.fri
-            : row.sat;
-        if (codeForDay && codeForDay.trim()) {
-          plannedCode = codeForDay.trim();
-          break;
-        }
-      }
-    }
-
-    if (!plannedCode && empSchedule) {
-      plannedCode =
-        dayIdx === 0
-          ? empSchedule.sundayShift || "OFF"
-          : dayIdx === 1
-          ? empSchedule.mondayShift || "HC"
-          : dayIdx === 2
-          ? empSchedule.tuesdayShift || "HC"
-          : dayIdx === 3
-          ? empSchedule.wednesdayShift || "HC"
-          : dayIdx === 4
-          ? empSchedule.thursdayShift || "HC"
-          : dayIdx === 5
-          ? empSchedule.fridayShift || "HC"
-          : empSchedule.saturdayShift || "HC";
-    }
-
-    if (!plannedCode) {
-      plannedCode = dayIdx === 0 ? "OFF" : "HC";
-    }
-
-    const isDayOff = plannedCode === "OFF" || plannedCode === "Nghỉ" || plannedCode === "CN";
-    const shiftObj = shifts.find((s) => s.code === plannedCode) || shifts.find((s) => s.code === "HC") || shifts[0];
+    const shiftObj = shifts.find(s => s.code === res.shiftCode) || shifts.find(s => s.code === "HC") || shifts[0];
 
     return {
-      plannedCode,
-      isDayOff,
+      plannedCode: res.shiftCode,
+      shiftCode: res.shiftCode,
+      isDayOff: res.isDayOff,
+      isPreScheduled: res.isPreScheduled,
       shiftObj,
-      scheduleName: empSchedule?.name || "Lịch trình chuẩn",
+      scheduleName: res.scheduleName,
     };
   };
 
@@ -1754,9 +1824,6 @@ export default function ErpAttendanceView({
         const dayOfWeek = dayNames[dayIdx];
         const dateDisplay = `${parts[2]}/${parts[1]}/${parts[0]}`;
 
-        // Lấy ca làm việc đã cấu hình theo lịch trình được phân công của nhân viên
-        const { plannedCode, isDayOff, shiftObj } = getEmployeeShiftForDate(emp.id, dateObj);
-
         // ĐỒNG BỘ NGUỒN GỐC SỰ THẬT: Lấy toàn bộ các lần quẹt thẻ thô của nhân viên trong ngày dateStr từ rawPunchLogs
         const empPunches = rawPunchLogs
           .filter(
@@ -1778,7 +1845,6 @@ export default function ErpAttendanceView({
           (a) => a.employeeId === emp.id && a.fromDate <= dateStr && a.toDate >= dateStr
         );
 
-        let shiftCode = plannedCode;
         let timeIn = "";
         let timeOut = "";
         let workMinutes = 0;
@@ -1790,8 +1856,8 @@ export default function ErpAttendanceView({
         let note = "";
         let khongCC = "";
 
+        // 1. Phân tích giờ quẹt thẻ (từ rawPunchLogs hoặc fallback từ attendanceRecords)
         if (empPunches.length > 0) {
-          // THUẬT TOÁN GHÉP CẶP VÀO ĐẦU - RA CUỐI CHUẨN WISE EYE / TAS-ERP
           const firstPunch = empPunches[0];
           const lastPunch = empPunches[empPunches.length - 1];
 
@@ -1813,13 +1879,39 @@ export default function ErpAttendanceView({
               note = "Quên quẹt vào";
             }
           } else {
-            // Từ 2 lần quẹt trở lên trong ngày: Lấy lần quẹt đầu tiên làm Vào, lần cuối cùng làm Ra
             timeIn = firstPunch.time.slice(0, 5);
             timeOut = lastPunch.time.slice(0, 5);
             khongCC = "";
           }
+        } else if (foundAtt && (foundAtt.check_in_time || foundAtt.check_out_time)) {
+          timeIn = (foundAtt.check_in_time || "").slice(0, 5);
+          timeOut = (foundAtt.check_out_time || "").slice(0, 5);
+          workHours = foundAtt.work_hours || 0;
+          workMinutes = Math.round(workHours * 60);
+          ovtHours = foundAtt.ot_hours || 0;
+          workDay = workHours >= 7.0 ? 1.0 : workHours >= 3.5 ? 0.5 : 0;
+          note = foundAtt.note || "";
+          if (!timeIn && !timeOut) khongCC = "Không CC cả ngày";
+          else if (!timeIn) khongCC = "Không quẹt vào";
+          else if (!timeOut) khongCC = "Không quẹt ra";
+        }
 
-          // 1. Tính phút đi muộn so với giờ bắt đầu ca được phân công
+        // 2. TỰ ĐỘNG NHẬN DIỆN CA THÔNG MINH:
+        // Trừ những người đã được xếp ca làm việc cố định trước đó,
+        // những người khác khi chấm công phần mềm sẽ tự chọn ca phù hợp nhất với khoảng thời gian chấm công quét mã QR/thẻ thô!
+        const { plannedCode, isDayOff, shiftObj } = getEmployeeShiftForDate(
+          emp.id,
+          dateObj,
+          timeIn,
+          timeOut
+        );
+        let shiftCode = plannedCode;
+
+        // 3. TÍNH TOÁN CÔNG VÀ ĐI MUỘN / VỀ SỚM THEO CA ĐÃ XÁC ĐỊNH
+        const hasPunch = Boolean(timeIn || timeOut);
+
+        if (hasPunch) {
+          // Tính phút đi muộn
           if (timeIn && shiftObj?.firstHalfStart) {
             const inM = parseTimeToMins(timeIn);
             const startM = parseTimeToMins(shiftObj.firstHalfStart);
@@ -1831,7 +1923,7 @@ export default function ErpAttendanceView({
             }
           }
 
-          // 2. Tính phút về sớm so với giờ kết thúc ca được phân công
+          // Tính phút về sớm
           if (timeOut && shiftObj?.secondHalfEnd) {
             const outM = parseTimeToMins(timeOut);
             const endM = parseTimeToMins(shiftObj.secondHalfEnd);
@@ -1843,7 +1935,7 @@ export default function ErpAttendanceView({
             }
           }
 
-          // 3. Tính tổng giờ làm việc thực tế và quy đổi ra công
+          // Tính tổng giờ làm việc thực tế và quy đổi ra công
           if (timeIn && timeOut) {
             const inM = parseTimeToMins(timeIn) ?? 480;
             const outM = parseTimeToMins(timeOut) ?? 1020;
@@ -1863,7 +1955,7 @@ export default function ErpAttendanceView({
             }
             workMinutes = Math.round(workHours * 60);
 
-            // 4. Tính giờ tăng ca (OT)
+            // Tính giờ tăng ca (OT)
             const otStart = shiftObj?.otStartTimeAfterShift || shiftObj?.secondHalfEnd || "17:00:00";
             const otStartM = parseTimeToMins(otStart);
             if (otStartM !== null && outM > otStartM) {
@@ -1885,7 +1977,7 @@ export default function ErpAttendanceView({
             }
           }
 
-          // 5. Ghi chú trạng thái
+          // Ghi chú trạng thái
           if (lateMinutes > 0 && earlyMinutes > 0) {
             note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p`;
           } else if (lateMinutes > 0) {
@@ -1899,18 +1991,6 @@ export default function ErpAttendanceView({
           } else if (timeOut) {
             note = "Quên quẹt vào";
           }
-        } else if (foundAtt && (foundAtt.check_in_time || foundAtt.check_out_time)) {
-          // Fallback từ attendanceRecords nếu máy chưa có nhật ký thô
-          timeIn = (foundAtt.check_in_time || "").slice(0, 5);
-          timeOut = (foundAtt.check_out_time || "").slice(0, 5);
-          workHours = foundAtt.work_hours || (timeIn && timeOut ? (shiftObj?.workHours || 8.0) : 0);
-          workMinutes = Math.round(workHours * 60);
-          ovtHours = foundAtt.ot_hours || 0;
-          workDay = workHours >= 7.0 ? 1.0 : workHours >= 3.5 ? 0.5 : 0;
-          note = foundAtt.note || (timeIn && timeOut ? "Đúng giờ" : "");
-          if (!timeIn && !timeOut) khongCC = "Không CC cả ngày";
-          else if (!timeIn) khongCC = "Không quẹt vào";
-          else if (!timeOut) khongCC = "Không quẹt ra";
         } else if (isDayOff || dayIdx === 0) {
           shiftCode = plannedCode || "OFF";
           note = dayIdx === 0 ? "Nghỉ CN" : "Nghỉ tuần";

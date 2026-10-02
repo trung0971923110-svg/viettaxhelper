@@ -7,6 +7,7 @@ import {
   AttendanceRecord,
 } from "@/types/attendance";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
+import { resolveEmployeeShift, parseTimeToMinutes } from "./shift-resolver-service";
 
 // Helper chuyển đổi HH:mm:ss sang phút
 export function timeStringToMinutes(timeStr: string | null | undefined): number | null {
@@ -525,7 +526,6 @@ export async function calculateMonthlyAttendance(
             )))
       );
 
-      let shiftCode = dayIdx === 0 ? "OFF" : dayIdx === 6 ? "C1" : "HC";
       let timeIn: string | null = null;
       let timeOut: string | null = null;
       let workMinutes = 0;
@@ -540,98 +540,134 @@ export async function calculateMonthlyAttendance(
       let khongCc = "";
       let status: ProcessedAttendanceDay["status"] = "on_time";
 
+      // 1. Phân tích giờ quẹt thẻ (nếu có)
+      if (empPunches.length === 1) {
+        const firstPunch = empPunches[0];
+        const punchMins = timeStringToMinutes(firstPunch.time) ?? 480;
+        const isExplicitIn = firstPunch.machine_status === "Vào";
+        const isExplicitOut = firstPunch.machine_status === "Ra";
+        const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
+
+        if (isPunchIn) {
+          timeIn = firstPunch.time.slice(0, 5);
+          timeOut = null;
+        } else {
+          timeIn = null;
+          timeOut = firstPunch.time.slice(0, 5);
+        }
+      } else if (empPunches.length > 1) {
+        timeIn = empPunches[0].time.slice(0, 5);
+        timeOut = empPunches[empPunches.length - 1].time.slice(0, 5);
+      }
+
+      // 2. Nhận diện ca làm việc thông minh (hoặc dùng ca đã được xếp trước đó)
+      const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
+        empId: emp.id,
+        dateObj,
+        timeIn,
+        timeOut,
+      });
+
+      let shiftCode = resolvedShiftCode;
+      const shiftStartMins = parseTimeToMinutes(shiftObj.firstHalfStart) ?? 480;
+      let shiftEndMins = parseTimeToMinutes(shiftObj.secondHalfEnd) ?? 1020;
+      if (shiftEndMins < shiftStartMins) shiftEndMins += 24 * 60;
+      const allowLateMins = shiftObj.allowLateMinutes ?? 5;
+      const allowEarlyMins = shiftObj.allowEarlyMinutes ?? 5;
+      const breakMins = shiftObj.breakTotalMinutes ?? 0;
+      const targetHours = shiftObj.workHours || 8.0;
+
       // TRƯỜNG HỢP 1: CÓ QUẸT THẺ (Màn hình 1 - Raw logs)
       if (empPunches.length > 0) {
-        const firstPunch = empPunches[0];
-        const lastPunch = empPunches[empPunches.length - 1];
-
         if (empPunches.length === 1) {
-          const punchMins = timeStringToMinutes(firstPunch.time) ?? SHIFT_START_MINS;
-          const isExplicitIn = firstPunch.machine_status === "Vào";
-          const isExplicitOut = firstPunch.machine_status === "Ra";
-          const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
-
-          if (isPunchIn) {
-            timeIn = firstPunch.time.slice(0, 5);
-            timeOut = null;
+          if (timeIn) {
             khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
             note = dateStr === todayStr ? "Đã quẹt vào" : "Quên quẹt ra";
 
-            const inM = timeStringToMinutes(timeIn) ?? SHIFT_START_MINS;
-            if (inM > SHIFT_START_MINS + ALLOW_LATE_MINS) {
-              lateMinutes = inM - SHIFT_START_MINS;
-              note = `Đi muộn ${lateMinutes}p`;
+            const inM = timeStringToMinutes(timeIn) ?? shiftStartMins;
+            if (inM > shiftStartMins + allowLateMins) {
+              lateMinutes = inM - shiftStartMins;
+              note = `Đi muộn ${lateMinutes}p (${shiftObj.name})`;
               status = "late";
             } else {
               status = "on_time";
             }
-            workDay = 0;
-            workHours = 0;
+            if (shiftObj.singlePunchCounted) {
+              workDay = 0.5;
+              workHours = Math.round((targetHours / 2) * 10) / 10;
+              workMinutes = Math.round(workHours * 60);
+            } else {
+              workDay = 0;
+              workHours = 0;
+            }
           } else {
-            timeIn = null;
-            timeOut = firstPunch.time.slice(0, 5);
             khongCc = "Không quẹt vào";
             note = "Quên quẹt vào";
-            workDay = 0;
-            workHours = 0;
+            if (shiftObj.singlePunchCounted) {
+              workDay = 0.5;
+              workHours = Math.round((targetHours / 2) * 10) / 10;
+              workMinutes = Math.round(workHours * 60);
+            } else {
+              workDay = 0;
+              workHours = 0;
+            }
             status = "absent";
           }
         } else {
           // Vào đầu - Ra cuối
-          timeIn = firstPunch.time.slice(0, 5);
-          timeOut = lastPunch.time.slice(0, 5);
           khongCc = "";
-
-          const inM = timeStringToMinutes(timeIn) ?? SHIFT_START_MINS;
-          const outM = timeStringToMinutes(timeOut) ?? SHIFT_END_MINS;
+          const inM = timeStringToMinutes(timeIn!) ?? shiftStartMins;
+          let outM = timeStringToMinutes(timeOut!) ?? shiftEndMins;
+          if (shiftEndMins > 24 * 60 && outM < inM) outM += 24 * 60;
 
           // Đi muộn
-          if (inM > SHIFT_START_MINS + ALLOW_LATE_MINS) {
-            lateMinutes = inM - SHIFT_START_MINS;
+          if (inM > shiftStartMins + allowLateMins) {
+            lateMinutes = inM - shiftStartMins;
           }
 
           // Về sớm
-          if (outM < SHIFT_END_MINS - ALLOW_EARLY_MINS) {
-            earlyMinutes = SHIFT_END_MINS - outM;
+          if (outM < shiftEndMins - allowEarlyMins) {
+            earlyMinutes = shiftEndMins - outM;
           }
 
           // Thời gian làm việc
-          const elapsed = Math.max(0, outM - inM - LUNCH_BREAK_MINS);
+          const elapsed = Math.max(0, outM - inM - breakMins);
           workMinutes = elapsed;
           workHours = Math.round((elapsed / 60) * 10) / 10;
 
           // Quy đổi ra công
-          if (workHours >= 6.8) {
-            workDay = 1.0;
-          } else if (workHours >= 3.5) {
+          if (elapsed >= (targetHours * 60) * 0.85) {
+            workDay = 1.0 * (shiftObj.workCoefficient || 1.0);
+          } else if (elapsed >= (targetHours * 60) * 0.4) {
             workDay = 0.5;
           } else {
             workDay = 0;
           }
 
-          // Giờ OT tăng ca (về sau 17:30 tính tăng ca)
-          if (outM > SHIFT_END_MINS + 30) {
-            ovtHours = Math.round(((outM - SHIFT_END_MINS) / 60) * 10) / 10;
+          // Giờ OT tăng ca
+          const otStartM = parseTimeToMinutes(shiftObj.otStartTimeAfterShift || shiftObj.secondHalfEnd) ?? shiftEndMins;
+          if (outM > otStartM + (shiftObj.minOtAfterShift || 30)) {
+            ovtHours = Math.round(((outM - otStartM) / 60) * 10) / 10;
           }
 
           // Trạng thái và ghi chú
           if (lateMinutes > 0 && earlyMinutes > 0) {
-            note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p`;
+            note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p (${shiftObj.name})`;
             status = "late";
           } else if (lateMinutes > 0) {
-            note = `Đi muộn ${lateMinutes}p`;
+            note = `Đi muộn ${lateMinutes}p (${shiftObj.name})`;
             status = "late";
           } else if (earlyMinutes > 0) {
-            note = `Về sớm ${earlyMinutes}p`;
+            note = `Về sớm ${earlyMinutes}p (${shiftObj.name})`;
             status = "early_leave";
           } else {
-            note = "Đúng giờ";
+            note = `Đúng giờ (${shiftObj.name})`;
             status = "on_time";
           }
         }
       }
-      // TRƯỜNG HỢP 2: KHÔNG QUẸT THẺ NHƯNG LÀ NGÀY NGHỈ CHỦ NHẬT
-      else if (dayIdx === 0) {
+      // TRƯỜNG HỢP 2: KHÔNG QUẸT THẺ NHƯNG LÀ NGÀY NGHỈ CHỦ NHẬT / NGÀY NGHỈ
+      else if (resolvedIsDayOff || dayIdx === 0) {
         shiftCode = "OFF";
         note = "Nghỉ CN";
         khongCc = "";

@@ -8,6 +8,7 @@ import {
 } from "./attendance-sync-service";
 import { RawPunchLog, CompanyEmployee } from "@/types/attendance";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
+import { resolveEmployeeShift, parseTimeToMinutes } from "./shift-resolver-service";
 
 // Khóa bí mật HMAC cho Kiosk QR Code (Chống giả mạo mã QR)
 const QR_SECRET =
@@ -289,11 +290,24 @@ export async function processQrAttendanceScan({
     }
   }
 
-  // 5. Logic tự động nhận diện Vào ca / Ra ca:
-  // Cấu hình ca hành chính: 08:00 - 17:00, cho phép đi muộn / về sớm 5 phút
-  const SHIFT_START_MINS = 8 * 60; // 08:00 (480)
-  const SHIFT_END_MINS = 17 * 60; // 17:00 (1020)
-  const ALLOW_GRACE_MINS = 5;
+  // 5. Logic thông minh tự động nhận diện ca làm việc và trạng thái Vào ca / Ra ca:
+  const isFirstPunch = empTodayLogs.length === 0;
+  const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : empTodayLogs[0].time.slice(0, 5);
+  const punchTimeOut = isFirstPunch ? null : vnTimeStr.slice(0, 5);
+
+  const { shiftCode, shiftObj, isPreScheduled } = resolveEmployeeShift({
+    empId: employee.id,
+    dateObj: new Date(),
+    timeIn: punchTimeIn,
+    timeOut: punchTimeOut,
+  });
+
+  const shiftStartMins = parseTimeToMinutes(shiftObj.firstHalfStart) ?? 8 * 60;
+  let shiftEndMins = parseTimeToMinutes(shiftObj.secondHalfEnd) ?? 17 * 60;
+  if (shiftEndMins < shiftStartMins) shiftEndMins += 24 * 60;
+
+  const allowGraceMins = shiftObj.allowLateMinutes ?? 5;
+  const allowEarlyMins = shiftObj.allowEarlyMinutes ?? 5;
 
   let scanType: "CHECK_IN" | "CHECK_OUT" = "CHECK_IN";
   let machineStatus: "Vào" | "Ra" = "Vào";
@@ -303,17 +317,17 @@ export async function processQrAttendanceScan({
   let earlyMinutes = 0;
   let otHours = 0;
 
-  if (empTodayLogs.length === 0) {
+  if (isFirstPunch) {
     // LẦN QUÉT ĐẦU TIÊN TRONG NGÀY -> VÀO CA (CHECK_IN)
     scanType = "CHECK_IN";
     machineStatus = "Vào";
 
-    if (currentMinutes > SHIFT_START_MINS + ALLOW_GRACE_MINS) {
-      lateMinutes = currentMinutes - SHIFT_START_MINS;
-      statusText = `Đi muộn ${lateMinutes} phút`;
+    if (currentMinutes > shiftStartMins + allowGraceMins) {
+      lateMinutes = currentMinutes - shiftStartMins;
+      statusText = `Đi muộn ${lateMinutes}p (${shiftObj.name} [${shiftCode}])`;
       statusType = "late";
     } else {
-      statusText = "Đúng giờ";
+      statusText = `Đúng giờ (${shiftObj.name} [${shiftCode}])`;
       statusType = "on_time";
     }
   } else {
@@ -321,16 +335,19 @@ export async function processQrAttendanceScan({
     scanType = "CHECK_OUT";
     machineStatus = "Ra";
 
-    if (currentMinutes < SHIFT_END_MINS - ALLOW_GRACE_MINS) {
-      earlyMinutes = SHIFT_END_MINS - currentMinutes;
-      statusText = `Về sớm ${earlyMinutes} phút`;
+    let adjustedCurrent = currentMinutes;
+    if (shiftEndMins > 24 * 60 && currentMinutes < 12 * 60) adjustedCurrent += 24 * 60;
+
+    if (adjustedCurrent < shiftEndMins - allowEarlyMins) {
+      earlyMinutes = shiftEndMins - adjustedCurrent;
+      statusText = `Về sớm ${earlyMinutes}p (${shiftObj.name} [${shiftCode}])`;
       statusType = "early_leave";
-    } else if (currentMinutes > SHIFT_END_MINS + 30) {
-      otHours = Math.round(((currentMinutes - SHIFT_END_MINS) / 60) * 10) / 10;
-      statusText = `Tăng ca (+${otHours}h OT)`;
+    } else if (adjustedCurrent > shiftEndMins + (shiftObj.minOtAfterShift || 30)) {
+      otHours = Math.round(((adjustedCurrent - shiftEndMins) / 60) * 10) / 10;
+      statusText = `Tăng ca (+${otHours}h OT - ${shiftObj.name} [${shiftCode}])`;
       statusType = "on_time";
     } else {
-      statusText = "Đúng giờ";
+      statusText = `Đúng giờ (${shiftObj.name} [${shiftCode}])`;
       statusType = "on_time";
     }
   }
@@ -339,10 +356,10 @@ export async function processQrAttendanceScan({
   const verifyTypeName = "Mã QR Động";
   const note =
     empTodayLogs.length === 0
-      ? `Chấm công Vào qua Kiosk QR (${statusText})`
+      ? `Chấm công Vào qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`
       : empTodayLogs.length === 1
-      ? `Chấm công Ra qua Kiosk QR (${statusText})`
-      : `Cập nhật giờ Ra mới nhất qua Kiosk QR (${statusText})`;
+      ? `Chấm công Ra qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`
+      : `Cập nhật giờ Ra mới nhất qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`;
 
   // 6. Lưu bản ghi quẹt thẻ thô (Raw log)
   const newLog = await saveRawPunchLog({
