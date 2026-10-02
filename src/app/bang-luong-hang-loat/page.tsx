@@ -26,6 +26,10 @@ import {
   CalendarCheck,
   Cpu,
   Database,
+  Eye,
+  Printer,
+  X,
+  Receipt,
 } from "@phosphor-icons/react";
 import {
   RawEmployeeRow,
@@ -70,6 +74,9 @@ export default function BatchPayrollPage() {
   const [progress, setProgress] = useState(0);
   const [calculatedList, setCalculatedList] = useState<CalculatedEmployeePayroll[]>([]);
   const [summary, setSummary] = useState<PayrollBatchSummary | null>(null);
+
+  // Xem phiếu lương cá nhân chi tiết Gross - Net (Modal)
+  const [selectedEmployeeForPayslip, setSelectedEmployeeForPayslip] = useState<CalculatedEmployeePayroll | null>(null);
 
   // Bộ lọc bảng xem trước
   const [searchTerm, setSearchTerm] = useState("");
@@ -575,14 +582,14 @@ export default function BatchPayrollPage() {
             </button>
           </div>
 
-          {/* 6 THẺ KPI TỔNG HỢP */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {/* 7 THẺ KPI TỔNG HỢP QUỸ LƯƠNG GROSS - NET TOÀN DOANH NGHIỆP */}
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
             {/* 1. Tổng Gross */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                TỔNG QUỸ LƯƠNG GROSS
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-slate-400 block mb-1">
+                1. TỔNG QUỸ GROSS
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(summary.totalGross)}
               </p>
               <span className="text-[10px] text-slate-400 font-mono tabular-nums">
@@ -591,64 +598,75 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 2. Tổng BH NLĐ */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block mb-1">
-                TỔNG BH NLĐ (10.5%)
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block mb-1">
+                2. BH NLĐ (10.5%)
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate">
                 {formatVND(summary.totalEmployeeInsurance)}
               </p>
-              <span className="text-[10px] text-slate-400">Trích từ lương NLĐ</span>
+              <span className="text-[10px] text-slate-400">Trích nộp BHXH/YT/TN</span>
             </div>
 
             {/* 3. Tổng Thuế TNCN */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 block mb-1">
-                THUẾ TNCN PHẢI NỘP
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 block mb-1">
+                3. THUẾ TNCN
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate">
                 {formatVND(summary.totalPIT)}
               </p>
-              <span className="text-[10px] text-slate-400">Nộp vào Ngân sách NN</span>
+              <span className="text-[10px] text-slate-400">Nộp Ngân sách NN</span>
             </div>
 
-            {/* 4. Tổng Tạm Ứng */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 block mb-1">
-                TỔNG TẠM ỨNG (EWA)
+            {/* 4. Tổng Lương NET (Gross - BH - Thuế) */}
+            <div className="p-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 block mb-1">
+                4. TỔNG LƯƠNG NET
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400 truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-blue-800 dark:text-blue-300 truncate">
+                {formatVND(summary.totalNet)}
+              </p>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400">Gross - BH - Thuế</span>
+            </div>
+
+            {/* 5. Tổng Tạm Ứng */}
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 block mb-1">
+                5. TẠM ỨNG (EWA)
+              </span>
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400 truncate">
                 {formatVND(summary.totalAdvance)}
               </p>
-              <span className="text-[10px] text-slate-400">Đã chi giữa tháng</span>
+              <span className="text-[10px] text-slate-400">Đã chi giữa kỳ</span>
             </div>
 
-            {/* 5. Tổng Thực Lĩnh */}
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
-                THỰC LĨNH CHUYỂN KHOẢN
+            {/* 6. Tổng Thực Lĩnh (Net - Tạm ứng) */}
+            <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
+                6. THỰC LĨNH CK
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate">
                 {formatVND(summary.totalFinalTakeHome)}
               </p>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Chi trả đợt cuối kỳ</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Net - Tạm ứng</span>
             </div>
 
-            {/* 6. Chi Phí Doanh Nghiệp */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                TỔNG CHI PHÍ DN (22% BH)
+            {/* 7. Chi Phí Doanh Nghiệp */}
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                7. CHI PHÍ DN (22%)
               </span>
-              <p className="text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+              <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(summary.totalEmployerCost)}
               </p>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                BH DN: {formatVND(summary.totalEmployerInsurance)}
+                BH: {formatVND(summary.totalEmployerInsurance)}
               </span>
             </div>
           </div>
 
-          {/* BƯỚC 4: BẢNG XEM TRƯỚC CHI TIẾT & BỘ LỌC */}
+          {/* BƯỚC 4: BẢNG XEM TRƯỚC CHI TIẾT ĐẦY ĐỦ GROSS - NET */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm overflow-hidden">
             {/* THANH TÌM KIẾM & BỘ LỌC */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
@@ -680,12 +698,18 @@ export default function BatchPayrollPage() {
                 )}
               </div>
 
-              <span className="text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
-                Hiển thị {filteredCalculated.length} / {calculatedList.length} nhân sự
-              </span>
+              <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                  <Receipt size={14} className="text-emerald-500" />
+                  <span>Bấm vào nhân sự để xem Phiếu lương Gross - Net</span>
+                </span>
+                <span>
+                  Hiển thị <strong>{filteredCalculated.length}</strong> / {calculatedList.length} nhân sự
+                </span>
+              </div>
             </div>
 
-            {/* BẢNG DỮ LIỆU CUỘN NGANG */}
+            {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl">
               <table className="w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
@@ -695,22 +719,26 @@ export default function BatchPayrollPage() {
                     <th className="p-3">Bộ Phận</th>
                     <th className="p-3 text-right">Lương CB</th>
                     <th className="p-3 text-right">Tiền OT</th>
-                    <th className="p-3 text-right font-bold text-slate-900 dark:text-white">
+                    <th className="p-3 text-right font-bold text-slate-900 dark:text-white bg-slate-100/50 dark:bg-slate-800/50">
                       Tổng Gross
                     </th>
                     <th className="p-3 text-right text-amber-600 dark:text-amber-400">BH NLĐ (10.5%)</th>
                     <th className="p-3 text-center">NPT</th>
                     <th className="p-3 text-right text-purple-600 dark:text-purple-400 font-bold">Thuế TNCN</th>
+                    <th className="p-3 text-right font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20">
+                      Lương NET
+                    </th>
                     <th className="p-3 text-right text-red-500 dark:text-red-400">Tạm Ứng</th>
-                    <th className="p-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20">
+                    <th className="p-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30">
                       Thực Lĩnh
                     </th>
+                    <th className="p-3 text-center">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredCalculated.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
+                      <td colSpan={13} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
                         Không tìm thấy nhân sự phù hợp với điều kiện tìm kiếm.
                       </td>
                     </tr>
@@ -718,12 +746,13 @@ export default function BatchPayrollPage() {
                     filteredCalculated.map((emp) => (
                       <tr
                         key={emp.rowNumber}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        onClick={() => setSelectedEmployeeForPayslip(emp)}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                       >
-                        <td className="p-3 font-mono font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 z-10">
+                        <td className="p-3 font-mono font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10">
                           {emp.employeeCode}
                         </td>
-                        <td className="p-3 font-semibold text-slate-800 dark:text-slate-200 sticky left-[72px] bg-white dark:bg-slate-900 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                        <td className="p-3 font-semibold text-slate-800 dark:text-slate-200 sticky left-[72px] bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                           {emp.fullName}
                         </td>
                         <td className="p-3 text-slate-500 dark:text-slate-400">{emp.department}</td>
@@ -737,7 +766,7 @@ export default function BatchPayrollPage() {
                             "-"
                           )}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                        <td className="p-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/30">
                           {formatVND(emp.grossSalary)}
                         </td>
                         <td className="p-3 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
@@ -747,11 +776,27 @@ export default function BatchPayrollPage() {
                         <td className="p-3 text-right font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
                           {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : "-"}
                         </td>
+                        <td className="p-3 text-right font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/30 dark:bg-blue-950/10">
+                          {formatVND(emp.netSalary)}
+                        </td>
                         <td className="p-3 text-right font-mono tabular-nums text-red-500 dark:text-red-400">
                           {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : "-"}
                         </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/10">
+                        <td className="p-3 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">
                           {formatVND(emp.finalTakeHome)}
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedEmployeeForPayslip(emp);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                            title="Xem chi tiết phiếu lương Gross - Net"
+                          >
+                            <Eye size={16} />
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -760,6 +805,176 @@ export default function BatchPayrollPage() {
               </table>
             </div>
           </div>
+
+          {/* MODAL XEM PHIẾU LƯƠNG CÁ NHÂN CHI TIẾT (PAYSLIP GROSS - NET) */}
+          {selectedEmployeeForPayslip && (
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
+                {/* Modal Header */}
+                <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-3">
+                    <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl">
+                      <Receipt size={24} />
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                        Phiếu Lương Chi Tiết Gross - Net
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {selectedEmployeeForPayslip.fullName} ({selectedEmployeeForPayslip.employeeCode}) • {selectedEmployeeForPayslip.department}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSelectedEmployeeForPayslip(null)}
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                {/* Payslip Waterfall Body */}
+                <div className="flex flex-col gap-4 text-xs">
+                  {/* Khối I: Thu nhập Gross */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60">
+                    <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+                      <span>I. TỔNG THU NHẬP GROSS</span>
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                        {formatVND(selectedEmployeeForPayslip.grossSalary)}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
+                      <div className="flex justify-between">
+                        <span>Lương cơ bản hợp đồng:</span>
+                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.baseSalary)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Phụ cấp chịu thuế (chức vụ, trách nhiệm):</span>
+                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.taxableAllowances)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Phụ cấp miễn thuế (ăn trưa, xăng xe, điện thoại):</span>
+                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.nonTaxableAllowances)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Tiền làm thêm giờ OT (Tổng cộng):</span>
+                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.totalOTAmount)}</span>
+                      </div>
+                      {selectedEmployeeForPayslip.totalOTAmount > 0 && (
+                        <div className="pl-4 text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
+                          <div className="flex justify-between">
+                            <span>• Phần chịu thuế:</span>
+                            <span className="font-mono">{formatVND(selectedEmployeeForPayslip.otTaxableAmount)}</span>
+                          </div>
+                          <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                            <span>• Phần miễn thuế (Điều 9 TT 111/2013):</span>
+                            <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.otExemptAmount)}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Khối II: Các khoản giảm trừ theo luật */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60">
+                    <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+                      <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
+                      <span className="font-mono text-purple-600 dark:text-purple-400">
+                        -{formatVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
+                      <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
+                        <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
+                        <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}</span>
+                      </div>
+                      <div className="pl-4 text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
+                        <div className="flex justify-between">
+                          <span>• BHXH (8%):</span>
+                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhxhEmployee)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>• BHYT (1.5%):</span>
+                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhytEmployee)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>• BHTN (1%):</span>
+                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhtnEmployee)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between pt-1">
+                        <span>Giảm trừ gia cảnh bản thân:</span>
+                        <span className="font-mono">{formatVND(selectedEmployeeForPayslip.personalDeduction)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Giảm trừ {selectedEmployeeForPayslip.dependentsCount} người phụ thuộc:</span>
+                        <span className="font-mono">{formatVND(selectedEmployeeForPayslip.dependentDeduction)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Thu nhập tính thuế:</span>
+                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.assessableIncome)}</span>
+                      </div>
+                      <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
+                        <span>Thuế TNCN phải nộp (Biểu lũy tiến từng phần):</span>
+                        <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.pitAmount)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Khối III: Lương Net & Thực lĩnh */}
+                  <div className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-200 dark:border-blue-900/50">
+                    <div className="flex justify-between items-center font-extrabold text-blue-900 dark:text-blue-300 text-sm mb-2 pb-2 border-b border-blue-200 dark:border-blue-800">
+                      <span>III. LƯƠNG NET (Gross - BH NLĐ - Thuế TNCN)</span>
+                      <span className="font-mono text-base">{formatVND(selectedEmployeeForPayslip.netSalary)}</span>
+                    </div>
+
+                    <div className="space-y-1.5 text-slate-700 dark:text-slate-300">
+                      <div className="flex justify-between text-red-600 dark:text-red-400">
+                        <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
+                        <span className="font-mono font-medium">-{formatVND(selectedEmployeeForPayslip.advanceAmount)}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 p-3 bg-emerald-600 text-white rounded-xl flex justify-between items-center shadow-md">
+                      <div>
+                        <span className="text-xs font-semibold block opacity-90">IV. THỰC LĨNH CHUYỂN KHOẢN</span>
+                        <span className="text-[10px] opacity-80">(Net trừ Tạm ứng)</span>
+                      </div>
+                      <span className="text-xl font-extrabold font-mono tabular-nums">
+                        {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Khối IV: Chi phí Doanh nghiệp đóng (Thông tin quản trị) */}
+                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] text-slate-500 dark:text-slate-400 flex justify-between items-center">
+                    <span>Chi phí Doanh nghiệp bảo hiểm đóng thêm (22% BHXH, YT, TN, TNLĐ):</span>
+                    <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+                      {formatVND(selectedEmployeeForPayslip.totalInsuranceEmployer)} • Tổng chi phí DN: {formatVND(selectedEmployeeForPayslip.totalEmployerCost)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors"
+                  >
+                    <Printer size={15} />
+                    <span>In Phiếu Lương</span>
+                  </button>
+                  <button
+                    onClick={() => setSelectedEmployeeForPayslip(null)}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
