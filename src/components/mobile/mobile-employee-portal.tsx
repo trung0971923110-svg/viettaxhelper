@@ -22,6 +22,7 @@ import {
   SignOut,
   Bell,
   CheckCircle,
+  Megaphone,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -157,12 +158,13 @@ export default function MobileEmployeePortal() {
       badge: "AI 2026",
     },
     {
-      id: "law",
-      name: "Luật thuế & BH",
-      href: "/thong-tin-luat-thue",
-      icon: BookOpenText,
-      color: "text-slate-700 dark:text-slate-300",
-      bgColor: "bg-slate-100 dark:bg-slate-800",
+      id: "announcements",
+      name: "Thông báo",
+      href: "/thong-bao",
+      icon: Megaphone,
+      color: "text-rose-600 dark:text-rose-400",
+      bgColor: "bg-rose-50 dark:bg-rose-950/50",
+      badge: "Mới",
     },
     {
       id: "guides",

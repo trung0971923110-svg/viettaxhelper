@@ -9,6 +9,7 @@ import {
   Receipt,
   User,
   Clock,
+  Bell,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -39,11 +40,12 @@ export default function MobileBottomNav() {
       active: pathname.startsWith("/cham-cong"),
     },
     {
-      id: "ai",
-      label: "Trợ lý AI",
-      href: "/tro-ly-ai",
-      icon: Sparkle,
-      active: pathname.startsWith("/tro-ly-ai"),
+      id: "announcements",
+      label: "Thông báo",
+      href: "/thong-bao",
+      icon: Bell,
+      active: pathname.startsWith("/thong-bao"),
+      badge: "Mới",
     },
     {
       id: "payroll",
@@ -51,7 +53,6 @@ export default function MobileBottomNav() {
       href: "/bang-luong-hang-loat",
       icon: Receipt,
       active: pathname.startsWith("/bang-luong-hang-loat"),
-      badge: "Mới",
     },
     {
       id: "profile",
