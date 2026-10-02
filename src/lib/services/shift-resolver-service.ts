@@ -200,12 +200,227 @@ export function detectBestShift(
   return bestShift;
 }
 
+export interface ShiftMismatchError {
+  type:
+    | "wrong_shift"         // Lệch ca (Xếp ca này, chấm giờ ca khác)
+    | "late_severe"         // Vào quá muộn (> 30p hoặc vào sau giờ tan ca)
+    | "early_severe"        // Về quá sớm (> 30p hoặc về trước giờ nghỉ giữa ca)
+    | "missing_punch"       // Thiếu giờ quẹt (Quên quẹt vào / Quên quẹt ra)
+    | "unscheduled_work"    // Chấm công ngày nghỉ (Không có lịch ca làm)
+    | "late_or_early";      // Đi muộn / Về sớm thông thường
+  severity: "error" | "warning";
+  title: string;
+  message: string;
+  details: string;
+  scheduledShiftCode: string;
+  scheduledShiftName: string;
+  scheduledTimeRange: string;
+  actualShiftCode?: string;
+  actualShiftName?: string;
+  actualTimeRange: string;
+  timeIn?: string | null;
+  timeOut?: string | null;
+  diffMinutes?: number;
+}
+
+/**
+ * Phát hiện giờ chấm công không phù hợp với giờ ca làm việc đã được sắp lịch
+ */
+export function detectShiftMismatch({
+  scheduledShiftCode,
+  scheduledShiftObj,
+  isScheduledDayOff,
+  timeIn,
+  timeOut,
+  candidateShifts = DEFAULT_WORK_SHIFTS,
+}: {
+  scheduledShiftCode: string;
+  scheduledShiftObj?: ShiftInfo;
+  isScheduledDayOff: boolean;
+  timeIn?: string | null;
+  timeOut?: string | null;
+  candidateShifts?: ShiftInfo[];
+}): ShiftMismatchError | null {
+  const hasPunch = Boolean(timeIn || timeOut);
+  if (!hasPunch) return null; // Không quẹt thẻ thì không tính là lỗi không phù hợp giờ ca
+
+  // 1. Chấm công vào ngày nghỉ (Lịch xếp là OFF nhưng có chấm công)
+  if (isScheduledDayOff) {
+    return {
+      type: "unscheduled_work",
+      severity: "warning",
+      title: "Chấm công ngày nghỉ",
+      message: `Ngày nghỉ [${scheduledShiftCode}] nhưng có quẹt thẻ (${timeIn || "--:--"} - ${timeOut || "--:--"}).`,
+      details: `Nhân viên được xếp lịch nghỉ tuần (${scheduledShiftCode}) nhưng có phát sinh giờ quẹt thẻ. Quản lý cần kiểm tra xem có tăng ca ngày nghỉ hoặc đổi ca hay không.`,
+      scheduledShiftCode,
+      scheduledShiftName: "Nghỉ tuần / Ngày nghỉ",
+      scheduledTimeRange: "Không có ca",
+      actualTimeRange: `${timeIn || "--:--"} - ${timeOut || "--:--"}`,
+      timeIn,
+      timeOut,
+    };
+  }
+
+  const s = scheduledShiftObj || DEFAULT_WORK_SHIFTS[1]; // Fallback HC
+  const sStartM = parseTimeToMinutes(s.firstHalfStart) ?? 480;
+  let sEndM = parseTimeToMinutes(s.secondHalfEnd) ?? 1020;
+  if (sEndM < sStartM) sEndM += 24 * 60; // Ca đêm
+
+  const inM = parseTimeToMinutes(timeIn);
+  let outM = parseTimeToMinutes(timeOut);
+  if (inM !== null && outM !== null && outM < inM) outM += 24 * 60;
+
+  const scheduledRange = `${s.firstHalfStart.slice(0, 5)} - ${s.secondHalfEnd.slice(0, 5)}`;
+  const actualRange = `${timeIn || "--:--"} - ${timeOut || "--:--"}`;
+
+  // 2. Kiểm tra lệch ca làm hoàn toàn (Wrong Shift)
+  const bestMatched = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
+  if (bestMatched.code !== scheduledShiftCode) {
+    const bStartM = parseTimeToMinutes(bestMatched.firstHalfStart) ?? 480;
+    if (inM !== null) {
+      const diffWithSched = Math.abs(inM - sStartM);
+      const diffWithMatched = Math.abs(inM - bStartM);
+      if (diffWithSched >= 60 && diffWithMatched < diffWithSched) {
+        return {
+          type: "wrong_shift",
+          severity: "error",
+          title: "Lệch ca làm việc",
+          message: `Lịch xếp ca [${scheduledShiftCode}: ${s.name}], nhưng giờ chấm khớp ca [${bestMatched.code}: ${bestMatched.name}].`,
+          details: `Lịch phân công là ca ${scheduledShiftCode} (${scheduledRange}), nhưng giờ quẹt thực tế là ${actualRange} (phù hợp ca ${bestMatched.code}: ${bestMatched.firstHalfStart.slice(0, 5)} - ${bestMatched.secondHalfEnd.slice(0, 5)}).`,
+          scheduledShiftCode,
+          scheduledShiftName: s.name,
+          scheduledTimeRange: scheduledRange,
+          actualShiftCode: bestMatched.code,
+          actualShiftName: bestMatched.name,
+          actualTimeRange: actualRange,
+          timeIn,
+          timeOut,
+          diffMinutes: diffWithSched,
+        };
+      }
+    }
+  }
+
+  // 3. Thiếu giờ quẹt thẻ (Chỉ có vào không có ra, hoặc chỉ có ra không có vào)
+  if (timeIn && !timeOut) {
+    return {
+      type: "missing_punch",
+      severity: "warning",
+      title: "Quên quẹt ra",
+      message: `Có giờ vào (${timeIn}) nhưng thiếu giờ quẹt ra của ca [${scheduledShiftCode}].`,
+      details: `Nhân viên đã quẹt vào ca ${scheduledShiftCode} lúc ${timeIn} nhưng không có dữ liệu quẹt ra khi tan ca (${s.secondHalfEnd.slice(0, 5)}).`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+    };
+  }
+  if (!timeIn && timeOut) {
+    return {
+      type: "missing_punch",
+      severity: "warning",
+      title: "Quên quẹt vào",
+      message: `Có giờ ra (${timeOut}) nhưng thiếu giờ quẹt vào đầu ca [${scheduledShiftCode}].`,
+      details: `Nhân viên có dữ liệu quẹt ra lúc ${timeOut} nhưng thiếu lượt quẹt vào đầu ca (${s.firstHalfStart.slice(0, 5)}).`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+    };
+  }
+
+  // 4. Vào quá muộn (Severe Late: trễ từ 30 phút trở lên hoặc vào sau giờ tan ca)
+  if (inM !== null && inM > sStartM + (s.allowLateMinutes || 5)) {
+    const lateM = inM - sStartM;
+    if (lateM >= 30) {
+      return {
+        type: "late_severe",
+        severity: lateM >= 60 ? "error" : "warning",
+        title: "Vào quá muộn",
+        message: `Vào muộn ${lateM} phút so với giờ bắt đầu ca [${scheduledShiftCode}: ${s.firstHalfStart.slice(0, 5)}].`,
+        details: `Giờ ca bắt đầu lúc ${s.firstHalfStart.slice(0, 5)}, nhân viên vào lúc ${timeIn}, trễ ${lateM} phút (vượt biên độ cho phép ${s.allowLateMinutes || 5} phút).`,
+        scheduledShiftCode,
+        scheduledShiftName: s.name,
+        scheduledTimeRange: scheduledRange,
+        actualTimeRange: actualRange,
+        timeIn,
+        timeOut,
+        diffMinutes: lateM,
+      };
+    }
+  }
+
+  // 5. Về quá sớm (Severe Early: về sớm từ 30 phút trở lên)
+  if (outM !== null && outM < sEndM - (s.allowEarlyMinutes || 5)) {
+    const earlyM = sEndM - outM;
+    if (earlyM >= 30) {
+      return {
+        type: "early_severe",
+        severity: earlyM >= 60 ? "error" : "warning",
+        title: "Về quá sớm",
+        message: `Về sớm ${earlyM} phút so với giờ kết thúc ca [${scheduledShiftCode}: ${s.secondHalfEnd.slice(0, 5)}].`,
+        details: `Giờ ca kết thúc lúc ${s.secondHalfEnd.slice(0, 5)}, nhân viên về lúc ${timeOut}, về sớm ${earlyM} phút (vượt biên độ cho phép ${s.allowEarlyMinutes || 5} phút).`,
+        scheduledShiftCode,
+        scheduledShiftName: s.name,
+        scheduledTimeRange: scheduledRange,
+        actualTimeRange: actualRange,
+        timeIn,
+        timeOut,
+        diffMinutes: earlyM,
+      };
+    }
+  }
+
+  // 6. Đi muộn hoặc về sớm thông thường (nhỏ hơn 30 phút nhưng vượt ngưỡng cho phép)
+  if (inM !== null && inM > sStartM + (s.allowLateMinutes || 5)) {
+    const lateM = inM - sStartM;
+    return {
+      type: "late_or_early",
+      severity: "warning",
+      title: "Đi muộn",
+      message: `Đi muộn ${lateM} phút so với giờ ca [${scheduledShiftCode}].`,
+      details: `Vào lúc ${timeIn}, muộn ${lateM} phút so với giờ bắt đầu ${s.firstHalfStart.slice(0, 5)}.`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+      diffMinutes: lateM,
+    };
+  }
+  if (outM !== null && outM < sEndM - (s.allowEarlyMinutes || 5)) {
+    const earlyM = sEndM - outM;
+    return {
+      type: "late_or_early",
+      severity: "warning",
+      title: "Về sớm",
+      message: `Về sớm ${earlyM} phút so với giờ ca [${scheduledShiftCode}].`,
+      details: `Về lúc ${timeOut}, sớm ${earlyM} phút so với giờ kết thúc ${s.secondHalfEnd.slice(0, 5)}.`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+      diffMinutes: earlyM,
+    };
+  }
+
+  return null;
+}
+
 /**
  * Xác định ca làm việc của một nhân viên theo ngày:
  * 1. Nếu nhân viên đã được xếp ca cố định trước đó (Schedule có chế độ 'Theo ca cố định'): Giữ nguyên ca được xếp.
  * 2. Nếu ở chế độ 'Chọn giờ tự động' hoặc chưa được xếp ca cố định:
  *    - Nếu có quẹt thẻ (quét mã QR / Raw log): Tự động phát hiện ca phù hợp nhất.
  *    - Nếu không quẹt thẻ: Trả về ca mặc định của ngày (Chủ Nhật = OFF, Ngày thường = HC).
+ * 3. Đồng thời phát hiện lỗi không phù hợp giữa giờ chấm công và ca làm việc đã được phân công.
  */
 export function resolveEmployeeShift({
   empId,
@@ -229,6 +444,10 @@ export function resolveEmployeeShift({
   isDayOff: boolean;
   isPreScheduled: boolean;
   scheduleName: string;
+  scheduledShiftCode: string;
+  scheduledShiftObj: ShiftInfo;
+  isScheduledDayOff: boolean;
+  mismatchError: ShiftMismatchError | null;
 } {
   const dayIdx = dateObj.getDay(); // 0 = CN, 1 = T2, 2 = T3, 3 = T4, 4 = T5, 5 = T6, 6 = T7
   const empAssign = assignments.find((a) => a.employeeId === empId);
@@ -244,74 +463,62 @@ export function resolveEmployeeShift({
     Boolean(empAssign) &&
     (inOutMode.includes("cố định") || scheduleCode.startsWith("CD-"));
 
-  // 1. TRƯỜNG HỢP ĐÃ ĐƯỢC XẾP CA CỐ ĐỊNH TRƯỚC ĐÓ:
-  if (isPreScheduled) {
-    let plannedCode = "";
-    if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
-      for (const row of empSchedule.shifts) {
-        const codeForDay =
-          dayIdx === 0
-            ? row.sun
-            : dayIdx === 1
-            ? row.mon
-            : dayIdx === 2
-            ? row.tue
-            : dayIdx === 3
-            ? row.wed
-            : dayIdx === 4
-            ? row.thu
-            : dayIdx === 5
-            ? row.fri
-            : row.sat;
-        if (codeForDay && codeForDay.trim()) {
-          plannedCode = codeForDay.trim();
-          break;
-        }
+  // 1. TÌM CA ĐƯỢC XẾP LỊCH CHO NGÀY NÀY (Scheduled Shift)
+  let scheduledShiftCode = "";
+  if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
+    for (const row of empSchedule.shifts) {
+      const codeForDay =
+        dayIdx === 0
+          ? row.sun
+          : dayIdx === 1
+          ? row.mon
+          : dayIdx === 2
+          ? row.tue
+          : dayIdx === 3
+          ? row.wed
+          : dayIdx === 4
+          ? row.thu
+          : dayIdx === 5
+          ? row.fri
+          : row.sat;
+      if (codeForDay && codeForDay.trim()) {
+        scheduledShiftCode = codeForDay.trim();
+        break;
       }
     }
-
-    if (!plannedCode && empSchedule) {
-      plannedCode =
-        dayIdx === 0
-          ? empSchedule.sundayShift || "OFF"
-          : dayIdx === 1
-          ? empSchedule.mondayShift || "HC"
-          : dayIdx === 2
-          ? empSchedule.tuesdayShift || "HC"
-          : dayIdx === 3
-          ? empSchedule.wednesdayShift || "HC"
-          : dayIdx === 4
-          ? empSchedule.thursdayShift || "HC"
-          : dayIdx === 5
-          ? empSchedule.fridayShift || "HC"
-          : empSchedule.saturdayShift || "HC";
-    }
-
-    if (!plannedCode) {
-      plannedCode = dayIdx === 0 ? "OFF" : "HC";
-    }
-
-    const isDayOff = plannedCode === "OFF" || plannedCode === "Nghỉ" || plannedCode === "CN";
-    const shiftObj =
-      shifts.find((s) => s.code === plannedCode) ||
-      DEFAULT_WORK_SHIFTS.find((s) => s.code === plannedCode) ||
-      DEFAULT_WORK_SHIFTS.find((s) => s.code === "HC") ||
-      DEFAULT_WORK_SHIFTS[1];
-
-    return {
-      shiftCode: plannedCode,
-      shiftObj,
-      isDayOff,
-      isPreScheduled: true,
-      scheduleName,
-    };
   }
 
-  // 2. TRƯỜNG HỢP TỰ ĐỘNG CHỌN CA PHÙ HỢP THEO GIỜ CHẤM CÔNG (Auto-detect):
+  if (!scheduledShiftCode && empSchedule) {
+    scheduledShiftCode =
+      dayIdx === 0
+        ? empSchedule.sundayShift || "OFF"
+        : dayIdx === 1
+        ? empSchedule.mondayShift || "HC"
+        : dayIdx === 2
+        ? empSchedule.tuesdayShift || "HC"
+        : dayIdx === 3
+        ? empSchedule.wednesdayShift || "HC"
+        : dayIdx === 4
+        ? empSchedule.thursdayShift || "HC"
+        : dayIdx === 5
+        ? empSchedule.fridayShift || "HC"
+        : empSchedule.saturdayShift || "HC";
+  }
+
+  if (!scheduledShiftCode) {
+    scheduledShiftCode = dayIdx === 0 ? "OFF" : "HC";
+  }
+
+  const isScheduledDayOff =
+    scheduledShiftCode === "OFF" || scheduledShiftCode === "Nghỉ" || scheduledShiftCode === "CN";
+  const scheduledShiftObj =
+    shifts.find((s) => s.code === scheduledShiftCode) ||
+    DEFAULT_WORK_SHIFTS.find((s) => s.code === scheduledShiftCode) ||
+    DEFAULT_WORK_SHIFTS.find((s) => s.code === "HC") ||
+    DEFAULT_WORK_SHIFTS[1];
+
   // Thu thập danh sách các ca ứng viên cho việc phát hiện
   let candidateShifts: ShiftInfo[] = [];
-
-  // Lấy các ca được chỉ định trong bảng shifts của lịch trình (nếu có)
   if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
     const shiftCodeSet = new Set<string>();
     empSchedule.shifts.forEach((row: any) => {
@@ -321,11 +528,8 @@ export function resolveEmployeeShift({
         }
       });
     });
-
     candidateShifts = shifts.filter((s) => shiftCodeSet.has(s.code) && s.category !== "LEAVE");
   }
-
-  // Nếu không có ca ứng viên từ lịch trình, lấy tất cả ca làm việc trong hệ thống
   if (candidateShifts.length === 0) {
     candidateShifts = shifts.filter((s) => s.category !== "LEAVE");
   }
@@ -333,32 +537,57 @@ export function resolveEmployeeShift({
     candidateShifts = DEFAULT_WORK_SHIFTS;
   }
 
-  // Ca mặc định nếu không quẹt thẻ
-  const defaultPlannedCode = dayIdx === 0 ? "OFF" : (empSchedule?.mondayShift || "HC");
+  // Phát hiện lỗi không phù hợp với giờ ca làm việc
+  const mismatchError = detectShiftMismatch({
+    scheduledShiftCode,
+    scheduledShiftObj,
+    isScheduledDayOff,
+    timeIn,
+    timeOut,
+    candidateShifts,
+  });
 
-  if (!timeIn && !timeOut) {
-    const isDayOff = defaultPlannedCode === "OFF" || defaultPlannedCode === "Nghỉ" || defaultPlannedCode === "CN";
-    const shiftObj =
-      candidateShifts.find((s) => s.code === defaultPlannedCode) ||
-      DEFAULT_WORK_SHIFTS.find((s) => s.code === "HC") ||
-      DEFAULT_WORK_SHIFTS[1];
-
+  // 2. TRƯỜNG HỢP ĐÃ ĐƯỢC XẾP CA CỐ ĐỊNH TRƯỚC ĐÓ:
+  if (isPreScheduled) {
     return {
-      shiftCode: defaultPlannedCode,
-      shiftObj,
-      isDayOff,
-      isPreScheduled: false,
+      shiftCode: scheduledShiftCode,
+      shiftObj: scheduledShiftObj,
+      isDayOff: isScheduledDayOff,
+      isPreScheduled: true,
       scheduleName,
+      scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff,
+      mismatchError,
     };
   }
 
-  // CÓ GIỜ QUẸT THẺ (quét mã QR hoặc raw punch): TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
-  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, defaultPlannedCode);
+  // 3. TRƯỜNG HỢP TỰ ĐỘNG CHỌN CA PHÙ HỢP THEO GIỜ CHẤM CÔNG (Auto-detect):
+  if (!timeIn && !timeOut) {
+    return {
+      shiftCode: scheduledShiftCode,
+      shiftObj: scheduledShiftObj,
+      isDayOff: isScheduledDayOff,
+      isPreScheduled: false,
+      scheduleName,
+      scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff,
+      mismatchError,
+    };
+  }
+
+  // CÓ GIỜ QUẸT THẺ: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
+  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
   return {
     shiftCode: matchedShift.code,
     shiftObj: matchedShift,
     isDayOff: false,
     isPreScheduled: false,
     scheduleName,
+    scheduledShiftCode,
+    scheduledShiftObj,
+    isScheduledDayOff,
+    mismatchError,
   };
 }

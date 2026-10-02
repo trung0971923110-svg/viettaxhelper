@@ -40,6 +40,8 @@ import {
   User,
   Folder,
   FolderOpen,
+  Bell,
+  PaperPlaneTilt,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
@@ -47,7 +49,7 @@ import { useAuth } from "@/hooks/use-auth";
 import QrScannerModal from "./qr-scanner-modal";
 import { QrCode as QrIcon, Camera as CameraIcon, Monitor as MonitorIcon } from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
-import { resolveEmployeeShift } from "@/lib/services/shift-resolver-service";
+import { resolveEmployeeShift, ShiftMismatchError, detectShiftMismatch } from "@/lib/services/shift-resolver-service";
 
 // =============================================================================
 // CÁC ĐỊNH NGHĨA DỮ LIỆU CHUẨN ERP CHẤM CÔNG (media_1790769747877.png & media_1790769572933.png)
@@ -667,6 +669,37 @@ export default function ErpAttendanceView({
   const STORAGE_KEY_ASSIGNMENTS = "viettax_erp_assignments_v2";
   const STORAGE_KEY_ACTIVE_TAB = "viettax_erp_active_tab_v2";
   const STORAGE_KEY_OPEN_TABS = "viettax_erp_open_tabs_v2";
+  const STORAGE_KEY_SHIFT_OVERRIDES = "viettax_erp_shift_overrides_v2";
+  const STORAGE_KEY_REMINDED = "viettax_erp_reminded_records_v2";
+
+  // Quản lý điều chỉnh sửa đổi ca & giờ chấm công
+  const [managerShiftOverrides, setManagerShiftOverrides] = useState<Record<string, {
+    shiftCode?: string;
+    timeIn?: string;
+    timeOut?: string;
+    note?: string;
+    updatedBy?: string;
+    updatedAt?: string;
+  }>>({});
+
+  // Danh sách các lượt đã gửi nhắc nhở
+  const [remindedRecords, setRemindedRecords] = useState<Record<string, {
+    remindedAt: string;
+    note: string;
+  }>>({});
+
+  // State modal Quản lý sửa đổi ca làm & giờ vào ra
+  const [editingShiftRow, setEditingShiftRow] = useState<any | null>(null);
+  const [editShiftCode, setEditShiftCode] = useState<string>("");
+  const [editTimeIn, setEditTimeIn] = useState<string>("");
+  const [editTimeOut, setEditTimeOut] = useState<string>("");
+  const [editManagerNote, setEditManagerNote] = useState<string>("");
+
+  // State modal Quản lý gửi nhắc nhở
+  const [remindingRow, setRemindingRow] = useState<any | null>(null);
+  const [remindMessage, setRemindMessage] = useState<string>("");
+  const [remindPostAnnouncement, setRemindPostAnnouncement] = useState<boolean>(true);
+  const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
 
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -774,6 +807,22 @@ export default function ErpAttendanceView({
       if (savedOpenTabs) {
         const parsed = JSON.parse(savedOpenTabs);
         if (Array.isArray(parsed) && parsed.length > 0) setOpenTabs(parsed);
+      }
+
+      const savedOverrides = localStorage.getItem(STORAGE_KEY_SHIFT_OVERRIDES);
+      if (savedOverrides) {
+        try {
+          const parsed = JSON.parse(savedOverrides);
+          if (parsed && typeof parsed === "object") setManagerShiftOverrides(parsed);
+        } catch {}
+      }
+
+      const savedReminded = localStorage.getItem(STORAGE_KEY_REMINDED);
+      if (savedReminded) {
+        try {
+          const parsed = JSON.parse(savedReminded);
+          if (parsed && typeof parsed === "object") setRemindedRecords(parsed);
+        } catch {}
       }
     } catch (e) {
       console.error("Lỗi khôi phục dữ liệu chấm công từ localStorage:", e);
@@ -1078,6 +1127,10 @@ export default function ErpAttendanceView({
     });
 
     const shiftObj = shifts.find(s => s.code === res.shiftCode) || shifts.find(s => s.code === "HC") || shifts[0];
+    const scheduledShiftObj =
+      shifts.find((s) => s.code === res.scheduledShiftCode) ||
+      shifts.find((s) => s.code === "HC") ||
+      shifts[0];
 
     return {
       plannedCode: res.shiftCode,
@@ -1086,6 +1139,10 @@ export default function ErpAttendanceView({
       isPreScheduled: res.isPreScheduled,
       shiftObj,
       scheduleName: res.scheduleName,
+      scheduledShiftCode: res.scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff: res.isScheduledDayOff,
+      mismatchError: res.mismatchError,
     };
   };
 
@@ -1816,6 +1873,16 @@ export default function ErpAttendanceView({
       workDay: number;
       note: string;
       khongCC: string;
+      scheduledShiftCode: string;
+      scheduledShiftName: string;
+      scheduledShiftTime: string;
+      isScheduledDayOff: boolean;
+      mismatchError: ShiftMismatchError | null;
+      hasShiftError: boolean;
+      isResolvedByManager: boolean;
+      managerNote?: string;
+      isReminded: boolean;
+      remindedAt?: string;
     }[] = [];
 
     let stt = 1;
@@ -1901,16 +1968,42 @@ export default function ErpAttendanceView({
           else if (!timeOut) khongCC = "Không quẹt ra";
         }
 
-        // 2. TỰ ĐỘNG NHẬN DIỆN CA THÔNG MINH:
+        // Kiểm tra xem Quản lý đã có điều chỉnh ghi đè (Manager Override) cho ngày này chưa:
+        const rowId = `${emp.id}_${dateStr}`;
+        const override = managerShiftOverrides[rowId];
+        if (override) {
+          if (override.timeIn !== undefined && override.timeIn !== "") timeIn = override.timeIn;
+          if (override.timeOut !== undefined && override.timeOut !== "") timeOut = override.timeOut;
+        }
+
+        // 2. TỰ ĐỘNG NHẬN DIỆN CA THÔNG MINH KÈM PHÁT HIỆN LỖI CA:
         // Trừ những người đã được xếp ca làm việc cố định trước đó,
         // những người khác khi chấm công phần mềm sẽ tự chọn ca phù hợp nhất với khoảng thời gian chấm công quét mã QR/thẻ thô!
-        const { plannedCode, isDayOff, shiftObj } = getEmployeeShiftForDate(
+        const {
+          plannedCode,
+          isDayOff,
+          shiftObj: initialShiftObj,
+          scheduledShiftCode,
+          scheduledShiftObj,
+          isScheduledDayOff,
+          mismatchError,
+        } = getEmployeeShiftForDate(
           emp.id,
           dateObj,
           timeIn,
           timeOut
         );
-        let shiftCode = plannedCode;
+
+        let shiftCode = override?.shiftCode || plannedCode;
+        let shiftObj = override?.shiftCode
+          ? shifts.find((s) => s.code === override.shiftCode) || initialShiftObj
+          : initialShiftObj;
+
+        const isResolvedByManager = Boolean(override);
+        const hasShiftError = Boolean(mismatchError && !isResolvedByManager);
+        const remindedInfo = remindedRecords[rowId];
+        const isReminded = Boolean(remindedInfo);
+        const remindedAt = remindedInfo?.remindedAt;
 
         // 3. TÍNH TOÁN CÔNG VÀ ĐI MUỘN / VỀ SỚM THEO CA ĐÃ XÁC ĐỊNH
         const hasPunch = Boolean(timeIn || timeOut);
@@ -2061,12 +2154,24 @@ export default function ErpAttendanceView({
           workDay,
           note,
           khongCC,
+          scheduledShiftCode,
+          scheduledShiftName: scheduledShiftObj?.name || "Ca chuẩn",
+          scheduledShiftTime: scheduledShiftObj
+            ? `${scheduledShiftObj.firstHalfStart.slice(0, 5)} - ${scheduledShiftObj.secondHalfEnd.slice(0, 5)}`
+            : "08:00 - 17:00",
+          isScheduledDayOff,
+          mismatchError,
+          hasShiftError,
+          isResolvedByManager,
+          managerNote: override?.note,
+          isReminded,
+          remindedAt,
         });
       });
     });
 
     return rows;
-  }, [validEmployees, rawPunchLogs, attendanceRecords, absenceRecords, assignments, schedules, shifts, absenceTypes, reportFromDate, reportToDate, reportMonth, reportYear]);
+  }, [validEmployees, rawPunchLogs, attendanceRecords, absenceRecords, assignments, schedules, shifts, absenceTypes, reportFromDate, reportToDate, reportMonth, reportYear, managerShiftOverrides, remindedRecords]);
 
   // Danh sách nhân sự lọc theo Cây nhân sự cho Báo Cáo Tổng Hợp
   const reportEmployees = useMemo(() => {
@@ -2104,8 +2209,32 @@ export default function ErpAttendanceView({
     if (reportFilterAction === "ot") {
       return list.filter((r) => r.ovtHours > 0);
     }
+    if (reportFilterAction === "shift_error") {
+      return list.filter((r) => Boolean(r.hasShiftError || (r.mismatchError && !r.isResolvedByManager)));
+    }
     return list;
   }, [detailedReportRows, reportFilterAction, treeSelectedEmpId, treeSelectedDept]);
+
+  // Thống kê tổng hợp các lỗi ca làm việc phát hiện được
+  const shiftErrorStats = useMemo(() => {
+    let totalErrors = 0;
+    let wrongShift = 0;
+    let severeLateEarly = 0;
+    let missingPunch = 0;
+    let unscheduled = 0;
+
+    detailedReportRows.forEach((r) => {
+      if (r.hasShiftError && !r.isResolvedByManager) {
+        totalErrors++;
+        if (r.mismatchError?.type === "wrong_shift") wrongShift++;
+        else if (r.mismatchError?.type === "late_severe" || r.mismatchError?.type === "early_severe") severeLateEarly++;
+        else if (r.mismatchError?.type === "missing_punch") missingPunch++;
+        else if (r.mismatchError?.type === "unscheduled_work") unscheduled++;
+      }
+    });
+
+    return { totalErrors, wrongShift, severeLateEarly, missingPunch, unscheduled };
+  }, [detailedReportRows]);
 
   // Phân nhóm theo bộ phận khi reportGroupByDept === true
   const groupedReportData = useMemo(() => {
@@ -2763,6 +2892,151 @@ export default function ErpAttendanceView({
       showToast("Đã đồng bộ toàn bộ dữ liệu: Nhật ký Vào/Ra, Báo cáo tính công, Ca làm việc, Lịch trình & Nghỉ vắng!");
     } catch (err: any) {
       showToast("Lỗi khi đồng bộ dữ liệu: " + (err?.message || "Không xác định"), "error");
+    }
+  };
+
+  // =========================================================================
+  // XỬ LÝ QUẢN LÝ SỬA ĐỔI CA LÀM VÀ GIỜ CHẤM CÔNG (Manager Shift Override)
+  // =========================================================================
+  const handleOpenEditShiftModal = (row: any) => {
+    setEditingShiftRow(row);
+    setEditShiftCode(row.shiftCode || row.scheduledShiftCode || "HC");
+    setEditTimeIn(row.timeIn || "");
+    setEditTimeOut(row.timeOut || "");
+    setEditManagerNote(row.managerNote || (row.mismatchError ? `Quản lý điều chỉnh do: ${row.mismatchError.title}` : ""));
+  };
+
+  const handleSaveEditShift = async () => {
+    if (!editingShiftRow) return;
+    const rowId = editingShiftRow.id;
+    const empId = editingShiftRow.employeeId;
+    const dateStr = editingShiftRow.date;
+
+    const updatedOverrides = {
+      ...managerShiftOverrides,
+      [rowId]: {
+        shiftCode: editShiftCode,
+        timeIn: editTimeIn,
+        timeOut: editTimeOut,
+        note: editManagerNote || "Quản lý đã duyệt điều chỉnh ca & giờ",
+        updatedBy: user?.full_name || "Quản trị viên",
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    setManagerShiftOverrides(updatedOverrides);
+    try {
+      localStorage.setItem(STORAGE_KEY_SHIFT_OVERRIDES, JSON.stringify(updatedOverrides));
+    } catch {}
+
+    // Đồng bộ vào rawPunchLogs để dữ liệu Vào/Ra cũng phản ánh giờ mới
+    if (editTimeIn || editTimeOut) {
+      setRawPunchLogs((prevLogs) => {
+        const otherLogs = prevLogs.filter(
+          (p) => !(p.date === dateStr && (p.employeeId === empId || p.employeeCode === editingShiftRow.employeeCode))
+        );
+        const newPunches: ErpRawPunchLog[] = [...otherLogs];
+        if (editTimeIn) {
+          newPunches.push({
+            id: `punch-adj-in-${empId}-${dateStr}`,
+            employeeId: empId,
+            employeeCode: editingShiftRow.employeeCode,
+            employeeName: editingShiftRow.employeeName,
+            department: editingShiftRow.department,
+            date: dateStr,
+            time: editTimeIn.length === 5 ? `${editTimeIn}:00` : editTimeIn,
+            device: "Quản lý điều chỉnh",
+            machineStatus: "Vào",
+            verifyType: "Quản lý duyệt",
+            note: editManagerNote || "Sửa giờ vào",
+          });
+        }
+        if (editTimeOut) {
+          newPunches.push({
+            id: `punch-adj-out-${empId}-${dateStr}`,
+            employeeId: empId,
+            employeeCode: editingShiftRow.employeeCode,
+            employeeName: editingShiftRow.employeeName,
+            department: editingShiftRow.department,
+            date: dateStr,
+            time: editTimeOut.length === 5 ? `${editTimeOut}:00` : editTimeOut,
+            device: "Quản lý điều chỉnh",
+            machineStatus: "Ra",
+            verifyType: "Quản lý duyệt",
+            note: editManagerNote || "Sửa giờ ra",
+          });
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(newPunches));
+        } catch {}
+        return newPunches;
+      });
+    }
+
+    // Kích hoạt tính lại công ở backend
+    const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
+    fetch("/api/attendance/calculate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ month: monthStr }),
+    }).catch(() => {});
+
+    showToast(`Đã sửa đổi ca làm & giờ chấm công cho ${editingShiftRow.employeeName} ngày ${editingShiftRow.dateDisplay}!`);
+    setEditingShiftRow(null);
+  };
+
+  // =========================================================================
+  // XỬ LÝ QUẢN LÝ GỬI NHẮC NHỞ NHÂN VIÊN (Manager Send Reminder)
+  // =========================================================================
+  const handleOpenRemindModal = (row: any) => {
+    setRemindingRow(row);
+    const issueDesc = row.mismatchError?.message || "Giờ vào/ra không phù hợp quy định ca làm";
+    const defaultMsg = `Chào ${row.employeeName},\n\nHệ thống chấm công ghi nhận vào ngày ${row.dateDisplay}, bạn được xếp ca làm việc [${row.scheduledShiftCode}: ${row.scheduledShiftTime}], nhưng giờ chấm công thực tế là Vào: ${row.timeIn || "--:--"}, Ra: ${row.timeOut || "--:--"} (${issueDesc}).\n\nVui lòng liên hệ Quản lý bộ phận hoặc gửi đơn giải trình để bộ phận nhân sự kiểm tra và cập nhật lại dữ liệu chấm công kịp thời!`;
+    setRemindMessage(defaultMsg);
+    setRemindPostAnnouncement(true);
+  };
+
+  const handleSendReminder = async () => {
+    if (!remindingRow) return;
+    setIsSendingReminder(true);
+    const rowId = remindingRow.id;
+
+    try {
+      const nowStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " " + new Date().toLocaleDateString("vi-VN");
+      const updatedReminded = {
+        ...remindedRecords,
+        [rowId]: {
+          remindedAt: nowStr,
+          note: remindMessage,
+        },
+      };
+      setRemindedRecords(updatedReminded);
+      try {
+        localStorage.setItem(STORAGE_KEY_REMINDED, JSON.stringify(updatedReminded));
+      } catch {}
+
+      if (remindPostAnnouncement) {
+        await fetch("/api/announcements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `[Nhắc nhở Chấm công] ${remindingRow.employeeName} (${remindingRow.employeeCode}) - Ngày ${remindingRow.dateDisplay}`,
+            content: remindMessage,
+            category: "URGENT",
+            priority: "HIGH",
+            author: user?.full_name || "Quản trị viên",
+            author_role: "SUPER_ADMIN",
+            target_department: remindingRow.department || "ALL",
+            is_pinned: false,
+          }),
+        }).catch(() => {});
+      }
+
+      showToast(`Đã gửi thông báo nhắc nhở tới nhân viên ${remindingRow.employeeName}!`);
+      setRemindingRow(null);
+    } catch (e: any) {
+      showToast("Lỗi khi gửi thông báo: " + (e?.message || "Không xác định"), "error");
+    } finally {
+      setIsSendingReminder(false);
     }
   };
 
@@ -4304,6 +4578,67 @@ export default function ErpAttendanceView({
               </fieldset>
             </div>
 
+            {/* THÔNG BÁO CẢNH BÁO LỖI GIỜ CA LÀM VIỆC (SHIFT MISMATCH ALERT BANNER) */}
+            {shiftErrorStats.totalErrors > 0 && (
+              <div className="mx-2 my-2 p-3 bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 dark:from-rose-950/40 dark:via-amber-950/30 dark:to-orange-950/40 border border-rose-300 dark:border-rose-900/60 rounded-xl shadow-xs flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-200">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-xl bg-rose-600 text-white shadow-xs shrink-0 mt-0.5">
+                    <WarningCircle size={20} weight="fill" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-extrabold text-xs text-rose-900 dark:text-rose-200">
+                        Cảnh báo: Phát hiện {shiftErrorStats.totalErrors} trường hợp chấm công không khớp ca làm việc đã xếp lịch!
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-800 dark:bg-rose-900/80 dark:text-rose-200">
+                        Cần quản lý kiểm tra & xử lý
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {shiftErrorStats.wrongShift > 0 && (
+                        <span className="flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-300">
+                          • Sai ca xếp lịch: <b>{shiftErrorStats.wrongShift}</b> lượt
+                        </span>
+                      )}
+                      {shiftErrorStats.severeLateEarly > 0 && (
+                        <span className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
+                          • Vào trễ / về sớm nghiêm trọng: <b>{shiftErrorStats.severeLateEarly}</b> lượt
+                        </span>
+                      )}
+                      {shiftErrorStats.missingPunch > 0 && (
+                        <span className="flex items-center gap-1 font-semibold text-orange-700 dark:text-orange-300">
+                          • Quên quẹt giờ vào hoặc ra: <b>{shiftErrorStats.missingPunch}</b> lượt
+                        </span>
+                      )}
+                      {shiftErrorStats.unscheduled > 0 && (
+                        <span className="flex items-center gap-1 font-semibold text-purple-700 dark:text-purple-300">
+                          • Quẹt thẻ ngày nghỉ (chưa xếp ca): <b>{shiftErrorStats.unscheduled}</b> lượt
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportFilterAction(reportFilterAction === "shift_error" ? "all" : "shift_error");
+                      setReportSubTab("chi-tiet-2-cot");
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${
+                      reportFilterAction === "shift_error"
+                        ? "bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 hover:bg-slate-700"
+                        : "bg-rose-600 hover:bg-rose-700 text-white hover:shadow-md"
+                    }`}
+                  >
+                    <WarningCircle size={14} weight="bold" />
+                    <span>{reportFilterAction === "shift_error" ? "Hiển thị tất cả bản ghi" : `Lọc xem ${shiftErrorStats.totalErrors} dòng lỗi ca`}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* 2. DẢI TAB CON (SUB-TABS BAR: Giờ nguồn, Giờ chia hai cột, Chi tiết 2 cột, Chi tiết 4 cột) */}
             <div className="flex items-center justify-between bg-gradient-to-b from-[#e3edf7] to-[#cbe0f4] dark:from-slate-800 dark:to-slate-850 border-b border-[#a3c2e3] dark:border-slate-700 px-2 pt-1 select-none">
               <div className="flex items-end gap-1 overflow-x-auto scrollbar-none">
@@ -4490,6 +4825,28 @@ export default function ErpAttendanceView({
                 <FileText size={13} className="text-slate-600" />
                 <span>7. Chi tiết -</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReportFilterAction(reportFilterAction === "shift_error" ? "all" : "shift_error");
+                  if (reportSubTab !== "chi-tiet-2-cot") setReportSubTab("chi-tiet-2-cot");
+                }}
+                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
+                  reportFilterAction === "shift_error"
+                    ? "bg-rose-50 dark:bg-rose-950/70 border-rose-500 font-bold text-rose-700 dark:text-rose-300 shadow-2xs"
+                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
+                }`}
+                title="Lọc các bản ghi chấm công có giờ vào ra không phù hợp với ca làm việc"
+              >
+                <WarningCircle size={13} weight="fill" className={shiftErrorStats.totalErrors > 0 ? "text-rose-500" : "text-slate-400"} />
+                <span>8. Báo lỗi giờ ca</span>
+                {shiftErrorStats.totalErrors > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-600 text-white ml-0.5">
+                    {shiftErrorStats.totalErrors}
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* 4. BẢNG DỮ LIỆU CHÍNH */}
@@ -4511,6 +4868,7 @@ export default function ErpAttendanceView({
                       <th className="py-2 px-3 text-center text-rose-600 dark:text-rose-400 whitespace-nowrap">Không Lương (R0)</th>
                       <th className="py-2 px-3 text-center whitespace-nowrap">Đi Muộn</th>
                       <th className="py-2 px-3 text-center text-purple-600 dark:text-purple-400 whitespace-nowrap">Giờ OT</th>
+                      <th className="py-2 px-3 text-center text-rose-600 dark:text-rose-400 whitespace-nowrap">Lỗi Ca Làm</th>
                       <th className="py-2 px-3 text-center whitespace-nowrap font-bold text-slate-900 dark:text-white">Tổng Công Tính Lương</th>
                     </tr>
                   </thead>
@@ -4521,6 +4879,7 @@ export default function ErpAttendanceView({
                       const actualDays = Math.round(empRows.filter((r) => r.timeIn && r.timeOut && r.workDay > 0).reduce((sum, r) => sum + r.workDay, 0) * 10) / 10;
                       const lateCount = empRows.filter((r) => r.lateMinutes > 0).length;
                       const otHours = empRows.reduce((sum, r) => sum + (r.ovtHours || 0), 0);
+                      const empErrorCount = empRows.filter((r) => r.hasShiftError && !r.isResolvedByManager).length;
 
                       const empAbsences = absenceRecords.filter((a) => a.employeeId === emp.id);
                       const pDays = empAbsences.filter((a) => a.absenceTypeCode === "P" || a.absenceTypeCode === "AL").reduce((s, a) => s + a.daysCount, 0);
@@ -4549,6 +4908,25 @@ export default function ErpAttendanceView({
                           <td className="py-2 px-3 text-center font-mono text-rose-600 font-semibold">{r0Days > 0 ? r0Days : "-"}</td>
                           <td className="py-2 px-3 text-center font-mono text-slate-600">{lateCount > 0 ? lateCount : "-"}</td>
                           <td className="py-2 px-3 text-center font-mono text-purple-600 font-bold">{otHours > 0 ? `${otHours}h` : "-"}</td>
+                          <td className="py-2 px-3 text-center font-mono">
+                            {empErrorCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReportFilterAction("shift_error");
+                                  setTreeSelectedEmpId(emp.id);
+                                  setReportSubTab("chi-tiet-2-cot");
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 hover:bg-rose-200 transition-colors cursor-pointer"
+                                title="Bấm để lọc các ngày lỗi ca của nhân viên này"
+                              >
+                                <WarningCircle size={12} weight="fill" />
+                                <span>{empErrorCount} lỗi</span>
+                              </button>
+                            ) : (
+                              <span className="text-slate-300 dark:text-slate-600">-</span>
+                            )}
+                          </td>
                           <td className="py-2 px-3 text-center font-mono font-extrabold text-sm text-slate-900 dark:text-white">{totalPayableDays} công</td>
                         </tr>
                       );
@@ -4655,6 +5033,10 @@ export default function ErpAttendanceView({
                       <th className="py-1 px-3 text-center whitespace-nowrap bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-amber-950 font-extrabold border-l border-orange-400 shadow-2xs">
                         Không CC
                       </th>
+                      {/* CỘT BÁO LỖI GIỜ CA & XỬ LÝ QUẢN LÝ */}
+                      <th className="py-1 px-3 text-center whitespace-nowrap bg-gradient-to-b from-[#fecdd3] to-[#fda4af] dark:from-rose-950 dark:to-rose-900 text-rose-950 dark:text-rose-100 font-extrabold border-l border-rose-300 shadow-2xs">
+                        Báo lỗi Giờ ca & Quản lý xử lý
+                      </th>
                     </tr>
                   </thead>
 
@@ -4666,7 +5048,7 @@ export default function ErpAttendanceView({
                           <td className="py-1 px-1 text-center bg-[#dbe8f5] dark:bg-slate-800 border-r border-[#b6cde3] dark:border-slate-700">
                             <CaretDown size={12} className="inline text-blue-600" />
                           </td>
-                          <td colSpan={16} className="py-1 px-2.5 font-bold tracking-wide">
+                          <td colSpan={17} className="py-1 px-2.5 font-bold tracking-wide">
                             Bộ phận: <span className="text-blue-800 dark:text-blue-300">{deptGroup.department}</span> ({deptGroup.rows.length} dòng dữ liệu)
                           </td>
                         </tr>
@@ -4712,6 +5094,64 @@ export default function ErpAttendanceView({
                                 <span className="text-slate-300 dark:text-slate-600">-</span>
                               )}
                             </td>
+                            {/* CỘT BÁO LỖI GIỜ CA & QUẢN LÝ XỬ LÝ (SỬA ĐỔI / NHẮC NHỞ) */}
+                            <td className="py-1 px-2 text-center whitespace-nowrap">
+                              {row.hasShiftError ? (
+                                <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                  {/* Nhãn lỗi hoặc đã sửa */}
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      row.isResolvedByManager
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300"
+                                        : row.mismatchError?.severity === "error"
+                                        ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300"
+                                    }`}
+                                    title={row.mismatchError?.message + (row.isResolvedByManager ? ` (Quản lý ${row.managerNote ? `đã ghi chú: ${row.managerNote}` : "đã sửa đổi"})` : "")}
+                                  >
+                                    <WarningCircle size={11} weight="fill" />
+                                    <span>{row.isResolvedByManager ? "Đã sửa ca" : (row.mismatchError?.title || "Lỗi ca")}</span>
+                                  </span>
+
+                                  {/* Nút Nhắc nhở */}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenRemindModal(row);
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5 transition-colors cursor-pointer shadow-2xs ${
+                                      row.isReminded
+                                        ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200"
+                                        : "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200"
+                                    }`}
+                                    title={row.isReminded ? `Đã nhắc nhở lúc: ${row.remindedAt}` : "Gửi thông báo nhắc nhở đến nhân viên"}
+                                  >
+                                    <Bell size={11} weight={row.isReminded ? "fill" : "regular"} />
+                                    <span>{row.isReminded ? "Đã nhắc" : "Nhắc nhở"}</span>
+                                  </button>
+
+                                  {/* Nút Sửa đổi ca / giờ */}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenEditShiftModal(row);
+                                    }}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 transition-colors cursor-pointer shadow-2xs"
+                                    title="Quản lý sửa đổi ca hoặc giờ vào ra để tính lại công chuẩn xác"
+                                  >
+                                    <PencilSimple size={11} />
+                                    <span>Sửa đổi</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                  <CheckCircle size={11} weight="fill" />
+                                  <span>Khớp ca</span>
+                                </span>
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
@@ -4737,6 +5177,7 @@ export default function ErpAttendanceView({
                         <td className="py-1 px-2"></td>
                         <td className="py-1 px-2"></td>
                         <td className="py-1 px-2"></td>
+                        <td className="py-1 px-3"></td>
                         <td className="py-1 px-3"></td>
                         <td className="py-1 px-3"></td>
                       </tr>
@@ -5844,6 +6285,271 @@ export default function ErpAttendanceView({
       </div>
     </div>
   )}
+
+        {/* ===================================================================== */}
+        {/* MODAL 1: QUẢN LÝ SỬA ĐỔI CA LÀM VIỆC & GIỜ CHẤM CÔNG (Manager Shift Override) */}
+        {/* ===================================================================== */}
+        {editingShiftRow && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+              {/* Header */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-blue-50/50 to-indigo-50/50 dark:from-slate-800 dark:to-slate-800/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-blue-600 text-white shadow-xs">
+                    <PencilSimple size={18} weight="bold" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                      Điều Chỉnh Ca & Giờ Chấm Công
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Sửa ca hoặc thời gian vào/ra để hệ thống tính lại công chuẩn xác
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingShiftRow(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                {/* Thông tin nhân viên & ngày */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Nhân viên:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      [{editingShiftRow.employeeCode}] {editingShiftRow.employeeName}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Phòng ban:</span>
+                    <span className="text-slate-700 dark:text-slate-300">{editingShiftRow.department}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Ngày chấm công:</span>
+                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {editingShiftRow.dateDisplay} ({editingShiftRow.dayOfWeek})
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Ca được xếp lịch:</span>
+                    <span className="font-semibold text-purple-700 dark:text-purple-300">
+                      {editingShiftRow.scheduledShiftCode} ({editingShiftRow.scheduledShiftTime || "Không có"})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Cảnh báo lỗi hiện tại (nếu có) */}
+                {editingShiftRow.mismatchError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5">
+                    <WarningCircle size={18} weight="fill" className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-rose-900 dark:text-rose-200 font-bold">
+                        {editingShiftRow.mismatchError.title}
+                      </strong>
+                      <span className="text-rose-700 dark:text-rose-300 text-[11px]">
+                        {editingShiftRow.mismatchError.message}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Form chỉnh sửa */}
+                <div className="space-y-3 pt-1">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                      Ca làm việc áp dụng mới:
+                    </label>
+                    <select
+                      value={editShiftCode}
+                      onChange={(e) => setEditShiftCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500 outline-hidden"
+                    >
+                      {shifts.map((s) => (
+                        <option key={s.id} value={s.code}>
+                          [{s.code}] {s.name} ({s.firstHalfStart.slice(0, 5)} - {s.secondHalfEnd.slice(0, 5)}) - {s.workHours}h công
+                        </option>
+                      ))}
+                      <option value="OFF">[OFF] Ngày nghỉ tuần / Nghỉ lễ</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                        Giờ vào thực tế (hh:mm):
+                      </label>
+                      <input
+                        type="time"
+                        value={editTimeIn}
+                        onChange={(e) => setEditTimeIn(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-emerald-700 dark:text-emerald-400 font-bold focus:ring-2 focus:ring-blue-500 outline-hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                        Giờ ra thực tế (hh:mm):
+                      </label>
+                      <input
+                        type="time"
+                        value={editTimeOut}
+                        onChange={(e) => setEditTimeOut(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-blue-700 dark:text-blue-400 font-bold focus:ring-2 focus:ring-blue-500 outline-hidden"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                      Ghi chú / Lý do điều chỉnh của Quản lý:
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editManagerNote}
+                      onChange={(e) => setEditManagerNote(e.target.value)}
+                      placeholder="Ví dụ: Đổi ca theo sự đồng ý của quản lý, nhân viên quên quẹt thẻ ra..."
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-hidden"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                <button
+                  type="button"
+                  onClick={() => setEditingShiftRow(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEditShift}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer hover:shadow-md"
+                >
+                  <FloppyDisk size={14} weight="bold" />
+                  <span>Lưu Sửa Đổi & Tính Lại Công</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================================================== */}
+        {/* MODAL 2: GỬI NHẮC NHỞ NHÂN VIÊN VỀ LỖI GIỜ CA (Manager Send Reminder) */}
+        {/* ===================================================================== */}
+        {remindingRow && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+              {/* Header */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-purple-50/50 to-pink-50/50 dark:from-slate-800 dark:to-slate-800/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-purple-600 text-white shadow-xs">
+                    <Bell size={18} weight="bold" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                      Gửi Nhắc Nhở Lỗi Giờ Ca
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Gửi thông báo đến nhân viên về sự cố chấm công không đúng ca
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRemindingRow(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                {/* Thông tin nhân viên & ngày */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Gửi đến:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      [{remindingRow.employeeCode}] {remindingRow.employeeName}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Ngày vi phạm:</span>
+                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                      {remindingRow.dateDisplay} ({remindingRow.dayOfWeek})
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">Sự cố ghi nhận:</span>
+                    <span className="font-semibold text-rose-700 dark:text-rose-300">
+                      {remindingRow.mismatchError?.title || "Không khớp ca làm việc"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Nội dung tin nhắn nhắc nhở */}
+                <div className="space-y-2">
+                  <label className="font-semibold block text-slate-700 dark:text-slate-200">
+                    Nội dung thông báo gửi nhân viên:
+                  </label>
+                  <textarea
+                    rows={6}
+                    value={remindMessage}
+                    onChange={(e) => setRemindMessage(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-sans text-xs focus:ring-2 focus:ring-purple-500 outline-hidden leading-relaxed"
+                  />
+                </div>
+
+                {/* Checkbox đăng bảng tin thông báo nội bộ */}
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={remindPostAnnouncement}
+                    onChange={(e) => setRemindPostAnnouncement(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded text-purple-600 border-slate-300 focus:ring-0 cursor-pointer"
+                  />
+                  <div className="text-[11px]">
+                    <strong className="block text-purple-950 dark:text-purple-200 font-bold">
+                      Đồng thời đẩy vào Bảng Thông Báo Nội Bộ
+                    </strong>
+                    <span className="text-purple-700 dark:text-purple-300">
+                      Nhân viên mở app trên điện thoại tại mục Thông Báo sẽ thấy ngay tin nhắn này để kịp thời phản hồi.
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-2.5 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                <button
+                  type="button"
+                  onClick={() => setRemindingRow(null)}
+                  disabled={isSendingReminder}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendReminder}
+                  disabled={isSendingReminder}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer hover:shadow-md disabled:opacity-50"
+                >
+                  <PaperPlaneTilt size={14} weight="bold" />
+                  <span>{isSendingReminder ? "Đang gửi..." : "Gửi Nhắc Nhở"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* MODAL QUÉT MÃ QR CHẤM CÔNG (DYNAMIC QR KIOSK) */}
         <QrScannerModal
