@@ -24,7 +24,6 @@ import {
   Info,
   ChartBar as BarChart3,
   CalendarCheck,
-  Cpu,
   Database,
   Eye,
   Printer,
@@ -114,7 +113,7 @@ export default function BatchPayrollPage() {
 
       setSyncMessage({
         type: "success",
-        text: `Đã tự động trích xuất & tính bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth} (Tốc độ tính toán: ${data.elapsedMs ? Number(data.elapsedMs).toFixed(1) : "0"}ms bằng Decimal.js Rule Engine).`,
+        text: `Đã tự động trích xuất và tính toán bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
       });
     } catch (err: any) {
       setSyncMessage({
@@ -251,22 +250,6 @@ export default function BatchPayrollPage() {
           <span>Chuyển sang tính Lương Cá Nhân</span>
           <ArrowRight size={14} />
         </Link>
-      </div>
-
-      {/* ENTERPRISE BADGES & CHÍNH SÁCH */}
-      <div className="flex flex-wrap items-center gap-2 mt-4 text-xs">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 font-medium">
-          <Cpu size={14} className="text-emerald-600" />
-          <span>Động cơ <strong>Decimal.js</strong> triệt tiêu sai số float IEEE 754</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 font-medium">
-          <Database size={14} className="text-indigo-600" />
-          <span>Config-Driven Rule Engine (Tách riêng Module Thuế)</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/80 font-medium">
-          <CalendarCheck size={14} className="text-purple-600" />
-          <span>Bóc tách OT miễn thuế TT 111/2013 &amp; Trần BHXH 20 lần Lương CS</span>
-        </span>
       </div>
 
       {/* THÔNG BÁO KẾT QUẢ ĐỒNG BỘ */}
