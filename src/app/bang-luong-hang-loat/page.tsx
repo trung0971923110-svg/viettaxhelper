@@ -306,24 +306,44 @@ export default function BatchPayrollPage() {
         </div>
       </div>
 
-      {/* THANH TRẠNG THÁI ĐỒNG BỘ REALTIME TỪ CÁC PHÂN HỆ */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-sm">
-        <div className="flex items-center gap-3">
+      {/* THANH ĐỒNG BỘ THỜI GIAN THỰC & THÔNG BÁO KẾT QUẢ (1 DÒNG DUY NHẤT) */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-xs text-xs">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           {dataSource === "system" ? (
-            <div className="flex items-center gap-2.5">
-              <span className="relative flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-              </span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                    Tự động đồng bộ thời gian thực
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
-                    Live ERP
-                  </span>
+            <>
+              {/* Trạng thái Live ERP */}
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                  Tự động đồng bộ thời gian thực
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
+                  Live ERP
+                </span>
+              </div>
+
+              {/* Ngăn cách */}
+              <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">|</span>
+
+              {/* Nội dung kết quả đồng bộ hoặc mô tả */}
+              {syncMessage ? (
+                <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-200 font-medium">
+                  {syncMessage.type === "success" ? (
+                    <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <XCircle size={15} className="shrink-0 text-red-600 dark:text-red-400" />
+                  )}
+                  <span>{syncMessage.text}</span>
+                  {lastSyncedAt && (
+                    <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] ml-1">
+                      ({lastSyncedAt.toLocaleTimeString("vi-VN")})
+                    </span>
+                  )}
                 </div>
+              ) : (
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   Dữ liệu tự động cập nhật liên tục từ{" "}
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">Chấm công</span>,{" "}
@@ -335,33 +355,31 @@ export default function BatchPayrollPage() {
                     </span>
                   )}
                 </p>
-              </div>
-            </div>
+              )}
+            </>
           ) : (
-            <div className="flex items-center gap-2.5">
-              <span className="h-3 w-3 rounded-full bg-amber-500 shrink-0"></span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                    Đang xem file ngoại bộ ({fileName || "File tải lên"})
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
-                    Tải lên thủ công
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Đã tạm dừng tự động đồng bộ để bạn xử lý file Excel riêng.
-                </p>
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0"></span>
+              <span className="font-bold text-amber-900 dark:text-amber-200">
+                Đang xem file ngoại bộ ({fileName || "File tải lên"})
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
+                Tải lên thủ công
+              </span>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                Đã tạm dừng tự động đồng bộ để bạn xử lý file Excel riêng.
+              </p>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Nút bấm bên phải */}
+        <div className="flex items-center gap-2 shrink-0">
           {dataSource === "custom_file" && (
             <button
               onClick={handleExtractFromAttendanceAndAdvances}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
             >
               <RefreshCw size={13} />
               <span>Quay lại Dữ liệu Hệ thống</span>
@@ -372,7 +390,7 @@ export default function BatchPayrollPage() {
             <button
               onClick={() => fetchPayrollFromERP(false)}
               disabled={isSyncingERP}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <RefreshCw size={13} className={isSyncingERP ? "animate-spin text-emerald-600" : ""} />
               <span>{isSyncingERP ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
@@ -380,32 +398,6 @@ export default function BatchPayrollPage() {
           )}
         </div>
       </div>
-
-      {/* THÔNG BÁO KẾT QUẢ ĐỒNG BỘ */}
-      {syncMessage && (
-        <div
-          className={`mt-4 p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 ${
-            syncMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
-              : "bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {syncMessage.type === "success" ? (
-              <CheckCircle2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <XCircle size={18} className="shrink-0 text-red-600 dark:text-red-400" />
-            )}
-            <span className="font-medium">{syncMessage.text}</span>
-          </div>
-          <button
-            onClick={() => setSyncMessage(null)}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs px-2 py-1 rounded hover:bg-slate-200/50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
 
       {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
