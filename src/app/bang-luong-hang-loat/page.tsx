@@ -677,7 +677,7 @@ export default function BatchPayrollPage() {
               </p>
             </div>
 
-            {/* Nút Xuất Báo Cáo Excel Đầy Đủ */}
+            {/* Nút Xuất Bảng Lương Đầy Đủ */}
             <button
               type="button"
               onClick={handleExportExcel}
@@ -685,7 +685,7 @@ export default function BatchPayrollPage() {
               className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50"
             >
               <FileDown size={18} />
-              <span>Xuất Báo Cáo Excel Đầy Đủ (.xlsx)</span>
+              <span>Xuất Bảng Lương Đầy Đủ (.xlsx)</span>
             </button>
           </div>
 
