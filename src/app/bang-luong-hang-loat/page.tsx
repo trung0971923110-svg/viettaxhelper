@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   Table as FileSpreadsheet,
   UploadSimple as Upload,
@@ -28,6 +28,8 @@ import {
   X,
   Receipt,
   CaretDown,
+  User,
+  Folder,
 } from "@phosphor-icons/react";
 import {
   RawEmployeeRow,
@@ -36,6 +38,8 @@ import {
   PayrollBatchSummary,
 } from "@/types/batch-payroll";
 import { Period } from "@/types/salary";
+import { CompanyEmployee } from "@/types/attendance";
+import AttendanceEmployeeTree from "@/components/attendance/attendance-employee-tree";
 import {
   downloadPayrollTemplate,
   parsePayrollExcel,
@@ -87,6 +91,65 @@ export default function BatchPayrollPage() {
   // Bộ lọc bảng xem trước
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDept, setSelectedDept] = useState("all");
+
+  // State Cây cơ cấu nhân sự & phòng ban (AttendanceEmployeeTree)
+  const [companyEmployees, setCompanyEmployees] = useState<CompanyEmployee[]>([]);
+  const [treeSelectedEmpId, setTreeSelectedEmpId] = useState<string | null>(null);
+  const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
+  const [treeSelectedEmp, setTreeSelectedEmp] = useState<CompanyEmployee | null>(null);
+
+  const fetchCompanyEmployees = useCallback(async () => {
+    try {
+      const res = await fetch("/api/employees");
+      const data = await res.json();
+      if (data?.employees && Array.isArray(data.employees)) {
+        setCompanyEmployees(data.employees);
+      }
+    } catch (err) {
+      console.error("Error fetching company employees:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCompanyEmployees();
+  }, [fetchCompanyEmployees]);
+
+  const handleSelectTreeEmployee = (emp: CompanyEmployee) => {
+    setTreeSelectedEmpId(emp.id);
+    setTreeSelectedDept(emp.department || null);
+    setTreeSelectedEmp(emp);
+  };
+
+  const handleSelectTreeDepartment = (deptName: string) => {
+    setTreeSelectedDept(deptName);
+    setTreeSelectedEmpId(null);
+    setTreeSelectedEmp(null);
+  };
+
+  const handleSelectAllTree = () => {
+    setTreeSelectedEmpId(null);
+    setTreeSelectedDept(null);
+    setTreeSelectedEmp(null);
+  };
+
+  // Danh sách nhân viên đồng bộ cho Cây nhân sự
+  const treeEmployees = useMemo(() => {
+    if (companyEmployees.length > 0) {
+      return companyEmployees;
+    }
+    return rawEmployees.map((r, idx) => ({
+      id: `emp-${r.employeeCode || idx}`,
+      username: r.employeeCode || `nv_${idx}`,
+      full_name: r.fullName || "Nhân viên",
+      employee_code: r.employeeCode || `NV${String(idx + 1).padStart(3, "0")}`,
+      department: r.department || "Phòng Kỹ Thuật",
+      position: "Nhân viên",
+      role: "EMPLOYEE" as const,
+      permissions: ["ALL"],
+      status: "active" as const,
+      created_at: new Date().toISOString(),
+    }));
+  }, [companyEmployees, rawEmployees]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -258,11 +321,14 @@ export default function BatchPayrollPage() {
     }
   };
 
-  // 5. Xuất file kết quả
+  // 5. Xuất file kết quả (hỗ trợ xuất toàn bộ hoặc theo bộ phận / nhân sự đang lọc)
   const handleExportExcel = async () => {
-    if (calculatedList.length === 0 || !summary) return;
+    if (!summary) return;
+    const targetList = filteredCalculated.length > 0 ? filteredCalculated : calculatedList;
+    const targetSummary = displaySummary || summary;
+    if (targetList.length === 0) return;
     try {
-      await exportPayrollExcel(calculatedList, summary, companyName);
+      await exportPayrollExcel(targetList, targetSummary, companyName);
     } catch (err: any) {
       alert("Lỗi khi xuất file Excel: " + (err?.message || ""));
     }
@@ -273,17 +339,76 @@ export default function BatchPayrollPage() {
     new Set(rawEmployees.map((r) => r.department).filter(Boolean))
   );
 
-  // Lọc dữ liệu kết quả để hiển thị bảng
-  const filteredCalculated = calculatedList.filter((item) => {
-    const matchSearch =
-      item.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.employeeCode.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchDept = selectedDept === "all" || item.department === selectedDept;
-    return matchSearch && matchDept;
-  });
+  // Lọc dữ liệu kết quả để hiển thị bảng theo Cây nhân sự & Phòng ban
+  const filteredCalculated = useMemo(() => {
+    return calculatedList.filter((item: CalculatedEmployeePayroll) => {
+      // 1. Tìm kiếm theo từ khóa
+      const matchSearch =
+        !searchTerm ||
+        item.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.employeeCode.toLowerCase().includes(searchTerm.toLowerCase());
+
+      // 2. Lọc theo Cây tổ chức nhân sự & Phòng ban
+      let matchTree = true;
+      if (treeSelectedEmpId) {
+        matchTree =
+          item.employeeCode?.toLowerCase() === (treeSelectedEmp?.employee_code || treeSelectedEmpId).toLowerCase() ||
+          item.fullName.toLowerCase() === (treeSelectedEmp?.full_name || "").toLowerCase();
+      } else if (treeSelectedDept) {
+        matchTree = (item.department || "").trim().toLowerCase() === treeSelectedDept.trim().toLowerCase();
+      }
+
+      // 3. Lọc theo dropdown bộ phận
+      const matchDept = selectedDept === "all" || item.department === selectedDept;
+
+      return matchSearch && matchTree && matchDept;
+    });
+  }, [calculatedList, searchTerm, treeSelectedEmpId, treeSelectedDept, treeSelectedEmp, selectedDept]);
+
+  // Tổng hợp quỹ lương động theo kết quả lọc (Cây nhân sự / Bộ phận / Tìm kiếm)
+  const displaySummary = useMemo((): PayrollBatchSummary | null => {
+    if (!summary) return null;
+    if (!treeSelectedEmpId && !treeSelectedDept && selectedDept === "all" && !searchTerm) {
+      return summary;
+    }
+    const totalGross = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.grossSalary, 0);
+    const totalBaseSalary = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.baseSalary, 0);
+    const totalOTAmount = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalOTAmount, 0);
+    const totalOTExempt = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.otExemptAmount, 0);
+    const totalEmployeeInsurance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalInsuranceEmployee, 0);
+    const totalEmployerInsurance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalInsuranceEmployer, 0);
+    const totalPIT = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.pitAmount, 0);
+    const totalNet = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.netSalary, 0);
+    const totalAdvance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.advanceAmount, 0);
+    const totalFinalTakeHome = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.finalTakeHome, 0);
+    const totalEmployerCost = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalEmployerCost, 0);
+
+    const departments: { [dept: string]: number } = {};
+    filteredCalculated.forEach((emp) => {
+      departments[emp.department] = (departments[emp.department] || 0) + 1;
+    });
+
+    return {
+      period: summary.period,
+      totalEmployees: filteredCalculated.length,
+      totalGross,
+      totalBaseSalary,
+      totalOTAmount,
+      totalOTExempt,
+      totalEmployeeInsurance,
+      totalEmployerInsurance,
+      totalEmployerCost,
+      totalPIT,
+      totalAdvance,
+      totalNet,
+      totalFinalTakeHome,
+      departments,
+    };
+  }, [summary, filteredCalculated, treeSelectedEmpId, treeSelectedDept, selectedDept, searchTerm]);
 
   const totalErrors = validationErrors.filter((e) => e.severity === "error").length;
   const totalWarnings = validationErrors.filter((e) => e.severity === "warning").length;
+  const activeSummary = displaySummary || summary;
 
   return (
     <div className="w-full space-y-6">
@@ -490,8 +615,59 @@ export default function BatchPayrollPage() {
         </div>
       </div>
 
-      {/* BƯỚC 1 & 2: KHUNG TẢI FILE & KIỂM TRA LỖI */}
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* BỐ CỤC CHÍNH: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TRÁI) + BẢNG LƯƠNG & KPI (PHẢI) */}
+      <div className="mt-6 flex flex-col xl:flex-row gap-6 items-start">
+        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN */}
+        <div className="w-full xl:w-72 2xl:w-80 shrink-0 sticky top-20">
+          <AttendanceEmployeeTree
+            employees={treeEmployees}
+            selectedEmployeeId={treeSelectedEmpId}
+            selectedDept={treeSelectedDept}
+            onSelectEmployee={handleSelectTreeEmployee}
+            onSelectDepartment={handleSelectTreeDepartment}
+            onSelectAll={handleSelectAllTree}
+            onRefresh={fetchCompanyEmployees}
+            title="Cơ cấu Lương & Nhân sự"
+          />
+        </div>
+
+        {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI */}
+        <div className="flex-1 min-w-0 space-y-6 w-full">
+          {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
+          {(treeSelectedDept || treeSelectedEmp) && (
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                  Đang lọc bảng lương theo:
+                </span>
+                {treeSelectedDept && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
+                    <Folder size={14} />
+                    {treeSelectedDept}
+                  </span>
+                )}
+                {treeSelectedEmp && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
+                    <User size={14} />
+                    {treeSelectedEmp.employee_code} - {treeSelectedEmp.full_name}
+                  </span>
+                )}
+                <span className="text-slate-500 dark:text-slate-400">
+                  ({filteredCalculated.length} kết quả khớp)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSelectAllTree}
+                className="px-3 py-1 bg-white dark:bg-slate-900 hover:bg-emerald-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-300 dark:border-emerald-700 rounded-lg transition-colors cursor-pointer shrink-0"
+              >
+                Bỏ lọc cây (Xem tất cả)
+              </button>
+            </div>
+          )}
+
+          {/* BƯỚC 1 & 2: KHUNG TẢI FILE & KIỂM TRA LỖI */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* KHUNG KÉO THẢ TẢI LÊN */}
         <div className="lg:col-span-1">
           <div
@@ -653,7 +829,7 @@ export default function BatchPayrollPage() {
       )}
 
       {/* BƯỚC 3: TỔNG QUAN TÀI CHÍNH TOÀN CÔNG TY (KPI DASHBOARD) */}
-      {summary && (
+      {activeSummary && (
         <div className="mt-8 flex flex-col gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -661,11 +837,11 @@ export default function BatchPayrollPage() {
                 <BarChart3 className="size-5 text-emerald-600 dark:text-emerald-400" />
                 <span>Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp</span>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
-                  {summary.totalEmployees} nhân sự
+                  {activeSummary.totalEmployees} nhân sự {treeSelectedDept || treeSelectedEmp ? `(Đã lọc / ${calculatedList.length})` : ""}
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Kỳ áp dụng: {summary.period === "H1_2026" ? "6 tháng đầu năm 2026" : "6 tháng cuối năm 2026"}
+                Kỳ áp dụng: {activeSummary.period === "H1_2026" ? "6 tháng đầu năm 2026" : "6 tháng cuối năm 2026"}
               </p>
             </div>
 
@@ -689,10 +865,10 @@ export default function BatchPayrollPage() {
                 1. TỔNG QUỸ GROSS
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
-                {formatVND(summary.totalGross)}
+                {formatVND(activeSummary.totalGross)}
               </p>
               <span className="text-[10px] text-slate-400 font-mono tabular-nums">
-                OT: {formatVND(summary.totalOTAmount)}
+                OT: {formatVND(activeSummary.totalOTAmount)}
               </span>
             </div>
 
@@ -702,7 +878,7 @@ export default function BatchPayrollPage() {
                 2. BH NLĐ (10.5%)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate">
-                {formatVND(summary.totalEmployeeInsurance)}
+                {formatVND(activeSummary.totalEmployeeInsurance)}
               </p>
               <span className="text-[10px] text-slate-400">Trích nộp BHXH/YT/TN</span>
             </div>
@@ -713,7 +889,7 @@ export default function BatchPayrollPage() {
                 3. THUẾ TNCN
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate">
-                {formatVND(summary.totalPIT)}
+                {formatVND(activeSummary.totalPIT)}
               </p>
               <span className="text-[10px] text-slate-400">Nộp Ngân sách NN</span>
             </div>
@@ -724,7 +900,7 @@ export default function BatchPayrollPage() {
                 4. TỔNG LƯƠNG NET
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-blue-800 dark:text-blue-300 truncate">
-                {formatVND(summary.totalNet)}
+                {formatVND(activeSummary.totalNet)}
               </p>
               <span className="text-[10px] text-blue-600 dark:text-blue-400">Gross - BH - Thuế</span>
             </div>
@@ -735,7 +911,7 @@ export default function BatchPayrollPage() {
                 5. TẠM ỨNG (EWA)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400 truncate">
-                {formatVND(summary.totalAdvance)}
+                {formatVND(activeSummary.totalAdvance)}
               </p>
               <span className="text-[10px] text-slate-400">Đã chi giữa kỳ</span>
             </div>
@@ -746,7 +922,7 @@ export default function BatchPayrollPage() {
                 6. THỰC LĨNH CK
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate">
-                {formatVND(summary.totalFinalTakeHome)}
+                {formatVND(activeSummary.totalFinalTakeHome)}
               </p>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Net - Tạm ứng</span>
             </div>
@@ -757,10 +933,10 @@ export default function BatchPayrollPage() {
                 7. CHI PHÍ DN (22%)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
-                {formatVND(summary.totalEmployerCost)}
+                {formatVND(activeSummary.totalEmployerCost)}
               </p>
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                BH: {formatVND(summary.totalEmployerInsurance)}
+                BH: {formatVND(activeSummary.totalEmployerInsurance)}
               </span>
             </div>
           </div>
@@ -1082,6 +1258,8 @@ export default function BatchPayrollPage() {
           )}
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }
