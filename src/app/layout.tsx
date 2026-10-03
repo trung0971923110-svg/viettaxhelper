@@ -10,10 +10,7 @@ import MobileBottomNav from "@/components/mobile/mobile-bottom-nav";
 const inter = Inter({ subsets: ["latin", "vietnamese"], display: "swap" });
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
-  ],
+  themeColor: "#f8fafc",
   width: "device-width",
   initialScale: 1,
 };
@@ -38,19 +35,16 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
-        {/* Script chống FOUC / Giật sáng màn hình khi reload trang */}
+        {/* Khóa cố định chế độ sáng toàn hệ thống */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
-                  const stored = localStorage.getItem('theme');
-                  const supportDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (stored === 'dark' || (!stored && supportDark)) {
-                    document.documentElement.classList.add('dark');
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                  }
+                  localStorage.removeItem('theme');
+                  localStorage.setItem('theme', 'light');
+                  document.documentElement.classList.remove('dark');
+                  document.documentElement.style.colorScheme = 'light';
                 } catch (e) {}
               })();
             `,
@@ -58,7 +52,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.className} min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors selection:bg-emerald-500 selection:text-white`}
+        className={`${inter.className} min-h-screen flex flex-col bg-slate-50 text-slate-900 transition-colors selection:bg-emerald-500 selection:text-white`}
       >
         <PWARegister />
         <Header />

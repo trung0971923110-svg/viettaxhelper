@@ -7,8 +7,6 @@ import {
   IconContext,
   List as Menu,
   X,
-  Sun,
-  Moon,
   Calculator,
   Table as FileSpreadsheet,
   CaretDown as ChevronDown,
@@ -39,7 +37,6 @@ export default function Header() {
   const pathname = usePathname();
   const { user, loading: authLoading, isSuperAdmin, isAccountant, isDeptHead, isEmployee } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"admin" | "tools" | "guides" | null>(null);
 
@@ -49,8 +46,10 @@ export default function Header() {
 
   useEffect(() => {
     setMounted(true);
-    const isDarkMode = document.documentElement.classList.contains("dark");
-    setIsDark(isDarkMode);
+    document.documentElement.classList.remove("dark");
+    try {
+      localStorage.removeItem("theme");
+    } catch {}
   }, []);
 
   // Đóng dropdown khi click bên ngoài
@@ -100,18 +99,6 @@ export default function Header() {
     setIsMobileMenuOpen(false);
     setOpenDropdown(null);
   }, [pathname]);
-
-  const toggleDarkMode = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -782,38 +769,13 @@ export default function Header() {
             )}
           </nav>
 
-          {/* 3. Desktop Actions (Guest Mode & Dark Mode) */}
+          {/* 3. Desktop Actions (Guest Mode) */}
           <div className="hidden md:flex items-center space-x-2.5">
             <GuestModeToggle />
-
-            {/* Toggle Sáng / Tối */}
-            <button
-              onClick={toggleDarkMode}
-              aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
-              title={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
-              className="p-2.5 rounded-2xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition-all shadow-2xs"
-            >
-              {mounted && isDark ? (
-                <Sun size={18} className="text-amber-400 animate-in spin-in-180 duration-200" />
-              ) : (
-                <Moon size={18} className="text-slate-600 dark:text-slate-300" />
-              )}
-            </button>
           </div>
 
           {/* 4. Mobile Trigger Buttons */}
           <div className="flex items-center lg:hidden space-x-1.5">
-            <button
-              onClick={toggleDarkMode}
-              aria-label="Đổi giao diện sáng/tối"
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 focus:outline-none"
-            >
-              {mounted && isDark ? (
-                <Sun size={18} className="text-amber-400" />
-              ) : (
-                <Moon size={18} className="text-slate-600 dark:text-slate-300" />
-              )}
-            </button>
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label={isMobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"}

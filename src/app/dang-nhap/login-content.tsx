@@ -13,8 +13,6 @@ import {
   CheckCircle as CheckCircle2,
   Calculator,
   ShieldCheck,
-  Sun,
-  Moon,
   SignOut as LogOut,
   ArrowRight,
   ArrowLeft,
@@ -59,7 +57,6 @@ export default function LoginPageContent() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [isDark, setIsDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -68,23 +65,14 @@ export default function LoginPageContent() {
 
   useEffect(() => {
     setMounted(true);
-    setIsDark(document.documentElement.classList.contains("dark"));
+    document.documentElement.classList.remove("dark");
+    try {
+      localStorage.removeItem("theme");
+    } catch {}
     if (!user) {
       setTimeout(() => usernameRef.current?.focus(), 200);
     }
   }, [user]);
-
-  const toggleDarkMode = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
 
   // 1. Xử lý đăng nhập tài khoản
   const handleLogin = async (e: React.FormEvent) => {
@@ -271,22 +259,6 @@ export default function LoginPageContent() {
   return (
     <div className="w-full">
       <div className="min-h-[85vh] flex flex-col items-center justify-center px-4 py-8 relative">
-        {/* Nút chuyển đổi sáng/tối tinh tế góc trên bên phải */}
-        <div className="w-full max-w-md flex justify-end mb-4">
-          <button
-            onClick={toggleDarkMode}
-            aria-label={isDark ? "Giao diện sáng" : "Giao diện tối"}
-            title={isDark ? "Giao diện sáng" : "Giao diện tối"}
-            className="p-2.5 rounded-2xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 active:scale-[0.98] cursor-pointer transition-all shadow-xs"
-          >
-            {mounted && isDark ? (
-              <Sun size={18} className="text-amber-400" />
-            ) : (
-              <Moon size={18} className="text-slate-600 dark:text-slate-300" />
-            )}
-          </button>
-        </div>
-
         {/* 1. LOGO TRUNG TÂM */}
         <div className="flex flex-col items-center mb-6 text-center">
           <div className="flex items-center gap-3 mb-2">

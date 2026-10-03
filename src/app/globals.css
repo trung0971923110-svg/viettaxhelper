@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* 1. Kích hoạt Dark mode hỗ trợ class selector .dark cho Tailwind CSS v4 */
-@custom-variant dark (&:where(.dark, .dark *));
+/* 1. Khóa cố định chế độ sáng toàn hệ thống (Chỉ giữ chế độ sáng - Light Mode Only) */
+@custom-variant dark (&:where(.dark-mode-disabled));
 
 /* 2. Theme tokens chuẩn hóa */
 @theme {
@@ -11,19 +11,14 @@
   --color-primary-dark: #065f46;
 }
 
-:root {
-  color-scheme: light;
+:root, .dark {
+  color-scheme: light !important;
   --background: #f8fafc; /* Slate-50 dịu mắt, tăng độ nổi cho card trắng */
   --foreground: #0f172a; /* Slate-900 */
 }
 
-.dark {
-  color-scheme: dark;
-  --background: #0f172a; /* Slate-900 */
-  --foreground: #f8fafc;
-}
-
 html {
+  color-scheme: light !important;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
