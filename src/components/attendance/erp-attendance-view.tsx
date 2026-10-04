@@ -4179,30 +4179,30 @@ export default function ErpAttendanceView({
                 <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {/* Từ ngày */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                   <span className="text-slate-500 text-[11px] font-medium">Từ ngày:</span>
                   <input
                     type="date"
                     value={rawFromDate}
                     onChange={(e) => setRawFromDate(e.target.value)}
-                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200"
+                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   />
                 </div>
 
                 {/* Đến ngày */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                   <span className="text-slate-500 text-[11px] font-medium">Đến ngày:</span>
                   <input
                     type="date"
                     value={rawToDate}
                     onChange={(e) => setRawToDate(e.target.value)}
-                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200"
+                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   />
                 </div>
 
                 {/* Phòng ban */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
-                  <Buildings size={14} className="text-slate-400" />
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                  <Buildings size={14} className="text-slate-400 shrink-0" />
                   <select
                     value={rawDeptFilter}
                     onChange={(e) => setRawDeptFilter(e.target.value)}
@@ -4218,7 +4218,7 @@ export default function ErpAttendanceView({
                 </div>
 
                 {/* Thiết bị chấm công */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                   <select
                     value={rawDeviceFilter}
                     onChange={(e) => setRawDeviceFilter(e.target.value)}
@@ -4232,7 +4232,7 @@ export default function ErpAttendanceView({
                 </div>
 
                 {/* Trạng thái máy */}
-                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 px-2 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                   <select
                     value={rawStatusFilter}
                     onChange={(e) => setRawStatusFilter(e.target.value)}
@@ -4253,7 +4253,7 @@ export default function ErpAttendanceView({
                     placeholder="Tìm mã NV, tên..."
                     value={rawSearchQuery}
                     onChange={(e) => setRawSearchQuery(e.target.value)}
-                    className="pl-8 pr-3 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/20 focus:outline-none w-36 text-slate-800 dark:text-slate-200"
+                    className="pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none w-40 text-slate-800 dark:text-slate-200 shadow-2xs transition-all"
                   />
                 </div>
               </div>
@@ -4352,35 +4352,54 @@ export default function ErpAttendanceView({
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
                     {filteredRawLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={11} className="py-12 text-center text-slate-400">
-                          <div className="flex flex-col items-center gap-2">
-                            <Clock size={32} className="text-slate-300 dark:text-slate-600" />
-                            {treeSelectedEmp ? (
-                              <p>
-                                Không tìm thấy bản ghi quẹt thẻ nào của nhân viên{" "}
-                                <strong className="text-slate-700 dark:text-slate-200">
-                                  [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
-                                </strong>{" "}
-                                từ ngày {rawFromDate} đến ngày {rawToDate}.
-                              </p>
-                            ) : (
-                              <p>Không tìm thấy bản ghi quẹt thẻ thô nào từ ngày {rawFromDate} đến ngày {rawToDate}.</p>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRawFromDate("2026-09-01");
-                                setRawToDate("2026-10-31");
-                                setRawDeptFilter("all");
-                                setRawSearchQuery("");
-                                setRawDeviceFilter("all");
-                                setRawStatusFilter("all");
-                                handleSelectAllTree();
-                              }}
-                              className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-                            >
-                              Xóa bộ lọc để xem toàn bộ dữ liệu
-                            </button>
+                        <td colSpan={11} className="py-16 px-4 text-center">
+                          <div className="flex flex-col items-center justify-center max-w-md mx-auto">
+                            <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
+                              <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
+                            </div>
+                            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
+                              Chưa có dữ liệu vào/ra
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-5 max-w-sm">
+                              {treeSelectedEmp ? (
+                                <>
+                                  Không tìm thấy bản ghi quẹt thẻ nào của{" "}
+                                  <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+                                    [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                  </strong>{" "}
+                                  từ {rawFromDate} đến {rawToDate}.
+                                </>
+                              ) : (
+                                <>Không tìm thấy bản ghi quẹt thẻ thô nào từ ngày {rawFromDate} đến ngày {rawToDate}.</>
+                              )}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={handleReloadRawLogs}
+                                disabled={actionLoading}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                <ArrowsClockwise size={14} className={actionLoading ? "animate-spin" : ""} weight="bold" />
+                                <span>Đồng bộ lại dữ liệu</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRawFromDate("2026-09-01");
+                                  setRawToDate("2026-10-31");
+                                  setRawDeptFilter("all");
+                                  setRawSearchQuery("");
+                                  setRawDeviceFilter("all");
+                                  setRawStatusFilter("all");
+                                  handleSelectAllTree();
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
+                              >
+                                <X size={13} weight="bold" />
+                                <span>Xóa bộ lọc</span>
+                              </button>
+                            </div>
                           </div>
                         </td>
                       </tr>
@@ -4534,20 +4553,20 @@ export default function ErpAttendanceView({
                   <div className="p-2.5 bg-gradient-to-b from-[#eaf1f8] to-[#d6e3f2] dark:from-slate-900 dark:to-slate-850 border-b border-[#a8c3de] dark:border-slate-700 flex flex-col md:flex-row gap-3">
               
               {/* Group Box 1: Chọn thời gian */}
-              <fieldset className="border border-[#9cbada] dark:border-slate-700 rounded px-3 py-1.5 bg-white/60 dark:bg-slate-800/60 shadow-2xs flex-1">
-                <legend className="text-[11px] font-bold text-blue-900 dark:text-blue-300 px-1">
+              <fieldset className="border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 bg-white/70 dark:bg-slate-800/60 shadow-2xs flex-1">
+                <legend className="text-[11px] font-bold text-blue-700 dark:text-blue-300 px-1">
                   Chọn thời gian
                 </legend>
                 <div className="flex items-center gap-3">
                   {/* Grid 2x2: Tháng / Từ ngày, Năm / Đến ngày */}
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs flex-1">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs flex-1">
                     {/* Hàng 1 */}
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-700 dark:text-slate-300 w-12 shrink-0">Tháng</label>
+                      <label className="text-slate-600 dark:text-slate-300 w-12 shrink-0 font-medium">Tháng</label>
                       <select
                         value={reportMonth}
                         onChange={(e) => handleMonthChange(Number(e.target.value))}
-                        className="w-16 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs font-semibold focus:outline-none focus:border-blue-500 cursor-pointer shadow-inner"
+                        className="w-20 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shadow-2xs transition-all"
                       >
                         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                           <option key={m} value={m}>
@@ -4558,33 +4577,33 @@ export default function ErpAttendanceView({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-700 dark:text-slate-300 w-14 shrink-0">Từ ngày</label>
+                      <label className="text-slate-600 dark:text-slate-300 w-14 shrink-0 font-medium">Từ ngày</label>
                       <input
                         type="date"
                         value={reportFromDate}
                         onChange={(e) => setReportFromDate(e.target.value)}
-                        className="w-32 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs font-mono font-medium focus:outline-none focus:border-blue-500 shadow-inner"
+                        className="w-36 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                       />
                     </div>
 
                     {/* Hàng 2 */}
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-700 dark:text-slate-300 w-12 shrink-0">Năm</label>
+                      <label className="text-slate-600 dark:text-slate-300 w-12 shrink-0 font-medium">Năm</label>
                       <input
                         type="number"
                         value={reportYear}
                         onChange={(e) => handleYearChange(Number(e.target.value))}
-                        className="w-16 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs font-mono font-semibold focus:outline-none focus:border-blue-500 shadow-inner"
+                        className="w-20 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all"
                       />
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <label className="text-slate-700 dark:text-slate-300 w-14 shrink-0">Đến ngày</label>
+                      <label className="text-slate-600 dark:text-slate-300 w-14 shrink-0 font-medium">Đến ngày</label>
                       <input
                         type="date"
                         value={reportToDate}
                         onChange={(e) => setReportToDate(e.target.value)}
-                        className="w-32 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs font-mono font-medium focus:outline-none focus:border-blue-500 shadow-inner"
+                        className="w-36 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                       />
                     </div>
                   </div>
@@ -5066,44 +5085,46 @@ export default function ErpAttendanceView({
               ) : (
                 /* CHẾ ĐỘ 2: BẢNG CHI TIẾT 2 CỘT CHUẨN MEDIA_1790770109033.PNG (16 CỘT + CỘT KHÔNG CC MÀU CAM) */
                 <table className="w-full text-left text-xs border-collapse font-sans">
-                  <thead className="bg-gradient-to-b from-[#f2f4f7] to-[#dbe2ea] dark:from-slate-800 dark:to-slate-850 text-slate-700 dark:text-slate-200 text-[11px] font-bold select-none border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
-                    <tr className="divide-x divide-slate-300 dark:divide-slate-700">
-                      <th className="w-7 py-1 px-1 text-center bg-gradient-to-b from-[#e6ecf3] to-[#ccd9e7] dark:from-slate-800 dark:to-slate-900">▲</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">STT</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Mã NV</th>
-                      <th className="py-1 px-3 text-left whitespace-nowrap">Họ tên</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Ngày</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Thứ</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Ca LV</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">TG Đến</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">TG Về</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Phút L.V</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">OVT</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Đ.Muộn</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">V.Sớm</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Giờ</th>
-                      <th className="py-1 px-2 text-center whitespace-nowrap">Công</th>
-                      <th className="py-1 px-3 text-left whitespace-nowrap">Ghi chú</th>
-                      {/* CỘT ĐẶC BIỆT: KHÔNG CC VỚI HEADER NỀN CAM HỔ PHÁCH CHUẨN WISE EYE */}
-                      <th className="py-1 px-3 text-center whitespace-nowrap bg-gradient-to-b from-[#fdba74] to-[#fb923c] text-amber-950 font-extrabold border-l border-orange-400 shadow-2xs">
-                        Không CC
+                  <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 text-[11px] font-bold select-none border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 backdrop-blur-xs">
+                    <tr className="divide-x divide-slate-200/80 dark:divide-slate-750">
+                      <th className="w-7 py-2 px-1 text-center bg-slate-200/60 dark:bg-slate-800">▲</th>
+                      <th className="py-2 px-1.5 text-center w-8 whitespace-nowrap">STT</th>
+                      <th className="py-2 px-1.5 text-center w-14 whitespace-nowrap">Mã NV</th>
+                      <th className="py-2 px-2.5 text-left min-w-[110px] whitespace-nowrap">Họ tên</th>
+                      <th className="py-2 px-1.5 text-center w-14 whitespace-nowrap">Ngày</th>
+                      <th className="py-2 px-1 text-center w-9 whitespace-nowrap">Thứ</th>
+                      <th className="py-2 px-1.5 text-center w-12 whitespace-nowrap">Ca LV</th>
+                      <th className="py-2 px-1.5 text-center w-14 whitespace-nowrap text-emerald-700 dark:text-emerald-400 font-extrabold">TG Đến</th>
+                      <th className="py-2 px-1.5 text-center w-14 whitespace-nowrap text-blue-700 dark:text-blue-400 font-extrabold">TG Về</th>
+                      <th className="py-2 px-1 text-center w-12 whitespace-nowrap">Phút L.V</th>
+                      <th className="py-2 px-1 text-center w-10 whitespace-nowrap">OVT</th>
+                      <th className="py-2 px-1 text-center w-12 whitespace-nowrap">Đ.Muộn</th>
+                      <th className="py-2 px-1 text-center w-12 whitespace-nowrap">V.Sớm</th>
+                      <th className="py-2 px-1 text-center w-11 whitespace-nowrap">Giờ</th>
+                      <th className="py-2 px-1 text-center w-10 whitespace-nowrap">Công</th>
+                      <th className="py-2 px-2 text-left min-w-[80px] max-w-[120px] whitespace-nowrap">Ghi chú</th>
+                      {/* CỘT ĐẶC BIỆT: KHÔNG CC VỚI BADGE NHỎ GỌN GÀNG, BO GÓC MỀM MẠI */}
+                      <th className="py-1.5 px-2 text-center whitespace-nowrap bg-amber-50/60 dark:bg-amber-950/40 border-l border-slate-200 dark:border-slate-700">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60 shadow-2xs">
+                          Không CC
+                        </span>
                       </th>
                       {/* CỘT BÁO LỖI GIỜ CA & XỬ LÝ QUẢN LÝ */}
-                      <th className="py-1 px-3 text-center whitespace-nowrap bg-gradient-to-b from-[#fecdd3] to-[#fda4af] dark:from-rose-950 dark:to-rose-900 text-rose-950 dark:text-rose-100 font-extrabold border-l border-rose-300 shadow-2xs">
-                        Báo lỗi Giờ ca & Quản lý xử lý
+                      <th className="py-1.5 px-2.5 text-center whitespace-nowrap bg-rose-50/60 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 font-bold border-l border-slate-200 dark:border-slate-700">
+                        Báo lỗi Giờ ca & Xử lý
                       </th>
                     </tr>
                   </thead>
 
                   {groupedReportData.map((deptGroup) => (
-                    <tbody key={deptGroup.department} className="border-b border-slate-300 dark:border-slate-700">
+                    <tbody key={deptGroup.department} className="border-b border-slate-200 dark:border-slate-700">
                       {/* Dòng phân nhóm phòng ban (chỉ hiện khi có checkbox Nhóm theo bộ phận) */}
                       {reportGroupByDept && (
-                        <tr className="bg-gradient-to-r from-[#e3edf7] via-[#d5e4f3] to-[#e3edf7] dark:from-slate-800 dark:to-slate-850 text-blue-900 dark:text-blue-200 font-bold text-[11px] select-none border-y border-[#b6cde3] dark:border-slate-700">
-                          <td className="py-1 px-1 text-center bg-[#dbe8f5] dark:bg-slate-800 border-r border-[#b6cde3] dark:border-slate-700">
+                        <tr className="bg-slate-100/80 dark:bg-slate-800 text-blue-900 dark:text-blue-200 font-bold text-[11px] select-none border-y border-slate-200 dark:border-slate-700">
+                          <td className="py-1.5 px-1 text-center bg-slate-200/50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700">
                             <CaretDown size={12} className="inline text-blue-600" />
                           </td>
-                          <td colSpan={17} className="py-1 px-2.5 font-bold tracking-wide">
+                          <td colSpan={17} className="py-1.5 px-2.5 font-bold tracking-wide">
                             Bộ phận: <span className="text-blue-800 dark:text-blue-300">{deptGroup.department}</span> ({deptGroup.rows.length} dòng dữ liệu)
                           </td>
                         </tr>
@@ -5116,35 +5137,63 @@ export default function ErpAttendanceView({
                           <tr
                             key={row.id}
                             onClick={() => setSelectedReportRowId(row.id)}
-                            className={`cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 divide-x divide-slate-200 dark:divide-slate-800 text-[11px] ${
+                            className={`cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800/80 divide-x divide-slate-100 dark:divide-slate-800/60 text-[11px] ${
                               isSelected
-                                ? "bg-[#fed7aa] dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 font-semibold border-amber-300"
-                                : "even:bg-white odd:bg-[#f8fafd] dark:even:bg-slate-900 dark:odd:bg-slate-850 hover:bg-sky-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200"
+                                ? "bg-amber-100/90 dark:bg-amber-950/60 text-amber-950 dark:text-amber-100 font-semibold border-amber-300"
+                                : "even:bg-white odd:bg-slate-50/40 dark:even:bg-slate-900 dark:odd:bg-slate-850 hover:bg-blue-50/50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200"
                             }`}
                           >
                             {/* Ô chỉ báo dòng đang chọn */}
-                            <td className={`py-1 px-1 text-center font-bold text-[10px] w-7 ${isSelected ? "bg-amber-400 text-amber-950" : "bg-[#f1f5f9] dark:bg-slate-800/80 text-slate-400"}`}>
+                            <td className={`py-1.5 px-1 text-center font-bold text-[10px] w-7 ${isSelected ? "bg-amber-400 text-amber-950" : "bg-slate-100/60 dark:bg-slate-800/80 text-slate-400"}`}>
                               {isSelected ? "▶" : ""}
                             </td>
-                            <td className="py-1 px-2 text-center font-mono text-slate-500 dark:text-slate-400">{row.stt}</td>
-                            <td className="py-1 px-2 text-center font-mono font-bold text-blue-700 dark:text-blue-400">{row.employeeCode}</td>
-                            <td className="py-1 px-3 text-left font-medium whitespace-nowrap">{row.employeeName}</td>
-                            <td className="py-1 px-2 text-center font-mono">{row.dateDisplay}</td>
-                            <td className={`py-1 px-2 text-center font-medium ${row.dayOfWeek === "CN" ? "text-rose-600 font-bold" : ""}`}>{row.dayOfWeek}</td>
-                            <td className="py-1 px-2 text-center font-bold text-slate-600 dark:text-slate-300">{row.shiftCode}</td>
-                            <td className="py-1 px-2 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400">{row.timeIn || "--:--"}</td>
-                            <td className="py-1 px-2 text-center font-mono font-bold text-blue-700 dark:text-blue-400">{row.timeOut || "--:--"}</td>
-                            <td className="py-1 px-2 text-center font-mono">{row.workMinutes > 0 ? row.workMinutes : "-"}</td>
-                            <td className="py-1 px-2 text-center font-mono">{row.ovtHours > 0 ? <span className="text-purple-600 font-bold">+{row.ovtHours}</span> : "-"}</td>
-                            <td className="py-1 px-2 text-center font-mono">{row.lateMinutes > 0 ? <span className="text-amber-600 font-bold">{row.lateMinutes}p</span> : "-"}</td>
-                            <td className="py-1 px-2 text-center font-mono">{row.earlyMinutes > 0 ? <span className="text-orange-600 font-bold">{row.earlyMinutes}p</span> : "-"}</td>
-                            <td className="py-1 px-2 text-center font-mono font-medium">{row.workHours > 0 ? `${row.workHours}h` : "-"}</td>
-                            <td className="py-1 px-2 text-center font-mono font-bold">{row.workDay > 0 ? row.workDay : "-"}</td>
-                            <td className="py-1 px-3 text-left text-slate-600 dark:text-slate-400 truncate max-w-[130px]">{row.note || "-"}</td>
-                            {/* CỘT KHÔNG CC */}
-                            <td className="py-1 px-3 text-center whitespace-nowrap">
+                            <td className="py-1.5 px-1.5 text-center font-mono text-slate-500 dark:text-slate-400">{row.stt}</td>
+                            <td className="py-1.5 px-1.5 text-center font-mono font-bold text-blue-700 dark:text-blue-400">{row.employeeCode}</td>
+                            <td className="py-1.5 px-2.5 text-left font-medium whitespace-nowrap">{row.employeeName}</td>
+                            <td className="py-1.5 px-1.5 text-center font-mono">{row.dateDisplay}</td>
+                            <td className={`py-1.5 px-1 text-center font-medium ${row.dayOfWeek === "CN" ? "text-rose-600 font-bold" : ""}`}>{row.dayOfWeek}</td>
+                            <td className="py-1.5 px-1.5 text-center font-bold text-slate-600 dark:text-slate-300">{row.shiftCode}</td>
+                            <td className="py-1.5 px-1.5 text-center font-mono">
+                              {row.timeIn ? (
+                                <span className="font-bold text-emerald-700 dark:text-emerald-400">{row.timeIn}</span>
+                              ) : (
+                                <span className="text-slate-400 dark:text-slate-500 font-normal font-mono">--:--</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-1.5 text-center font-mono">
+                              {row.timeOut ? (
+                                <span className="font-bold text-blue-700 dark:text-blue-400">{row.timeOut}</span>
+                              ) : (
+                                <span className="text-slate-400 dark:text-slate-500 font-normal font-mono">--:--</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono">
+                              {row.workMinutes > 0 ? row.workMinutes : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono">
+                              {row.ovtHours > 0 ? <span className="text-purple-600 font-bold">+{row.ovtHours}</span> : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono">
+                              {row.lateMinutes > 0 ? <span className="text-amber-600 font-bold">{row.lateMinutes}p</span> : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono">
+                              {row.earlyMinutes > 0 ? <span className="text-orange-600 font-bold">{row.earlyMinutes}p</span> : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono font-medium">
+                              {row.workHours > 0 ? `${row.workHours}h` : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-1 text-center font-mono font-bold">
+                              {row.workDay > 0 ? row.workDay : <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            <td className="py-1.5 px-2 text-left text-slate-600 dark:text-slate-400 truncate max-w-[120px]">
+                              {row.note || <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            </td>
+                            {/* CỘT KHÔNG CC VỚI BADGE NHỎ GỌN */}
+                            <td className="py-1.5 px-2 text-center whitespace-nowrap">
                               {row.khongCC ? (
-                                <span className="text-rose-600 dark:text-rose-400 font-bold">{row.khongCC}</span>
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 shadow-2xs">
+                                  {row.khongCC}
+                                </span>
                               ) : (
                                 <span className="text-slate-300 dark:text-slate-600">-</span>
                               )}
@@ -6241,7 +6290,7 @@ export default function ErpAttendanceView({
                   <select
                     value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
                     onChange={(e) => setLeaveEmpId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                   >
                     {employees
                       .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
@@ -6258,7 +6307,7 @@ export default function ErpAttendanceView({
                   <select
                     value={leaveAbsCode}
                     onChange={(e) => handleAbsCodeChange(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                   >
                     {absenceTypes.map((t) => (
                       <option key={t.code} value={t.code}>
@@ -6273,7 +6322,7 @@ export default function ErpAttendanceView({
                   <select
                     value={leaveIsPaid ? "true" : "false"}
                     onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                   >
                     <option value="true">Hưởng lương (Ghi nhận 1 công - P, CT, OM...)</option>
                     <option value="false">Không lương (Ghi nhận 0 công - R0, việc riêng)</option>
@@ -6287,7 +6336,7 @@ export default function ErpAttendanceView({
                       type="date"
                       value={leaveFromDate}
                       onChange={(e) => setLeaveFromDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                     />
                   </div>
                   <div>
@@ -6296,7 +6345,7 @@ export default function ErpAttendanceView({
                       type="date"
                       value={leaveToDate}
                       onChange={(e) => setLeaveToDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                     />
                   </div>
                 </div>
@@ -6306,7 +6355,7 @@ export default function ErpAttendanceView({
                   <select
                     value={leaveSession}
                     onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                   >
                     <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
                     <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
