@@ -56,7 +56,7 @@ export default function RootLayout({
       >
         <PWARegister />
         <Header />
-        <main className="flex-1 flex flex-col w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1760px] 3xl:max-w-[1920px] mx-auto p-3 sm:p-5 lg:p-6 2xl:px-8">
+        <main className="flex-1 flex flex-col w-full max-w-7xl xl:max-w-[1680px] 2xl:max-w-[1680px] 3xl:max-w-[1680px] mx-auto p-3 sm:p-5 lg:p-6 2xl:px-8">
           {children}
         </main>
         <Footer />

@@ -458,9 +458,9 @@ export default function BatchPayrollPage() {
   }
 
   return (
-    <div className="w-full space-y-6">
-      {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+    <div className="w-full max-w-[1680px] mx-auto px-4 md:px-6 lg:px-8 py-4 space-y-6">
+      {/* HEADER SECTION (ĐỒNG BỘ MAX-W-[1680PX] THẲNG HÀNG DỌC TUYỆT ĐỐI) */}
+      <div className="w-full max-w-[1680px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">
@@ -663,9 +663,9 @@ export default function BatchPayrollPage() {
       </div>
 
       {/* BỐ CỤC CHÍNH: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TRÁI) + BẢNG LƯƠNG & KPI (PHẢI) */}
-      <div className="mt-6 flex flex-col xl:flex-row gap-6 items-start">
-        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN */}
-        <div className="w-full xl:w-72 2xl:w-80 shrink-0 sticky top-20">
+      <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start">
+        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) */}
+        <div className="w-full lg:w-72 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
           <AttendanceEmployeeTree
             employees={treeEmployees}
             selectedEmployeeId={treeSelectedEmpId}
@@ -678,7 +678,7 @@ export default function BatchPayrollPage() {
           />
         </div>
 
-        {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI */}
+        {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI (TỰ ĐỘNG LẤP ĐẦY KHÔNG GIAN CÒN LẠI) */}
         <div className="flex-1 min-w-0 space-y-6 w-full">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
           {(treeSelectedDept || treeSelectedEmp) && (
@@ -877,82 +877,82 @@ export default function BatchPayrollPage() {
           {/* 7 THẺ KPI TỔNG HỢP QUỸ LƯƠNG GROSS - NET TOÀN DOANH NGHIỆP */}
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
             {/* 1. Tổng Gross */}
-            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-slate-400 block mb-1">
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-slate-400 block mb-1 truncate">
                 1. TỔNG QUỸ GROSS
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(activeSummary.totalGross)}
               </p>
-              <span className="text-[10px] text-slate-400 font-mono tabular-nums">
+              <span className="text-[10px] text-slate-400 font-mono tabular-nums truncate block">
                 OT: {formatVND(activeSummary.totalOTAmount)}
               </span>
             </div>
 
             {/* 2. Tổng BH NLĐ */}
-            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block mb-1">
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block mb-1 truncate">
                 2. BH NLĐ (10.5%)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate">
                 {formatVND(activeSummary.totalEmployeeInsurance)}
               </p>
-              <span className="text-[10px] text-slate-400">Trích nộp BHXH/YT/TN</span>
+              <span className="text-[10px] text-slate-400 truncate block">Trích nộp BHXH/YT/TN</span>
             </div>
 
             {/* 3. Tổng Thuế TNCN */}
-            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 block mb-1">
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 block mb-1 truncate">
                 3. THUẾ TNCN
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate">
                 {formatVND(activeSummary.totalPIT)}
               </p>
-              <span className="text-[10px] text-slate-400">Nộp Ngân sách NN</span>
+              <span className="text-[10px] text-slate-400 truncate block">Nộp Ngân sách NN</span>
             </div>
 
             {/* 4. Tổng Lương NET (Gross - BH - Thuế) */}
-            <div className="p-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 block mb-1">
+            <div className="p-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 block mb-1 truncate">
                 4. TỔNG LƯƠNG NET
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-blue-800 dark:text-blue-300 truncate">
                 {formatVND(activeSummary.totalNet)}
               </p>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400">Gross - BH - Thuế</span>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 truncate block">Gross - BH - Thuế</span>
             </div>
 
             {/* 5. Tổng Tạm Ứng */}
-            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 block mb-1">
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 block mb-1 truncate">
                 5. TẠM ỨNG (EWA)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-400 truncate">
                 {formatVND(activeSummary.totalAdvance)}
               </p>
-              <span className="text-[10px] text-slate-400">Đã chi giữa kỳ</span>
+              <span className="text-[10px] text-slate-400 truncate block">Đã chi giữa kỳ</span>
             </div>
 
             {/* 6. Tổng Thực Lĩnh (Net - Tạm ứng) */}
-            <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
+            <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1 truncate">
                 6. THỰC LĨNH CK
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate">
                 {formatVND(activeSummary.totalFinalTakeHome)}
               </p>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Net - Tạm ứng</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate block">Net - Tạm ứng</span>
             </div>
 
             {/* 7. Chi Phí Doanh Nghiệp */}
-            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+            <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0">
+              <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block mb-1 truncate">
                 7. CHI PHÍ DN (22%)
               </span>
               <p className="text-base lg:text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white truncate">
                 {formatVND(activeSummary.totalEmployerCost)}
               </p>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block">
                 BH: {formatVND(activeSummary.totalEmployerInsurance)}
               </span>
             </div>
