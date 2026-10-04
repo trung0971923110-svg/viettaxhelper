@@ -113,7 +113,7 @@ async function main() {
       department: l.department || null,
       date: l.date,
       time: l.time,
-      device: l.device || "Kiosk QR Lễ Tân",
+      device: l.device || "QR Chấm Công",
       machine_status: l.machine_status || "Vào",
       verify_type: l.verify_type || "Mã QR Động",
       source: l.source || "machine",

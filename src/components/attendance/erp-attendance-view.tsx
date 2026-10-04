@@ -182,7 +182,7 @@ export interface ErpRawPunchLog {
   department: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm:ss (chính xác đến từng giây)
-  device: string; // "Kiosk QR Lễ Tân", "Web Terminal"
+  device: string; // "QR Chấm Công"
   machineStatus: "Vào" | "Ra" | "Tự động";
   verifyType: "Mã QR Động" | "Web Terminal" | "Mã số / Web" | string;
   source?: "machine" | "manual" | "web";
@@ -850,8 +850,16 @@ export default function ErpAttendanceView({
       if (savedRawLogs) {
         const parsed = JSON.parse(savedRawLogs);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Lọc bỏ sạch mọi bản ghi nhân viên cũ/mẫu
-          const cleaned = parsed.filter((l: ErpRawPunchLog) => !isLegacyEmp(l.employeeName));
+          // Lọc bỏ sạch mọi bản ghi nhân viên cũ/mẫu và chuẩn hóa thiết bị duy nhất
+          const cleaned = parsed
+            .filter((l: ErpRawPunchLog) => !isLegacyEmp(l.employeeName))
+            .map((l: ErpRawPunchLog) => ({
+              ...l,
+              device: "QR Chấm Công",
+              note: l.note
+                ? l.note.replace(/Kiosk QR/g, "QR Chấm Công").replace(/Camera Quét QR/g, "QR Chấm Công")
+                : l.note,
+            }));
           setRawPunchLogs(cleaned);
           try {
             localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(cleaned));
@@ -919,7 +927,7 @@ export default function ErpAttendanceView({
             department: l.department || "Văn phòng",
             date: l.date,
             time: l.time,
-            device: l.device || "Kiosk QR Lễ Tân",
+            device: "QR Chấm Công",
             machineStatus: l.machine_status || "Tự động",
             verifyType: l.verify_type || "Mã QR Động",
             source: l.source || "machine",
@@ -1754,7 +1762,7 @@ export default function ErpAttendanceView({
             department: l.department || "Văn phòng",
             date: l.date,
             time: l.time,
-            device: l.device || "Kiosk QR Lễ Tân",
+            device: "QR Chấm Công",
             machineStatus: l.machine_status || "Tự động",
             verifyType: l.verify_type || "Mã QR Động",
             source: l.source || "machine",
@@ -1825,7 +1833,7 @@ export default function ErpAttendanceView({
           department: l.department || "Văn phòng",
           date: l.date,
           time: l.time,
-          device: l.device || "Kiosk QR Lễ Tân",
+          device: "QR Chấm Công",
           machineStatus: l.machine_status || "Tự động",
           verifyType: l.verify_type || "Mã QR Động",
           source: l.source || "machine",
@@ -1907,7 +1915,7 @@ export default function ErpAttendanceView({
           r.department,
           r.date,
           r.time,
-          r.device,
+          r.device && (r.device.includes("QR") || r.device.includes("Kiosk")) ? "QR Chấm Công" : (r.device || "QR Chấm Công"),
           r.machineStatus,
           r.verifyType,
           r.note || "",
@@ -2448,7 +2456,7 @@ export default function ErpAttendanceView({
           department: l.department || "Văn phòng",
           date: l.date,
           time: l.time,
-          device: l.device || "Kiosk QR Lễ Tân",
+          device: "QR Chấm Công",
           machineStatus: l.machine_status || "Tự động",
           verifyType: l.verify_type || "Mã QR Động",
           source: l.source || "machine",
@@ -4320,10 +4328,8 @@ export default function ErpAttendanceView({
                     onChange={(e) => setRawDeviceFilter(e.target.value)}
                     className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
                   >
-                    <option value="all">Tất cả thiết bị QR</option>
+                    <option value="all">Tất cả thiết bị</option>
                     <option value="QR Chấm Công">QR Chấm Công</option>
-                    <option value="Kiosk QR Lễ Tân">Kiosk QR Lễ Tân</option>
-                    <option value="Camera Quét QR">Camera Quét QR</option>
                   </select>
                 </div>
 
@@ -4540,7 +4546,7 @@ export default function ErpAttendanceView({
                           <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-700 dark:text-slate-300">
                             <span className="inline-flex items-center gap-1.5">
                               <span className="size-1.5 rounded-full bg-blue-500"></span>
-                              <span>{log.device}</span>
+                              <span>{log.device && (log.device.includes("QR") || log.device.includes("Kiosk")) ? "QR Chấm Công" : (log.device || "QR Chấm Công")}</span>
                             </span>
                           </td>
                           <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
@@ -5180,7 +5186,7 @@ export default function ErpAttendanceView({
                             <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">{p.department}</td>
                             <td className="py-2 px-3 text-center font-mono border-r border-slate-100 dark:border-slate-800">{p.date}</td>
                             <td className="py-2 px-3 text-center font-mono font-bold text-emerald-600 dark:text-emerald-400 border-r border-slate-100 dark:border-slate-800">{p.time}</td>
-                            <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">{p.device}</td>
+                            <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800">{p.device && (p.device.includes("QR") || p.device.includes("Kiosk")) ? "QR Chấm Công" : (p.device || "QR Chấm Công")}</td>
                             <td className="py-2 px-3 text-center border-r border-slate-100 dark:border-slate-800">
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.machineStatus === "Vào" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}>
                                 {p.machineStatus}

@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS public.raw_punch_logs (
     date DATE NOT NULL,                         -- '2026-10-01'
     time TEXT NOT NULL,                         -- '07:54:12'
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
-    device TEXT DEFAULT 'Kiosk QR Lễ Tân',      -- Tên máy chấm công / Đầu đọc / Web
+    device TEXT DEFAULT 'QR Chấm Công',         -- Tên máy chấm công / Thiết bị quét QR
     machine_status TEXT DEFAULT 'Vào',          -- 'Vào' hoặc 'Ra'
     verify_type TEXT DEFAULT 'Mã QR Động',      -- 'Mã QR Động', 'Vân tay', 'Khuôn mặt', 'Web Terminal'
     source TEXT DEFAULT 'machine',              -- 'machine', 'web', 'manual'
@@ -174,22 +174,22 @@ INSERT INTO public.raw_punch_logs (
     id, employee_id, employee_code, employee_name, department, date, time, timestamp, device, machine_status, verify_type, source, note
 ) VALUES 
 -- Ngày 01/10/2026: TP001 (Nguyễn Văn Trưởng Phòng) quẹt đủ 4 lần (Vào sáng, Ra trưa, Vào chiều, Ra chiều)
-('raw-1001-1', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '07:54:12', '2026-10-01 07:54:12+00', 'Kiosk QR Lễ Tân', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào đầu ca sáng'),
-('raw-1001-2', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '11:58:30', '2026-10-01 11:58:30+00', 'Kiosk QR Lễ Tân', 'Ra', 'Mã QR Động', 'machine', 'Quẹt ra nghỉ trưa'),
-('raw-1001-3', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '12:56:45', '2026-10-01 12:56:45+00', 'Kiosk QR Lễ Tân', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào ca chiều'),
-('raw-1001-4', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '17:05:18', '2026-10-01 17:05:18+00', 'Kiosk QR Lễ Tân', 'Ra', 'Mã QR Động', 'machine', 'Quẹt ra tan ca chiều'),
+('raw-1001-1', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '07:54:12', '2026-10-01 07:54:12+00', 'QR Chấm Công', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào đầu ca sáng'),
+('raw-1001-2', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '11:58:30', '2026-10-01 11:58:30+00', 'QR Chấm Công', 'Ra', 'Mã QR Động', 'machine', 'Quẹt ra nghỉ trưa'),
+('raw-1001-3', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '12:56:45', '2026-10-01 12:56:45+00', 'QR Chấm Công', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào ca chiều'),
+('raw-1001-4', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-01', '17:05:18', '2026-10-01 17:05:18+00', 'QR Chấm Công', 'Ra', 'Mã QR Động', 'machine', 'Quẹt ra tan ca chiều'),
 
 -- Ngày 01/10/2026: KT001 (Trần Thị Kế Toán) đi muộn (08:18), ra đúng giờ (17:02)
 ('raw-1001-5', 'b64348c0-88de-4da2-9f13-35f37af0206c', 'KT001', 'Trần Thị Kế Toán', 'Phòng Kế Toán - Tài Chính', '2026-10-01', '08:18:22', '2026-10-01 08:18:22+00', 'Web Terminal', 'Vào', 'Web Terminal', 'web', 'Quẹt vào muộn 18 phút'),
 ('raw-1001-6', 'b64348c0-88de-4da2-9f13-35f37af0206c', 'KT001', 'Trần Thị Kế Toán', 'Phòng Kế Toán - Tài Chính', '2026-10-01', '17:02:40', '2026-10-01 17:02:40+00', 'Web Terminal', 'Ra', 'Web Terminal', 'web', 'Quẹt ra đúng giờ'),
 
 -- Ngày 01/10/2026: NV001 (Lê Văn Nhân Viên) vào sớm (07:50), về sớm (16:32)
-('raw-1001-7', 'f286d5f4-e25e-45a1-8e40-32d72759e13c', 'NV001', 'Lê Văn Nhân Viên', 'văn phòng', '2026-10-01', '07:50:05', '2026-10-01 07:50:05+00', 'Kiosk QR Lễ Tân', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào sớm'),
-('raw-1001-8', 'f286d5f4-e25e-45a1-8e40-32d72759e13c', 'NV001', 'Lê Văn Nhân Viên', 'văn phòng', '2026-10-01', '16:32:00', '2026-10-01 16:32:00+00', 'Kiosk QR Lễ Tân', 'Ra', 'Mã QR Động', 'machine', 'Về sớm 28 phút do việc riêng'),
+('raw-1001-7', 'f286d5f4-e25e-45a1-8e40-32d72759e13c', 'NV001', 'Lê Văn Nhân Viên', 'văn phòng', '2026-10-01', '07:50:05', '2026-10-01 07:50:05+00', 'QR Chấm Công', 'Vào', 'Mã QR Động', 'machine', 'Quẹt vào sớm'),
+('raw-1001-8', 'f286d5f4-e25e-45a1-8e40-32d72759e13c', 'NV001', 'Lê Văn Nhân Viên', 'văn phòng', '2026-10-01', '16:32:00', '2026-10-01 16:32:00+00', 'QR Chấm Công', 'Ra', 'Mã QR Động', 'machine', 'Về sớm 28 phút do việc riêng'),
 
 -- Ngày 02/10/2026: Lượt quẹt chuẩn
-('raw-1002-1', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-02', '07:55:00', '2026-10-02 07:55:00+00', 'Kiosk QR Lễ Tân', 'Vào', 'Mã QR Động', 'machine', 'Đúng giờ'),
-('raw-1002-2', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-02', '18:15:00', '2026-10-02 18:15:00+00', 'Kiosk QR Lễ Tân', 'Ra', 'Mã QR Động', 'machine', 'Tăng ca +1.2h OT'),
+('raw-1002-1', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-02', '07:55:00', '2026-10-02 07:55:00+00', 'QR Chấm Công', 'Vào', 'Mã QR Động', 'machine', 'Đúng giờ'),
+('raw-1002-2', '2f7869a9-f91e-4fd1-9a1a-c5abb1d93701', 'TP001', 'Nguyễn Văn Trưởng Phòng', 'văn phòng', '2026-10-02', '18:15:00', '2026-10-02 18:15:00+00', 'QR Chấm Công', 'Ra', 'Mã QR Động', 'machine', 'Tăng ca +1.2h OT'),
 ('raw-1002-3', 'b64348c0-88de-4da2-9f13-35f37af0206c', 'KT001', 'Trần Thị Kế Toán', 'Phòng Kế Toán - Tài Chính', '2026-10-02', '07:58:10', '2026-10-02 07:58:10+00', 'Web Terminal', 'Vào', 'Web Terminal', 'web', 'Đúng giờ'),
 ('raw-1002-4', 'b64348c0-88de-4da2-9f13-35f37af0206c', 'KT001', 'Trần Thị Kế Toán', 'Phòng Kế Toán - Tài Chính', '2026-10-02', '17:01:25', '2026-10-02 17:01:25+00', 'Web Terminal', 'Ra', 'Web Terminal', 'web', 'Đúng giờ')
 ON CONFLICT (id) DO NOTHING;

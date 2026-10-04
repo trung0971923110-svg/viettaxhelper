@@ -215,7 +215,7 @@ export default function AdminQrKioskPage() {
         </div>
         <h1 className="text-xl font-bold mb-2">Tài khoản không có quyền phát mã</h1>
         <p className="text-xs text-slate-400 max-w-sm mb-6 leading-relaxed">
-          Tài khoản nhân viên chỉ có thể quét mã để chấm công, không thể xem hoặc phát mã QR Kiosk của công ty. Vui lòng mở chức năng Quét mã trên điện thoại.
+          Tài khoản nhân viên chỉ có thể quét mã để chấm công, không thể xem hoặc phát mã QR Chấm Công của công ty. Vui lòng mở chức năng Quét mã trên điện thoại.
         </p>
         <Link
           href="/"
@@ -242,7 +242,7 @@ export default function AdminQrKioskPage() {
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-all text-xs font-medium border border-slate-700/60"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Thoát Kiosk</span>
+            <span>Thoát</span>
           </Link>
 
           <div className="h-4 w-px bg-slate-800" />
@@ -255,7 +255,7 @@ export default function AdminQrKioskPage() {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight text-white">VietTax Helper</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
-                  Kiosk Lễ Tân 2026
+                  QR Chấm Công 2026
                 </span>
               </div>
               <div className="flex items-center gap-2 mt-0.5">
@@ -319,7 +319,7 @@ export default function AdminQrKioskPage() {
             }`}
           >
             <Power className="w-4 h-4" />
-            <span>{isActive ? "Tắt Kiosk" : "Bật Kiosk"}</span>
+            <span>{isActive ? "Tắt QR" : "Bật QR"}</span>
           </button>
         </div>
       </header>
@@ -429,7 +429,7 @@ export default function AdminQrKioskPage() {
                 <Power className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-200">Kiosk Đang Tạm Dừng</h3>
+                <h3 className="text-lg font-bold text-slate-200">QR Chấm Công Đang Tạm Dừng</h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
                   Máy phát mã QR chấm công đang tắt để tiết kiệm năng lượng. Nhấn nút bên dưới để kích hoạt.
                 </p>

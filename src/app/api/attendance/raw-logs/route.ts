@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       department: body.department || "Văn phòng",
       date: body.date,
       time: body.time,
-      device: body.device || "Kiosk QR Lễ Tân",
+      device: (body.device && body.device !== "Kiosk QR Lễ Tân" && body.device !== "Camera Quét QR") ? body.device : "QR Chấm Công",
       machine_status: body.machine_status || body.machineStatus || "Tự động",
       verify_type: body.verify_type || body.verifyType || "Mã QR Động",
       source: body.source || "manual",

@@ -157,7 +157,7 @@ export function verifyDynamicQrToken(tokenString: string): {
  * - Xác thực token
  * - Nhận diện Vào ca / Ra ca tự động (Vào đầu - Ra cuối)
  * - Kiểm tra đi muộn / về sớm / tăng ca so với ca làm việc
- * - Ghi nhận Raw log (device: Kiosk QR Lễ Tân, verify_type: Mã QR Động)
+ * - Ghi nhận Raw log (device: QR Chấm Công, verify_type: Mã QR Động)
  * - Đồng bộ tức thì sang Bảng tổng hợp công tháng & Supabase
  */
 // Khóa chống quét đúp đồng thời trong bộ nhớ server (In-Memory Concurrency Lock)
@@ -383,14 +383,14 @@ export async function processQrAttendanceScan({
     }
   }
 
-  const deviceName = "Kiosk QR Lễ Tân";
+  const deviceName = "QR Chấm Công";
   const verifyTypeName = "Mã QR Động";
   const note =
     empTodayLogs.length === 0
-      ? `Chấm công Vào qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`
+      ? `Chấm công Vào qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
       : empTodayLogs.length === 1
-      ? `Chấm công Ra qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`
-      : `Cập nhật giờ Ra mới nhất qua Kiosk QR - ${shiftObj.name} [${shiftCode}] (${statusText})`;
+      ? `Chấm công Ra qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
+      : `Cập nhật giờ Ra mới nhất qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`;
 
   // 6. Lưu bản ghi quẹt thẻ thô (Raw log)
   const newLog = await saveRawPunchLog({
