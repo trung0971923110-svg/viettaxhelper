@@ -75,9 +75,9 @@ export default function MobileBottomNav() {
     {
       id: "profile",
       label: "Cá nhân",
-      href: isAccountBelowAdmin ? "/quan-ly-nhan-su" : "/settings",
+      href: "/settings",
       icon: User,
-      active: pathname.startsWith("/quan-ly-nhan-su") || pathname.startsWith("/settings"),
+      active: pathname.startsWith("/settings"),
     },
   ];
 

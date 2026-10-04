@@ -18,7 +18,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 
 export default function GuestModeToggle() {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, signOut, isAdmin, isSuperAdmin: authIsSuperAdmin } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -59,7 +59,13 @@ export default function GuestModeToggle() {
     );
   }
 
-  const isSuperAdmin = user.role === "SUPER_ADMIN" || user.role === "admin";
+  const isSuperAdmin = Boolean(authIsSuperAdmin || user.role === "SUPER_ADMIN" || user.role === "admin" || user.role === "ADMIN");
+  const canAccessManagement = Boolean(
+    isSuperAdmin ||
+    isAdmin ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01"
+  );
   const isAccountant = user.role === "ACCOUNTANT" || user.role === "accountant";
   const isDeptHead = user.role === "DEPARTMENT_HEAD" || user.role === "manager";
   const initials = (user.username || "NV").slice(0, 2).toUpperCase();
@@ -161,15 +167,15 @@ export default function GuestModeToggle() {
             <span>Chấm công cá nhân</span>
           </Link>
 
-          {/* Lối tắt Quản lý nhân sự - SUPER_ADMIN, ACCOUNTANT, DEPT_HEAD */}
-          {(isSuperAdmin || isAccountant || isDeptHead) && (
+          {/* Lối tắt Quản lý nhân sự - Chỉ hiển thị cho Admin/SuperAdmin */}
+          {canAccessManagement && (
             <Link
               href="/quan-ly-nhan-su"
               onClick={() => setShowUserMenu(false)}
               className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors font-semibold"
             >
               <Users size={14} className="text-slate-600 dark:text-slate-400" />
-              <span>Trung tâm Quản trị</span>
+              <span>Quản lý nhân sự</span>
             </Link>
           )}
 
