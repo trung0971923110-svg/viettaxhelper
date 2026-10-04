@@ -176,14 +176,17 @@ export default function GuestModeToggle() {
 
 
           {/* Lối tắt Cài đặt tài khoản & Nhận thông báo */}
-          <Link
-            href="/settings"
-            onClick={() => setShowUserMenu(false)}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-xl transition-colors font-semibold"
+          <button
+            type="button"
+            onClick={() => {
+              setShowUserMenu(false);
+              window.dispatchEvent(new CustomEvent("open-settings-popover"));
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-xl transition-colors font-semibold text-left cursor-pointer"
           >
             <Settings size={14} className="text-emerald-600 dark:text-emerald-400" />
             <span>Cài đặt & Nhận thông báo</span>
-          </Link>
+          </button>
 
           <button
             onClick={() => {

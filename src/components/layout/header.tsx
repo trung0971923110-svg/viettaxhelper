@@ -32,6 +32,7 @@ import {
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
+import SettingsDropdown from "../settings/settings-dropdown";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function Header() {
@@ -749,27 +750,8 @@ export default function Header() {
               </span>
             </Link>
 
-            {/* Link: Cài đặt (Hiển thị cho mọi tài khoản sau khi đăng nhập) */}
-            {mounted && user && (
-              <Link
-                href="/settings"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                  isActive("/settings")
-                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                <Settings
-                  size={16}
-                  className={
-                    isActive("/settings")
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-slate-400 dark:text-slate-500"
-                  }
-                />
-                <span>Cài đặt</span>
-              </Link>
-            )}
+            {/* Dropdown: Cài đặt (Sổ ra trực tiếp thay vì chuyển trang) */}
+            {mounted && user && <SettingsDropdown />}
           </nav>
 
           {/* 3. Desktop Actions (Guest Mode) */}
@@ -1010,26 +992,25 @@ export default function Header() {
                   Cá nhân & Cài đặt
                 </p>
                 <div className="flex flex-col gap-1">
-                  <Link
-                    href="/settings"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                      isActive("/settings")
-                        ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent("open-settings-popover"));
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 cursor-pointer"
                   >
                     <div className="flex items-center gap-3">
                       <div className="p-2 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
                         <Settings size={18} />
                       </div>
-                      <div>
+                      <div className="text-left">
                         <p className="text-xs font-bold leading-tight">Cài đặt tài khoản</p>
                         <p className="text-[10px] text-slate-400 font-normal">Tài khoản nhận lương & thông báo</p>
                       </div>
                     </div>
                     <ArrowRight size={14} className="text-slate-400" />
-                  </Link>
+                  </button>
                 </div>
               </div>
             )}
