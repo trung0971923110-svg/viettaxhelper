@@ -1,0 +1,77 @@
+# VietTaxHelper & ERP Enterprise Cursor Rules
+
+This file establishes the core architectural, coding, security, and UI/UX standards for the VietTaxHelper & ERP Enterprise codebase, derived from the project's `./antigravity skills/` library.
+
+---
+
+## 1. MANDATORY PROJECT RULES
+
+### 1.1. Financial & Tax Calculation Precision: Decimal.js ONLY
+- NEVER use native JavaScript floating-point arithmetic (`+`, `-`, `*`, `/`) for money, salary, PIT tax, or insurance.
+- ALWAYS use `decimal.js` through `src/lib/tax/tax-rule-engine.ts` with `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
+- Scope includes:
+  - Base salary, taxable allowances, non-taxable allowances.
+  - Overtime (Normal 150%, Weekend 200%, Holiday 300%) & tax-exempt OT.
+  - Mandatory insurances: BHXH (8% employee, 17.5% employer), BHYT (1.5% employee, 3% employer), BHTN (1% employee, 1% employer), BHTNLĐ (0.5% employer).
+  - Progressive PIT 7-bracket taxation (5%, 10%, 15%, 20%, 25%, 30%, 35%) with personal deduction (11,000,000 VND) and dependent deduction (4,400,000 VND/person).
+  - EWA advances (`advanceAmount`) and take-home pay (`finalTakeHome`).
+
+### 1.2. Responsive Dual Architecture: Mobile-First for Employees, Desktop for Admins
+- **Employee Views (`role: EMPLOYEE`)**:
+  - Pure mobile-first touch optimization.
+  - Fixed Bottom Navigation Bar (Chấm công, Lịch làm / Phiếu lương, Tạm ứng EWA, Thông báo / Cá nhân).
+  - NO desktop sidebar clutter on phone screens.
+  - Minimum touch target 44x44px, spacing >= 8px.
+- **Admin / Manager / Accountant Views (`role: ADMIN / MANAGER / ACCOUNTANT`)**:
+  - Full desktop layout with sticky sidebar / Personnel Tree (`AttendanceEmployeeTree`).
+  - Dense tabular data, horizontal scroll tables, multi-metric KPI Dashboard.
+
+### 1.3. Strict TypeScript: Zero `any` Policy
+- Zero occurrences of `any` allowed in `src/**/*.ts*`.
+- Use `unknown` with runtime guards/Zod, discriminated unions, or generic parameters.
+- Explicit interfaces for all data structures and API payloads.
+
+---
+
+## 2. TYPESCRIPT & DOMAIN MODELING (Matt Pocock Skills)
+- Consistent Vietnamese HR/Payroll domain terms: `salaryGross`, `salaryNet`, `finalTakeHome`, `pitAmount`, `advanceAmount`, `overtimeHours`, `dependentsCount`.
+- Discriminated Unions for state management (loading, error, success, idle).
+- Explicit function and method return types for business logic.
+
+---
+
+## 3. UI/UX, DESIGN SYSTEM & SPACING (UI/UX Pro Max & shadcn)
+- 4px/8px Tailwind spacing grid (`gap-2`, `gap-4`, `p-3`, `p-6`).
+- Unified border radii: `rounded-2xl` / `rounded-3xl` for containers, `rounded-xl` for controls.
+- WCAG AA contrast ratio (minimum 4.5:1).
+- Semantic colors: Emerald/Teal for valid/success, Amber for warnings, Red for deductions/errors, Blue/Purple for PIT/Insurance.
+- Phosphor or Lucide SVG icons only. Never emoji as functional icons.
+- Accessible form fields: explicit `<label>`, placeholder guidance, inline validation errors below fields.
+
+---
+
+## 4. DEFENSIVE UI, RESILIENCE & ERROR STATES (Impeccable)
+- Text overflow protection: `truncate` or `line-clamp` on names/titles/departments; `min-w-0` on flex/grid children.
+- Monospace tabular numbers (`tabular-nums font-mono`) for all monetary amounts formatted via `formatVND()`.
+- Handle all 4 lifecycle states: Loading (skeleton/spinner), Empty (actionable CTA), Error (actionable retry), and Success/Data.
+
+---
+
+## 5. SECURITY, RBAC & QR VERIFICATION (Anthropic Cybersecurity Skills)
+- Server-side RBAC validation on every `/api/*` route handler; never trust client-side role claims alone.
+- Prevent BOLA / IDOR: Users can only query their own data unless authorized as `ADMIN` or `ACCOUNTANT`.
+- Dynamic QR Attendance Tokens: short TTL (30–60s rotation), cryptographically signed/hashed, anti-replay verification, geolocation/Wi-Fi boundary check.
+- Input sanitization & validation using Zod schemas for all API payloads.
+
+---
+
+## 6. DATABASE, RELATIONS & TRANSACTIONS (Prisma / Supabase)
+- Indexes on all foreign keys (`employee_id`, `company_id`) and search/filter fields (`month`, `status`, `created_at`).
+- Financial balance adjustments, EWA advance approvals, and payroll deductions must run inside `prisma.$transaction`.
+- Avoid `SELECT *`: use explicit `select` fields and pagination (`skip`, `take`).
+
+---
+
+## 7. PERSISTENT CONTEXT & MEMORY (saving-workspace-context & AI_Contex_Memory)
+- Persist domain decisions and architectural updates into `AGENTS.md` and `context/`.
+- Dual-layer memory: semantic facts (core rules) + episodic log (session progress).
