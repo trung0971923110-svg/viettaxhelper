@@ -216,14 +216,7 @@ export default function MobileEmployeePortal() {
           </div>
 
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setIsQrScannerOpen(true)}
-              className="p-2 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer active:scale-90"
-              title="Nhấn vào đây để quét mã QR Chấm công"
-            >
-              <QrCode size={22} weight="bold" />
-            </button>
+
             <button
               onClick={() => signOut()}
               className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
