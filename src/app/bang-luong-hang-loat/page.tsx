@@ -208,28 +208,29 @@ export default function BatchPayrollPage() {
     }
   }, [selectedMonth, period]);
 
-  // 1. Tự động đồng bộ ngay khi vào trang hoặc khi đổi tháng / kỳ tính thuế
+  // 1. Tự động đồng bộ khi vào trang hoặc khi đổi tháng / kỳ tính thuế / nguồn dữ liệu (KHÔNG để rawEmployees vào deps để tránh loop)
   useEffect(() => {
     if (dataSource === "system") {
       fetchPayrollFromERP(false);
-    } else if (dataSource === "custom_file" && rawEmployees.length > 0) {
-      calculatePayrollBatchAsync(rawEmployees, period).then(({ calculatedList: rList, summary: rSum }) => {
-        setCalculatedList(rList);
-        setSummary(rSum);
-      }).catch(() => {});
     }
-  }, [selectedMonth, period, dataSource, rawEmployees, fetchPayrollFromERP]);
+  }, [selectedMonth, period, dataSource, fetchPayrollFromERP]);
 
-  // 2. Tự động cập nhật ngầm liên tục khi có thay đổi từ Chấm công, Quản lý nhân sự hoặc Tạm ứng lương
+  // 2. Tự động tính lại khi đổi kỳ thuế H1/H2 nếu đang dùng file Excel tải lên
+  useEffect(() => {
+    if (dataSource === "custom_file" && rawEmployees.length > 0) {
+      calculatePayrollBatchAsync(rawEmployees, period)
+        .then(({ calculatedList: rList, summary: rSum }) => {
+          setCalculatedList(rList);
+          setSummary(rSum);
+        })
+        .catch(() => {});
+    }
+  }, [period]);
+
+  // 3. Tự động cập nhật ngầm khi người dùng quay lại tab hoặc khi có thay đổi từ Chấm công / Tạm ứng
   useEffect(() => {
     if (dataSource !== "system" || !isAutoSyncEnabled) return;
 
-    // Polling định kỳ mỗi 5 giây
-    const interval = setInterval(() => {
-      fetchPayrollFromERP(true);
-    }, 5000);
-
-    // Khi người dùng quay lại tab này (từ tab Chấm công / Quét QR / Tạm ứng)
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         fetchPayrollFromERP(true);
@@ -237,14 +238,12 @@ export default function BatchPayrollPage() {
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // Khi có sự kiện storage từ cửa sổ/tab khác
     const handleStorage = () => {
       fetchPayrollFromERP(true);
     };
     window.addEventListener("storage", handleStorage);
 
     return () => {
-      clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("storage", handleStorage);
     };
@@ -735,6 +734,13 @@ export default function BatchPayrollPage() {
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                     <span>Lỗi: 0</span>
+                  </span>
+                )}
+
+                {(isSyncingERP || isProcessing) && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-semibold">
+                    <RefreshCw size={13} className="animate-spin text-emerald-600 dark:text-emerald-400" />
+                    <span>Đang tính...</span>
                   </span>
                 )}
 
