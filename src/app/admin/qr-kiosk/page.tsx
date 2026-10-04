@@ -41,7 +41,8 @@ export default function AdminQrKioskPage() {
   const [isActive, setIsActive] = useState<boolean>(true);
   const [token, setToken] = useState<string>("");
   const [kioskId] = useState<string>("kiosk-reception");
-  const [countdown, setCountdown] = useState<number>(8);
+  const [countdown, setCountdown] = useState<number>(30);
+  const [refreshDuration, setRefreshDuration] = useState<number>(30);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [latestScanNotification, setLatestScanNotification] = useState<RecentScan | null>(null);
@@ -136,7 +137,9 @@ export default function AdminQrKioskPage() {
         const data = await res.json();
         if (data.token) {
           setToken(data.token);
-          setCountdown(8); // Reset bộ đếm lùi 8 giây
+          const refreshSec = data.refreshInterval ? Math.floor(data.refreshInterval / 1000) : 30;
+          setRefreshDuration(refreshSec);
+          setCountdown(refreshSec);
 
           // Kiểm tra xem có lượt quẹt mới không để thông báo và phát âm thanh
           if (Array.isArray(data.recentScans) && data.recentScans.length > 0) {
@@ -180,14 +183,14 @@ export default function AdminQrKioskPage() {
       setCountdown((prev) => {
         if (prev <= 1) {
           fetchNewToken();
-          return 8;
+          return refreshDuration;
         }
         return prev - 1;
       });
     }, 1000);
 
     return () => clearInterval(countTimer);
-  }, [isActive, fetchNewToken]);
+  }, [isActive, fetchNewToken, refreshDuration]);
 
   // Xử lý bật/tắt toàn màn hình
   const toggleFullscreen = () => {
@@ -365,17 +368,13 @@ export default function AdminQrKioskPage() {
                 {/* White Stage for QR (Optimized for High-Speed Camera Scanning) */}
                 <div className="p-4 bg-white rounded-2xl shadow-inner relative overflow-hidden">
                   {token ? (
-                    <>
-                      <QRCodeSVG
-                        value={token}
-                        size={280}
-                        level="H"
-                        includeMargin={false}
-                        fgColor="#0f172a"
-                      />
-                      {/* Laser Radar Scan Line Animation */}
-                      <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent shadow-[0_0_12px_#10b981] animate-bounce pointer-events-none opacity-80" />
-                    </>
+                    <QRCodeSVG
+                      value={token}
+                      size={280}
+                      level="H"
+                      includeMargin={false}
+                      fgColor="#0f172a"
+                    />
                   ) : (
                     <div className="w-[280px] h-[280px] flex flex-col items-center justify-center text-slate-400 gap-3">
                       <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
@@ -400,7 +399,7 @@ export default function AdminQrKioskPage() {
                   <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700/50">
                     <div
                       className="h-full bg-gradient-to-r from-teal-400 to-emerald-500 transition-all duration-1000 ease-linear rounded-full"
-                      style={{ width: `${(countdown / 8) * 100}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, (countdown / refreshDuration) * 100))}%` }}
                     />
                   </div>
                 </div>

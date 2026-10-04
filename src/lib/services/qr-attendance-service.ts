@@ -16,9 +16,9 @@ const QR_SECRET =
   "viettax_dynamic_qr_kiosk_secret_2026_super_secure_key_vn";
 
 // Thời gian mã QR có hiệu lực (15 giây: 8 giây chu kỳ đổi mã + 7 giây độ trễ camera & mạng)
-export const QR_EXPIRY_MS = 15000;
+export const QR_EXPIRY_MS = 60000;
 // Chu kỳ Kiosk làm mới mã (8 giây)
-export const QR_REFRESH_INTERVAL_MS = 8000;
+export const QR_REFRESH_INTERVAL_MS = 30000;
 
 export interface QrTokenPayload {
   k: string; // Kiosk ID (e.g. "kiosk-reception")
