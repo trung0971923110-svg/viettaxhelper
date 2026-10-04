@@ -4375,19 +4375,6 @@ export default function ErpAttendanceView({
                   </button>
                 )}
 
-                {/* NÚT QR CHẤM CÔNG - Chỉ hiển thị cho Quản trị viên/Admin */}
-                {isAdmin && (
-                  <a
-                    href="/admin/qr-kiosk"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-purple-400/40"
-                    title="Mở màn hình phát mã Dynamic QR chấm công"
-                  >
-                    <QrIcon className="w-3.5 h-3.5" />
-                    <span>QR Chấm Công</span>
-                  </a>
-                )}
 
 
                 {/* XUẤT EXCEL */}
