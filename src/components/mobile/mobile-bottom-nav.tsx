@@ -5,10 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   House,
   CalendarCheck,
-  Sparkle,
-  Receipt,
-  User,
-  Clock,
   Bell,
   ClockCounterClockwise,
   Wallet,
@@ -59,11 +55,12 @@ export default function MobileBottomNav() {
           active: pathname.startsWith("/cham-cong"),
         },
     {
-      id: "payroll",
-      label: "Bảng lương",
-      href: "/bang-luong-hang-loat",
-      icon: Receipt,
-      active: pathname.startsWith("/bang-luong-hang-loat"),
+      id: "announcements",
+      label: "Thông báo",
+      href: "/thong-bao",
+      icon: Bell,
+      active: pathname.startsWith("/thong-bao"),
+      badge: "Mới",
     },
     {
       id: "advance",
@@ -71,13 +68,6 @@ export default function MobileBottomNav() {
       href: "/tam-ung-luong",
       icon: Wallet,
       active: pathname.startsWith("/tam-ung-luong"),
-    },
-    {
-      id: "profile",
-      label: "Cá nhân",
-      href: "/settings",
-      icon: User,
-      active: pathname.startsWith("/settings"),
     },
   ];
 
