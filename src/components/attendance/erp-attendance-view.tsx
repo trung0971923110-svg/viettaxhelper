@@ -4389,18 +4389,6 @@ export default function ErpAttendanceView({
                   </a>
                 )}
 
-                {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT - Chỉ hiển thị cho Quản trị viên/Admin */}
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={handleReloadRawLogs}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs"
-                    title="Nạp lại nhật ký quẹt thẻ trong khoảng ngày đã chọn"
-                  >
-                    <ArrowsClockwise size={14} weight="bold" />
-                    <span>Nạp Dữ Liệu</span>
-                  </button>
-                )}
 
                 {/* XUẤT EXCEL */}
                 <button
