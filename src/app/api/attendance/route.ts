@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ error: "Hành động không hợp lệ (hỗ trợ check_in hoặc check_out)" }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Lỗi xử lý chấm công" }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: (err instanceof Error ? err.message : String(err)) || "Lỗi xử lý chấm công" }, { status: 500 });
   }
 }

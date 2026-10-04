@@ -14,9 +14,9 @@ export async function GET() {
       success: true,
       announcements: list,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Lỗi khi tải thông báo" },
+      { success: false, message: (err instanceof Error ? err.message : String(err)) || "Lỗi khi tải thông báo" },
       { status: 500 }
     );
   }
@@ -51,9 +51,9 @@ export async function POST(req: Request) {
       message: "Đã đăng thông báo thành công",
       announcement: created,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Lỗi khi đăng thông báo" },
+      { success: false, message: (err instanceof Error ? err.message : String(err)) || "Lỗi khi đăng thông báo" },
       { status: 500 }
     );
   }
@@ -84,9 +84,9 @@ export async function DELETE(req: Request) {
       success: true,
       message: "Đã xóa thông báo thành công",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Lỗi khi xóa thông báo" },
+      { success: false, message: (err instanceof Error ? err.message : String(err)) || "Lỗi khi xóa thông báo" },
       { status: 500 }
     );
   }
@@ -118,9 +118,9 @@ export async function PUT(req: Request) {
       message: "Cập nhật thông báo thành công",
       announcement: updated,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Lỗi khi cập nhật thông báo" },
+      { success: false, message: (err instanceof Error ? err.message : String(err)) || "Lỗi khi cập nhật thông báo" },
       { status: 500 }
     );
   }

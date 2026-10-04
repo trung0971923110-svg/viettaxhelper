@@ -23,9 +23,9 @@ export async function GET() {
   try {
     const result = await syncAllAttendanceToSupabase();
     return NextResponse.json({ success: true, ...result });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi đồng bộ dữ liệu lên Supabase" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi đồng bộ dữ liệu lên Supabase" },
       { status: 500 }
     );
   }
@@ -40,9 +40,9 @@ export async function POST() {
   try {
     const result = await syncAllAttendanceToSupabase();
     return NextResponse.json({ success: true, ...result });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi đồng bộ dữ liệu lên Supabase" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi đồng bộ dữ liệu lên Supabase" },
       { status: 500 }
     );
   }

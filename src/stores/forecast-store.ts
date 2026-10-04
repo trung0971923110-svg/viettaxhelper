@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { MonthlyIncome, AnnualForecastResult } from '../types/forecast';
 import { calculateAnnualForecast } from '../lib/forecast/annual-forecast';
+import { Region, Period } from '@/types/salary';
 
 interface ForecastState {
   monthlyIncomes: MonthlyIncome[];
   result: AnnualForecastResult | null;
   updateIncome: (month: number, data: Partial<MonthlyIncome>) => void;
-  calculate: (region: any, dependents: number, period: any) => void;
+  calculate: (region: Region, dependents: number, period: Period) => void;
 }
 
 export const useForecastStore = create<ForecastState>((set, get) => ({

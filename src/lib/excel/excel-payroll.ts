@@ -351,8 +351,8 @@ export async function parsePayrollExcel(file: File): Promise<RawEmployeeRow[]> {
   let startRowIndex = 3; // Mặc định dòng dữ liệu bắt đầu từ dòng 3 (sau 2 dòng header)
 
   // Tự động tìm dòng bắt đầu nếu người dùng dùng file có 1 dòng header
-  const row1Values = worksheet.getRow(1).values as any[];
-  const row2Values = worksheet.getRow(2).values as any[];
+  const row1Values = worksheet.getRow(1).values as unknown[];
+  const row2Values = worksheet.getRow(2).values as unknown[];
 
   const isRow1Header = row1Values && row1Values.some((v) => typeof v === 'string' && /mã|tên|stt|họ/i.test(v));
   const isRow2Header = row2Values && row2Values.some((v) => typeof v === 'string' && /mã|tên|lương|phụ/i.test(v));
@@ -369,7 +369,7 @@ export async function parsePayrollExcel(file: File): Promise<RawEmployeeRow[]> {
       const cell = row.getCell(col);
       if (!cell || cell.value === null || cell.value === undefined) return '';
       if (typeof cell.value === 'object' && 'result' in cell.value) {
-        return (cell.value as any).result ?? '';
+        return (cell.value as { result?: unknown }).result ?? '';
       }
       return cell.value;
     };

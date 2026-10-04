@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { CompanyEmployee } from "@/types/attendance";
 import { getEmployeeByUsername, updateEmployee } from "@/lib/services/employee-service";
 import fs from "fs";
 import path from "path";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
         position: "Tổng Quản Trị",
         email: "admin@company.local",
         status: "active",
-      } as any;
+      } as unknown as CompanyEmployee;
     }
 
     if (!employee) {
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.employees)) {
             const idx = parsed.employees.findIndex(
-              (e: any) =>
+              (e: { id?: string; username?: string }) =>
                 e.id === employee?.id ||
                 e.username?.toLowerCase() === employee?.username?.toLowerCase()
             );
@@ -145,10 +146,10 @@ export async function POST(request: Request) {
       { success: false, message: "Hành động yêu cầu không hợp lệ." },
       { status: 400 }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Lỗi API forgot-password:", err);
     return NextResponse.json(
-      { success: false, message: err?.message || "Lỗi máy chủ khi khôi phục mật khẩu" },
+      { success: false, message: (err instanceof Error ? err.message : String(err)) || "Lỗi máy chủ khi khôi phục mật khẩu" },
       { status: 500 }
     );
   }

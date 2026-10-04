@@ -157,7 +157,7 @@ QUY TẮC BẮT BUỘC: Bạn PHẢI sử dụng NGUYÊN VẸN bảng số liệ
 
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
-          const payload: any = {
+          const payload: Record<string, unknown> = {
             systemInstruction: {
               parts: [{ text: systemInstructionText }],
             },
@@ -182,7 +182,7 @@ QUY TẮC BẮT BUỘC: Bạn PHẢI sử dụng NGUYÊN VẸN bảng số liệ
 
           if (!res.ok) {
             const errData = await res.json().catch(() => null);
-            console.warn(`Model ${modelName} returned status ${res.status}:`, errData?.error?.message || res.statusText);
+            console.warn(`Model ${modelName} returned status ${res.status}:`, errData?.error?.message || errData?.message || res.statusText);
             continue;
           }
 
@@ -203,8 +203,8 @@ QUY TẮC BẮT BUỘC: Bạn PHẢI sử dụng NGUYÊN VẸN bảng số liệ
               citations: legalContext.citations,
             });
           }
-        } catch (callError: any) {
-          console.warn(`Attempt with ${modelName} encountered error:`, callError.message);
+        } catch (callError: unknown) {
+          console.warn(`Attempt with ${modelName} encountered error:`, (callError instanceof Error ? callError.message : String(callError)));
         }
       }
     }
@@ -218,9 +218,9 @@ QUY TẮC BẮT BUỘC: Bạn PHẢI sử dụng NGUYÊN VẸN bảng số liệ
       source: "rule-engine-verified",
       citations: legalContext.citations,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("AI Chat API Error:", err);
-    return NextResponse.json({ error: err.message || "Lỗi xử lý yêu cầu AI" }, { status: 500 });
+    return NextResponse.json({ error: (err instanceof Error ? err.message : String(err)) || "Lỗi xử lý yêu cầu AI" }, { status: 500 });
   }
 }
 

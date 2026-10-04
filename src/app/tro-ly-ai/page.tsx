@@ -29,6 +29,29 @@ interface Message {
   model?: string;
 }
 
+
+interface PayslipScanResult {
+  extracted: {
+    employeeName?: string;
+    month?: number;
+    year?: number;
+    baseSalary?: number;
+    allowances?: number;
+    bonus?: number;
+    overtime?: number;
+    grossTotal?: number;
+    taxDeducted?: number;
+  };
+  audit: {
+    status?: "match" | "overpaid" | "underpaid";
+    note?: string;
+    expectedInsurance?: number;
+    expectedTax?: number;
+    expectedNet?: number;
+    taxDifference: number;
+  };
+}
+
 export default function AITaxAdvisorPage() {
   const [activeTab, setActiveTab] = useState<"chat" | "scanner">("chat");
   const { openChat } = useAIChatStore();
@@ -75,7 +98,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanLoading, setScanLoading] = useState(false);
-  const [scanResult, setScanResult] = useState<any>(null);
+  const [scanResult, setScanResult] = useState<PayslipScanResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
 
   // Câu hỏi mẫu
@@ -124,10 +147,10 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
           { role: "assistant", content: "Xin lỗi, hiện chưa thể xử lý yêu cầu. Vui lòng thử lại sau." },
         ]);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setMessages([
         ...newMsgs,
-        { role: "assistant", content: "Lỗi kết nối tới Trợ lý AI: " + err.message },
+        { role: "assistant", content: "Lỗi kết nối tới Trợ lý AI: " + (err instanceof Error ? err.message : "") },
       ]);
     } finally {
       setChatLoading(false);
@@ -170,8 +193,8 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       } else {
         setScanResult(data);
       }
-    } catch (err: any) {
-      setScanError(err.message || "Lỗi khi quét phiếu lương");
+    } catch (err: unknown) {
+      setScanError((err instanceof Error ? err.message : "") || "Lỗi khi quét phiếu lương");
     } finally {
       setScanLoading(false);
     }
@@ -517,27 +540,27 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                   <div className="flex flex-col gap-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Lương cơ bản:</span>
-                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.baseSalary)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.baseSalary || 0)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Phụ cấp:</span>
-                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.allowances)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.allowances || 0)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Thưởng / KPI:</span>
-                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.bonus)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.bonus || 0)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Làm thêm giờ (OT):</span>
-                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.overtime)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.extracted.overtime || 0)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 font-bold">
                       <span className="text-slate-800 dark:text-slate-200">Tổng Gross:</span>
-                      <span className="font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(scanResult.extracted.grossTotal)}</span>
+                      <span className="font-mono tabular-nums text-slate-900 dark:text-white">{formatVND(scanResult.extracted.grossTotal || 0)}</span>
                     </div>
                     <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold pt-1">
                       <span>Thuế đã bị trừ:</span>
-                      <span className="font-mono tabular-nums">-{formatVND(scanResult.extracted.taxDeducted)}</span>
+                      <span className="font-mono tabular-nums">-{formatVND(scanResult.extracted.taxDeducted || 0)}</span>
                     </div>
                   </div>
                 </div>
@@ -554,15 +577,15 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500 dark:text-slate-400">Bảo hiểm chuẩn (10.4%):</span>
-                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.audit.expectedInsurance)}</span>
+                      <span className="font-medium font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatVND(scanResult.audit.expectedInsurance || 0)}</span>
                     </div>
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold pt-2 border-t border-emerald-200 dark:border-emerald-800">
                       <span>Thuế thực tế phải nộp:</span>
-                      <span className="font-mono tabular-nums">{formatVND(scanResult.audit.expectedTax)}</span>
+                      <span className="font-mono tabular-nums">{formatVND(scanResult.audit.expectedTax || 0)}</span>
                     </div>
                     <div className="flex justify-between font-bold pt-1">
                       <span className="text-slate-800 dark:text-slate-200">Lương Net chuẩn luật:</span>
-                      <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">{formatVND(scanResult.audit.expectedNet)}</span>
+                      <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">{formatVND(scanResult.audit.expectedNet || 0)}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-emerald-200 dark:border-emerald-800 font-bold text-sm">
                       <span className="text-slate-800 dark:text-slate-200">Chênh lệch thuế:</span>

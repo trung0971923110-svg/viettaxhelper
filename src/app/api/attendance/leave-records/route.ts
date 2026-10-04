@@ -35,9 +35,9 @@ export async function GET(request: Request) {
   try {
     const leaves = await getLeaveRecords({ employeeId, month, status, department });
     return NextResponse.json({ success: true, count: leaves.length, leaves });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi lấy danh sách chấm công vắng" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi lấy danh sách chấm công vắng" },
       { status: 500 }
     );
   }
@@ -119,9 +119,9 @@ export async function POST(request: Request) {
       message: "Đã ghi nhận đơn chấm công vắng và tự động đồng bộ sang bảng tổng hợp công",
       leave: newLeave,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi lưu đơn chấm công vắng" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi lưu đơn chấm công vắng" },
       { status: 500 }
     );
   }
@@ -153,9 +153,9 @@ export async function DELETE(request: Request) {
       success: true,
       message: "Đã xóa đơn chấm công vắng và tính toán lại bảng tổng hợp công",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi xóa đơn chấm công vắng" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi xóa đơn chấm công vắng" },
       { status: 500 }
     );
   }

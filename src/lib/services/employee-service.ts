@@ -263,17 +263,18 @@ function sanitizeEmployeeForSupabase(emp: Partial<CompanyEmployee>) {
     "email_notifications",
     "sms_notifications",
   ];
-  const out: Record<string, any> = {};
+  const empRec = emp as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
   for (const key of allowed) {
-    if ((emp as any)[key] !== undefined) {
-      out[key] = (emp as any)[key];
+    if (empRec[key] !== undefined) {
+      out[key] = empRec[key];
     }
   }
   // Đồng bộ phone và phone_number
   if (emp.phone && !out.phone_number) out.phone_number = emp.phone;
-  if ((emp as any).phoneNumber && !out.phone) {
-    out.phone = (emp as any).phoneNumber;
-    out.phone_number = (emp as any).phoneNumber;
+  if (empRec.phoneNumber && !out.phone) {
+    out.phone = empRec.phoneNumber as string;
+    out.phone_number = empRec.phoneNumber as string;
   }
   return out;
 }
@@ -358,7 +359,8 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
 
 export async function createEmployee(payload: Partial<CompanyEmployee>): Promise<{ data: CompanyEmployee | null; error: string | null }> {
   // Chuẩn hóa họ tên
-  const fullName = (payload.full_name || (payload as any).fullName || "").trim();
+  const payloadRecord = payload as unknown as Record<string, unknown>;
+  const fullName = (payload.full_name || (payloadRecord.fullName as string) || "").trim();
   if (!fullName) {
     return { data: null, error: "Vui lòng nhập Họ và tên nhân viên." };
   }
@@ -382,9 +384,9 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
   const empId = isValidUUID(payload.id) ? (payload.id as string) : crypto.randomUUID();
 
   // Chuẩn hóa mã nhân viên
-  const employeeCode = (payload.employee_code || (payload as any).code || `NV${String(Date.now()).slice(-4)}`).trim().toUpperCase();
+  const employeeCode = (payload.employee_code || (payloadRecord.code as string) || `NV${String(Date.now()).slice(-4)}`).trim().toUpperCase();
 
-  const phone = (payload.phone || (payload as any).phoneNumber || "").trim();
+  const phone = (payload.phone || (payloadRecord.phoneNumber as string) || "").trim();
   const email = (payload.email || `${username}@company.local`).trim().toLowerCase();
 
   const newEmp: CompanyEmployee = {
@@ -397,7 +399,7 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     phone,
     phoneNumber: phone,
     role: payload.role || "EMPLOYEE",
-    department: payload.department || (payload as any).dept || "Nhân sự",
+    department: payload.department || (payloadRecord.dept as string) || "Nhân sự",
     position: payload.position || "Nhân viên",
     base_salary: Number(payload.base_salary) || 12000000,
     permissions: payload.permissions || ["cham_cong", "xem_luong"],
@@ -451,9 +453,9 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
       if (inserted) {
         Object.assign(newEmp, inserted);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("Ngoại lệ khi insert Supabase:", e);
-      return { data: null, error: e?.message || "Lỗi lưu Supabase" };
+      return { data: null, error: (e instanceof Error ? e.message : undefined) || "Lỗi lưu Supabase" };
     }
   }
 
@@ -529,9 +531,9 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
         console.error("Lỗi cập nhật company_employees trên Supabase:", sbErr);
         return { data: null, error: `Lỗi cập nhật Supabase: ${sbErr.message}` };
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Ngoại lệ khi update Supabase:", err);
-      return { data: null, error: err?.message || "Lỗi cập nhật Supabase" };
+      return { data: null, error: (err instanceof Error ? err.message : undefined) || "Lỗi cập nhật Supabase" };
     }
   }
 
@@ -578,9 +580,9 @@ export async function deleteEmployee(id: string): Promise<{ success: boolean; er
         console.error("Lỗi xóa trên Supabase:", sbErr);
         return { success: false, error: `Lỗi xóa Supabase: ${sbErr.message}` };
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Ngoại lệ khi xóa trên Supabase:", err);
-      return { success: false, error: err?.message || "Lỗi xóa Supabase" };
+      return { success: false, error: (err instanceof Error ? err.message : undefined) || "Lỗi xóa Supabase" };
     }
   }
 
@@ -1246,12 +1248,13 @@ export async function updateSalaryAdvanceStatus(
 
       const recipientEmail = profile?.email || `${adv.employee_code.toLowerCase()}@company.local`;
       const recipientName = profile?.full_name || adv.employee_name;
-      const bankName = profile?.bankName || (profile as any)?.bank_name || "Tài khoản nhận lương";
+      const profileRecord = profile as unknown as Record<string, unknown>;
+      const bankName = profile?.bankName || (profileRecord?.bank_name as string) || "Tài khoản nhận lương";
       const bankAccountNumber =
-        profile?.bankAccountNumber || (profile as any)?.bank_account_number || "Theo hồ sơ ngân sự";
+        profile?.bankAccountNumber || (profileRecord?.bank_account_number as string) || "Theo hồ sơ ngân sự";
       const bankAccountName =
         profile?.bankAccountName ||
-        (profile as any)?.bank_account_name ||
+        (profileRecord?.bank_account_name as string) ||
         adv.employee_name.toUpperCase();
       const emailNotifications =
         profile?.emailNotifications !== undefined ? profile.emailNotifications : true;
@@ -1341,6 +1344,7 @@ export async function disburseSalaryPayment(params: {
   const txnCode = generateTransactionCode("SAL");
   const amount = params.netSalary || 15000000;
   const reviewer = params.reviewer || "Kế toán trưởng";
+  const profileRecord = profile as unknown as Record<string, unknown>;
 
   let emailResult: EmailSendResult | undefined;
   try {
@@ -1349,12 +1353,12 @@ export async function disburseSalaryPayment(params: {
       recipientName: profile.full_name,
       type: "SALARY",
       amount,
-      bankName: profile.bankName || (profile as any)?.bank_name || "Ngân hàng liên kết",
+      bankName: profile.bankName || (profileRecord?.bank_name as string) || "Ngân hàng liên kết",
       bankAccountNumber:
-        profile.bankAccountNumber || (profile as any)?.bank_account_number || "Tài khoản nhận lương",
+        profile.bankAccountNumber || (profileRecord?.bank_account_number as string) || "Tài khoản nhận lương",
       bankAccountName:
         profile.bankAccountName ||
-        (profile as any)?.bank_account_name ||
+        (profileRecord?.bank_account_name as string) ||
         profile.full_name.toUpperCase(),
       transactionCode: txnCode,
       period: `Lương Tháng ${params.month.slice(5)}/${params.month.slice(0, 4)}`,
@@ -1363,7 +1367,7 @@ export async function disburseSalaryPayment(params: {
       reason: params.note || "Chi trả tiền lương thực lĩnh qua tài khoản ngân hàng",
       emailNotificationsEnabled: profile.emailNotifications,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[EmployeeService] Lỗi khi gửi email chi trả lương:", err);
   }
 
@@ -1634,7 +1638,7 @@ export async function updateUserProfile(
   // 2. Cập nhật Supabase nếu có kết nối
   if (isSupabaseConfigured) {
     try {
-      const updateData: Record<string, any> = { updated_at: nowIso };
+      const updateData: Record<string, unknown> = { updated_at: nowIso };
       if (phoneNumberVal !== undefined) {
         updateData.phone_number = phoneNumberVal;
         updateData.phone = phoneNumberVal;

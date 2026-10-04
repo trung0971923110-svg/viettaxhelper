@@ -225,10 +225,10 @@ async function generatePayroll(options: { month?: string; period?: Period }) {
       detailResults: batchResult.results,
       elapsedMs: batchResult.elapsedMs,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Lỗi khi tổng hợp bảng lương từ chấm công & tạm ứng:", error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Lỗi máy chủ khi trích xuất bảng lương" },
+      { success: false, message: (error instanceof Error ? error.message : undefined) || "Lỗi máy chủ khi trích xuất bảng lương" },
       { status: 500 }
     );
   }

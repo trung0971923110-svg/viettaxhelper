@@ -25,6 +25,42 @@ export interface ShiftInfo {
 }
 
 // Danh sách ca chuẩn mặc định
+
+export interface ScheduleShiftRow {
+  id?: string;
+  sun?: string;
+  mon?: string;
+  tue?: string;
+  wed?: string;
+  thu?: string;
+  fri?: string;
+  sat?: string;
+  [key: string]: string | undefined;
+}
+
+export interface ScheduleInfo {
+  id: string;
+  code: string;
+  name: string;
+  inOutMode?: string;
+  shifts?: ScheduleShiftRow[];
+  mondayShift?: string;
+  tuesdayShift?: string;
+  wednesdayShift?: string;
+  thursdayShift?: string;
+  fridayShift?: string;
+  saturdayShift?: string;
+  sundayShift?: string;
+}
+
+export interface AssignmentInfo {
+  employeeId: string;
+  scheduleId: string;
+  scheduleName?: string;
+  employeeCode?: string;
+  employeeName?: string;
+}
+
 export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
   {
     id: "shift-c1",
@@ -435,8 +471,8 @@ export function resolveEmployeeShift({
   dateObj: Date;
   timeIn?: string | null;
   timeOut?: string | null;
-  assignments?: any[];
-  schedules?: any[];
+  assignments?: AssignmentInfo[];
+  schedules?: ScheduleInfo[];
   shifts?: ShiftInfo[];
 }): {
   shiftCode: string;
@@ -521,7 +557,7 @@ export function resolveEmployeeShift({
   let candidateShifts: ShiftInfo[] = [];
   if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
     const shiftCodeSet = new Set<string>();
-    empSchedule.shifts.forEach((row: any) => {
+    empSchedule.shifts.forEach((row: ScheduleShiftRow) => {
       ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].forEach((k) => {
         if (row[k] && row[k].trim() && row[k].trim() !== "OFF") {
           shiftCodeSet.add(row[k].trim());

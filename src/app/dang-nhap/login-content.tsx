@@ -103,8 +103,8 @@ export default function LoginPageContent() {
           router.refresh();
         }, 400);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi xử lý xác thực đăng nhập.");
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý xác thực đăng nhập.");
     } finally {
       setLoading(false);
     }
@@ -143,8 +143,8 @@ export default function LoginPageContent() {
       } else {
         setErrorMsg(data.message || "Không tìm thấy thông tin tài khoản nhân viên trong hệ thống.");
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi kết nối máy chủ khi kiểm tra tài khoản.");
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi kiểm tra tài khoản.");
     } finally {
       setLoading(false);
     }
@@ -200,8 +200,8 @@ export default function LoginPageContent() {
       } else {
         setErrorMsg(data.message || "Không thể cập nhật mật khẩu mới. Vui lòng thử lại.");
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi xử lý đặt lại mật khẩu.");
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý đặt lại mật khẩu.");
     } finally {
       setLoading(false);
     }

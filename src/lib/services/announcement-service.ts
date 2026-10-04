@@ -15,16 +15,21 @@ export interface CompanyAnnouncement {
   is_pinned?: boolean;
 }
 
+export interface CompanyDataFile {
+  announcements?: CompanyAnnouncement[];
+  [key: string]: unknown;
+}
+
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
 
 // Đọc toàn bộ dữ liệu từ company-data.json
-function readCompanyData(): any {
+function readCompanyData(): CompanyDataFile {
   try {
     if (!fs.existsSync(DATA_FILE_PATH)) {
       return { announcements: [] };
     }
     const raw = fs.readFileSync(DATA_FILE_PATH, "utf-8");
-    return JSON.parse(raw);
+    return JSON.parse(raw) as CompanyDataFile;
   } catch (err) {
     console.error("Lỗi khi đọc file company-data.json:", err);
     return { announcements: [] };
@@ -32,7 +37,7 @@ function readCompanyData(): any {
 }
 
 // Ghi dữ liệu vào company-data.json
-function writeCompanyData(data: any): boolean {
+function writeCompanyData(data: CompanyDataFile): boolean {
   try {
     fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
     return true;
@@ -141,7 +146,7 @@ export function deleteAnnouncement(id: string): boolean {
   const data = readCompanyData();
   if (!Array.isArray(data.announcements)) return false;
   const initialLen = data.announcements.length;
-  data.announcements = data.announcements.filter((a: any) => a.id !== id);
+  data.announcements = data.announcements.filter((a: CompanyAnnouncement) => a.id !== id);
   if (data.announcements.length !== initialLen) {
     writeCompanyData(data);
     return true;
@@ -153,7 +158,7 @@ export function deleteAnnouncement(id: string): boolean {
 export function updateAnnouncement(id: string, updates: Partial<CompanyAnnouncement>): CompanyAnnouncement | null {
   const data = readCompanyData();
   if (!Array.isArray(data.announcements)) return null;
-  const idx = data.announcements.findIndex((a: any) => a.id === id);
+  const idx = data.announcements.findIndex((a: CompanyAnnouncement) => a.id === id);
   if (idx === -1) return null;
 
   data.announcements[idx] = {

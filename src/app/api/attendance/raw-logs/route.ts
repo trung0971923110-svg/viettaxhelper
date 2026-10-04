@@ -35,9 +35,9 @@ export async function GET(request: Request) {
   try {
     const logs = await getRawPunchLogs({ employeeId, fromDate, toDate, month, department });
     return NextResponse.json({ success: true, count: logs.length, logs });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi lấy dữ liệu quẹt thẻ thô" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi lấy dữ liệu quẹt thẻ thô" },
       { status: 500 }
     );
   }
@@ -82,9 +82,9 @@ export async function POST(request: Request) {
       message: "Đã lưu lượt quẹt thẻ thô và tự động đồng bộ sang bảng tổng hợp công",
       log: newLog,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi lưu lượt quẹt thẻ thô" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi lưu lượt quẹt thẻ thô" },
       { status: 500 }
     );
   }
@@ -116,9 +116,9 @@ export async function DELETE(request: Request) {
       success: true,
       message: "Đã xóa lượt quẹt thẻ thô và đồng bộ lại bảng tổng hợp công",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi xóa lượt quẹt thẻ" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi xóa lượt quẹt thẻ" },
       { status: 500 }
     );
   }

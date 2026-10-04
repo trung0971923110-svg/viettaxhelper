@@ -90,8 +90,9 @@ export function useAuth() {
         } else {
           return { data: null, error: { message: data.message || "Tên đăng nhập hoặc mật khẩu không đúng" } };
         }
-      } catch (err: any) {
-        return { data: null, error: { message: err?.message || "Lỗi kết nối máy chủ" } };
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Lỗi kết nối máy chủ";
+        return { data: null, error: { message } };
       } finally {
         setLoading(false);
       }
@@ -133,8 +134,9 @@ export function useAuth() {
         } else {
           return { data: null, error: { message: data.error || data.message || "Đăng ký tài khoản không thành công" } };
         }
-      } catch (err: any) {
-        return { data: null, error: { message: err?.message || "Lỗi kết nối máy chủ khi đăng ký" } };
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Lỗi kết nối máy chủ khi đăng ký";
+        return { data: null, error: { message } };
       } finally {
         setLoading(false);
       }

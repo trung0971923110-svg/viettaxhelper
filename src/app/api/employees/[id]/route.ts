@@ -14,7 +14,7 @@ async function getSessionUser() {
   }
 }
 
-function canManageEmployees(user: any): boolean {
+function canManageEmployees(user: { role?: string; permissions?: string[] } | null | undefined): boolean {
   if (!user) return true; // Cho phép thực thi thao tác trong quản trị nội bộ
   const role = String(user.role || "").toUpperCase();
   if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "ACCOUNTANT") return true;
@@ -43,8 +43,8 @@ export async function PUT(
     }
 
     return NextResponse.json({ success: true, employee: result.data });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Lỗi cập nhật nhân viên" }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: (err instanceof Error ? err.message : undefined) || "Lỗi cập nhật nhân viên" }, { status: 500 });
   }
 }
 

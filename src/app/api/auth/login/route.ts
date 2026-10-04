@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       const isValidPassword =
         employee.password === password ||
         (employee.password && String(employee.password).trim() === String(password).trim()) ||
-        ((employee as any).biometricPin && String((employee as any).biometricPin).trim() === String(password).trim());
+        ((employee as unknown as Record<string, unknown>).biometricPin && String((employee as unknown as Record<string, unknown>).biometricPin).trim() === String(password).trim());
 
       if (isValidPassword) {
         const sessionUser = {
@@ -100,11 +100,11 @@ export async function POST(request: Request) {
       },
       { status: 401 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error?.message || "Lỗi xử lý yêu cầu đăng nhập",
+        message: (error instanceof Error ? error.message : undefined) || "Lỗi xử lý yêu cầu đăng nhập",
       },
       { status: 500 }
     );

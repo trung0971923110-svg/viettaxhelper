@@ -133,7 +133,7 @@ export default function AdminUsersPage() {
       const res = await fetch("/api/departments");
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.departments)) {
-        const names = data.departments.map((d: any) => d.name);
+        const names = data.departments.map((d: { name: string }) => d.name);
         const merged = Array.from(new Set([...names, "Ban Giám Đốc", ...DEPARTMENT_LIST]));
         setDepartmentList(merged);
       }

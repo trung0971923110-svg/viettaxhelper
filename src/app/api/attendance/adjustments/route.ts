@@ -8,9 +8,9 @@ export async function GET() {
   try {
     const adjustments = await getAttendanceAdjustments();
     return NextResponse.json({ success: true, adjustments });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi khi lấy danh sách giải trình" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi khi lấy danh sách giải trình" },
       { status: 500 }
     );
   }
@@ -34,9 +34,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, data: result.data });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi xử lý duyệt giải trình" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý duyệt giải trình" },
       { status: 500 }
     );
   }

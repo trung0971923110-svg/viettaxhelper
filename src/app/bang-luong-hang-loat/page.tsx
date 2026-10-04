@@ -192,11 +192,11 @@ export default function BatchPayrollPage() {
           text: `Đã tự động trích xuất và tính toán bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!silent) {
         setSyncMessage({
           type: "error",
-          text: err.message || "Lỗi khi trích xuất dữ liệu từ hệ thống",
+          text: err instanceof Error ? err.message : "Lỗi khi trích xuất dữ liệu từ hệ thống",
         });
       }
     } finally {
@@ -253,8 +253,8 @@ export default function BatchPayrollPage() {
   const handleDownloadTemplate = async () => {
     try {
       await downloadPayrollTemplate();
-    } catch (err: any) {
-      alert("Không thể tạo file mẫu: " + (err?.message || "Lỗi không xác định"));
+    } catch (err: unknown) {
+      alert("Không thể tạo file mẫu: " + ((err instanceof Error ? err.message : undefined) || "Lỗi không xác định"));
     }
   };
 
@@ -292,8 +292,8 @@ export default function BatchPayrollPage() {
       // Reset kết quả tính cũ nếu có
       setCalculatedList([]);
       setSummary(null);
-    } catch (err: any) {
-      alert("Lỗi khi đọc file Excel: " + (err?.message || "Vui lòng kiểm tra định dạng file"));
+    } catch (err: unknown) {
+      alert("Lỗi khi đọc file Excel: " + ((err instanceof Error ? err.message : undefined) || "Vui lòng kiểm tra định dạng file"));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -314,8 +314,8 @@ export default function BatchPayrollPage() {
 
       setCalculatedList(resultList);
       setSummary(resultSummary);
-    } catch (err: any) {
-      alert("Lỗi trong quá trình tính toán: " + (err?.message || ""));
+    } catch (err: unknown) {
+      alert("Lỗi trong quá trình tính toán: " + ((err instanceof Error ? err.message : undefined) || ""));
     } finally {
       setIsProcessing(false);
     }
@@ -329,8 +329,8 @@ export default function BatchPayrollPage() {
     if (targetList.length === 0) return;
     try {
       await exportPayrollExcel(targetList, targetSummary, companyName);
-    } catch (err: any) {
-      alert("Lỗi khi xuất file Excel: " + (err?.message || ""));
+    } catch (err: unknown) {
+      alert("Lỗi khi xuất file Excel: " + ((err instanceof Error ? err.message : undefined) || ""));
     }
   };
 

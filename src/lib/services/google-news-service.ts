@@ -124,7 +124,16 @@ async function fetchViaSerpApi(apiKey: string, query: string): Promise<TaxNewsIt
   const data = await res.json();
   const rawNews = data.news_results || [];
 
-  return rawNews.slice(0, 15).map((item: any, idx: number) => {
+interface SerpApiNewsResult {
+  title?: string;
+  source?: { name?: string };
+  snippet?: string;
+  date?: string;
+  link?: string;
+  thumbnail?: string;
+}
+
+  return rawNews.slice(0, 15).map((item: SerpApiNewsResult, idx: number) => {
     const title = item.title || "Tin tức Thuế Việt Nam";
     const sourceName = item.source?.name || "Báo chí Tài chính Việt Nam";
     const { impactLevel, tag, category } = determineImpact(title);

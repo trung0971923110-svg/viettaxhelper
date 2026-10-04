@@ -18,7 +18,7 @@ function getLocalData() {
   return { employees: [] };
 }
 
-function saveLocalData(data: any) {
+function saveLocalData(data: unknown) {
   try {
     const dir = path.dirname(DATA_FILE_PATH);
     if (!fs.existsSync(dir)) {
@@ -87,7 +87,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         );
       }
 
-      let updatedTargetUser: any = null;
+      let updatedTargetUser: Record<string, unknown> | null = null;
       let isFound = false;
 
       // 1. Thử cập nhật trên Supabase (bảng company_employees)
@@ -116,8 +116,8 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
               position: empData.position,
             };
           }
-        } catch (e: any) {
-          console.warn("Lỗi update role trên bảng company_employees:", e?.message);
+        } catch (e: unknown) {
+          console.warn("Lỗi update role trên bảng company_employees:", (e instanceof Error ? e.message : String(e)));
         }
 
         // 2. Thử cập nhật trên Supabase (bảng users) nếu chưa tìm thấy hoặc cần đồng bộ
@@ -147,14 +147,14 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
               };
             }
           }
-        } catch (e: any) {
-          console.warn("Lỗi update role trên bảng users:", e?.message);
+        } catch (e: unknown) {
+          console.warn("Lỗi update role trên bảng users:", (e instanceof Error ? e.message : String(e)));
         }
       }
 
       // 3. Cập nhật local file store
       const store = getLocalData();
-      const empIndex = store.employees?.findIndex((e: any) => e.id === id || e.username === id);
+      const empIndex = store.employees?.findIndex((e: { id?: string; username?: string }) => e.id === id || e.username === id);
       if (empIndex !== undefined && empIndex !== -1) {
         store.employees[empIndex].role = normalizedRole;
         store.employees[empIndex].updated_at = new Date().toISOString();
@@ -197,11 +197,11 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
           role: normalizedRole,
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error?.message || "Lỗi xử lý cập nhật vai trò",
+          message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý cập nhật vai trò",
         },
         { status: 500 }
       );

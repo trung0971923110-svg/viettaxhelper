@@ -469,8 +469,8 @@ export async function processPayrollBatch(
     for (let idx = 0; idx < chunk.length; idx++) {
       try {
         results.push(calculatePayrollDetail(chunk[idx], policy));
-      } catch (e: any) {
-        errors.push({ index: i + idx, error: e?.message || "Lỗi" });
+      } catch (e: unknown) {
+        errors.push({ index: i + idx, error: (e instanceof Error ? e.message : undefined) || "Lỗi" });
       }
     }
 

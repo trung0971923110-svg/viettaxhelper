@@ -128,8 +128,8 @@ export interface SalaryCalculationResult {
   salaryAmount?: number;
   dependents?: number;
   region?: Region;
-  currentResult?: any;
-  proposedResult?: any;
+  currentResult?: ReturnType<typeof grossToNetDecimal>;
+  proposedResult?: ReturnType<typeof grossToNetDecimal>;
   formattedMarkdown?: string;
 }
 
@@ -251,7 +251,7 @@ ${
     ? "- *Thu nhập tính thuế bằng 0 VNĐ, người nộp thuế không phải nộp thuế TNCN.*"
     : currentResult.taxBrackets
         .map(
-          (b: any) =>
+          (b: { bracket: number; rate: number; taxableInBracket: number; taxAmount: number }) =>
             `- **Bậc ${b.bracket}** (${(b.rate * 100).toFixed(0)}%): Thu nhập trong bậc ${fmt(
               b.taxableInBracket
             )} ➔ Thuế: **${fmt(b.taxAmount)}**`

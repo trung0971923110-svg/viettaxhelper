@@ -38,18 +38,19 @@ export async function POST(request: Request) {
       sourceUser: user,
     });
 
-    if (!result.success) {
+    const scanRes = result as unknown as { success: boolean; error?: string };
+    if (!scanRes.success) {
       return NextResponse.json(
-        { success: false, error: result.error },
+        { success: false, error: scanRes.error || "Lỗi quét mã" },
         { status: 400 }
       );
     }
 
     return NextResponse.json(result, { status: 200 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Lỗi xử lý quét mã QR:", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Lỗi máy chủ khi xử lý chấm công" },
+      { success: false, error: (err instanceof Error ? err.message : String(err)) || "Lỗi máy chủ khi xử lý chấm công" },
       { status: 500 }
     );
   }

@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+interface SessionUser {
+  id?: string;
+  username: string;
+  role?: string;
+  [key: string]: unknown;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -16,7 +23,7 @@ export function proxy(request: NextRequest) {
 
   // 2. Kiểm tra cookie phiên đăng nhập công ty
   const sessionCookie = request.cookies.get("company_session");
-  let currentUser: any = null;
+  let currentUser: SessionUser | null = null;
 
   if (sessionCookie?.value) {
     try {

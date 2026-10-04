@@ -33,7 +33,7 @@ export async function PUT(
     }
 
     return NextResponse.json({ success: true, record: result.data });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Lỗi cập nhật chấm công" }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: (err instanceof Error ? err.message : String(err)) || "Lỗi cập nhật chấm công" }, { status: 500 });
   }
 }

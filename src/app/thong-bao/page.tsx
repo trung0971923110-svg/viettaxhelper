@@ -136,8 +136,8 @@ export default function AnnouncementsPage() {
 
       setIsEditorOpen(false);
       await fetchAnnouncements();
-    } catch (err: any) {
-      alert("Không thể lưu thông báo: " + (err?.message || ""));
+    } catch (err: unknown) {
+      alert("Không thể lưu thông báo: " + ((err instanceof Error ? err.message : undefined) || ""));
     } finally {
       setIsSubmitting(false);
     }
@@ -154,8 +154,8 @@ export default function AnnouncementsPage() {
       if (!res.ok || !data.success) throw new Error(data.message || "Lỗi khi xóa");
       await fetchAnnouncements();
       if (selectedAnn?.id === id) setSelectedAnn(null);
-    } catch (err: any) {
-      alert("Không thể xóa thông báo: " + (err?.message || ""));
+    } catch (err: unknown) {
+      alert("Không thể xóa thông báo: " + ((err instanceof Error ? err.message : undefined) || ""));
     }
   };
 
@@ -506,7 +506,7 @@ export default function AnnouncementsPage() {
                   </label>
                   <select
                     value={formCategory}
-                    onChange={(e: any) => setFormCategory(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormCategory(e.target.value as CompanyAnnouncement["category"])}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium text-slate-900 dark:text-slate-100"
                   >
                     <option value="GENERAL">📢 Thông báo chung</option>
@@ -522,7 +522,7 @@ export default function AnnouncementsPage() {
                   </label>
                   <select
                     value={formPriority}
-                    onChange={(e: any) => setFormPriority(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormPriority(e.target.value as CompanyAnnouncement["priority"])}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium text-slate-900 dark:text-slate-100"
                   >
                     <option value="NORMAL">Bình thường</option>

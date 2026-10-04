@@ -51,14 +51,14 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
         if (cached) {
           setRecords(JSON.parse(cached));
         }
-        setError((fetchError as any)?.message || "Không thể kết nối Supabase, đang dùng dữ liệu offline.");
+        setError(fetchError instanceof Error ? fetchError.message : "Không thể kết nối Supabase, đang dùng dữ liệu offline.");
       } else if (data) {
         setRecords(data);
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
         setError(null);
       }
-    } catch (err: any) {
-      setError(err?.message || "Lỗi tải dữ liệu");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi tải dữ liệu");
     } finally {
       setLoading(false);
     }
@@ -128,7 +128,7 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
       }
 
       return { success: true, error: null, record: data };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return { success: false, error: err };
     } finally {
       setSyncing(false);
@@ -141,12 +141,12 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
       setSyncing(true);
       const { success, error: delError } = await deleteSalaryRecord(id);
       if (!success) {
-        setError((delError as any)?.message || "Không thể xóa bản ghi");
+        setError(delError instanceof Error ? delError.message : "Không thể xóa bản ghi");
         return false;
       }
       return true;
-    } catch (err: any) {
-      setError(err?.message || "Lỗi xóa bản ghi");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Lỗi xóa bản ghi");
       return false;
     } finally {
       setSyncing(false);

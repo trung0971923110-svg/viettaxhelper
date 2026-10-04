@@ -29,9 +29,9 @@ export async function GET(request: Request) {
   try {
     const result = await calculateMonthlyAttendance(month, departmentId);
     return NextResponse.json({ success: true, result });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi tính toán bảng tổng hợp chấm công tháng" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi tính toán bảng tổng hợp chấm công tháng" },
       { status: 500 }
     );
   }
@@ -56,9 +56,9 @@ export async function POST(request: Request) {
       message: `Đã tính toán và đồng bộ công thành công cho tháng ${month}`,
       result,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || "Lỗi khi đồng bộ tính toán bảng chấm công" },
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi đồng bộ tính toán bảng chấm công" },
       { status: 500 }
     );
   }

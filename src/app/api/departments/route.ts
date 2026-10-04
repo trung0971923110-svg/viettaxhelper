@@ -12,9 +12,9 @@ export async function GET() {
   try {
     const departments = await getCompanyDepartments();
     return NextResponse.json({ success: true, departments });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi khi lấy danh sách phòng ban" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi khi lấy danh sách phòng ban" },
       { status: 500 }
     );
   }
@@ -123,9 +123,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: false, message: "Hành động không hợp lệ" }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi khi xử lý yêu cầu phòng ban" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi khi xử lý yêu cầu phòng ban" },
       { status: 500 }
     );
   }
@@ -150,9 +150,9 @@ export async function PUT(request: Request) {
       message: `Đã đổi tên phòng ban thành "${result.data?.name}"`,
       department: result.data,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi cập nhật phòng ban" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi cập nhật phòng ban" },
       { status: 500 }
     );
   }
@@ -178,9 +178,9 @@ export async function DELETE(request: Request) {
         ? `Đã xóa phòng ban và chuyển ${result.movedCount} nhân sự sang trạng thái Chưa phân bổ.`
         : "Đã xóa phòng ban thành công!",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi xóa phòng ban" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xóa phòng ban" },
       { status: 500 }
     );
   }

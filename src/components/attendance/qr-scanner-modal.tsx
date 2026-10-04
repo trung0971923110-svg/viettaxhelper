@@ -174,8 +174,8 @@ export default function QrScannerModal({
           setErrorMessage(data.error || "Mã QR không hợp lệ hoặc đã hết hạn!");
           playBeep("error");
         }
-      } catch (err: any) {
-        setErrorMessage(err?.message || "Lỗi kết nối máy chủ khi xử lý chấm công");
+      } catch (err: unknown) {
+        setErrorMessage((err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi xử lý chấm công");
         playBeep("error");
       } finally {
         setTimeout(() => {
@@ -224,7 +224,7 @@ export default function QrScannerModal({
       );
 
       setCameraActive(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Lỗi mở camera:", err);
       setCameraError(
         "Không thể truy cập camera. Vui lòng cấp quyền cho trình duyệt hoặc kiểm tra thiết bị của bạn."

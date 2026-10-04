@@ -184,7 +184,7 @@ export async function saveRawPunchLog(
     ).then(({ error: sbErr }) => {
       if (sbErr) console.warn("Lỗi đồng bộ raw_punch_logs lên Supabase:", sbErr.message);
       else console.log(`✓ Đã đồng bộ quẹt thẻ ${newLog.id} lên Supabase`);
-    }).catch((err: any) => {
+    }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ raw_punch_logs lên Supabase:", err);
     });
   }
@@ -213,7 +213,7 @@ export async function deleteRawPunchLog(id: string): Promise<boolean> {
     ).then(({ error }) => {
       if (error) console.warn("Lỗi đồng bộ xóa raw_punch_logs trên Supabase:", error.message);
       else console.log(`✓ Đã đồng bộ xóa quẹt thẻ ${id} trên Supabase`);
-    }).catch((err: any) => {
+    }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ xóa raw_punch_logs trên Supabase:", err);
     });
   }
@@ -348,7 +348,7 @@ export async function saveLeaveRecord(
     ).then(({ error: sbErr }) => {
       if (sbErr) console.warn("Lỗi đồng bộ leave_records lên Supabase:", sbErr.message);
       else console.log(`✓ Đã đồng bộ đơn vắng ${newLeave.id} lên Supabase`);
-    }).catch((err: any) => {
+    }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ leave_records lên Supabase:", err);
     });
   }
@@ -377,14 +377,14 @@ export async function updateLeaveRecordStatus(
 
   // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
   if (isSupabaseConfigured) {
-    const updatePayload: Record<string, any> = { status };
+    const updatePayload: Record<string, unknown> = { status };
     if (approvedBy) updatePayload.approved_by = approvedBy;
     Promise.resolve(
       supabase.from("leave_records").update(updatePayload).eq("id", id)
     ).then(({ error }) => {
       if (error) console.warn("Lỗi đồng bộ update leave_records trên Supabase:", error.message);
       else console.log(`✓ Đã đồng bộ cập nhật đơn vắng ${id} lên Supabase`);
-    }).catch((err: any) => {
+    }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ update leave_records trên Supabase:", err);
     });
   }
@@ -413,7 +413,7 @@ export async function deleteLeaveRecord(id: string): Promise<boolean> {
     ).then(({ error }) => {
       if (error) console.warn("Lỗi đồng bộ xóa leave_records trên Supabase:", error.message);
       else console.log(`✓ Đã đồng bộ xóa đơn vắng ${id} trên Supabase`);
-    }).catch((err: any) => {
+    }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ xóa leave_records trên Supabase:", err);
     });
   }
@@ -790,8 +790,8 @@ export async function calculateMonthlyAttendance(
       if (sbErr) {
         console.warn("Lỗi lưu attendance_records lên Supabase:", sbErr.message);
       }
-    } catch (sbEx: any) {
-      console.warn("Ngoại lệ khi upsert attendance_records lên Supabase:", sbEx?.message);
+    } catch (sbEx: unknown) {
+      console.warn("Ngoại lệ khi upsert attendance_records lên Supabase:", (sbEx instanceof Error ? sbEx.message : undefined));
     }
   }
 

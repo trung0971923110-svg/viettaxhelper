@@ -18,7 +18,7 @@ function getLocalData() {
   return { employees: [] };
 }
 
-function saveLocalData(data: any) {
+function saveLocalData(data: unknown) {
   try {
     const dir = path.dirname(DATA_FILE_PATH);
     if (!fs.existsSync(dir)) {
@@ -149,11 +149,11 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
       },
       users,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error?.message || "Lỗi xử lý lấy danh sách tài khoản",
+        message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý lấy danh sách tài khoản",
       },
       { status: 500 }
     );
@@ -264,8 +264,8 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
         if (sbErr) {
           console.warn("Lỗi insert company_employees trên Supabase:", sbErr.message);
         }
-      } catch (err: any) {
-        console.warn("Ngoại lệ khi insert Supabase:", err?.message);
+      } catch (err: unknown) {
+        console.warn("Ngoại lệ khi insert Supabase:", (err instanceof Error ? err.message : String(err)));
       }
     }
 
@@ -294,11 +294,11 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error?.message || "Lỗi xử lý tạo tài khoản",
+        message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý tạo tài khoản",
       },
       { status: 500 }
     );

@@ -9,9 +9,9 @@ export async function GET() {
   try {
     const advances = await getSalaryAdvances();
     return NextResponse.json({ success: true, advances });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi khi lấy danh sách tạm ứng" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi khi lấy danh sách tạm ứng" },
       { status: 500 }
     );
   }
@@ -60,9 +60,9 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
       emailResult: result.emailResult,
       message,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi xử lý duyệt tạm ứng" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý duyệt tạm ứng" },
       { status: 500 }
     );
   }

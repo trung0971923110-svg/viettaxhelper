@@ -71,8 +71,8 @@ export default function AuthModal({
           onClose();
         }, 500);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Lỗi xử lý xác thực");
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý xác thực");
     } finally {
       setLoading(false);
     }

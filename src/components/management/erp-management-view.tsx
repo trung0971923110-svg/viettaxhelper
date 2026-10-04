@@ -187,14 +187,15 @@ const isSuperAdminAccount = (emp: { role?: string; username?: string; employee_c
   return r === "SUPER_ADMIN" || emp.username === "admin" || emp.employee_code === "ADMIN01";
 };
 
-const resolveEmployeeGender = (emp: any, idx: number): "Nam" | "Nữ" => {
-  if (emp.gender === "Nam" || emp.gender === "Nữ") return emp.gender;
-  if (typeof emp.gender === "string") {
-    const g = emp.gender.toLowerCase().trim();
+const resolveEmployeeGender = (emp: unknown, idx: number): "Nam" | "Nữ" => {
+  const empRec = (emp || {}) as Record<string, unknown>;
+  if (empRec.gender === "Nam" || empRec.gender === "Nữ") return empRec.gender as "Nam" | "Nữ";
+  if (typeof empRec.gender === "string") {
+    const g = (empRec.gender as string).toLowerCase().trim();
     if (g === "female" || g === "nữ" || g === "nu") return "Nữ";
     if (g === "male" || g === "nam") return "Nam";
   }
-  const name = String(emp.full_name || emp.fullName || emp.name || "").toLowerCase();
+  const name = String(empRec.full_name || empRec.fullName || empRec.name || "").toLowerCase();
   if (name.includes(" thị ") || name.startsWith("thị ") || name.includes(" thi ") || name.includes("kế toán")) {
     return "Nữ";
   }
@@ -220,7 +221,7 @@ export default function ErpManagementView({
         code: emp.employee_code || `NV${String(idx + 1).padStart(3, "0")}`,
         fullName: emp.full_name,
         username: emp.username || emp.employee_code?.toLowerCase() || `nv${String(idx + 1).padStart(3, "0")}`,
-        password: (emp as any).password || "123456",
+        password: ((emp as unknown as Record<string, unknown>).password as string) || "123456",
         dept: emp.department || "Phòng Kỹ Thuật",
         position: emp.position || "Nhân viên",
         gender: resolveEmployeeGender(emp, idx),
@@ -267,7 +268,7 @@ export default function ErpManagementView({
           code: emp.employee_code || `NV${String(idx + 1).padStart(3, "0")}`,
           fullName: emp.full_name,
           username: emp.username || emp.employee_code?.toLowerCase() || `nv${String(idx + 1).padStart(3, "0")}`,
-          password: (emp as any).password || "123456",
+          password: ((emp as unknown as Record<string, unknown>).password as string) || "123456",
           dept: emp.department || "Phòng Kỹ Thuật",
           position: emp.position || "Nhân viên",
           gender: resolveEmployeeGender(emp, idx),
@@ -808,8 +809,8 @@ export default function ErpManagementView({
 
         showToast(`Đã lưu thay đổi tên bộ phận: "${oldName}" ➔ "${trimmedName}"!`);
       }
-    } catch (error: any) {
-      showToast(`Lỗi khi lưu bộ phận: ${error?.message || "Không xác định"}`, "error");
+    } catch (error: unknown) {
+      showToast(`Lỗi khi lưu bộ phận: ${(error instanceof Error ? error.message : undefined) || "Không xác định"}`, "error");
     } finally {
       setIsSavingDept(false);
     }
@@ -856,8 +857,8 @@ export default function ErpManagementView({
         setDeptPriorityInput(fallback.priority || "1.000000000");
       }
       showToast(`Đã xóa bộ phận "${currentDept.name}" thành công!`);
-    } catch (error: any) {
-      showToast(`Lỗi khi xóa bộ phận: ${error?.message || "Không xác định"}`, "error");
+    } catch (error: unknown) {
+      showToast(`Lỗi khi xóa bộ phận: ${(error instanceof Error ? error.message : undefined) || "Không xác định"}`, "error");
     } finally {
       setIsSavingDept(false);
     }
@@ -934,8 +935,8 @@ export default function ErpManagementView({
           showToast(`Chức vụ "${trimmed}" đã được cập nhật.`);
         }
       }
-    } catch (err: any) {
-      showToast(`Lỗi khi lưu chức vụ: ${err?.message || "Không xác định"}`, "error");
+    } catch (err: unknown) {
+      showToast(`Lỗi khi lưu chức vụ: ${(err instanceof Error ? err.message : undefined) || "Không xác định"}`, "error");
     } finally {
       setIsSavingPosition(false);
     }
@@ -964,8 +965,8 @@ export default function ErpManagementView({
       setSelectedPosition(fallback);
       setPositionNameInput(fallback);
       showToast(`Đã xóa chức vụ "${selectedPosition}" thành công!`);
-    } catch (err: any) {
-      showToast(`Lỗi khi xóa chức vụ: ${err?.message || "Không xác định"}`, "error");
+    } catch (err: unknown) {
+      showToast(`Lỗi khi xóa chức vụ: ${(err instanceof Error ? err.message : undefined) || "Không xác định"}`, "error");
     } finally {
       setIsSavingPosition(false);
     }
@@ -1016,11 +1017,11 @@ export default function ErpManagementView({
         const data = await res.json();
         if (data.success && Array.isArray(data.departments) && data.departments.length > 0) {
           setDepartments(
-            data.departments.map((d: any, idx: number) => ({
+            data.departments.map((d: { id: string; name: string; code?: string }, idx: number) => ({
               id: d.id,
               name: d.name,
               code: d.code || d.name.slice(0, 3).toUpperCase(),
-              priority: d.priority || `${(idx + 1).toFixed(9)}`,
+              priority: (d as unknown as Record<string, unknown>).priority as string || `${(idx + 1).toFixed(9)}`,
             }))
           );
         }

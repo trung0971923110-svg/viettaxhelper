@@ -78,13 +78,13 @@ export default function GrossNetPage() {
       const { data, error } = await saveSalaryRecord(payload);
 
       if (error) {
-        setSaveError("Không thể lưu: " + ((error as any)?.message || "Lỗi không xác định"));
+        setSaveError("Không thể lưu: " + ((error instanceof Error ? error.message : undefined) || "Lỗi không xác định"));
       } else {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       }
-    } catch (err: any) {
-      setSaveError(err.message || "Lỗi lưu dữ liệu");
+    } catch (err: unknown) {
+      setSaveError((err instanceof Error ? err.message : undefined) || "Lỗi lưu dữ liệu");
     } finally {
       setIsSaving(false);
     }
@@ -334,7 +334,7 @@ export default function GrossNetPage() {
                         color: "#f8fafc",
                         boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.3)",
                       }}
-                      formatter={(value: any) => [formatVND(Number(value) || 0), "Số tiền"]}
+                      formatter={(value: unknown) => [formatVND(Number(value) || 0), "Số tiền"]}
                     />
                     <Legend
                       formatter={(value) => (

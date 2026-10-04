@@ -513,12 +513,12 @@ export async function sendPaymentDisbursementEmail(
       previewUrl: previewUrl ? String(previewUrl) : null,
       timestamp,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error(`[EmailService] ✗ Lỗi khi gửi email qua Nodemailer:`, error);
     return {
       success: false,
       transactionCode: txnCode,
-      reason: error.message || "Lỗi máy chủ SMTP",
+      reason: (error instanceof Error ? error.message : undefined) || "Lỗi máy chủ SMTP",
       timestamp,
     };
   }

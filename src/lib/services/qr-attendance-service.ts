@@ -161,9 +161,40 @@ export function verifyDynamicQrToken(tokenString: string): {
  * - Đồng bộ tức thì sang Bảng tổng hợp công tháng & Supabase
  */
 // Khóa chống quét đúp đồng thời trong bộ nhớ server (In-Memory Concurrency Lock)
-const recentScansLockMap = new Map<string, { timestamp: number; result: any }>();
+
+
+export interface QrScanResult {
+  success: boolean;
+  error?: string;
+  message?: string;
+  scanType?: "CHECK_IN" | "CHECK_OUT";
+  scanTypeLabel?: string;
+  employee?: {
+    id: string;
+    code: string;
+    name: string;
+    department: string;
+    position: string;
+  } | CompanyEmployee;
+  time?: string;
+  date?: string;
+  statusText?: string;
+  statusType?: string;
+  lateMinutes?: number;
+  earlyMinutes?: number;
+  otHours?: number;
+  logId?: string;
+  data?: unknown;
+  punchTime?: string;
+  punchDate?: string;
+  machineStatus?: string;
+}
+
+
+const recentScansLockMap = new Map<string, { timestamp: number; result: QrScanResult }>();
 
 export async function processQrAttendanceScan({
+
   token,
   employeeId,
   employeeCode,

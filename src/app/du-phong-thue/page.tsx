@@ -253,7 +253,7 @@ export default function TaxForecastPage() {
                         color: "#f8fafc",
                         boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.3)",
                       }}
-                      formatter={(val: any) => [formatVND(Number(val) || 0), ""]}
+                      formatter={(val: unknown) => [formatVND(Number(val) || 0), ""]}
                     />
                     <Legend
                       formatter={(value) => (

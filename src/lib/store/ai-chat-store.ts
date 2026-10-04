@@ -109,11 +109,11 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
         messages: [...state.messages, botReply],
         isLoading: false,
       }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMsg: ChatMessage = {
         id: "err-" + Date.now(),
         role: "assistant",
-        content: "⚠️ Lỗi kết nối tới Trợ lý AI: " + (err?.message || "Không thể phản hồi lúc này."),
+        content: "⚠️ Lỗi kết nối tới Trợ lý AI: " + ((err instanceof Error ? err.message : undefined) || "Không thể phản hồi lúc này."),
         timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
       };
       set((state) => ({

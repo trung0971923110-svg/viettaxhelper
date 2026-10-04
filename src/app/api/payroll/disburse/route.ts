@@ -94,10 +94,10 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
       message,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Payroll Disburse API] Lỗi:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Lỗi xử lý chuyển lương" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý chuyển lương" },
       { status: 500 }
     );
   }

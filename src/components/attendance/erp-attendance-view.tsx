@@ -105,6 +105,7 @@ export interface ErpShift {
 // 2. Lịch trình làm việc (Khai báo lịch trình - media_1790769824028.png)
 export interface ErpScheduleShiftRow {
   id: string;
+  [key: string]: string | undefined;
   sun: string;
   mon: string;
   tue: string;
@@ -524,6 +525,60 @@ export type AttendanceTabType =
   | "khai-bao-nghi-vang" // 4. Khai báo loại nghỉ vắng
   | "cham-cong-vang"; // 5. Chấm công vắng
 
+
+interface ApiPunchLog {
+  id: string;
+  employee_id: string;
+  employee_code?: string;
+  employee_name: string;
+  department?: string;
+  date: string;
+  time: string;
+  device?: string;
+  machine_status?: string;
+  verify_type?: string;
+  source?: string;
+  note?: string;
+}
+
+interface ApiLeaveRecord {
+  id: string;
+  employee_id: string;
+  employee_code?: string;
+  employee_name: string;
+  department?: string;
+  leave_type: string;
+  leave_type_name: string;
+  from_date: string;
+  to_date: string;
+  session?: string;
+  days?: number;
+  days_count?: number;
+  is_paid_leave?: boolean;
+  reason?: string;
+  status?: string;
+  created_at?: string;
+  approved_by?: string;
+}
+
+export interface ErpAttendanceReportRow {
+  id: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department?: string;
+  date: string;
+  dateDisplay?: string;
+  timeIn?: string;
+  timeOut?: string;
+  shiftCode?: string;
+  scheduledShiftCode?: string;
+  scheduledShiftTime?: string;
+  managerNote?: string;
+  mismatchError?: { title?: string; message?: string } | null;
+  dayOfWeek?: string;
+}
+
 interface ErpAttendanceViewProps {
   employees: CompanyEmployee[];
   attendanceRecords: AttendanceRecord[];
@@ -618,7 +673,7 @@ export default function ErpAttendanceView({
       .then((data) => {
         if (data?.departments && Array.isArray(data.departments)) {
           setApiDepartments(
-            data.departments.map((d: any) => ({
+            data.departments.map((d: { id: string; name: string; code?: string }) => ({
               id: d.id,
               name: d.name,
               code: d.code,
@@ -689,14 +744,14 @@ export default function ErpAttendanceView({
   }>>({});
 
   // State modal Quản lý sửa đổi ca làm & giờ vào ra
-  const [editingShiftRow, setEditingShiftRow] = useState<any | null>(null);
+  const [editingShiftRow, setEditingShiftRow] = useState<ErpAttendanceReportRow | null>(null);
   const [editShiftCode, setEditShiftCode] = useState<string>("");
   const [editTimeIn, setEditTimeIn] = useState<string>("");
   const [editTimeOut, setEditTimeOut] = useState<string>("");
   const [editManagerNote, setEditManagerNote] = useState<string>("");
 
   // State modal Quản lý gửi nhắc nhở
-  const [remindingRow, setRemindingRow] = useState<any | null>(null);
+  const [remindingRow, setRemindingRow] = useState<ErpAttendanceReportRow | null>(null);
   const [remindMessage, setRemindMessage] = useState<string>("");
   const [remindPostAnnouncement, setRemindPostAnnouncement] = useState<boolean>(true);
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
@@ -835,7 +890,7 @@ export default function ErpAttendanceView({
         fetch("/api/attendance/leave-records").then((r) => r.json()).catch(() => null),
       ]).then(([rawRes, leaveRes]) => {
         if (rawRes?.logs && rawRes.logs.length > 0) {
-          const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+          const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: ApiPunchLog) => ({
             id: l.id,
             employeeId: l.employee_id,
             employeeCode: l.employee_code || "NV",
@@ -852,7 +907,7 @@ export default function ErpAttendanceView({
           setRawPunchLogs(mappedLogs);
         }
         if (leaveRes?.leaves && leaveRes.leaves.length > 0) {
-          const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+          const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: ApiLeaveRecord) => ({
             id: l.id,
             employeeId: l.employee_id,
             employeeCode: l.employee_code || "NV",
@@ -1489,8 +1544,8 @@ export default function ErpAttendanceView({
   };
 
   // Đóng một tab
-  const handleCloseTab = (tab: AttendanceTabType, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleCloseTab = (tab: AttendanceTabType, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     const nextTabs = openTabs.filter((t) => t !== tab);
     if (nextTabs.length === 0) {
       nextTabs.push("du-lieu-vao-ra");
@@ -1644,7 +1699,7 @@ export default function ErpAttendanceView({
       if (res.ok) {
         const data = await res.json();
         if (data.logs && Array.isArray(data.logs)) {
-          const mappedLogs: ErpRawPunchLog[] = data.logs.map((l: any) => ({
+          const mappedLogs: ErpRawPunchLog[] = data.logs.map((l: ApiPunchLog) => ({
             id: l.id,
             employeeId: l.employee_id,
             employeeCode: l.employee_code || "NV",
@@ -1715,7 +1770,7 @@ export default function ErpAttendanceView({
       ]);
 
       if (rawRes?.logs && Array.isArray(rawRes.logs) && rawRes.logs.length > 0) {
-        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: ApiPunchLog) => ({
           id: l.id,
           employeeId: l.employee_id,
           employeeCode: l.employee_code || "NV",
@@ -1736,7 +1791,7 @@ export default function ErpAttendanceView({
       }
 
       if (leaveRes?.leaves && Array.isArray(leaveRes.leaves) && leaveRes.leaves.length > 0) {
-        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: ApiLeaveRecord) => ({
           id: l.id,
           employeeId: l.employee_id,
           employeeCode: l.employee_code || "NV",
@@ -1767,8 +1822,8 @@ export default function ErpAttendanceView({
       } else {
         showToast("Đã đồng bộ và tính lại công thành công từ Nhật ký vào/ra & Chấm công vắng!");
       }
-    } catch (err: any) {
-      showToast("Đã tính toán lại công trên giao diện: " + (err?.message || "Hoàn tất"));
+    } catch (err: unknown) {
+      showToast("Đã tính toán lại công trên giao diện: " + ((err instanceof Error ? err.message : undefined) || "Hoàn tất"));
     } finally {
       setIsCalculating(false);
     }
@@ -1935,8 +1990,8 @@ export default function ErpAttendanceView({
 
           if (empPunches.length === 1) {
             const punchMins = parseTimeToMins(firstPunch.time) ?? 480;
-            const isExplicitIn = firstPunch.machineStatus === "Vào" || (firstPunch as any).machine_status === "Vào";
-            const isExplicitOut = firstPunch.machineStatus === "Ra" || (firstPunch as any).machine_status === "Ra";
+            const isExplicitIn = firstPunch.machineStatus === "Vào" || ((firstPunch as unknown as Record<string, unknown>).machine_status as string) === "Vào";
+            const isExplicitOut = firstPunch.machineStatus === "Ra" || ((firstPunch as unknown as Record<string, unknown>).machine_status as string) === "Ra";
             const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
 
             if (isPunchIn) {
@@ -2315,8 +2370,8 @@ export default function ErpAttendanceView({
       a.click();
       URL.revokeObjectURL(url);
       showToast("Đã xuất Báo cáo tổng hợp ra file Excel thành công!");
-    } catch (err: any) {
-      showToast(err.message || "Lỗi khi xuất file Excel!", "error");
+    } catch (err: unknown) {
+      showToast((err instanceof Error ? err.message : undefined) || "Lỗi khi xuất file Excel!", "error");
     }
   };
 
@@ -2329,7 +2384,7 @@ export default function ErpAttendanceView({
         fetch(`/api/attendance/leave-records?month=${monthStr}`).then((r) => r.json()).catch(() => null),
       ]);
       if (rawRes?.logs && Array.isArray(rawRes.logs)) {
-        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: any) => ({
+        const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: ApiPunchLog) => ({
           id: l.id,
           employeeId: l.employee_id,
           employeeCode: l.employee_code || "NV",
@@ -2353,7 +2408,7 @@ export default function ErpAttendanceView({
         } catch {}
       }
       if (leaveRes?.leaves && Array.isArray(leaveRes.leaves)) {
-        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: any) => ({
+        const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: ApiLeaveRecord) => ({
           id: l.id,
           employeeId: l.employee_id,
           employeeCode: l.employee_code || "NV",
@@ -2580,7 +2635,7 @@ export default function ErpAttendanceView({
 
   // 4. Thoát khỏi tab Khai báo ca
   const handleShiftExit = () => {
-    handleCloseTab("khai-bao-ca", { stopPropagation: () => {} } as any);
+    handleCloseTab("khai-bao-ca");
   };
 
   // =========================================================================
@@ -2691,7 +2746,7 @@ export default function ErpAttendanceView({
   };
 
   const handleSchedExit = () => {
-    handleCloseTab("khai-bao-lich-trinh", { stopPropagation: () => {} } as any);
+    handleCloseTab("khai-bao-lich-trinh");
   };
 
   const handleConfirmAddShift = () => {
@@ -2787,7 +2842,7 @@ export default function ErpAttendanceView({
   };
 
   const handleAbsenceExit = () => {
-    handleCloseTab("khai-bao-nghi-vang", { stopPropagation: () => {} } as any);
+    handleCloseTab("khai-bao-nghi-vang");
   };
 
   // =========================================================================
@@ -2890,15 +2945,15 @@ export default function ErpAttendanceView({
       if (onRefreshData) onRefreshData();
 
       showToast("Đã đồng bộ toàn bộ dữ liệu: Nhật ký Vào/Ra, Báo cáo tính công, Ca làm việc, Lịch trình & Nghỉ vắng!");
-    } catch (err: any) {
-      showToast("Lỗi khi đồng bộ dữ liệu: " + (err?.message || "Không xác định"), "error");
+    } catch (err: unknown) {
+      showToast("Lỗi khi đồng bộ dữ liệu: " + ((err instanceof Error ? err.message : undefined) || "Không xác định"), "error");
     }
   };
 
   // =========================================================================
   // XỬ LÝ QUẢN LÝ SỬA ĐỔI CA LÀM VÀ GIỜ CHẤM CÔNG (Manager Shift Override)
   // =========================================================================
-  const handleOpenEditShiftModal = (row: any) => {
+  const handleOpenEditShiftModal = (row: ErpAttendanceReportRow) => {
     setEditingShiftRow(row);
     setEditShiftCode(row.shiftCode || row.scheduledShiftCode || "HC");
     setEditTimeIn(row.timeIn || "");
@@ -2941,7 +2996,7 @@ export default function ErpAttendanceView({
             employeeId: empId,
             employeeCode: editingShiftRow.employeeCode,
             employeeName: editingShiftRow.employeeName,
-            department: editingShiftRow.department,
+            department: editingShiftRow.department || "Văn phòng",
             date: dateStr,
             time: editTimeIn.length === 5 ? `${editTimeIn}:00` : editTimeIn,
             device: "Quản lý điều chỉnh",
@@ -2956,7 +3011,7 @@ export default function ErpAttendanceView({
             employeeId: empId,
             employeeCode: editingShiftRow.employeeCode,
             employeeName: editingShiftRow.employeeName,
-            department: editingShiftRow.department,
+            department: editingShiftRow.department || "Văn phòng",
             date: dateStr,
             time: editTimeOut.length === 5 ? `${editTimeOut}:00` : editTimeOut,
             device: "Quản lý điều chỉnh",
@@ -2987,7 +3042,7 @@ export default function ErpAttendanceView({
   // =========================================================================
   // XỬ LÝ QUẢN LÝ GỬI NHẮC NHỞ NHÂN VIÊN (Manager Send Reminder)
   // =========================================================================
-  const handleOpenRemindModal = (row: any) => {
+  const handleOpenRemindModal = (row: ErpAttendanceReportRow) => {
     setRemindingRow(row);
     const issueDesc = row.mismatchError?.message || "Giờ vào/ra không phù hợp quy định ca làm";
     const defaultMsg = `Chào ${row.employeeName},\n\nHệ thống chấm công ghi nhận vào ngày ${row.dateDisplay}, bạn được xếp ca làm việc [${row.scheduledShiftCode}: ${row.scheduledShiftTime}], nhưng giờ chấm công thực tế là Vào: ${row.timeIn || "--:--"}, Ra: ${row.timeOut || "--:--"} (${issueDesc}).\n\nVui lòng liên hệ Quản lý bộ phận hoặc gửi đơn giải trình để bộ phận nhân sự kiểm tra và cập nhật lại dữ liệu chấm công kịp thời!`;
@@ -3033,8 +3088,8 @@ export default function ErpAttendanceView({
 
       showToast(`Đã gửi thông báo nhắc nhở tới nhân viên ${remindingRow.employeeName}!`);
       setRemindingRow(null);
-    } catch (e: any) {
-      showToast("Lỗi khi gửi thông báo: " + (e?.message || "Không xác định"), "error");
+    } catch (e: unknown) {
+      showToast("Lỗi khi gửi thông báo: " + ((e instanceof Error ? e.message : undefined) || "Không xác định"), "error");
     } finally {
       setIsSendingReminder(false);
     }
@@ -6250,7 +6305,7 @@ export default function ErpAttendanceView({
                   <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
                   <select
                     value={leaveSession}
-                    onChange={(e) => setLeaveSession(e.target.value as any)}
+                    onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
                     className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                   >
                     <option value="Cả ngày">Cả ngày (1.0 ngày)</option>

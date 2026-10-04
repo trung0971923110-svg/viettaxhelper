@@ -3,7 +3,7 @@ import CryptoJS from 'crypto-js';
 const SECRET_KEY = process.env.NEXT_PUBLIC_STORAGE_SECRET || 'default-secret-key-for-local-storage';
 
 export const EncryptedStorage = {
-  setItem: (key: string, value: any) => {
+  setItem: (key: string, value: unknown) => {
     try {
       const stringValue = JSON.stringify(value);
       const encrypted = CryptoJS.AES.encrypt(stringValue, SECRET_KEY).toString();

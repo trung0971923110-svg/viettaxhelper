@@ -18,7 +18,7 @@ export interface AuthenticatedUser {
   position?: string;
   permissions?: string[];
   status?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -277,7 +277,7 @@ export async function verifyAuthorization(
  * ```
  */
 export function authorizeRoles(...allowedRoles: (UserRole | string)[]) {
-  return function <TContext = any>(
+  return function <TContext = Record<string, unknown>>(
     handler: (
       request: Request | NextRequest,
       context: TContext,

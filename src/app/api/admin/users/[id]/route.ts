@@ -17,7 +17,7 @@ function getLocalData() {
   return { employees: [] };
 }
 
-function saveLocalData(data: any) {
+function saveLocalData(data: unknown) {
   try {
     const dir = path.dirname(DATA_FILE_PATH);
     if (!fs.existsSync(dir)) {
@@ -82,10 +82,10 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       // 1. Cập nhật local store
       const store = getLocalData();
       const empIdx = (store.employees || []).findIndex(
-        (e: any) => e.id === id || e.username === id
+        (e: { id?: string; username?: string }) => e.id === id || e.username === id
       );
 
-      let updatedEmployee: any = null;
+      let updatedEmployee: Record<string, unknown> | null = null;
       if (empIdx !== -1) {
         store.employees[empIdx] = {
           ...store.employees[empIdx],
@@ -100,8 +100,8 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         try {
           await supabase.from("company_employees").update(updates).eq("id", id);
           await supabase.from("users").update(updates).eq("id", id);
-        } catch (e: any) {
-          console.warn("Lỗi cập nhật user lên Supabase:", e?.message);
+        } catch (e: unknown) {
+          console.warn("Lỗi cập nhật user lên Supabase:", (e instanceof Error ? e.message : String(e)));
         }
       }
 
@@ -117,9 +117,9 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         message: "Cập nhật thông tin tài khoản thành công!",
         user: updatedEmployee,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error?.message || "Lỗi cập nhật tài khoản" },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi cập nhật tài khoản" },
         { status: 500 }
       );
     }
@@ -156,7 +156,7 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
       const store = getLocalData();
       const initialCount = store.employees?.length || 0;
       store.employees = (store.employees || []).filter(
-        (e: any) => e.id !== id && e.username !== id
+        (e: { id?: string; username?: string }) => e.id !== id && e.username !== id
       );
       saveLocalData(store);
 
@@ -165,8 +165,8 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
         try {
           await supabase.from("company_employees").delete().eq("id", id);
           await supabase.from("users").delete().eq("id", id);
-        } catch (e: any) {
-          console.warn("Lỗi xóa user trên Supabase:", e?.message);
+        } catch (e: unknown) {
+          console.warn("Lỗi xóa user trên Supabase:", (e instanceof Error ? e.message : String(e)));
         }
       }
 
@@ -174,9 +174,9 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
         success: true,
         message: "Đã xóa tài khoản nhân viên thành công!",
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error?.message || "Lỗi xóa tài khoản" },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xóa tài khoản" },
         { status: 500 }
       );
     }

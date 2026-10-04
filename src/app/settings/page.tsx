@@ -138,9 +138,9 @@ export default function SettingsPage() {
         const p = data.profile as UserProfile;
         setProfile(p);
         setBankName(p.bankName || p.bank_name || "");
-        setBankAccountNumber(p.bankAccountNumber || (p as any).bank_account_number || "");
-        setBankAccountName(p.bankAccountName || (p as any).bank_account_name || "");
-        setPhoneNumber(p.phoneNumber || (p as any).phone_number || (user?.phone as string) || "");
+        setBankAccountNumber(p.bankAccountNumber || ((p as unknown as Record<string, unknown>).bank_account_number as string) || "");
+        setBankAccountName(p.bankAccountName || ((p as unknown as Record<string, unknown>).bank_account_name as string) || "");
+        setPhoneNumber(p.phoneNumber || ((p as unknown as Record<string, unknown>).phone_number as string) || (user?.phone as string) || "");
         setFullNameInput(p.full_name || user?.full_name || "");
         setEmailNotifications(
           p.emailNotifications !== undefined ? p.emailNotifications : true

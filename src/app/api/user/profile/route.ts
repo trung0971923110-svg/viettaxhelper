@@ -57,12 +57,12 @@ export async function GET(request: Request) {
       success: true,
       profile,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Profile API] Lỗi GET profile:", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Lỗi máy chủ khi lấy thông tin cá nhân",
+        message: (error instanceof Error ? (error instanceof Error ? error.message : String(error)) : undefined) || "Lỗi máy chủ khi lấy thông tin cá nhân",
       },
       { status: 500 }
     );
@@ -175,12 +175,12 @@ export async function PUT(request: Request) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Profile API] Lỗi PUT profile:", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Lỗi máy chủ khi cập nhật thông tin cá nhân",
+        message: (error instanceof Error ? (error instanceof Error ? error.message : String(error)) : undefined) || "Lỗi máy chủ khi cập nhật thông tin cá nhân",
       },
       { status: 500 }
     );

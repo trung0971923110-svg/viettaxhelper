@@ -91,12 +91,12 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Lỗi API đăng ký tài khoản:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || "Lỗi xử lý đăng ký tài khoản trên máy chủ.",
+        error: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý đăng ký tài khoản trên máy chủ.",
       },
       { status: 500 }
     );

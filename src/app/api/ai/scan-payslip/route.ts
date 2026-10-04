@@ -146,8 +146,8 @@ Lưu ý: Tất cả số tiền là số nguyên (VND). Chỉ trả về JSON du
         note: reconciliationNote,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Payslip Scan Error:", err);
-    return NextResponse.json({ error: err.message || "Lỗi bóc tách phiếu lương" }, { status: 500 });
+    return NextResponse.json({ error: (err instanceof Error ? err.message : String(err)) || "Lỗi bóc tách phiếu lương" }, { status: 500 });
   }
 }

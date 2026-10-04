@@ -237,9 +237,9 @@ export async function GET(req: NextRequest) {
         },
       }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { error: "Lỗi tải thông tin văn bản thuế thời gian thực: " + error.message },
+      { error: "Lỗi tải thông tin văn bản thuế thời gian thực: " + (error instanceof Error ? (error instanceof Error ? error.message : String(error)) : "Lỗi không xác định") },
       { status: 500 }
     );
   }
