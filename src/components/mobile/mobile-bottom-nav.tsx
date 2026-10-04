@@ -11,6 +11,7 @@ import {
   Clock,
   Bell,
   ClockCounterClockwise,
+  Wallet,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -33,13 +34,21 @@ export default function MobileBottomNav() {
       icon: House,
       active: pathname === "/",
     },
-    {
-      id: "attendance",
-      label: "Lịch & Công",
-      href: "/cham-cong",
-      icon: CalendarCheck,
-      active: pathname.startsWith("/cham-cong") && !pathname.includes("du-lieu-vao-ra"),
-    },
+    isAccountBelowAdmin
+      ? {
+          id: "attendance-history",
+          label: "Lịch sử công",
+          href: "/cham-cong",
+          icon: ClockCounterClockwise,
+          active: pathname.startsWith("/cham-cong"),
+        }
+      : {
+          id: "attendance",
+          label: "Chấm công",
+          href: "/cham-cong",
+          icon: CalendarCheck,
+          active: pathname.startsWith("/cham-cong"),
+        },
     {
       id: "announcements",
       label: "Thông báo",
@@ -50,11 +59,11 @@ export default function MobileBottomNav() {
     },
     isAccountBelowAdmin
       ? {
-          id: "history",
-          label: "Lịch sử công",
-          href: "/cham-cong?tab=du-lieu-vao-ra",
-          icon: ClockCounterClockwise,
-          active: pathname.startsWith("/cham-cong") && pathname.includes("du-lieu-vao-ra"),
+          id: "advance",
+          label: "Tạm ứng EWA",
+          href: "/tam-ung-luong",
+          icon: Wallet,
+          active: pathname.startsWith("/tam-ung-luong"),
         }
       : {
           id: "payroll",

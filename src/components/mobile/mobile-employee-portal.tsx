@@ -80,9 +80,9 @@ export default function MobileEmployeePortal() {
     },
     {
       id: "attendance",
-      name: "Bảng chấm công",
+      name: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? "Bảng chấm công" : "Lịch sử chấm công",
       href: "/cham-cong",
-      icon: Clock,
+      icon: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? Clock : ClockCounterClockwise,
       color: "text-blue-700 dark:text-blue-300",
       bgColor: "bg-blue-50 dark:bg-blue-950/50",
     },
@@ -97,13 +97,13 @@ export default function MobileEmployeePortal() {
           badge: "Quản lý",
         }
       : {
-          id: "attendance-history",
-          name: "Lịch sử chấm công",
-          href: "/cham-cong?tab=du-lieu-vao-ra",
-          icon: ClockCounterClockwise,
-          color: "text-emerald-600 dark:text-emerald-400",
-          bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
-          badge: "Cá nhân",
+          id: "absence",
+          name: "Chấm công vắng",
+          href: "/cham-cong?tab=cham-cong-vang",
+          icon: CalendarPlus,
+          color: "text-rose-600 dark:text-rose-400",
+          bgColor: "bg-rose-50 dark:bg-rose-950/50",
+          badge: "Nghỉ phép",
         },
     {
       id: "advance",

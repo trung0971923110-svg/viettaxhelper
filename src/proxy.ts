@@ -100,7 +100,7 @@ export function proxy(request: NextRequest) {
     isAdminOrSuperAdmin || currentUser?.role === "ACCOUNTANT";
   if (pathname.startsWith("/bang-luong-hang-loat")) {
     if (!canAccessPayroll) {
-      return NextResponse.redirect(new URL("/cham-cong?tab=du-lieu-vao-ra", request.url));
+      return NextResponse.redirect(new URL("/cham-cong", request.url));
     }
   }
 

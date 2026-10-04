@@ -441,7 +441,7 @@ export default function BatchPayrollPage() {
         </div>
         <div className="pt-2 flex items-center justify-center gap-3">
           <Link
-            href="/cham-cong?tab=du-lieu-vao-ra"
+            href="/cham-cong"
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-blue-600/25"
           >
             Xem lịch sử chấm công của tôi

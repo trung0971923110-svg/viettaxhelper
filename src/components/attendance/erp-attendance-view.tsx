@@ -708,17 +708,17 @@ export default function ErpAttendanceView({
         activeTab === "sap-xep-lich-trinh" ||
         activeTab === "khai-bao-nghi-vang"
       ) {
-        setActiveTab("cham-cong-vang");
+        setActiveTab("du-lieu-vao-ra");
       }
       setOpenTabs((prev) => {
         const list = prev.filter(
           (t) =>
-            t === "cham-cong-vang" ||
             t === "du-lieu-vao-ra" ||
+            t === "cham-cong-vang" ||
             t === "tong-hop-bao-cao"
         );
-        if (!list.includes("cham-cong-vang")) list.unshift("cham-cong-vang");
-        if (!list.includes("du-lieu-vao-ra")) list.push("du-lieu-vao-ra");
+        if (!list.includes("du-lieu-vao-ra")) list.unshift("du-lieu-vao-ra");
+        if (!list.includes("cham-cong-vang")) list.push("cham-cong-vang");
         if (!list.includes("tong-hop-bao-cao")) list.push("tong-hop-bao-cao");
         return list;
       });
@@ -868,7 +868,7 @@ export default function ErpAttendanceView({
       const savedActiveTab = localStorage.getItem(STORAGE_KEY_ACTIVE_TAB);
       if (savedActiveTab) {
         if (!isAdmin && (savedActiveTab === "khai-bao-ca" || savedActiveTab === "khai-bao-lich-trinh" || savedActiveTab === "sap-xep-lich-trinh" || savedActiveTab === "khai-bao-nghi-vang")) {
-          setActiveTab("cham-cong-vang");
+          setActiveTab("du-lieu-vao-ra");
         } else {
           setActiveTab(savedActiveTab as AttendanceTabType);
         }
@@ -879,9 +879,9 @@ export default function ErpAttendanceView({
         const parsed = JSON.parse(savedOpenTabs);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const filtered = !isAdmin
-            ? parsed.filter((t: string) => t === "cham-cong-vang" || t === "du-lieu-vao-ra" || t === "tong-hop-bao-cao")
+            ? parsed.filter((t: string) => t === "du-lieu-vao-ra" || t === "cham-cong-vang" || t === "tong-hop-bao-cao")
             : parsed;
-          setOpenTabs(filtered.length > 0 ? (filtered as AttendanceTabType[]) : ["cham-cong-vang", "du-lieu-vao-ra", "tong-hop-bao-cao"]);
+          setOpenTabs(filtered.length > 0 ? (filtered as AttendanceTabType[]) : ["du-lieu-vao-ra", "cham-cong-vang", "tong-hop-bao-cao"]);
         }
       }
 
@@ -1580,7 +1580,7 @@ export default function ErpAttendanceView({
     e?.stopPropagation();
     const nextTabs = openTabs.filter((t) => t !== tab);
     if (nextTabs.length === 0) {
-      nextTabs.push(isAdmin ? "du-lieu-vao-ra" : "cham-cong-vang");
+      nextTabs.push("du-lieu-vao-ra");
     }
     setOpenTabs(nextTabs);
     if (activeTab === tab) {
@@ -3264,9 +3264,30 @@ export default function ErpAttendanceView({
           </div>
         )}
 
+        {/* NÚT LỊCH SỬ CHẤM CÔNG DÀNH CHO NHÂN VIÊN (HIỂN THỊ ĐẦU TIÊN KHI KHÔNG PHẢI ADMIN) */}
+        {!isAdmin && (
+          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => handleOpenTab("du-lieu-vao-ra")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[84px] ${
+                activeTab === "du-lieu-vao-ra"
+                  ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+              title="Xem lịch sử chấm công vào/ra của bạn"
+            >
+              <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <Timer size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight whitespace-nowrap">Lịch sử chấm công</span>
+            </button>
+          </div>
+        )}
+
         {/* CỤM 2: NGHỈ VẮNG & PHÉP */}
         <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-          {/* Nút 4: Khai báo loại nghỉ vắng - CHỈ DÀNH CHO ADMIN */}
+          {/* Nút 4: Khai báo loại nghỉ vắng (Chỉ Admin) */}
           {isAdmin && (
             <button
               type="button"
@@ -3276,6 +3297,7 @@ export default function ErpAttendanceView({
                   ? "bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-300 shadow-2xs font-bold"
                   : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
               }`}
+              title="Khai báo các loại nghỉ: Phép năm, thai sản, ốm đau..."
             >
               <div className="size-9 rounded-xl bg-teal-100/80 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
                 <FileText size={20} weight="duotone" />
@@ -3301,24 +3323,27 @@ export default function ErpAttendanceView({
           </button>
         </div>
 
-        {/* CỤM 3: NHẬT KÝ VÀO / RA */}
-        <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-          {/* Nút 6: Dữ liệu vào/ra */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("du-lieu-vao-ra")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[84px] ${
-              activeTab === "du-lieu-vao-ra"
-                ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <Timer size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Dữ liệu vào/ra</span>
-          </button>
-        </div>
+        {/* CỤM 3: NHẬT KÝ VÀO / RA (DÀNH CHO ADMIN) */}
+        {isAdmin && (
+          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            {/* Nút 6: Dữ liệu vào/ra */}
+            <button
+              type="button"
+              onClick={() => handleOpenTab("du-lieu-vao-ra")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[84px] ${
+                activeTab === "du-lieu-vao-ra"
+                  ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+              title="Xem toàn bộ dữ liệu quẹt thẻ, chấm công thô ban đầu"
+            >
+              <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <Timer size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight whitespace-nowrap">Dữ liệu vào/ra</span>
+            </button>
+          </div>
+        )}
 
         {/* CỤM 4: BÁO CÁO & TỔNG HỢP */}
         <div className="flex items-center gap-1">
@@ -4212,7 +4237,7 @@ export default function ErpAttendanceView({
                             <User size={13} weight="bold" />
                           </span>
                           <span>
-                            Đang lọc nhật ký quẹt thẻ của nhân viên:{" "}
+                            {isAdmin ? "Đang lọc nhật ký quẹt thẻ của nhân viên: " : "Lịch sử chấm công của nhân viên: "}
                             <strong className="font-bold">
                               [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
                             </strong>
@@ -4431,19 +4456,29 @@ export default function ErpAttendanceView({
                               <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
                             </div>
                             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
-                              Chưa có dữ liệu vào/ra
+                              {isAdmin ? "Chưa có dữ liệu vào/ra" : "Chưa có lịch sử chấm công"}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-5 max-w-sm">
                               {treeSelectedEmp ? (
                                 <>
-                                  Không tìm thấy bản ghi quẹt thẻ nào của{" "}
-                                  <strong className="text-slate-700 dark:text-slate-200 font-semibold">
-                                    [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
-                                  </strong>{" "}
-                                  từ {rawFromDate} đến {rawToDate}.
+                                  {isAdmin ? (
+                                    <>
+                                      Không tìm thấy bản ghi quẹt thẻ nào của{" "}
+                                      <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+                                        [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                      </strong>{" "}
+                                      từ {rawFromDate} đến {rawToDate}.
+                                    </>
+                                  ) : (
+                                    <>
+                                      Bạn chưa có lịch sử chấm công nào trong khoảng thời gian từ ngày{" "}
+                                      <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawFromDate}</strong> đến{" "}
+                                      <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawToDate}</strong>.
+                                    </>
+                                  )}
                                 </>
                               ) : (
-                                <>Không tìm thấy bản ghi quẹt thẻ thô nào từ ngày {rawFromDate} đến ngày {rawToDate}.</>
+                                <>Không tìm thấy bản ghi quẹt thẻ nào từ ngày {rawFromDate} đến ngày {rawToDate}.</>
                               )}
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-2.5">
