@@ -403,6 +403,29 @@ export default function Header() {
               )}
             </Link>
 
+            {/* Mục Tạm ứng lương: Hiển thị TRỰC TIẾP trên thanh menu header */}
+            <Link
+              href="/tam-ung-luong"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                isActive("/tam-ung-luong")
+                  ? "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border border-amber-200/70 dark:border-amber-800/70 shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              }`}
+            >
+              <Wallet
+                size={16}
+                className={
+                  isActive("/tam-ung-luong")
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-amber-500/70 dark:text-amber-400/70"
+                }
+              />
+              <span>Tạm ứng lương</span>
+              <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 rounded-md">
+                EWA
+              </span>
+            </Link>
+
             {/* MỤC QUẢN LÝ DOANH NGHIỆP & NGHIỆP VỤ (Dropdown Thường Trực - CHỈ DÀNH CHO ADMIN) */}
             {canAccessManagement && (
               <div className="relative" ref={adminDropdownRef}>
@@ -757,6 +780,24 @@ export default function Header() {
                       {canAccessManagement ? <Clock size={18} /> : <ClockCounterClockwise size={18} />}
                     </div>
                     <span>{canAccessManagement ? "Chấm công" : "Lịch sử chấm công"}</span>
+                  </div>
+                  <ArrowRight size={14} className="text-slate-400" />
+                </Link>
+
+                <Link
+                  href="/tam-ung-luong"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    isActive("/tam-ung-luong")
+                      ? "bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 font-bold"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-amber-100/70 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400">
+                      <Wallet size={18} />
+                    </div>
+                    <span>Tạm ứng lương (EWA)</span>
                   </div>
                   <ArrowRight size={14} className="text-slate-400" />
                 </Link>

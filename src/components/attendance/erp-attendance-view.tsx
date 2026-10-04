@@ -673,6 +673,10 @@ export default function ErpAttendanceView({
   const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
   const [apiDepartments, setApiDepartments] = useState<AttendanceDepartmentItem[]>([]);
 
+  // Bộ lọc danh sách trong Tab Chấm công vắng / Đơn xin nghỉ
+  const [absenceTabFilter, setAbsenceTabFilter] = useState<"all" | "pending" | "records" | "unpunched" | "approved">("all");
+  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
   // Trạng thái cho Tab Sắp xếp lịch trình (Cây nhân sự & gán lịch nhanh)
   const [bulkScheduleId, setBulkScheduleId] = useState<string>("sched-lt1");
   const [assignTableSearch, setAssignTableSearch] = useState<string>("");
@@ -1452,6 +1456,10 @@ export default function ErpAttendanceView({
     let diffDays = Math.max(1, Math.round(Math.abs((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24))) + 1);
     let daysCount = leaveSession === "Cả ngày" ? diffDays * 1.0 : diffDays * 0.5;
 
+    const isSubmittedByEmployee = !isAdmin && !!user;
+    const initialStatus: "Chờ duyệt" | "Đã duyệt" = isSubmittedByEmployee ? "Chờ duyệt" : "Đã duyệt";
+    const apiStatus = isSubmittedByEmployee ? "pending" : "approved";
+
     const newRecord: ErpAbsenceRecord = {
       id: `abs-rec-${Date.now()}`,
       employeeId: targetEmp.id,
@@ -1465,8 +1473,8 @@ export default function ErpAttendanceView({
       session: leaveSession,
       daysCount,
       isPaidLeave: leaveIsPaid,
-      reason: leaveReason.trim() || "Nghỉ theo kế hoạch",
-      status: "Đã duyệt",
+      reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
+      status: initialStatus,
     };
 
     const nextRecords = [newRecord, ...absenceRecords];
@@ -1491,13 +1499,126 @@ export default function ErpAttendanceView({
         session: leaveSession,
         days_count: daysCount,
         is_paid_leave: leaveIsPaid,
-        status: "approved",
-        reason: leaveReason.trim() || "Nghỉ theo kế hoạch",
+        status: apiStatus,
+        reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
       }),
     }).catch(() => {});
 
     setLeaveReason("");
-    showToast(`Đã duyệt & chấm công vắng [${leaveIsPaid ? "Hưởng 100% lương" : "Không lương"}] cho ${targetEmp.full_name}! Dữ liệu đã tự động cập nhật sang Báo cáo.`);
+    if (isSubmittedByEmployee) {
+      showToast(`Đã gửi đơn xin nghỉ (${leaveFromDate} đến ${leaveToDate}) thành công! Đơn đang ở trạng thái Chờ duyệt.`);
+    } else {
+      showToast(`Đã duyệt & chấm công vắng [${leaveIsPaid ? "Hưởng 100% lương" : "Không lương"}] cho ${targetEmp.full_name}! Dữ liệu đã tự động cập nhật sang Báo cáo.`);
+    }
+  };
+
+  // Duyệt đơn xin nghỉ của nhân viên (Chỉ Admin)
+  const handleApproveAbsenceRecord = (recordId: string) => {
+    const rec = absenceRecords.find((r) => r.id === recordId);
+    const nextRecords = absenceRecords.map((r) =>
+      r.id === recordId ? { ...r, status: "Đã duyệt" as const } : r
+    );
+    setAbsenceRecords(nextRecords);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+    } catch {}
+
+    fetch("/api/attendance/leave-records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_status",
+        id: recordId,
+        status: "approved",
+      }),
+    }).catch(() => {});
+
+    showToast(`Đã duyệt đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}! Đã tự động cập nhật vào Báo cáo.`);
+  };
+
+  // Từ chối đơn xin nghỉ (Chỉ Admin)
+  const handleRejectAbsenceRecord = (recordId: string) => {
+    const rec = absenceRecords.find((r) => r.id === recordId);
+    const nextRecords = absenceRecords.map((r) =>
+      r.id === recordId ? { ...r, status: "Từ chối" as const } : r
+    );
+    setAbsenceRecords(nextRecords);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+    } catch {}
+
+    fetch("/api/attendance/leave-records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_status",
+        id: recordId,
+        status: "rejected",
+      }),
+    }).catch(() => {});
+
+    showToast(`Đã từ chối đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}.`);
+  };
+
+  // Quản lý duyệt ngày nhân viên không chấm công
+  const handleApproveUnpunchedDay = (
+    item: {
+      employeeId: string;
+      employeeCode: string;
+      employeeName: string;
+      department: string;
+      date: string;
+    },
+    absenceCode: "P" | "Ro" | "CT",
+    isPaid: boolean
+  ) => {
+    const targetAbs = absenceTypes.find((a) => a.code === absenceCode) || absenceTypes[0];
+    const newRecord: ErpAbsenceRecord = {
+      id: `abs-rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      employeeId: item.employeeId,
+      employeeCode: item.employeeCode,
+      employeeName: item.employeeName,
+      department: item.department || "Văn phòng",
+      absenceTypeCode: targetAbs?.code || absenceCode,
+      absenceTypeName: targetAbs?.name || (isPaid ? "Nghỉ phép" : "Nghỉ không lương"),
+      fromDate: item.date,
+      toDate: item.date,
+      session: "Cả ngày",
+      daysCount: 1.0,
+      isPaidLeave: isPaid,
+      reason: `Duyệt bù chấm công vắng ngày ${item.date} (Không quẹt thẻ)`,
+      status: "Đã duyệt",
+    };
+
+    const nextRecords = [newRecord, ...absenceRecords];
+    setAbsenceRecords(nextRecords);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+    } catch {}
+
+    fetch("/api/attendance/leave-records", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employee_id: item.employeeId,
+        employee_code: item.employeeCode,
+        employee_name: item.employeeName,
+        department: item.department || "Văn phòng",
+        from_date: item.date,
+        to_date: item.date,
+        leave_type: newRecord.absenceTypeCode,
+        leave_type_name: newRecord.absenceTypeName,
+        session: "Cả ngày",
+        days_count: 1.0,
+        is_paid_leave: isPaid,
+        status: "approved",
+        reason: newRecord.reason,
+      }),
+    }).catch(() => {});
+
+    showToast(
+      `Đã duyệt [${newRecord.absenceTypeName} - ${isPaid ? "Có lương (1 công)" : "Không lương"}] ngày ${item.date} cho ${item.employeeName}!`
+    );
   };
 
   const handleDeleteAbsenceRecord = (recordId: string) => {
@@ -2205,7 +2326,7 @@ export default function ErpAttendanceView({
           khongCC = "";
           workDay = 0;
           workHours = 0;
-        } else if (absFound) {
+        } else if (absFound && absFound.status === "Đã duyệt") {
           const absType = absenceTypes.find((t) => t.code === absFound.absenceTypeCode) || absenceTypes.find((t) => t.name === absFound.absenceTypeName);
           const isPaid = absFound.isPaidLeave !== undefined
             ? Boolean(absFound.isPaidLeave)
@@ -2226,12 +2347,19 @@ export default function ErpAttendanceView({
             note = absFound.reason ? `Nghỉ ${absFound.reason} (${absFound.absenceTypeCode} - Không lương)` : `Nghỉ ${absType?.name || absFound.absenceTypeName} (${absFound.absenceTypeCode} - Không lương)`;
           }
           khongCC = `Vắng (${absFound.absenceTypeCode})`;
+        } else if (absFound && absFound.status === "Chờ duyệt") {
+          shiftCode = plannedCode !== "OFF" ? plannedCode : "HC";
+          workDay = 0;
+          workHours = 0;
+          workMinutes = 0;
+          note = `Đơn nghỉ ${absFound.absenceTypeName} (Chờ duyệt)`;
+          khongCC = `Chờ duyệt (${absFound.absenceTypeCode})`;
         } else {
-          // Ngày làm việc bình thường trong tuần nhưng không có lần quẹt thẻ nào
+          // Ngày làm việc bình thường trong tuần nhưng không có lần quẹt thẻ nào (hoặc đơn bị từ chối)
           shiftCode = plannedCode;
           if (dateStr <= todayStr) {
-            // Không có đơn vắng nào: Đánh dấu là Vắng không phép (0 công)
-            note = "Vắng không phép";
+            // Không có đơn vắng nào hoặc đơn bị từ chối: Đánh dấu là Vắng không phép (0 công)
+            note = absFound && absFound.status === "Từ chối" ? `Đơn nghỉ bị từ chối (${absFound.absenceTypeCode})` : "Vắng không phép";
             khongCC = "Không CC cả ngày";
             workDay = 0;
             workHours = 0;
@@ -2282,6 +2410,80 @@ export default function ErpAttendanceView({
 
     return rows;
   }, [validEmployees, rawPunchLogs, attendanceRecords, absenceRecords, assignments, schedules, shifts, absenceTypes, reportFromDate, reportToDate, reportMonth, reportYear, managerShiftOverrides, remindedRecords]);
+
+  // Danh sách các ngày vắng không chấm công (chưa quẹt thẻ và chưa có đơn được duyệt)
+  const unpunchedAbsenceDays = useMemo(() => {
+    return detailedReportRows
+      .filter((r) => {
+        if (r.date > todayStr) return false;
+        if (r.dayOfWeek === "CN" || r.isScheduledDayOff || r.shiftCode === "OFF") return false;
+        const isUnpunched =
+          !r.timeIn &&
+          !r.timeOut &&
+          (r.note === "Vắng không phép" || r.khongCC === "Không CC cả ngày");
+        if (!isUnpunched) return false;
+
+        const hasAbsence = absenceRecords.some(
+          (a) =>
+            (a.employeeId === r.employeeId ||
+              (r.employeeCode &&
+                (a.employeeCode || "").trim().toLowerCase() ===
+                  r.employeeCode.trim().toLowerCase())) &&
+            a.fromDate <= r.date &&
+            a.toDate >= r.date
+        );
+        if (hasAbsence) return false;
+
+        if (!isAdmin && user) {
+          const isOwn =
+            r.employeeId === user.id ||
+            (user.employee_code && r.employeeCode === user.employee_code);
+          if (!isOwn) return false;
+        }
+        if (treeSelectedEmp) {
+          if (
+            r.employeeId !== treeSelectedEmp.id &&
+            r.employeeCode !== treeSelectedEmp.employee_code
+          )
+            return false;
+        } else if (treeSelectedDept) {
+          if (
+            (r.department || "").trim().toLowerCase() !==
+            treeSelectedDept.trim().toLowerCase()
+          )
+            return false;
+        }
+
+        return true;
+      })
+      .map((r) => ({
+        id: `unpunched_${r.employeeId}_${r.date}`,
+        employeeId: r.employeeId,
+        employeeCode: r.employeeCode,
+        employeeName: r.employeeName,
+        department: r.department,
+        date: r.date,
+        dateDisplay: r.dateDisplay,
+        dayOfWeek: r.dayOfWeek,
+        shiftCode: r.shiftCode,
+        reason: "Không có quẹt thẻ vào/ra cả ngày (Hệ thống phát hiện tự động)",
+        status: "Chờ duyệt vắng" as const,
+      }));
+  }, [
+    detailedReportRows,
+    todayStr,
+    absenceRecords,
+    isAdmin,
+    user,
+    treeSelectedEmp,
+  ]);
+
+  // Đếm số đơn chờ duyệt và số ngày vắng cần xử lý
+  const pendingLeavesCount = useMemo(() => {
+    return filteredAbsenceRecords.filter((r) => r.status === "Chờ duyệt").length;
+  }, [filteredAbsenceRecords]);
+
+  const totalActionRequiredCount = pendingLeavesCount + unpunchedAbsenceDays.length;
 
   // Danh sách nhân sự lọc theo Cây nhân sự cho Báo Cáo Tổng Hợp
   const reportEmployees = useMemo(() => {
@@ -3314,7 +3516,7 @@ export default function ErpAttendanceView({
             </button>
           )}
 
-          {/* Nút 5: Chấm công vắng */}
+          {/* Nút 5: Chấm công vắng / Đơn xin nghỉ */}
           <button
             type="button"
             onClick={() => handleOpenTab("cham-cong-vang")}
@@ -3325,9 +3527,11 @@ export default function ErpAttendanceView({
             }`}
           >
             <div className="size-9 rounded-xl bg-rose-100/80 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <UserMinus size={20} weight="duotone" />
+              {isAdmin ? <UserMinus size={20} weight="duotone" /> : <FileText size={20} weight="duotone" />}
             </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Chấm công vắng</span>
+            <span className="text-[11px] leading-tight whitespace-nowrap">
+              {isAdmin ? "Chấm công vắng" : "Đơn xin nghỉ"}
+            </span>
           </button>
         </div>
 
@@ -3432,8 +3636,8 @@ export default function ErpAttendanceView({
             title = "Loại nghỉ vắng";
             Icon = FileText;
           } else if (tab === "cham-cong-vang") {
-            title = "Chấm công vắng";
-            Icon = UserMinus;
+            title = isAdmin ? "Chấm công vắng" : "Đơn xin nghỉ";
+            Icon = isAdmin ? UserMinus : FileText;
           }
 
           const isCurrent = activeTab === tab;
@@ -6297,212 +6501,448 @@ export default function ErpAttendanceView({
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-                    <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">Danh Sách Nhân Sự Chấm Công Vắng</span>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600">
-                        {filteredAbsenceRecords.length} {treeSelectedEmp || treeSelectedDept ? `/ ${absenceRecords.length}` : ""} đợt nghỉ
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      {filteredAbsenceRecords.length === 0 ? (
-                        <div className="p-8 text-center text-xs text-slate-500 space-y-2">
-                          <UserMinus size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                          {treeSelectedEmp ? (
-                            <>
-                              <p>
-                                Nhân sự <strong className="text-slate-700 dark:text-slate-300">[{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}</strong> chưa có đợt chấm công vắng nào.
-                              </p>
-                              <p className="text-[11px] text-slate-400">
-                                Bạn có thể đăng ký mới cho nhân sự này ở biểu mẫu bên phải.
-                              </p>
-                            </>
+                    {/* Header danh sách */}
+                    <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          {isAdmin ? (
+                            <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
                           ) : (
-                            <p>Chưa có đợt chấm công vắng nào. Bạn có thể đăng ký mới ở khung bên phải.</p>
+                            <FileText size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />
                           )}
-                          {(treeSelectedEmp || treeSelectedDept) && isAdmin && (
-                            <button
-                              type="button"
-                              onClick={handleSelectAllTree}
-                              className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
-                            >
-                              Xem danh sách toàn bộ nhân sự
-                            </button>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                            {isAdmin ? "Danh Sách Chấm Công Vắng & Phê Duyệt Nghỉ" : "Danh Sách Đơn Xin Nghỉ Của Tôi"}
+                          </span>
+                          {isAdmin && totalActionRequiredCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
+                              {totalActionRequiredCount} cần duyệt
+                            </span>
                           )}
                         </div>
-                      ) : (
-                        filteredAbsenceRecords.map((ar) => (
-                    <div key={ar.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
-                            {ar.employeeCode}
-                          </span>
-                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{ar.employeeName}</h4>
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
-                            {ar.absenceTypeName} ({ar.absenceTypeCode})
-                          </span>
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                              ar.isPaidLeave !== false
-                                ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                          {filteredAbsenceRecords.length + (isAdmin ? unpunchedAbsenceDays.length : 0)} mục
+                        </span>
+                      </div>
+
+                      {/* Filter Tabs dành cho Quản lý / Admin */}
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setAbsenceTabFilter("all")}
+                            className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
+                              absenceTabFilter === "all"
+                                ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                             }`}
                           >
-                            {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
-                          </span>
+                            Tất cả ({filteredAbsenceRecords.length + unpunchedAbsenceDays.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAbsenceTabFilter("pending")}
+                            className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                              absenceTabFilter === "pending"
+                                ? "bg-amber-600 text-white font-bold"
+                                : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60"
+                            }`}
+                          >
+                            <span>Cần duyệt ({totalActionRequiredCount})</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAbsenceTabFilter("records")}
+                            className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
+                              absenceTabFilter === "records"
+                                ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                          >
+                            Đơn xin nghỉ ({filteredAbsenceRecords.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAbsenceTabFilter("unpunched")}
+                            className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+                              absenceTabFilter === "unpunched"
+                                ? "bg-rose-600 text-white font-bold"
+                                : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60"
+                            }`}
+                          >
+                            <span>Vắng không chấm công ({unpunchedAbsenceDays.length})</span>
+                          </button>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                          Từ ngày <strong className="font-mono">{ar.fromDate}</strong> đến <strong className="font-mono">{ar.toDate}</strong> ({ar.session}) - Lý do: {ar.reason}
-                        </p>
-                      </div>
-
-                      <div className="text-right shrink-0 flex items-center gap-3">
-                        <div>
-                          <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
-                            {ar.daysCount} ngày
-                          </span>
-                          <p className="text-[10px] text-emerald-600 font-bold mt-0.5">{ar.status}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAbsenceRecord(ar.id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors"
-                          title="Xóa đợt nghỉ"
-                        >
-                          <Trash size={14} />
-                        </button>
-                      </div>
+                      )}
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
 
-            <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
-              <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">Đăng ký Chấm công vắng</h4>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng tổng hợp.
-                </p>
-              </div>
+                    {/* Banner cảnh báo cho Nhân viên khi có ngày chưa chấm công */}
+                    {!isAdmin && unpunchedAbsenceDays.length > 0 && (
+                      <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                        <WarningCircle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="font-bold">
+                            Bạn có {unpunchedAbsenceDays.length} ngày trong tháng chưa có dữ liệu chấm công:
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {unpunchedAbsenceDays.map((u) => (
+                              <button
+                                key={u.id}
+                                type="button"
+                                onClick={() => {
+                                  setLeaveFromDate(u.date);
+                                  setLeaveToDate(u.date);
+                                  setLeaveReason(`Xin nghỉ ngày ${u.dateDisplay}`);
+                                  showToast(`Đã chọn ngày ${u.dateDisplay} vào form!`);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 font-mono text-[11px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer shadow-2xs active:scale-95 transition-transform"
+                                title="Bấm để nộp đơn xin nghỉ cho ngày này"
+                              >
+                                <span>{u.dateDisplay} ({u.dayOfWeek})</span>
+                                <Plus size={11} weight="bold" />
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1.5">
+                            Bấm vào ngày ở trên để tự động nạp vào biểu mẫu bên phải và gửi đơn xin nghỉ cho Quản lý phê duyệt.
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
-                    {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
-                  </label>
-                  {isAdmin ? (
-                    <select
-                      value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
-                      onChange={(e) => setLeaveEmpId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                    >
-                      {employees
-                        .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
-                        .map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            [{emp.employee_code || "NV"}] {emp.full_name} - {emp.department}
-                          </option>
+                    {/* Danh sách bản ghi */}
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {/* 1. HIỂN THỊ CÁC NGÀY VẮNG KHÔNG CHẤM CÔNG (Dành cho Quản lý phê duyệt) */}
+                      {isAdmin &&
+                        (absenceTabFilter === "all" || absenceTabFilter === "pending" || absenceTabFilter === "unpunched") &&
+                        unpunchedAbsenceDays.map((item) => (
+                          <div
+                            key={item.id}
+                            className="p-3.5 flex items-center justify-between gap-3 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 transition-colors border-l-4 border-l-rose-500 bg-rose-50/15 dark:bg-rose-950/10"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-bold text-xs text-rose-600 dark:text-rose-400">
+                                  {item.employeeCode}
+                                </span>
+                                <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {item.employeeName}
+                                </h4>
+                                {item.department ? (
+                                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                    • {item.department}
+                                  </span>
+                                ) : null}
+                                <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold border border-rose-300 dark:border-rose-800">
+                                  Chưa chấm công ({item.shiftCode})
+                                </span>
+                                <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
+                                  <Clock size={11} weight="bold" />
+                                  <span>Chờ duyệt vắng</span>
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> - {item.reason}
+                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUnpunchedDay(item, "P", true)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                title="Duyệt nghỉ phép năm hưởng 100% lương (1 công)"
+                              >
+                                <Check size={12} weight="bold" />
+                                <span>Duyệt phép (P)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUnpunchedDay(item, "Ro", false)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                title="Duyệt nghỉ không lương (0 công)"
+                              >
+                                <X size={12} weight="bold" />
+                                <span>Không lương (Ro)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLeaveEmpId(item.employeeId);
+                                  setLeaveFromDate(item.date);
+                                  setLeaveToDate(item.date);
+                                  setLeaveReason(`Xử lý vắng ngày ${item.dateDisplay}`);
+                                  showToast(`Đã chọn [${item.employeeCode}] ${item.employeeName} vào form bên phải!`);
+                                }}
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                title="Tạo đơn chi tiết khác"
+                              >
+                                <PencilSimple size={13} />
+                              </button>
+                            </div>
+                          </div>
                         ))}
-                    </select>
-                  ) : (
-                    <div className="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium">
-                      [{user?.employee_code || "NV"}] {user?.full_name || "Tôi"} {user?.department ? `- ${user.department}` : ""}
+
+                      {/* 2. HIỂN THỊ CÁC ĐƠN XIN NGHỈ (TỪ NHÂN VIÊN HOẶC ADMIN ĐĂNG KÝ) */}
+                      {filteredAbsenceRecords
+                        .filter((ar) => {
+                          if (!isAdmin) return true;
+                          if (absenceTabFilter === "all" || absenceTabFilter === "records") return true;
+                          if (absenceTabFilter === "pending") return ar.status === "Chờ duyệt";
+                          if (absenceTabFilter === "approved") return ar.status === "Đã duyệt";
+                          return false; // when "unpunched", don't show regular absence records
+                        })
+                        .map((ar) => (
+                          <div
+                            key={ar.id}
+                            className={`p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
+                              ar.status === "Chờ duyệt"
+                                ? "border-l-4 border-l-amber-500 bg-amber-50/20 dark:bg-amber-950/10"
+                                : ar.status === "Từ chối"
+                                ? "border-l-4 border-l-rose-400 opacity-80"
+                                : ""
+                            }`}
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                                  {ar.employeeCode}
+                                </span>
+                                <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {ar.employeeName}
+                                </h4>
+                                <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
+                                  {ar.absenceTypeName} ({ar.absenceTypeCode})
+                                </span>
+                                <span
+                                  className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                                    ar.isPaidLeave !== false
+                                      ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
+                                  }`}
+                                >
+                                  {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                Từ ngày <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.fromDate}</strong> đến <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.toDate}</strong> ({ar.session}) - Lý do: {ar.reason}
+                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0 flex items-center gap-3">
+                              <div>
+                                <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
+                                  {ar.daysCount} ngày
+                                </span>
+                                <div className="mt-0.5">
+                                  {ar.status === "Chờ duyệt" ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                      <Clock size={10} weight="bold" />
+                                      <span>Chờ duyệt</span>
+                                    </span>
+                                  ) : ar.status === "Từ chối" ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                      <XCircle size={10} weight="bold" />
+                                      <span>Từ chối</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                                      <CheckCircle size={10} weight="bold" />
+                                      <span>Đã duyệt</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isAdmin && ar.status === "Chờ duyệt" && (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveAbsenceRecord(ar.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                    title="Duyệt đơn xin nghỉ"
+                                  >
+                                    <Check size={12} weight="bold" />
+                                    <span>Duyệt</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectAbsenceRecord(ar.id)}
+                                    className="px-2 py-1 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 font-semibold text-[11px] flex items-center gap-1 cursor-pointer active:scale-95 transition-transform"
+                                    title="Từ chối đơn xin nghỉ"
+                                  >
+                                    <X size={12} weight="bold" />
+                                    <span>Từ chối</span>
+                                  </button>
+                                </div>
+                              )}
+
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteAbsenceRecord(ar.id)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition-colors cursor-pointer"
+                                  title="Xóa đợt nghỉ"
+                                >
+                                  <Trash size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+
+                      {/* Trạng thái rỗng */}
+                      {filteredAbsenceRecords.length === 0 && (!isAdmin || unpunchedAbsenceDays.length === 0) && (
+                        <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+                          {isAdmin ? (
+                            <UserMinus size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                          ) : (
+                            <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                          )}
+                          <p>
+                            {isAdmin
+                              ? "Chưa có đợt chấm công vắng hay ngày vắng nào cần xử lý."
+                              : "Bạn chưa có đơn xin nghỉ nào. Bạn có thể tạo đơn xin nghỉ ở biểu mẫu bên phải."}
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
-                  <select
-                    value={leaveAbsCode}
-                    onChange={(e) => handleAbsCodeChange(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                  >
-                    {absenceTypes.map((t) => (
-                      <option key={t.code} value={t.code}>
-                        [{t.code}] {t.name} ({t.salaryRate}% lương)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
-                  <select
-                    value={leaveIsPaid ? "true" : "false"}
-                    onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                  >
-                    <option value="true">Hưởng lương (Ghi nhận 1 công - P, CT, OM...)</option>
-                    <option value="false">Không lương (Ghi nhận 0 công - R0, việc riêng)</option>
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Từ ngày:</label>
-                    <input
-                      type="date"
-                      value={leaveFromDate}
-                      onChange={(e) => setLeaveFromDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                    />
                   </div>
-                  <div>
-                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Đến ngày:</label>
-                    <input
-                      type="date"
-                      value={leaveToDate}
-                      onChange={(e) => setLeaveToDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                    />
+
+                  {/* CỘT PHẢI: FORM TẠO ĐƠN / ĐĂNG KÝ NGHỈ */}
+                  <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
+                    <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                        {isAdmin ? "Đăng ký Chấm công vắng" : "Tạo Đơn Xin Nghỉ Phép"}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {isAdmin
+                          ? "Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng tổng hợp."
+                          : "Điền thông tin xin nghỉ phép để gửi Quản lý / Ban Giám Đốc phê duyệt."}
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 text-xs">
+                      <div>
+                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                          {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
+                        </label>
+                        {isAdmin ? (
+                          <select
+                            value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
+                            onChange={(e) => setLeaveEmpId(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                          >
+                            {employees
+                              .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
+                              .map((emp) => (
+                                <option key={emp.id} value={emp.id}>
+                                  [{emp.employee_code || "NV"}] {emp.full_name} - {emp.department}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          <div className="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium">
+                            [{user?.employee_code || "NV"}] {user?.full_name || "Tôi"} {user?.department ? `- ${user.department}` : ""}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
+                        <select
+                          value={leaveAbsCode}
+                          onChange={(e) => handleAbsCodeChange(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                        >
+                          {absenceTypes.map((t) => (
+                            <option key={t.code} value={t.code}>
+                              [{t.code}] {t.name} ({t.salaryRate}% lương)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
+                        <select
+                          value={leaveIsPaid ? "true" : "false"}
+                          onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                        >
+                          <option value="true">Hưởng lương (Ghi nhận 1 công - P, CT, OM...)</option>
+                          <option value="false">Không lương (Ghi nhận 0 công - R0, việc riêng)</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Từ ngày:</label>
+                          <input
+                            type="date"
+                            value={leaveFromDate}
+                            onChange={(e) => setLeaveFromDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Đến ngày:</label>
+                          <input
+                            type="date"
+                            value={leaveToDate}
+                            onChange={(e) => setLeaveToDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
+                        <select
+                          value={leaveSession}
+                          onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
+                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                        >
+                          <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
+                          <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
+                          <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
+                        <input
+                          type="text"
+                          value={leaveReason}
+                          onChange={(e) => setLeaveReason(e.target.value)}
+                          placeholder="Lý do cá nhân, công tác..."
+                          className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCreateAbsenceRecord}
+                      className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      {isAdmin ? (
+                        <>
+                          <CheckCircle size={15} weight="bold" />
+                          <span>Duyệt & Chấm Công Vắng</span>
+                        </>
+                      ) : (
+                        <>
+                          <PaperPlaneTilt size={15} weight="bold" />
+                          <span>Gửi Đơn Xin Nghỉ</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
-                  <select
-                    value={leaveSession}
-                    onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                  >
-                    <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
-                    <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
-                    <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
-                  <input
-                    type="text"
-                    value={leaveReason}
-                    onChange={(e) => setLeaveReason(e.target.value)}
-                    placeholder="Lý do cá nhân, công tác..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={handleCreateAbsenceRecord}
-                className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-              >
-                <CheckCircle size={15} weight="bold" />
-                <span>Duyệt & Chấm Công Vắng</span>
-              </button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  )}
+        )}
 
         {/* ===================================================================== */}
         {/* MODAL 1: QUẢN LÝ SỬA ĐỔI CA LÀM VIỆC & GIỜ CHẤM CÔNG (Manager Shift Override) */}
