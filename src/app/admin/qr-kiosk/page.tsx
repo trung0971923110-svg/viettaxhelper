@@ -206,6 +206,27 @@ export default function AdminQrKioskPage() {
     return () => document.removeEventListener("fullscreenchange", handleFsChange);
   }, []);
 
+  // Chặn tài khoản nhân viên thông thường xem mã QR kiosk (nhân viên chỉ có thể quét, không được xem mã)
+  if (!authLoading && !isAdmin && !isSuperAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-white font-sans">
+        <div className="w-16 h-16 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center mb-4">
+          <AlertCircle className="w-8 h-8" />
+        </div>
+        <h1 className="text-xl font-bold mb-2">Tài khoản không có quyền phát mã</h1>
+        <p className="text-xs text-slate-400 max-w-sm mb-6 leading-relaxed">
+          Tài khoản nhân viên chỉ có thể quét mã để chấm công, không thể xem hoặc phát mã QR Kiosk của công ty. Vui lòng mở chức năng Quét mã trên điện thoại.
+        </p>
+        <Link
+          href="/"
+          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-600/30"
+        >
+          Quay lại trang chủ
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative overflow-hidden font-sans">
       {/* Background Decorative Glow Effects */}

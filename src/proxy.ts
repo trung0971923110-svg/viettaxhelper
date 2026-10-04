@@ -84,10 +84,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(redirectUrl, request.url));
   }
 
-  // 6. Kiểm tra phân quyền chi tiết cho khu vực quản trị cao cấp /admin (ngoại trừ /admin/qr-kiosk dành cho màn hình phát mã QR chấm công)
-  const isSuperAdmin = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "admin";
-  if (pathname.startsWith("/admin") && !pathname.startsWith("/admin/qr-kiosk")) {
-    if (!isSuperAdmin) {
+  // 6. Kiểm tra phân quyền chi tiết cho khu vực quản trị cao cấp /admin (Bao gồm /admin/qr-kiosk phát mã QR chấm công - nhân viên không được truy cập)
+  const isAdminOrSuperAdmin =
+    currentUser?.role === "SUPER_ADMIN" ||
+    currentUser?.role === "ADMIN" ||
+    currentUser?.role === "admin";
+  if (pathname.startsWith("/admin")) {
+    if (!isAdminOrSuperAdmin) {
       return NextResponse.redirect(new URL("/", request.url));
     }
   }

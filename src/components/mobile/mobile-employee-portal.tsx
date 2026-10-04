@@ -25,10 +25,12 @@ import {
   Megaphone,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
+import QrScannerModal from "@/components/attendance/qr-scanner-modal";
 
 export default function MobileEmployeePortal() {
   const { user, signOut } = useAuth();
   const [currentDateStr, setCurrentDateStr] = useState("");
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
 
   useEffect(() => {
     const now = new Date();
@@ -213,16 +215,17 @@ export default function MobileEmployeePortal() {
           </div>
 
           <div className="flex items-center gap-1">
-            <Link
-              href="/admin/qr-kiosk"
-              className="p-2 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors"
-              title="Quét QR Chấm công"
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="p-2 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer active:scale-90"
+              title="Nhấn vào đây để quét mã QR Chấm công"
             >
               <QrCode size={22} weight="bold" />
-            </Link>
+            </button>
             <button
               onClick={() => signOut()}
-              className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+              className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
               title="Đăng xuất"
             >
               <SignOut size={20} />
@@ -245,12 +248,13 @@ export default function MobileEmployeePortal() {
               </p>
             </div>
           </div>
-          <Link
-            href="/admin/qr-kiosk"
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/30 transition-all"
+          <button
+            type="button"
+            onClick={() => setIsQrScannerOpen(true)}
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/30 transition-all cursor-pointer"
           >
             Quẹt thẻ
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -259,6 +263,37 @@ export default function MobileEmployeePortal() {
         <div className="grid grid-cols-4 gap-y-5 gap-x-2">
           {PORTAL_ITEMS.map((item) => {
             const Icon = item.icon;
+
+            if (item.id === "qr") {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setIsQrScannerOpen(true)}
+                  className="flex flex-col items-center text-center justify-start group cursor-pointer active:scale-90 transition-transform"
+                >
+                  {/* Khung Icon bo tròn */}
+                  <div className="relative">
+                    <div
+                      className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl ${item.bgColor} ${item.color} flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}
+                    >
+                      <Icon size={26} weight="duotone" />
+                    </div>
+                    {item.badge && (
+                      <span className="absolute -top-1.5 -right-2 px-1 py-0.2 rounded-full text-[8px] font-bold bg-rose-500 text-white shadow-xs">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Tên chức năng (1-2 dòng, rõ ràng, căn giữa) */}
+                  <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 mt-1.5 text-center leading-tight line-clamp-2 px-0.5">
+                    {item.name}
+                  </span>
+                </button>
+              );
+            }
+
             return (
               <Link
                 key={item.id}
@@ -289,7 +324,12 @@ export default function MobileEmployeePortal() {
         </div>
       </div>
 
-      {/* TUYỆT ĐỐI KHÔNG CÓ CÁC DÒNG CHỮ SỰ KIỆN Ở ĐÂY NHƯ YÊU CẦU */}
+      {/* 3. MODAL QUÉT CAMERA QR CHẤM CÔNG TRỰC TIẾP */}
+      <QrScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        currentUser={user}
+      />
     </div>
   );
 }

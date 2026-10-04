@@ -3296,19 +3296,21 @@ export default function ErpAttendanceView({
             </button>
           )}
 
-          {/* Nút: QR Chấm Công (màn hình phát mã QR) */}
-          <a
-            href="/admin/qr-kiosk"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Mở màn hình phát mã Dynamic QR chấm công (tự động làm mới mỗi 8s)"
-            className="group flex flex-col items-center justify-center px-3 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[84px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 active:scale-95"
-          >
-            <div className="size-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform border border-purple-500/30">
-              <QrIcon className="w-4 h-4" />
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">QR chấm công</span>
-          </a>
+          {/* Nút: QR Chấm Công (màn hình phát mã QR) - Chỉ hiển thị cho Quản trị viên/Admin */}
+          {isAdmin && (
+            <a
+              href="/admin/qr-kiosk"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Mở màn hình phát mã Dynamic QR chấm công (tự động làm mới mỗi 8s)"
+              className="group flex flex-col items-center justify-center px-3 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[84px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 active:scale-95"
+            >
+              <div className="size-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform border border-purple-500/30">
+                <QrIcon className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] leading-tight whitespace-nowrap">QR chấm công</span>
+            </a>
+          )}
         </div>
       </div>
 
@@ -4273,17 +4275,19 @@ export default function ErpAttendanceView({
                   </button>
                 )}
 
-                {/* NÚT QR CHẤM CÔNG */}
-                <a
-                  href="/admin/qr-kiosk"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-purple-400/40"
-                  title="Mở màn hình phát mã Dynamic QR chấm công"
-                >
-                  <QrIcon className="w-3.5 h-3.5" />
-                  <span>QR Chấm Công</span>
-                </a>
+                {/* NÚT QR CHẤM CÔNG - Chỉ hiển thị cho Quản trị viên/Admin */}
+                {isAdmin && (
+                  <a
+                    href="/admin/qr-kiosk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white font-semibold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-purple-400/40"
+                    title="Mở màn hình phát mã Dynamic QR chấm công"
+                  >
+                    <QrIcon className="w-3.5 h-3.5" />
+                    <span>QR Chấm Công</span>
+                  </a>
+                )}
 
                 {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT */}
                 <button
