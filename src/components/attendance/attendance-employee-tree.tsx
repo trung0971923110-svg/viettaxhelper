@@ -158,6 +158,10 @@ export default function AttendanceEmployeeTree({
 
   const isAllSelected = selectedEmployeeId === null && selectedDept === null;
 
+  if (!isAdmin) {
+    return null;
+  }
+
   return (
     <div
       className={`bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col overflow-hidden ${className}`}

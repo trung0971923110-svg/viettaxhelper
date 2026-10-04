@@ -4217,26 +4217,28 @@ export default function ErpAttendanceView({
           <div className="space-y-3.5">
             {/* Bố cục 2 cột: Cây nhân sự bên trái + Bảng nhật ký vào/ra bên phải */}
             <div className="flex flex-col xl:flex-row gap-4 items-start">
-              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
-              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
-                <AttendanceEmployeeTree
-                  employees={validEmployees}
-                  departments={apiDepartments}
-                  selectedEmployeeId={treeSelectedEmpId}
-                  selectedDept={treeSelectedDept}
-                  onSelectEmployee={handleSelectTreeEmployee}
-                  onSelectDepartment={handleSelectTreeDepartment}
-                  onSelectAll={handleSelectAllTree}
-                  onRefresh={onRefreshData}
-                  isRefreshing={actionLoading}
-                  isAdmin={isAdmin}
-                />
-              </div>
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) - CHỈ CHO ADMIN */}
+              {isAdmin && (
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                  <AttendanceEmployeeTree
+                    employees={validEmployees}
+                    departments={apiDepartments}
+                    selectedEmployeeId={treeSelectedEmpId}
+                    selectedDept={treeSelectedDept}
+                    onSelectEmployee={handleSelectTreeEmployee}
+                    onSelectDepartment={handleSelectTreeDepartment}
+                    onSelectAll={handleSelectAllTree}
+                    onRefresh={onRefreshData}
+                    isRefreshing={actionLoading}
+                    isAdmin={isAdmin}
+                  />
+                </div>
+              )}
 
               {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + BỘ LỌC + BẢNG DỮ LIỆU */}
               <div className="flex-1 min-w-0 space-y-3.5 w-full">
                 {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
-                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                {isAdmin && (treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-xs shadow-2xs">
                     <div className="flex items-center gap-2 text-blue-900 dark:text-blue-100">
                       {treeSelectedEmp ? (
@@ -4582,26 +4584,28 @@ export default function ErpAttendanceView({
           <div className="space-y-3.5">
             {/* Bố cục 2 cột: Cây nhân sự bên trái + Bảng Tổng hợp Báo cáo bên phải */}
             <div className="flex flex-col xl:flex-row gap-4 items-start">
-              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
-              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
-                <AttendanceEmployeeTree
-                  employees={validEmployees}
-                  departments={apiDepartments}
-                  selectedEmployeeId={treeSelectedEmpId}
-                  selectedDept={treeSelectedDept}
-                  onSelectEmployee={handleSelectTreeEmployee}
-                  onSelectDepartment={handleSelectTreeDepartment}
-                  onSelectAll={handleSelectAllTree}
-                  onRefresh={onRefreshData}
-                  isRefreshing={actionLoading}
-                  isAdmin={isAdmin}
-                />
-              </div>
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) - CHỈ CHO ADMIN */}
+              {isAdmin && (
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                  <AttendanceEmployeeTree
+                    employees={validEmployees}
+                    departments={apiDepartments}
+                    selectedEmployeeId={treeSelectedEmpId}
+                    selectedDept={treeSelectedDept}
+                    onSelectEmployee={handleSelectTreeEmployee}
+                    onSelectDepartment={handleSelectTreeDepartment}
+                    onSelectAll={handleSelectAllTree}
+                    onRefresh={onRefreshData}
+                    isRefreshing={actionLoading}
+                    isAdmin={isAdmin}
+                  />
+                </div>
+              )}
 
               {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + BẢNG TỔNG HỢP BÁO CÁO */}
               <div className="flex-1 min-w-0 space-y-3.5 w-full">
                 {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
-                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                {isAdmin && (treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900/60 text-xs shadow-2xs">
                     <div className="flex items-center gap-2 text-purple-900 dark:text-purple-100">
                       {treeSelectedEmp ? (
@@ -6227,26 +6231,28 @@ export default function ErpAttendanceView({
           <div className="space-y-3.5">
             {/* Bố cục 2 cột: Cây nhân sự bên trái + Danh sách & Form đăng ký bên phải */}
             <div className="flex flex-col xl:flex-row gap-4 items-start">
-              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) */}
-              <div className="w-full xl:w-72 2xl:w-80 shrink-0">
-                <AttendanceEmployeeTree
-                  employees={validEmployees}
-                  departments={apiDepartments}
-                  selectedEmployeeId={treeSelectedEmpId}
-                  selectedDept={treeSelectedDept}
-                  onSelectEmployee={handleSelectTreeEmployee}
-                  onSelectDepartment={handleSelectTreeDepartment}
-                  onSelectAll={handleSelectAllTree}
-                  onRefresh={onRefreshData}
-                  isRefreshing={actionLoading}
-                  isAdmin={isAdmin}
-                />
-              </div>
+              {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) - CHỈ CHO ADMIN */}
+              {isAdmin && (
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                  <AttendanceEmployeeTree
+                    employees={validEmployees}
+                    departments={apiDepartments}
+                    selectedEmployeeId={treeSelectedEmpId}
+                    selectedDept={treeSelectedDept}
+                    onSelectEmployee={handleSelectTreeEmployee}
+                    onSelectDepartment={handleSelectTreeDepartment}
+                    onSelectAll={handleSelectAllTree}
+                    onRefresh={onRefreshData}
+                    isRefreshing={actionLoading}
+                    isAdmin={isAdmin}
+                  />
+                </div>
+              )}
 
               {/* CỘT PHẢI: BANNER THÔNG BÁO LỌC + GRID DANH SÁCH & FORM ĐĂNG KÝ */}
               <div className="flex-1 min-w-0 space-y-3.5 w-full">
                 {/* Banner hiển thị bộ lọc nhân viên/phòng ban đang chọn */}
-                {(treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
+                {isAdmin && (treeSelectedEmp || (treeSelectedDept && !treeSelectedEmp)) && (
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs shadow-2xs">
                     <div className="flex items-center gap-2 text-rose-900 dark:text-rose-100">
                       {treeSelectedEmp ? (

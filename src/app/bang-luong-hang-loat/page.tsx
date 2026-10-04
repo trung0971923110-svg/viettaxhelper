@@ -1054,24 +1054,27 @@ export default function BatchPayrollPage() {
 
       {/* BỐ CỤC CHÍNH: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TRÁI) + BẢNG LƯƠNG & KPI (PHẢI) */}
       <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start">
-        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) */}
-        <div className="w-full lg:w-72 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
-          <AttendanceEmployeeTree
-            employees={treeEmployees}
-            selectedEmployeeId={treeSelectedEmpId}
-            selectedDept={treeSelectedDept}
-            onSelectEmployee={handleSelectTreeEmployee}
-            onSelectDepartment={handleSelectTreeDepartment}
-            onSelectAll={handleSelectAllTree}
-            onRefresh={fetchCompanyEmployees}
-            title="Cơ cấu Lương & Nhân sự"
-          />
-        </div>
+        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHỈ CHO ADMIN */}
+        {isAdmin && (
+          <div className="w-full lg:w-72 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
+            <AttendanceEmployeeTree
+              employees={treeEmployees}
+              selectedEmployeeId={treeSelectedEmpId}
+              selectedDept={treeSelectedDept}
+              onSelectEmployee={handleSelectTreeEmployee}
+              onSelectDepartment={handleSelectTreeDepartment}
+              onSelectAll={handleSelectAllTree}
+              onRefresh={fetchCompanyEmployees}
+              title="Cơ cấu Lương & Nhân sự"
+              isAdmin={isAdmin}
+            />
+          </div>
+        )}
 
         {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI (TỰ ĐỘNG LẤP ĐẦY KHÔNG GIAN CÒN LẠI) */}
         <div className="flex-1 min-w-0 space-y-6 w-full">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
-          {(treeSelectedDept || treeSelectedEmp) && (
+          {isAdmin && (treeSelectedDept || treeSelectedEmp) && (
             <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold text-emerald-800 dark:text-emerald-300">
