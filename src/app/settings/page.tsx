@@ -12,7 +12,6 @@ import {
   Phone,
   Key,
   ShieldCheck,
-  ShieldStar,
   CheckCircle,
   CaretRight,
   User,
@@ -102,7 +101,6 @@ export default function SettingsPage() {
   const [savingProfileName, setSavingProfileName] = useState(false);
 
   // Toggles
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [emailNotifications, setEmailNotifications] = useState(true);
 
   // Toasts
@@ -664,55 +662,16 @@ export default function SettingsPage() {
           </section>
 
           {/* ------------------------------------------------------------------ */}
-          {/* MỤC 3: ĐĂNG NHẬP (Bảo mật 2 lớp, Thông báo phiếu lương)           */}
+          {/* MỤC 3: THÔNG BÁO (Thông báo phiếu lương)                           */}
           {/* ------------------------------------------------------------------ */}
           <section>
             <h2 className="text-xs font-bold text-blue-600 dark:text-blue-400 px-4 py-2 uppercase tracking-wide">
-              Đăng nhập
+              Thông báo
             </h2>
 
             <div className="bg-white dark:bg-slate-900 sm:rounded-2xl border-y sm:border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xs overflow-hidden">
               
-              {/* Thẻ 6: Bảo mật 2 lớp (Khớp với hình mẫu kèm nút Switch gạt) */}
-              <div className="flex items-center gap-3.5 p-4 select-none">
-                <div className="size-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                  <ShieldStar size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0 pr-2">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Bảo mật 2 lớp
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
-                    Thêm hình thức xác nhận để bảo vệ tài khoản khi đăng nhập trên thiết bị mới
-                  </p>
-                </div>
-                {/* Switch Toggle */}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={twoFactorEnabled}
-                  onClick={() => {
-                    const next = !twoFactorEnabled;
-                    setTwoFactorEnabled(next);
-                    addToast(
-                      "info",
-                      "Bảo mật 2 lớp",
-                      next ? "Đã bật xác thực bảo mật 2 lớp cho tài khoản." : "Đã tắt bảo mật 2 lớp."
-                    );
-                  }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    twoFactorEnabled ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                      twoFactorEnabled ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {/* Thẻ 7: Nhận thông báo qua Email */}
+              {/* Thẻ: Nhận thông báo qua Email */}
               <div className="flex items-center gap-3.5 p-4 select-none">
                 <div className="size-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
                   <Bell size={20} weight="duotone" />
