@@ -262,9 +262,11 @@ export default function MobileEmployeePortal() {
           <button
             type="button"
             onClick={() => setIsQrScannerOpen(true)}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/30 transition-all cursor-pointer"
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-sm shadow-blue-600/30 transition-all cursor-pointer flex items-center gap-1.5"
+            title="Quét mã QR Chấm công"
           >
-            Quẹt thẻ
+            <QrCode size={16} weight="bold" />
+            <span>Quét mã QR</span>
           </button>
         </div>
       </div>
