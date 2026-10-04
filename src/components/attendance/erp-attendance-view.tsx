@@ -696,7 +696,7 @@ export default function ErpAttendanceView({
       .catch(() => {});
   }, []);
 
-  // Nếu là tài khoản nhân viên (không phải admin/kế toán), tự động chọn chính mình trên cây nhân sự & chuyển tab mặc định
+  // Nếu là tài khoản nhân viên (dưới admin), tự động chọn chính mình trên cây nhân sự & chuyển tab mặc định (chỉ giữ Chấm công vắng, Dữ liệu vào ra, Tổng hợp báo cáo)
   useEffect(() => {
     if (!isAdmin && user?.id) {
       if (!treeSelectedEmpId) {
@@ -708,20 +708,20 @@ export default function ErpAttendanceView({
         activeTab === "sap-xep-lich-trinh" ||
         activeTab === "khai-bao-nghi-vang"
       ) {
-        setActiveTab("du-lieu-vao-ra");
-        setOpenTabs((prev) => {
-          const list = prev.filter(
-            (t) =>
-              t !== "khai-bao-ca" &&
-              t !== "khai-bao-lich-trinh" &&
-              t !== "sap-xep-lich-trinh" &&
-              t !== "khai-bao-nghi-vang"
-          );
-          if (!list.includes("du-lieu-vao-ra")) list.push("du-lieu-vao-ra");
-          if (!list.includes("tong-hop-bao-cao")) list.push("tong-hop-bao-cao");
-          return list;
-        });
+        setActiveTab("cham-cong-vang");
       }
+      setOpenTabs((prev) => {
+        const list = prev.filter(
+          (t) =>
+            t === "cham-cong-vang" ||
+            t === "du-lieu-vao-ra" ||
+            t === "tong-hop-bao-cao"
+        );
+        if (!list.includes("cham-cong-vang")) list.unshift("cham-cong-vang");
+        if (!list.includes("du-lieu-vao-ra")) list.push("du-lieu-vao-ra");
+        if (!list.includes("tong-hop-bao-cao")) list.push("tong-hop-bao-cao");
+        return list;
+      });
     }
   }, [isAdmin, user, treeSelectedEmpId, activeTab]);
 
@@ -867,13 +867,22 @@ export default function ErpAttendanceView({
 
       const savedActiveTab = localStorage.getItem(STORAGE_KEY_ACTIVE_TAB);
       if (savedActiveTab) {
-        setActiveTab(savedActiveTab as AttendanceTabType);
+        if (!isAdmin && (savedActiveTab === "khai-bao-ca" || savedActiveTab === "khai-bao-lich-trinh" || savedActiveTab === "sap-xep-lich-trinh" || savedActiveTab === "khai-bao-nghi-vang")) {
+          setActiveTab("cham-cong-vang");
+        } else {
+          setActiveTab(savedActiveTab as AttendanceTabType);
+        }
       }
 
       const savedOpenTabs = localStorage.getItem(STORAGE_KEY_OPEN_TABS);
       if (savedOpenTabs) {
         const parsed = JSON.parse(savedOpenTabs);
-        if (Array.isArray(parsed) && parsed.length > 0) setOpenTabs(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const filtered = !isAdmin
+            ? parsed.filter((t: string) => t === "cham-cong-vang" || t === "du-lieu-vao-ra" || t === "tong-hop-bao-cao")
+            : parsed;
+          setOpenTabs(filtered.length > 0 ? (filtered as AttendanceTabType[]) : ["cham-cong-vang", "du-lieu-vao-ra", "tong-hop-bao-cao"]);
+        }
       }
 
       const savedOverrides = localStorage.getItem(STORAGE_KEY_SHIFT_OVERRIDES);
@@ -1557,6 +1566,9 @@ export default function ErpAttendanceView({
 
   // Mở một tab từ Ribbon
   const handleOpenTab = (tab: AttendanceTabType) => {
+    if (!isAdmin && (tab === "khai-bao-ca" || tab === "khai-bao-lich-trinh" || tab === "sap-xep-lich-trinh" || tab === "khai-bao-nghi-vang")) {
+      return;
+    }
     if (!openTabs.includes(tab)) {
       setOpenTabs([...openTabs, tab]);
     }
@@ -1568,7 +1580,7 @@ export default function ErpAttendanceView({
     e?.stopPropagation();
     const nextTabs = openTabs.filter((t) => t !== tab);
     if (nextTabs.length === 0) {
-      nextTabs.push("du-lieu-vao-ra");
+      nextTabs.push(isAdmin ? "du-lieu-vao-ra" : "cham-cong-vang");
     }
     setOpenTabs(nextTabs);
     if (activeTab === tab) {
@@ -3199,74 +3211,78 @@ export default function ErpAttendanceView({
       {/* ========================================================================= */}
       <div className="flex items-stretch bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 overflow-x-auto select-none scrollbar-none p-1.5 gap-2">
         
-        {/* CỤM 1: LỊCH TRÌNH & CA LÀM VIỆC */}
-        <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-          {/* Nút 1: Khai báo ca */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("khai-bao-ca")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[76px] ${
-              activeTab === "khai-bao-ca"
-                ? "bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 text-blue-700 dark:text-blue-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-blue-100/80 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <CalendarCheck size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Khai báo ca</span>
-          </button>
+        {/* CỤM 1: LỊCH TRÌNH & CA LÀM VIỆC - CHỈ DÀNH CHO ADMIN */}
+        {isAdmin && (
+          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
+            {/* Nút 1: Khai báo ca */}
+            <button
+              type="button"
+              onClick={() => handleOpenTab("khai-bao-ca")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[76px] ${
+                activeTab === "khai-bao-ca"
+                  ? "bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 text-blue-700 dark:text-blue-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+            >
+              <div className="size-9 rounded-xl bg-blue-100/80 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <CalendarCheck size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight whitespace-nowrap">Khai báo ca</span>
+            </button>
 
-          {/* Nút 2: Khai báo lịch trình làm việc */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("khai-bao-lich-trinh")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[94px] ${
-              activeTab === "khai-bao-lich-trinh"
-                ? "bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-700 dark:text-amber-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <CalendarPlus size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight text-center max-w-[90px]">Khai báo lịch trình làm việc</span>
-          </button>
+            {/* Nút 2: Khai báo lịch trình làm việc */}
+            <button
+              type="button"
+              onClick={() => handleOpenTab("khai-bao-lich-trinh")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[94px] ${
+                activeTab === "khai-bao-lich-trinh"
+                  ? "bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-700 dark:text-amber-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+            >
+              <div className="size-9 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <CalendarPlus size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight text-center max-w-[90px]">Khai báo lịch trình làm việc</span>
+            </button>
 
-          {/* Nút 3: Sắp xếp lịch trình */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("sap-xep-lich-trinh")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[80px] ${
-              activeTab === "sap-xep-lich-trinh"
-                ? "bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <UsersThree size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight text-center max-w-[76px]">Sắp xếp lịch trình</span>
-          </button>
-        </div>
+            {/* Nút 3: Sắp xếp lịch trình */}
+            <button
+              type="button"
+              onClick={() => handleOpenTab("sap-xep-lich-trinh")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[80px] ${
+                activeTab === "sap-xep-lich-trinh"
+                  ? "bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+            >
+              <div className="size-9 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <UsersThree size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight text-center max-w-[76px]">Sắp xếp lịch trình</span>
+            </button>
+          </div>
+        )}
 
         {/* CỤM 2: NGHỈ VẮNG & PHÉP */}
         <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-          {/* Nút 4: Khai báo loại nghỉ vắng */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("khai-bao-nghi-vang")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[90px] ${
-              activeTab === "khai-bao-nghi-vang"
-                ? "bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-teal-100/80 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <FileText size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight text-center max-w-[85px]">Khai báo loại nghỉ vắng</span>
-          </button>
+          {/* Nút 4: Khai báo loại nghỉ vắng - CHỈ DÀNH CHO ADMIN */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleOpenTab("khai-bao-nghi-vang")}
+              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[90px] ${
+                activeTab === "khai-bao-nghi-vang"
+                  ? "bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-300 shadow-2xs font-bold"
+                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
+              }`}
+            >
+              <div className="size-9 rounded-xl bg-teal-100/80 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
+                <FileText size={20} weight="duotone" />
+              </div>
+              <span className="text-[11px] leading-tight text-center max-w-[85px]">Khai báo loại nghỉ vắng</span>
+            </button>
+          )}
 
           {/* Nút 5: Chấm công vắng */}
           <button
@@ -3362,7 +3378,9 @@ export default function ErpAttendanceView({
       {/* 2.5. MODERN MDI TAB BAR (Chuyển Đổi Tab Đang Làm Việc)                     */}
       {/* ========================================================================= */}
       <div className="flex items-center px-3 pt-1.5 bg-slate-100/70 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 select-none overflow-x-auto gap-1">
-        {openTabs.map((tab) => {
+        {openTabs
+          .filter((tab) => isAdmin || tab === "cham-cong-vang" || tab === "du-lieu-vao-ra" || tab === "tong-hop-bao-cao")
+          .map((tab) => {
           let title = "Khai báo ca";
           let Icon = CalendarCheck;
           if (tab === "du-lieu-vao-ra") {
@@ -3386,6 +3404,10 @@ export default function ErpAttendanceView({
           }
 
           const isCurrent = activeTab === tab;
+          const visibleTabsCount = openTabs.filter(
+            (t) => isAdmin || t === "cham-cong-vang" || t === "du-lieu-vao-ra" || t === "tong-hop-bao-cao"
+          ).length;
+
           return (
             <div
               key={tab}
@@ -3398,7 +3420,7 @@ export default function ErpAttendanceView({
             >
               <Icon size={14} weight={isCurrent ? "fill" : "duotone"} className={isCurrent ? "text-slate-900 dark:text-white" : "text-slate-400"} />
               <span>{title}</span>
-              {openTabs.length > 1 && (
+              {visibleTabsCount > 1 && (
                 <button
                   type="button"
                   title="Đóng tab"
@@ -3421,7 +3443,7 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {/* TAB 1: KHAI BÁO CA LÀM VIỆC (CHÍNH XÁC 100% media_1790769747877.png)   */}
         {/* ===================================================================== */}
-        {activeTab === "khai-bao-ca" && (
+        {isAdmin && activeTab === "khai-bao-ca" && (
           <div className="bg-slate-100/80 dark:bg-slate-900/90 rounded-2xl border border-slate-300 dark:border-slate-700/80 shadow-lg p-3 sm:p-4 text-xs font-sans">
             
             {/* Header thanh cửa sổ nhỏ của Modal Khai báo ca */}
@@ -4211,14 +4233,16 @@ export default function ErpAttendanceView({
                         </>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSelectAllTree}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-blue-200 dark:border-blue-800 shadow-2xs shrink-0"
-                    >
-                      <X size={12} weight="bold" />
-                      <span>Xem tất cả nhân sự</span>
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllTree}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-blue-200 dark:border-blue-800 shadow-2xs shrink-0"
+                      >
+                        <X size={12} weight="bold" />
+                        <span>Xem tất cả nhân sự</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -4587,14 +4611,16 @@ export default function ErpAttendanceView({
                         </>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSelectAllTree}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 shadow-2xs shrink-0"
-                    >
-                      <X size={12} weight="bold" />
-                      <span>Xem tất cả nhân sự</span>
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllTree}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800 shadow-2xs shrink-0"
+                      >
+                        <X size={12} weight="bold" />
+                        <span>Xem tất cả nhân sự</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -5350,7 +5376,7 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {/* TAB 4: KHAI BÁO LỊCH TRÌNH LÀM VIỆC (Chuẩn 100% media_1790770524195.png) */}
         {/* ===================================================================== */}
-        {activeTab === "khai-bao-lich-trinh" && (
+        {isAdmin && activeTab === "khai-bao-lich-trinh" && (
           <div className="flex flex-col border border-[#8faecf] dark:border-slate-700 bg-[#cbe0f4] dark:bg-slate-900 overflow-hidden shadow-xs font-sans text-xs select-none">
             {/* Split Pane: Cột trái (Lịch trình) & Cột phải (Thông tin & Bảng ca) */}
             <div className="flex flex-col lg:flex-row min-h-[520px]">
@@ -5624,7 +5650,7 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {/* TAB 5: SẮP XẾP LỊCH TRÌNH CHO NHÂN VIÊN                              */}
         {/* ===================================================================== */}
-        {activeTab === "sap-xep-lich-trinh" && (() => {
+        {isAdmin && activeTab === "sap-xep-lich-trinh" && (() => {
           // Đồng bộ danh sách phân công với danh sách nhân sự thực tế
           const synchronizedAssignments = validEmployees.map((emp) => {
             const existing = assignments.find((a) => a.employeeId === emp.id || a.employeeCode === emp.employee_code);
@@ -6026,7 +6052,7 @@ export default function ErpAttendanceView({
         {/* ===================================================================== */}
         {/* TAB 6: KHAI BÁO LOẠI NGHỈ VẮNG (Chuẩn 100% media_1790769974204.png)  */}
         {/* ===================================================================== */}
-        {activeTab === "khai-bao-nghi-vang" && (
+        {isAdmin && activeTab === "khai-bao-nghi-vang" && (
           <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-200 dark:bg-slate-900 overflow-hidden shadow-md">
             <div className="flex flex-col lg:flex-row min-h-[480px]">
               
@@ -6230,14 +6256,16 @@ export default function ErpAttendanceView({
                         </>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSelectAllTree}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-rose-200 dark:border-rose-800 shadow-2xs shrink-0"
-                    >
-                      <X size={12} weight="bold" />
-                      <span>Xem tất cả nhân sự</span>
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllTree}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100 hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-rose-200 dark:border-rose-800 shadow-2xs shrink-0"
+                      >
+                        <X size={12} weight="bold" />
+                        <span>Xem tất cả nhân sự</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -6269,7 +6297,7 @@ export default function ErpAttendanceView({
                           ) : (
                             <p>Chưa có đợt chấm công vắng nào. Bạn có thể đăng ký mới ở khung bên phải.</p>
                           )}
-                          {(treeSelectedEmp || treeSelectedDept) && (
+                          {(treeSelectedEmp || treeSelectedDept) && isAdmin && (
                             <button
                               type="button"
                               onClick={handleSelectAllTree}
@@ -6338,20 +6366,28 @@ export default function ErpAttendanceView({
 
               <div className="space-y-3 text-xs">
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn nhân viên:</label>
-                  <select
-                    value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
-                    onChange={(e) => setLeaveEmpId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                  >
-                    {employees
-                      .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
-                      .map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          [{emp.employee_code || "NV"}] {emp.full_name} - {emp.department}
-                        </option>
-                      ))}
-                  </select>
+                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                    {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
+                  </label>
+                  {isAdmin ? (
+                    <select
+                      value={leaveEmpId || (employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0]?.id || "")}
+                      onChange={(e) => setLeaveEmpId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                    >
+                      {employees
+                        .filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")
+                        .map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            [{emp.employee_code || "NV"}] {emp.full_name} - {emp.department}
+                          </option>
+                        ))}
+                    </select>
+                  ) : (
+                    <div className="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium">
+                      [{user?.employee_code || "NV"}] {user?.full_name || "Tôi"} {user?.department ? `- ${user.department}` : ""}
+                    </div>
+                  )}
                 </div>
 
                 <div>
