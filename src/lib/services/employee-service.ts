@@ -1537,6 +1537,8 @@ export async function updateUserProfile(
     email_notifications?: boolean;
     smsNotifications?: boolean;
     sms_notifications?: boolean;
+    oldPassword?: string | null;
+    old_password?: string | null;
     password?: string | null;
     fullName?: string | null;
     full_name?: string | null;
@@ -1592,6 +1594,9 @@ export async function updateUserProfile(
     ? (payload.password ? String(payload.password).trim() : null)
     : undefined;
 
+  const rawOldPassword = payload.oldPassword !== undefined ? payload.oldPassword : payload.old_password;
+  const oldPasswordVal = rawOldPassword !== undefined && rawOldPassword !== null ? String(rawOldPassword).trim() : "";
+
   const fullNameVal = payload.fullName !== undefined
     ? (payload.fullName ? String(payload.fullName).trim() : null)
     : payload.full_name !== undefined
@@ -1609,6 +1614,44 @@ export async function updateUserProfile(
       e.username.toLowerCase() === lower ||
       (e.email && e.email.toLowerCase() === lower)
   );
+
+  // Kiểm tra xác thực mật khẩu cũ nếu người dùng yêu cầu đổi mật khẩu
+  if (passwordVal !== undefined) {
+    if (!passwordVal || passwordVal.length < 6) {
+      return { data: null, error: "Mật khẩu mới phải có tối thiểu 6 ký tự." };
+    }
+
+    const existingEmp = empIdx !== -1 ? store.employees[empIdx] : null;
+    let currentPassword = existingEmp?.password;
+
+    if (!currentPassword && isSupabaseConfigured) {
+      try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
+        const query = supabase.from("company_employees").select("password, username, role");
+        const { data: sbEmp } = isUuid
+          ? await query.eq("id", identifier).maybeSingle()
+          : await query.or(`username.ilike.${identifier},email.ilike.${identifier}`).maybeSingle();
+        if (sbEmp?.password) {
+          currentPassword = sbEmp.password;
+        }
+      } catch (err) {
+        console.warn("[Profile] Lỗi kiểm tra mật khẩu hiện tại trên Supabase:", err);
+      }
+    }
+
+    if (!currentPassword) {
+      const isSuperAdmin = (existingEmp?.username === "admin" || lower === "admin" || existingEmp?.role === "SUPER_ADMIN");
+      currentPassword = isSuperAdmin ? "Admin123" : "123456";
+    }
+
+    if (!oldPasswordVal) {
+      return { data: null, error: "Vui lòng nhập mật khẩu hiện tại (mật khẩu cũ)." };
+    }
+
+    if (String(currentPassword).trim() !== oldPasswordVal) {
+      return { data: null, error: "Mật khẩu hiện tại không chính xác. Vui lòng kiểm tra lại." };
+    }
+  }
 
   if (empIdx !== -1) {
     const existing = store.employees[empIdx];

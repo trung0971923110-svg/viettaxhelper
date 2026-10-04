@@ -90,8 +90,10 @@ export default function SettingsPage() {
   const [savingPhone, setSavingPhone] = useState(false);
 
   // Form states - Mật khẩu
+  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showOldPassword, setShowOldPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
@@ -317,8 +319,16 @@ export default function SettingsPage() {
   // =========================================================================
   const handleSavePassword = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!oldPassword || !oldPassword.trim()) {
+      addToast("error", "Thiếu mật khẩu cũ", "Vui lòng nhập mật khẩu hiện tại (mật khẩu cũ).");
+      return;
+    }
     if (!newPassword || newPassword.trim().length < 6) {
       addToast("error", "Mật khẩu quá ngắn", "Mật khẩu mới phải có tối thiểu 6 ký tự.");
+      return;
+    }
+    if (newPassword.trim() === oldPassword.trim()) {
+      addToast("error", "Mật khẩu trùng lặp", "Mật khẩu mới không được trùng với mật khẩu hiện tại.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -331,16 +341,20 @@ export default function SettingsPage() {
       const res = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: newPassword.trim() }),
+        body: JSON.stringify({
+          oldPassword: oldPassword.trim(),
+          password: newPassword.trim(),
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         addToast("success", "Thành công!", "Mật khẩu tài khoản đã được thay đổi thành công.");
+        setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
         setActiveModal(null);
       } else {
-        addToast("error", "Lỗi cập nhật", data.message || "Không thể đổi mật khẩu.");
+        addToast("error", "Lỗi đổi mật khẩu", data.message || "Không thể đổi mật khẩu.");
       }
     } catch {
       addToast("error", "Lỗi kết nối", "Không thể gửi dữ liệu cập nhật mật khẩu.");
@@ -350,16 +364,24 @@ export default function SettingsPage() {
   };
 
   const handleResetPasswordDefault = async () => {
+    if (!oldPassword || !oldPassword.trim()) {
+      addToast("error", "Thiếu mật khẩu hiện tại", "Vui lòng nhập mật khẩu hiện tại để đặt lại về mặc định (123456).");
+      return;
+    }
     try {
       setSavingPassword(true);
       const res = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: "123456" }),
+        body: JSON.stringify({
+          oldPassword: oldPassword.trim(),
+          password: "123456",
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         addToast("success", "Đã đặt lại", "Mật khẩu đã được khôi phục về mặc định (123456).");
+        setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
         setActiveModal(null);
@@ -587,7 +609,14 @@ export default function SettingsPage() {
               
               {/* Thẻ 4: Mật khẩu (Theo yêu cầu: Thêm, Sửa, Xóa) */}
               <div
-                onClick={() => setActiveModal("password")}
+                onClick={() => {
+                  setOldPassword("");
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setShowOldPassword(false);
+                  setShowPassword(false);
+                  setActiveModal("password");
+                }}
                 className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
               >
                 <div className="size-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -948,7 +977,12 @@ export default function SettingsPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => setActiveModal(null)}
+                  onClick={() => {
+                    setOldPassword("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setActiveModal(null);
+                  }}
                   className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X size={18} />
@@ -956,6 +990,29 @@ export default function SettingsPage() {
               </div>
 
               <form onSubmit={handleSavePassword} className="space-y-3.5 text-xs">
+                {/* Trường 1: Mật khẩu hiện tại (Bắt buộc theo yêu cầu) */}
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Mật khẩu hiện tại <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showOldPassword ? "text" : "password"}
+                      value={oldPassword}
+                      onChange={(e) => setOldPassword(e.target.value)}
+                      placeholder="Nhập mật khẩu đang sử dụng"
+                      className="w-full h-9 pl-3 pr-9 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOldPassword(!showOldPassword)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
+                    >
+                      {showOldPassword ? <EyeSlash size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Mật khẩu mới <span className="text-rose-500">*</span>
@@ -971,7 +1028,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
                     >
                       {showPassword ? <EyeSlash size={15} /> : <Eye size={15} />}
                     </button>
@@ -1007,7 +1064,12 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setActiveModal(null)}
+                      onClick={() => {
+                        setOldPassword("");
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setActiveModal(null);
+                      }}
                       className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium cursor-pointer"
                     >
                       Hủy
