@@ -592,22 +592,34 @@ export default function ErpAttendanceView({
 }: ErpAttendanceViewProps) {
   const { user, isAdmin: authIsAdmin, isSuperAdmin: authIsSuperAdmin } = useAuth();
   const isAdmin =
-    authIsAdmin ||
-    authIsSuperAdmin ||
-    !user ||
-    user?.role === "SUPER_ADMIN" ||
-    user?.role === "admin" ||
-    user?.role === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01";
+    Boolean(user) &&
+    (authIsAdmin ||
+      authIsSuperAdmin ||
+      user?.role === "SUPER_ADMIN" ||
+      user?.role === "admin" ||
+      user?.role === "ADMIN" ||
+      user?.username === "admin" ||
+      user?.employee_code === "ADMIN01");
   const isSuperAdmin = isAdmin;
 
-  // Danh sách nhân sự hợp lệ trong hệ thống (loại bỏ Super Admin và tài khoản hệ thống)
+  // Danh sách nhân sự hợp lệ trong hệ thống:
+  // - Nếu là Admin: Quản lý toàn bộ nhân viên trong công ty.
+  // - Nếu từ Admin trở xuống (Nhân sự/NV): BẮT BUỘC CHỈ xem và thao tác trên dữ liệu liên quan đến tài khoản của chính mình.
   const validEmployees = useMemo(() => {
-    return employees.filter(
+    const list = employees.filter(
       (e) => e.role !== "SUPER_ADMIN" && e.username !== "admin" && e.employee_code !== "ADMIN01"
     );
-  }, [employees]);
+    if (!isAdmin && user) {
+      const currentEmp = list.find(
+        (e) =>
+          e.id === user.id ||
+          (user.employee_code && e.employee_code === user.employee_code) ||
+          e.username === user.username
+      );
+      return currentEmp ? [currentEmp] : list.filter((e) => e.id === user.id);
+    }
+    return list;
+  }, [employees, isAdmin, user]);
 
   // Tab đang kích hoạt & danh sách Tab đang mở trên thanh MDI
   const [activeTab, setActiveTab] = useState<AttendanceTabType>("khai-bao-ca");
@@ -1383,6 +1395,9 @@ export default function ErpAttendanceView({
   }, [treeSelectedEmpId, validEmployees]);
 
   const handleSelectTreeEmployee = (emp: CompanyEmployee) => {
+    if (!isAdmin && user && emp.id !== user.id && (!user.employee_code || emp.employee_code !== user.employee_code)) {
+      return;
+    }
     setTreeSelectedEmpId(emp.id);
     setTreeSelectedDept(emp.department || null);
     // Khi đang ở tab Chấm công vắng, tự động điền nhân viên này vào form đăng ký
@@ -1390,12 +1405,14 @@ export default function ErpAttendanceView({
   };
 
   const handleSelectTreeDepartment = (deptName: string) => {
+    if (!isAdmin && user) return; // Tài khoản dưới Admin không được xem dữ liệu toàn phòng ban
     setTreeSelectedEmpId(null);
     setTreeSelectedDept(deptName);
     setRawDeptFilter(deptName);
   };
 
   const handleSelectAllTree = () => {
+    if (!isAdmin && user) return; // Tài khoản dưới Admin không được xem dữ liệu toàn công ty
     setTreeSelectedEmpId(null);
     setTreeSelectedDept(null);
     setRawDeptFilter("all");
@@ -1403,7 +1420,10 @@ export default function ErpAttendanceView({
 
   const handleCreateAbsenceRecord = () => {
     const validEmps = employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
-    const targetEmp = employees.find((e) => e.id === leaveEmpId) || validEmps[0];
+    const currentEmp = !isAdmin && user
+      ? employees.find((e) => e.id === user.id || (user.employee_code && e.employee_code === user.employee_code))
+      : null;
+    const targetEmp = currentEmp || employees.find((e) => e.id === leaveEmpId) || validEmps[0];
     if (!targetEmp) {
       showToast("Vui lòng chọn nhân viên!", "error");
       return;
@@ -1678,7 +1698,13 @@ export default function ErpAttendanceView({
           ve.id === ar.employeeId ||
           (ve.employee_code && (ar.employeeCode || "").trim().toLowerCase() === ve.employee_code.trim().toLowerCase())
       );
-      if (!matchEmp) return false;
+      if (!isAdmin && user) {
+        const isOwn =
+          ar.employeeId === user.id ||
+          ar.employeeId === (user as unknown as Record<string, unknown>).employee_id ||
+          (user.employee_code && (ar.employeeCode || "").trim().toLowerCase() === user.employee_code.trim().toLowerCase());
+        if (!isOwn) return false;
+      }
       if (treeSelectedEmp) {
         const matchId = ar.employeeId && ar.employeeId === treeSelectedEmp.id;
         const matchCode =
@@ -1693,7 +1719,7 @@ export default function ErpAttendanceView({
       }
       return true;
     });
-  }, [absenceRecords, treeSelectedEmp, treeSelectedDept]);
+  }, [absenceRecords, treeSelectedEmp, treeSelectedDept, validEmployees, isAdmin, user]);
 
   // Hành động nút "Nạp dữ liệu" trong màn hình Dữ liệu vào/ra (Đọc trực tiếp từ Supabase qua API)
   const handleReloadRawLogs = async () => {
@@ -2261,6 +2287,15 @@ export default function ErpAttendanceView({
       list = list.filter((r) => (r.department || "").trim() === treeSelectedDept.trim());
     }
 
+    if (!isAdmin && user) {
+      list = list.filter(
+        (r) =>
+          r.employeeId === user.id ||
+          (user.employee_code && r.employeeCode === user.employee_code) ||
+          r.employeeName === user.full_name
+      );
+    }
+
     if (reportFilterAction === "in_out") {
       return list.filter((r) => r.timeIn || r.timeOut);
     }
@@ -2277,7 +2312,7 @@ export default function ErpAttendanceView({
       return list.filter((r) => Boolean(r.hasShiftError || (r.mismatchError && !r.isResolvedByManager)));
     }
     return list;
-  }, [detailedReportRows, reportFilterAction, treeSelectedEmpId, treeSelectedDept]);
+  }, [detailedReportRows, reportFilterAction, treeSelectedEmpId, treeSelectedDept, isAdmin, user]);
 
   // Thống kê tổng hợp các lỗi ca làm việc phát hiện được
   const shiftErrorStats = useMemo(() => {
@@ -4139,6 +4174,7 @@ export default function ErpAttendanceView({
                   onSelectAll={handleSelectAllTree}
                   onRefresh={onRefreshData}
                   isRefreshing={actionLoading}
+                  isAdmin={isAdmin}
                 />
               </div>
 
@@ -4514,6 +4550,7 @@ export default function ErpAttendanceView({
                   onSelectAll={handleSelectAllTree}
                   onRefresh={onRefreshData}
                   isRefreshing={actionLoading}
+                  isAdmin={isAdmin}
                 />
               </div>
 
@@ -5735,6 +5772,7 @@ export default function ErpAttendanceView({
                     onRefresh={onRefreshData}
                     isRefreshing={actionLoading}
                     title="Cơ Cấu Phòng Ban"
+                    isAdmin={isAdmin}
                   />
                 </div>
 
@@ -6155,6 +6193,7 @@ export default function ErpAttendanceView({
                   onSelectAll={handleSelectAllTree}
                   onRefresh={onRefreshData}
                   isRefreshing={actionLoading}
+                  isAdmin={isAdmin}
                 />
               </div>
 

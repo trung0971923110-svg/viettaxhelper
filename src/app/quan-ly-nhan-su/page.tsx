@@ -6,6 +6,8 @@ import { CircleNotch as Loader2 } from "@phosphor-icons/react";
 import ErpManagementView from "@/components/management/erp-management-view";
 import { CompanyEmployee, Department } from "@/types/attendance";
 
+import { useAuth } from "@/hooks/use-auth";
+
 export default function QuanLyPage() {
   return (
     <Suspense
@@ -24,14 +26,27 @@ export default function QuanLyPage() {
 }
 
 function QuanLyContent() {
+  const { user, isAdmin, isSuperAdmin } = useAuth();
+  const isElevated =
+    Boolean(user) &&
+    (isAdmin ||
+      isSuperAdmin ||
+      user?.role === "SUPER_ADMIN" ||
+      user?.role === "admin" ||
+      user?.role === "ADMIN" ||
+      user?.username === "admin" ||
+      user?.employee_code === "ADMIN01");
+
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab");
 
   let initialTab: "nhan-vien" | "khai-bao-bo-phan" | "khai-bao-chuc-vu" = "nhan-vien";
-  if (rawTab === "khai-bao-bo-phan" || rawTab === "phong-ban") {
-    initialTab = "khai-bao-bo-phan";
-  } else if (rawTab === "khai-bao-chuc-vu" || rawTab === "chuc-vu") {
-    initialTab = "khai-bao-chuc-vu";
+  if (isElevated) {
+    if (rawTab === "khai-bao-bo-phan" || rawTab === "phong-ban") {
+      initialTab = "khai-bao-bo-phan";
+    } else if (rawTab === "khai-bao-chuc-vu" || rawTab === "chuc-vu") {
+      initialTab = "khai-bao-chuc-vu";
+    }
   }
 
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
@@ -52,7 +67,17 @@ function QuanLyContent() {
             const r = String(e.role || "").toUpperCase();
             return r !== "SUPER_ADMIN" && e.username !== "admin" && e.employee_code !== "ADMIN01";
           });
-          setEmployees(nonAdmin);
+          if (!isElevated && user) {
+            const ownList = nonAdmin.filter(
+              (e) =>
+                e.id === user.id ||
+                (user.employee_code && e.employee_code === user.employee_code) ||
+                e.username === user.username
+            );
+            setEmployees(ownList.length > 0 ? ownList : [user as unknown as CompanyEmployee]);
+          } else {
+            setEmployees(nonAdmin);
+          }
         }
       }
       if (deptRes.ok) {
@@ -62,13 +87,17 @@ function QuanLyContent() {
     } catch (err) {
       console.warn("Lỗi tải dữ liệu TAS-ERP:", err);
     }
-  }, []);
+  }, [isElevated, user]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   const handleSaveEmployee = async (empData: Partial<CompanyEmployee>) => {
+    if (!isElevated && user && empData.id !== user.id && (!user.employee_code || empData.employee_code !== user.employee_code)) {
+      alert("Bạn chỉ có quyền cập nhật thông tin cá nhân của chính mình!");
+      return;
+    }
     try {
       const isExisting = employees.some((e) => e.id === empData.id);
       if (isExisting && empData.id) {
@@ -77,7 +106,7 @@ function QuanLyContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(empData),
         });
-      } else {
+      } else if (isElevated) {
         await fetch("/api/employees", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -91,6 +120,10 @@ function QuanLyContent() {
   };
 
   const handleDeleteEmployee = async (empId: string) => {
+    if (!isElevated) {
+      alert("Bạn không có quyền xóa tài khoản nhân sự!");
+      return;
+    }
     try {
       await fetch(`/api/employees?id=${empId}`, {
         method: "DELETE",
@@ -109,6 +142,7 @@ function QuanLyContent() {
         initialTab={initialTab}
         onSaveEmployee={handleSaveEmployee}
         onDeleteEmployee={handleDeleteEmployee}
+        isAdmin={isElevated}
       />
     </div>
   );

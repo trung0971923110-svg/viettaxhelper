@@ -26,14 +26,25 @@ export async function GET(request: Request) {
   const month = searchParams.get("month") || undefined;
 
   const roleUpper = String(user.role || "").toUpperCase();
-  const isElevated = roleUpper === "ADMIN" || roleUpper === "SUPER_ADMIN" || roleUpper === "ACCOUNTANT";
+  const isAdmin =
+    roleUpper === "ADMIN" ||
+    roleUpper === "SUPER_ADMIN" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01";
 
-  // Nếu không phải quản trị viên hoặc kế toán, chỉ được xem chấm công của chính mình
-  if (!isElevated) {
+  // Nếu là tài khoản từ Admin trở xuống, chỉ được xem chấm công của chính mình
+  if (!isAdmin) {
     employeeId = user.id;
   }
 
-  const records = await getAttendanceRecords({ employeeId, date, month });
+  let records = await getAttendanceRecords({ employeeId, date, month });
+  if (!isAdmin) {
+    records = records.filter(
+      (r) =>
+        r.employee_id === user.id ||
+        (user.employee_code && r.employee_code === user.employee_code)
+    );
+  }
   return NextResponse.json({ records });
 }
 

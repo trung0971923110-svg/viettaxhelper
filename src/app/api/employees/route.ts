@@ -15,9 +15,9 @@ async function getSessionUser() {
 }
 
 function canManageEmployees(user: { role?: string; permissions?: string[] } | null | undefined): boolean {
-  if (!user) return true; // Cho phép thực thi thao tác trong quản trị nội bộ
+  if (!user) return false;
   const role = String(user.role || "").toUpperCase();
-  if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "ACCOUNTANT") return true;
+  if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
   if (Array.isArray(user.permissions) && (user.permissions.includes("ALL") || user.permissions.includes("quan_ly_nhan_su"))) {
     return true;
   }
@@ -39,10 +39,26 @@ export async function GET(request: Request) {
         return role !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
       });
 
-  // Nếu là admin/SUPER_ADMIN, trả về đầy đủ; nếu là nhân viên hoặc khách, ẩn mật khẩu
-  const isElevated = !user || (user.role === "admin" || user.role === "SUPER_ADMIN" || user.role === "ACCOUNTANT");
-  const sanitized = nonAdminEmployees.map((emp) => {
-    if (isElevated) return emp;
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
+  let targetList = nonAdminEmployees;
+  // Tài khoản từ Admin trở xuống (Nhân sự/NV): BẮT BUỘC chỉ xem được hồ sơ của chính mình
+  if (!isAdmin && user) {
+    targetList = nonAdminEmployees.filter(
+      (emp) =>
+        emp.id === user.id ||
+        (user.employee_code && emp.employee_code === user.employee_code) ||
+        emp.username === user.username
+    );
+  }
+
+  const sanitized = targetList.map((emp) => {
+    if (isAdmin) return emp;
     const { password, ...rest } = emp;
     return rest;
   });
@@ -75,12 +91,16 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   const user = await getSessionUser();
-  if (!canManageEmployees(user)) {
-    return NextResponse.json(
-      { error: "Chỉ Quản trị viên (Admin) mới có quyền cập nhật nhân viên." },
-      { status: 403 }
-    );
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
   }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
 
   try {
     const url = new URL(request.url);
@@ -89,6 +109,23 @@ export async function PUT(request: Request) {
 
     if (!id) {
       return NextResponse.json({ error: "Thiếu ID nhân viên cần cập nhật." }, { status: 400 });
+    }
+
+    // Nếu không phải Admin, CHỈ được phép cập nhật thông tin cá nhân của chính mình
+    if (!isAdmin) {
+      const isSelf = id === user.id || (user.employee_code && id === user.employee_code);
+      if (!isSelf) {
+        return NextResponse.json(
+          { error: "Bạn không có quyền sửa thông tin của tài khoản khác." },
+          { status: 403 }
+        );
+      }
+      // Không cho phép tài khoản dưới Admin tự ý thay đổi chức vụ, phân quyền hoặc mức lương
+      delete body.role;
+      delete body.rolePermission;
+      delete body.salaryGross;
+      delete body.salary_gross;
+      delete body.salaryNet;
     }
 
     const result = await updateEmployee(id, body);

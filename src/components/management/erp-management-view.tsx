@@ -50,6 +50,7 @@ interface ErpManagementViewProps {
   initialTab?: "nhan-vien" | "khai-bao-bo-phan" | "khai-bao-chuc-vu";
   onSaveEmployee?: (emp: Partial<CompanyEmployee>) => Promise<boolean | void>;
   onDeleteEmployee?: (empId: string) => Promise<boolean | void>;
+  isAdmin?: boolean;
 }
 
 // Dữ liệu mẫu ban đầu khớp chuẩn 100% theo ảnh chụp thực tế TAS-ERP (media_1790720395979.png)
@@ -211,6 +212,7 @@ export default function ErpManagementView({
   initialTab = "nhan-vien",
   onSaveEmployee,
   onDeleteEmployee,
+  isAdmin = true,
 }: ErpManagementViewProps) {
   // 1. Chuyển đổi dữ liệu props sang model ERP (LOẠI BỎ TÀI KHOẢN SUPER_ADMIN)
   const [employeeList, setEmployeeList] = useState<ErpEmployeeDetail[]>(() => {
@@ -1068,7 +1070,7 @@ export default function ErpManagementView({
           </div>
           <div>
             <h2 className="font-bold text-slate-100 tracking-tight flex items-center gap-2 text-xs">
-              <span>Hệ thống Quản trị Nhân sự & Chấm công Doanh nghiệp 2026</span>
+              <span>{isAdmin ? "Hệ thống Quản trị Nhân sự & Chấm công Doanh nghiệp 2026" : "Hồ sơ Thông tin Nhân viên Cá nhân"}</span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/80">
                 Trực tuyến
               </span>
@@ -1101,52 +1103,56 @@ export default function ErpManagementView({
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 shrink-0"></div>
 
         {/* Nút 2: Khai báo chức vụ */}
-        <button
-          type="button"
-          onClick={() => {
-            setIsPositionTabOpen(true);
-            setActiveMainTab("khai-bao-chuc-vu");
-            showToast("Đã mở giao diện Khai báo chức vụ");
-          }}
-          className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
-            activeMainTab === "khai-bao-chuc-vu"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80"
-          }`}
-        >
-          <div className={`size-7 rounded-md flex items-center justify-center transition-colors ${
-            activeMainTab === "khai-bao-chuc-vu"
-              ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
-          }`}>
-            <IdentificationBadge size={16} weight="duotone" />
-          </div>
-          <span>Khai báo chức vụ</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsPositionTabOpen(true);
+              setActiveMainTab("khai-bao-chuc-vu");
+              showToast("Đã mở giao diện Khai báo chức vụ");
+            }}
+            className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
+              activeMainTab === "khai-bao-chuc-vu"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80"
+            }`}
+          >
+            <div className={`size-7 rounded-md flex items-center justify-center transition-colors ${
+              activeMainTab === "khai-bao-chuc-vu"
+                ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
+            }`}>
+              <IdentificationBadge size={16} weight="duotone" />
+            </div>
+            <span>Khai báo chức vụ</span>
+          </button>
+        )}
 
         {/* Nút 3: Khai báo bộ phận */}
-        <button
-          type="button"
-          onClick={() => {
-            setIsDeptTabOpen(true);
-            setActiveMainTab("khai-bao-bo-phan");
-            showToast("Đã mở giao diện Khai báo bộ phận");
-          }}
-          className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
-            activeMainTab === "khai-bao-bo-phan"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80"
-          }`}
-        >
-          <div className={`size-7 rounded-md flex items-center justify-center transition-colors ${
-            activeMainTab === "khai-bao-bo-phan"
-              ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
-          }`}>
-            <UsersThree size={16} weight="duotone" />
-          </div>
-          <span>Khai báo bộ phận</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsDeptTabOpen(true);
+              setActiveMainTab("khai-bao-bo-phan");
+              showToast("Đã mở giao diện Khai báo bộ phận");
+            }}
+            className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
+              activeMainTab === "khai-bao-bo-phan"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80"
+            }`}
+          >
+            <div className={`size-7 rounded-md flex items-center justify-center transition-colors ${
+              activeMainTab === "khai-bao-bo-phan"
+                ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
+            }`}>
+              <UsersThree size={16} weight="duotone" />
+            </div>
+            <span>Khai báo bộ phận</span>
+          </button>
+        )}
 
         {/* Nút 4: Nhân viên */}
         <button
@@ -1231,7 +1237,7 @@ export default function ErpManagementView({
         </div>
 
         {/* Tab 2: Khai báo bộ phận */}
-        {isDeptTabOpen && (
+        {isAdmin && isDeptTabOpen && (
           <div
             onClick={() => setActiveMainTab("khai-bao-bo-phan")}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-t-lg text-xs transition-all cursor-pointer select-none -mb-px ${
@@ -1257,7 +1263,7 @@ export default function ErpManagementView({
         )}
 
         {/* Tab 3: Khai báo chức vụ */}
-        {isPositionTabOpen && (
+        {isAdmin && isPositionTabOpen && (
           <div
             onClick={() => setActiveMainTab("khai-bao-chuc-vu")}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-t-lg text-xs transition-all cursor-pointer select-none -mb-px ${
@@ -2303,14 +2309,16 @@ export default function ErpManagementView({
             {/* Các nút hành động chính ở góc phải */}
             <div className="flex items-center gap-2">
               {/* Nút Tạo mới */}
-              <button
-                type="button"
-                onClick={handleAddNew}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-              >
-                <FilePlus size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-                <span>Tạo mới</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleAddNew}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                >
+                  <FilePlus size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
+                  <span>Tạo mới</span>
+                </button>
+              )}
 
               {/* Nút Lưu */}
               <button
@@ -2323,14 +2331,16 @@ export default function ErpManagementView({
               </button>
 
               {/* Nút Xóa */}
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-              >
-                <Trash size={14} weight="duotone" />
-                <span>Xóa</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                >
+                  <Trash size={14} weight="duotone" />
+                  <span>Xóa</span>
+                </button>
+              )}
 
               {/* Nút Thoát */}
               <button

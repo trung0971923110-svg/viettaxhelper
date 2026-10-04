@@ -26,14 +26,29 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
   const { searchParams } = new URL(request.url);
-  const employeeId = searchParams.get("employeeId") || undefined;
+  const targetEmployeeId = isAdmin ? searchParams.get("employeeId") || undefined : (user.id || user.employee_code);
   const month = searchParams.get("month") || undefined;
   const status = searchParams.get("status") || undefined;
-  const department = searchParams.get("department") || undefined;
+  const department = isAdmin ? searchParams.get("department") || undefined : undefined;
 
   try {
-    const leaves = await getLeaveRecords({ employeeId, month, status, department });
+    let leaves = await getLeaveRecords({ employeeId: targetEmployeeId, month, status, department });
+    if (!isAdmin) {
+      leaves = leaves.filter(
+        (l) =>
+          l.employee_id === user.id ||
+          l.employee_id === (user as unknown as Record<string, unknown>).employee_id ||
+          (user.employee_code && l.employee_code === user.employee_code)
+      );
+    }
     return NextResponse.json({ success: true, count: leaves.length, leaves });
   } catch (err: unknown) {
     return NextResponse.json(
@@ -49,11 +64,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
   try {
     const body = await request.json();
 
-    // Hành động cập nhật trạng thái (Duyệt / Từ chối đơn)
+    // Hành động cập nhật trạng thái (Duyệt / Từ chối đơn) - Chỉ Quản trị viên
     if (body.action === "update_status" && body.id && body.status) {
+      if (!isAdmin) {
+        return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền duyệt đơn chấm công vắng." }, { status: 403 });
+      }
+
       const updated = await updateLeaveRecordStatus(
         body.id,
         body.status,
@@ -73,8 +99,12 @@ export async function POST(request: Request) {
       });
     }
 
-    // Thêm mới đơn chấm công vắng
-    if (!body.employee_id && !body.employeeId) {
+    // Thêm mới đơn chấm công vắng - Nhân viên chỉ được tạo cho bản thân
+    const empId = !isAdmin ? user.id : (body.employee_id || body.employeeId);
+    const empCode = !isAdmin ? (user.employee_code || "NV") : (body.employee_code || body.employeeCode || "NV");
+    const empName = !isAdmin ? (user.full_name || "Nhân viên") : (body.employee_name || body.employeeName || "Nhân viên");
+
+    if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
     }
     if (!body.from_date && !body.fromDate) {
@@ -94,10 +124,10 @@ export async function POST(request: Request) {
 
     const newLeave = await saveLeaveRecord({
       id: body.id,
-      employee_id: body.employee_id || body.employeeId,
-      employee_code: body.employee_code || body.employeeCode || "NV",
-      employee_name: body.employee_name || body.employeeName || "Nhân viên",
-      department: body.department || "Văn phòng",
+      employee_id: empId,
+      employee_code: empCode,
+      employee_name: empName,
+      department: body.department || user.department || "Văn phòng",
       from_date: fromDate,
       to_date: toDate,
       leave_type: leaveType,
@@ -105,9 +135,9 @@ export async function POST(request: Request) {
       session: body.session || "Cả ngày",
       days_count: body.days_count || body.daysCount || 1,
       is_paid_leave: isPaidLeave,
-      status: body.status || "approved", // Mặc định duyệt khi thêm từ màn hình ERP Quản trị
+      status: isAdmin ? (body.status || "approved") : "pending",
       reason: body.reason || "Giải quyết việc cá nhân",
-      approved_by: body.approved_by || user.full_name || "Admin",
+      approved_by: isAdmin ? (body.approved_by || user.full_name || "Admin") : undefined,
     });
 
     // Tự động kích hoạt tính lại bảng tổng hợp công của tháng này
@@ -133,6 +163,13 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) {
@@ -140,6 +177,14 @@ export async function DELETE(request: Request) {
   }
 
   try {
+    if (!isAdmin) {
+      const ownLeaves = await getLeaveRecords({ employeeId: user.id || user.employee_code });
+      const isOwn = ownLeaves.some((l) => l.id === id);
+      if (!isOwn) {
+        return NextResponse.json({ error: "Bạn không có quyền xóa đơn chấm công vắng của tài khoản khác." }, { status: 403 });
+      }
+    }
+
     const deleted = await deleteLeaveRecord(id);
     if (!deleted) {
       return NextResponse.json({ error: "Không tìm thấy đơn nghỉ để xóa" }, { status: 404 });

@@ -33,6 +33,7 @@ export interface AttendanceEmployeeTreeProps {
   isRefreshing?: boolean;
   className?: string;
   title?: string;
+  isAdmin?: boolean;
 }
 
 // 4 phòng ban tiêu chuẩn doanh nghiệp
@@ -55,6 +56,7 @@ export default function AttendanceEmployeeTree({
   isRefreshing = false,
   className = "",
   title = "Cơ Cấu Nhân Sự",
+  isAdmin = true,
 }: AttendanceEmployeeTreeProps) {
   const [treeSearch, setTreeSearch] = useState("");
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
@@ -77,6 +79,24 @@ export default function AttendanceEmployeeTree({
   const allDepartments = useMemo(() => {
     const list: AttendanceDepartmentItem[] = [];
     const addedNames = new Set<string>();
+
+    if (!isAdmin) {
+      const userDepts: AttendanceDepartmentItem[] = [];
+      validEmployees.forEach((e) => {
+        if (e.department) {
+          const norm = e.department.trim().toLowerCase();
+          if (!addedNames.has(norm)) {
+            addedNames.add(norm);
+            userDepts.push({
+              id: `dept-${norm.replace(/[^a-z0-9]/gi, "-")}`,
+              name: e.department.trim(),
+              code: e.department.trim().slice(0, 3).toUpperCase(),
+            });
+          }
+        }
+      });
+      return userDepts.length > 0 ? userDepts : DEFAULT_ERP_DEPARTMENTS.slice(0, 1);
+    }
 
     const baseList = departments && departments.length > 0 ? departments : DEFAULT_ERP_DEPARTMENTS;
     baseList.forEach((d) => {
@@ -103,7 +123,7 @@ export default function AttendanceEmployeeTree({
     });
 
     return list;
-  }, [departments, validEmployees]);
+  }, [departments, validEmployees, isAdmin]);
 
   // Tự động mở các nhánh phòng ban khi tìm kiếm
   useEffect(() => {
@@ -215,7 +235,7 @@ export default function AttendanceEmployeeTree({
               )}
             </span>
             <Buildings size={16} weight="duotone" className="text-blue-600 dark:text-blue-400 shrink-0" />
-            <span className="truncate">Toàn bộ nhân sự</span>
+            <span className="truncate">{isAdmin ? "Toàn bộ nhân sự" : "Hồ sơ của tôi"}</span>
             <span className="ml-auto text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
               {validEmployees.length}
             </span>

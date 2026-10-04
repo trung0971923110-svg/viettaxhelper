@@ -25,15 +25,30 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
   const { searchParams } = new URL(request.url);
-  const employeeId = searchParams.get("employeeId") || undefined;
+  // Nếu là tài khoản dưới Admin, BẮT BUỘC chỉ được lấy nhật ký của chính mình
+  const targetEmployeeId = isAdmin ? searchParams.get("employeeId") || undefined : (user.id || user.employee_code);
   const fromDate = searchParams.get("fromDate") || undefined;
   const toDate = searchParams.get("toDate") || undefined;
   const month = searchParams.get("month") || undefined;
-  const department = searchParams.get("department") || undefined;
+  const department = isAdmin ? searchParams.get("department") || undefined : undefined;
 
   try {
-    const logs = await getRawPunchLogs({ employeeId, fromDate, toDate, month, department });
+    let logs = await getRawPunchLogs({ employeeId: targetEmployeeId, fromDate, toDate, month, department });
+    if (!isAdmin) {
+      logs = logs.filter(
+        (l) =>
+          l.employee_id === user.id ||
+          (user.employee_code && l.employee_code === user.employee_code)
+      );
+    }
     return NextResponse.json({ success: true, count: logs.length, logs });
   } catch (err: unknown) {
     return NextResponse.json(
@@ -51,7 +66,18 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    if (!body.employee_id && !body.employeeId) {
+    const isAdmin = Boolean(user) && (
+      String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+      String(user?.role || "").toUpperCase() === "ADMIN" ||
+      user?.username === "admin" ||
+      user?.employee_code === "ADMIN01"
+    );
+
+    const empId = !isAdmin ? user.id : (body.employee_id || body.employeeId);
+    const empCode = !isAdmin ? (user.employee_code || "NV") : (body.employee_code || body.employeeCode || "NV");
+    const empName = !isAdmin ? (user.full_name || "Nhân viên") : (body.employee_name || body.employeeName || "Nhân viên");
+
+    if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
     }
     if (!body.date || !body.time) {
@@ -60,9 +86,9 @@ export async function POST(request: Request) {
 
     const newLog = await saveRawPunchLog({
       id: body.id,
-      employee_id: body.employee_id || body.employeeId,
-      employee_code: body.employee_code || body.employeeCode || "NV",
-      employee_name: body.employee_name || body.employeeName || "Nhân viên",
+      employee_id: empId,
+      employee_code: empCode,
+      employee_name: empName,
       department: body.department || "Văn phòng",
       date: body.date,
       time: body.time,
@@ -94,6 +120,17 @@ export async function DELETE(request: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
+  if (!isAdmin) {
+    return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền xóa lượt quẹt thẻ chấm công." }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);

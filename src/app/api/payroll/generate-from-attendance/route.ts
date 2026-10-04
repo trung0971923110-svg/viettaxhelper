@@ -234,7 +234,41 @@ async function generatePayroll(options: { month?: string; period?: Period }) {
   }
 }
 
+import { cookies } from "next/headers";
+
+async function getSessionUser() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("company_session");
+  if (!sessionCookie?.value) return null;
+  try {
+    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
+    return JSON.parse(decoded);
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+  const isAccountant = String(user?.role || "").toUpperCase() === "ACCOUNTANT";
+
+  if (!isAdmin && !isAccountant) {
+    return NextResponse.json(
+      { error: "Bạn không có quyền truy cập bảng lương hàng loạt của toàn công ty." },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month") || undefined;
   const period = (searchParams.get("period") as Period) || undefined;
@@ -242,6 +276,26 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+  const isAccountant = String(user?.role || "").toUpperCase() === "ACCOUNTANT";
+
+  if (!isAdmin && !isAccountant) {
+    return NextResponse.json(
+      { error: "Bạn không có quyền truy cập bảng lương hàng loạt của toàn công ty." },
+      { status: 403 }
+    );
+  }
+
   const body = await request.json().catch(() => ({}));
   return generatePayroll(body);
 }
