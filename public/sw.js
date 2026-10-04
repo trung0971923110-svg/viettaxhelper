@@ -2,7 +2,7 @@
 const CACHE_NAME = "viettaxhelper-cache-v1";
 const STATIC_ASSETS = [
   "/",
-  "/gross-net",
+  "/cham-cong",
   "/du-phong-thue",
   "/toi-uu-thue",
   "/tam-ung-luong",

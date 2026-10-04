@@ -10,7 +10,6 @@ import {
   Wallet,
   IdentificationCard,
   CalendarPlus,
-  Calculator,
   ChartBar,
   ShieldCheck,
   PiggyBank,
@@ -111,14 +110,7 @@ export default function MobileEmployeePortal() {
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-50 dark:bg-amber-950/50",
     },
-    {
-      id: "calc",
-      name: "Tính Gross ⇄ Net",
-      href: "/gross-net",
-      icon: Calculator,
-      color: "text-teal-600 dark:text-teal-400",
-      bgColor: "bg-teal-50 dark:bg-teal-950/50",
-    },
+
     {
       id: "income",
       name: "Nhật ký thu nhập",

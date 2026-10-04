@@ -771,11 +771,11 @@ export default function RealtimeTaxInfoPage() {
         </div>
 
         <Link
-          href="/gross-net"
+          href="/toi-uu-thue"
           className="px-6 py-3.5 bg-white text-emerald-800 hover:bg-emerald-50 font-bold rounded-2xl text-sm transition-all shadow-md shrink-0 flex items-center gap-2 group"
         >
           <Calculator size={18} className="text-emerald-600" />
-          <span>Tính Lương Gross ⇄ Net Ngay</span>
+          <span>Tối Ưu Thuế TNCN Ngay</span>
           <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
         </Link>
       </div>

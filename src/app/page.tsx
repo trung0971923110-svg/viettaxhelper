@@ -16,6 +16,7 @@ import {
   Bot,
   Zap,
   CheckCircle2,
+  Clock,
 } from "lucide-react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
@@ -101,10 +102,10 @@ export default function Home() {
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <Link
-                href="/gross-net"
+                href="/cham-cong"
                 className="inline-flex items-center justify-center px-6 py-3 text-sm font-bold text-emerald-950 bg-white hover:bg-emerald-50 rounded-xl shadow-md transition-all active:scale-[0.98] duration-150 cursor-pointer"
               >
-                <span>Tính lương chi tiết</span>
+                <span>Hệ thống Chấm công</span>
                 <ArrowRight className="ml-2 size-4" />
               </Link>
               <Link
@@ -217,22 +218,22 @@ export default function Home() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Link
-            href="/gross-net"
+            href="/cham-cong"
             className="group block bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-700/80 p-6 hover:shadow-lg hover:border-emerald-500/80 transition-all active:scale-[0.99] duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
               <div className="bg-slate-100 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 size-12 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-105 transition-all duration-200">
-                <Calculator size={22} />
+                <Clock size={22} />
               </div>
               <h3 className="text-base sm:text-lg font-bold mb-2 text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                Lương Gross ⇄ Net
+                Hệ thống Chấm công & Vào/Ra
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Bóc tách chi tiết BHXH, BHYT, BHTN và thuế TNCN theo từng bậc lũy tiến. Chuẩn xác theo cả 2 kỳ áp dụng của Luật 2026.
+                Quét mã QR Chấm Công thời gian thực, tự động bóc tách giờ vào/ra, tính công chuẩn xác và tổng hợp báo cáo.
               </p>
             </div>
             <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700/80 text-xs font-semibold text-slate-600 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center transition-colors">
-              <span>Tính ngay</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
+              <span>Mở chấm công</span> <ArrowRight size={14} className="ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 

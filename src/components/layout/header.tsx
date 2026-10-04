@@ -192,7 +192,7 @@ export default function Header() {
   const employeeNavItems = [
     {
       name: "Phiếu lương của tôi",
-      href: "/gross-net",
+      href: "/bang-luong-hang-loat",
       desc: "Xem chi tiết lương Gross, Net, bảo hiểm & thuế TNCN",
       icon: FileText,
       iconColor: "text-emerald-600 dark:text-emerald-400",
