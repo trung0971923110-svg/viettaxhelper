@@ -4389,16 +4389,18 @@ export default function ErpAttendanceView({
                   </a>
                 )}
 
-                {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT */}
-                <button
-                  type="button"
-                  onClick={handleReloadRawLogs}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs"
-                  title="Nạp lại nhật ký quẹt thẻ trong khoảng ngày đã chọn"
-                >
-                  <ArrowsClockwise size={14} weight="bold" />
-                  <span>Nạp Dữ Liệu</span>
-                </button>
+                {/* NÚT NẠP DỮ LIỆU ĐỐI SOÁT - Chỉ hiển thị cho Quản trị viên/Admin */}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={handleReloadRawLogs}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs active:scale-[0.98] transition-all cursor-pointer shadow-xs"
+                    title="Nạp lại nhật ký quẹt thẻ trong khoảng ngày đã chọn"
+                  >
+                    <ArrowsClockwise size={14} weight="bold" />
+                    <span>Nạp Dữ Liệu</span>
+                  </button>
+                )}
 
                 {/* XUẤT EXCEL */}
                 <button
@@ -4488,15 +4490,17 @@ export default function ErpAttendanceView({
                               )}
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-2.5">
-                              <button
-                                type="button"
-                                onClick={handleReloadRawLogs}
-                                disabled={actionLoading}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                              >
-                                <ArrowsClockwise size={14} className={actionLoading ? "animate-spin" : ""} weight="bold" />
-                                <span>Đồng bộ lại dữ liệu</span>
-                              </button>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={handleReloadRawLogs}
+                                  disabled={actionLoading}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                  <ArrowsClockwise size={14} className={actionLoading ? "animate-spin" : ""} weight="bold" />
+                                  <span>Đồng bộ lại dữ liệu</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
