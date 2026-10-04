@@ -5,7 +5,6 @@ import { useState, useEffect } from "react";
 import {
   House,
   QrCode,
-  CalendarCheck,
   Clock,
   Receipt,
   Wallet,
@@ -70,14 +69,7 @@ export default function MobileEmployeePortal() {
       bgColor: "bg-indigo-50 dark:bg-indigo-950/50",
       badge: "Vào/Ra",
     },
-    {
-      id: "schedule",
-      name: "Lịch làm việc",
-      href: "/cham-cong",
-      icon: CalendarCheck,
-      color: "text-sky-600 dark:text-sky-400",
-      bgColor: "bg-sky-50 dark:bg-sky-950/50",
-    },
+
     {
       id: "attendance",
       name: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? "Bảng chấm công" : "Lịch sử chấm công",
