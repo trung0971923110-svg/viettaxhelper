@@ -95,6 +95,15 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  // 7. Bảo vệ bảng lương hàng loạt: Chỉ Quản trị viên (Admin/SuperAdmin) hoặc Kế toán mới có quyền truy cập
+  const canAccessPayroll =
+    isAdminOrSuperAdmin || currentUser?.role === "ACCOUNTANT";
+  if (pathname.startsWith("/bang-luong-hang-loat")) {
+    if (!canAccessPayroll) {
+      return NextResponse.redirect(new URL("/cham-cong?tab=du-lieu-vao-ra", request.url));
+    }
+  }
+
   return NextResponse.next();
 }
 

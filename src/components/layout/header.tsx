@@ -29,13 +29,15 @@ import {
   UserCheck,
   Gear as Settings,
   Megaphone,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function Header() {
   const pathname = usePathname();
-  const { user, loading: authLoading, isSuperAdmin, isAccountant, isDeptHead, isEmployee } = useAuth();
+  const { user, loading: authLoading, isSuperAdmin, isAccountant, isDeptHead, isEmployee, isAdmin } = useAuth();
+  const canManagePayroll = isSuperAdmin || isAccountant || isAdmin || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" || user?.role === "ACCOUNTANT";
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"admin" | "tools" | "guides" | null>(null);
@@ -448,28 +450,49 @@ export default function Header() {
 
           {/* 2. Desktop Navigation Menu */}
           <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5">
-            {/* Link: Bảng lương Doanh nghiệp */}
-            <Link
-              href="/bang-luong-hang-loat"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
-                isActive("/bang-luong-hang-loat")
-                  ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <FileSpreadsheet
-                size={16}
-                className={
+            {/* Link: Bảng lương (Admin/Kế toán) HOẶC Lịch sử chấm công (Nhân viên) */}
+            {canManagePayroll ? (
+              <Link
+                href="/bang-luong-hang-loat"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
                   isActive("/bang-luong-hang-loat")
-                    ? "text-blue-600 dark:text-blue-400"
-                    : "text-blue-500/70 dark:text-blue-400/70"
-                }
-              />
-              <span>Bảng lương</span>
-              <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded-md">
-                Excel
-              </span>
-            </Link>
+                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <FileSpreadsheet
+                  size={16}
+                  className={
+                    isActive("/bang-luong-hang-loat")
+                      ? "text-blue-600 dark:text-blue-400"
+                      : "text-blue-500/70 dark:text-blue-400/70"
+                  }
+                />
+                <span>Bảng lương</span>
+                <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded-md">
+                  Excel
+                </span>
+              </Link>
+            ) : (
+              <Link
+                href="/cham-cong?tab=du-lieu-vao-ra"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  isActive("/cham-cong") && pathname.includes("du-lieu-vao-ra")
+                    ? "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200/70 dark:border-blue-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <ClockCounterClockwise
+                  size={16}
+                  className={
+                    isActive("/cham-cong") && pathname.includes("du-lieu-vao-ra")
+                      ? "text-blue-600 dark:text-blue-400"
+                      : "text-blue-500/70 dark:text-blue-400/70"
+                  }
+                />
+                <span>Lịch sử chấm công</span>
+              </Link>
+            )}
 
             {/* Link: Chấm công (Mục riêng trên thanh header menu theo yêu cầu) */}
             <Link
@@ -826,25 +849,44 @@ export default function Header() {
                 Tính toán cốt lõi
               </p>
               <div className="flex flex-col gap-1">
-                <Link
-                  href="/bang-luong-hang-loat"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                    isActive("/bang-luong-hang-loat")
-                      ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
-                      <FileSpreadsheet size={18} />
+                {canManagePayroll ? (
+                  <Link
+                    href="/bang-luong-hang-loat"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                      isActive("/bang-luong-hang-loat")
+                        ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
+                        <FileSpreadsheet size={18} />
+                      </div>
+                      <span>Bảng lương Doanh nghiệp</span>
                     </div>
-                    <span>Bảng lương Doanh nghiệp</span>
-                  </div>
-                  <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md">
-                    Excel
-                  </span>
-                </Link>
+                    <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md">
+                      Excel
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/cham-cong?tab=du-lieu-vao-ra"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                      isActive("/cham-cong") && pathname.includes("du-lieu-vao-ra")
+                        ? "bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 font-bold"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
+                        <ClockCounterClockwise size={18} />
+                      </div>
+                      <span>Lịch sử chấm công</span>
+                    </div>
+                  </Link>
+                )}
 
                 <Link
                   href="/cham-cong"

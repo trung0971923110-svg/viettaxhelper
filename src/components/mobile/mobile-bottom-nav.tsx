@@ -10,6 +10,7 @@ import {
   User,
   Clock,
   Bell,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -37,7 +38,7 @@ export default function MobileBottomNav() {
       label: "Lịch & Công",
       href: "/cham-cong",
       icon: CalendarCheck,
-      active: pathname.startsWith("/cham-cong"),
+      active: pathname.startsWith("/cham-cong") && !pathname.includes("du-lieu-vao-ra"),
     },
     {
       id: "announcements",
@@ -47,13 +48,21 @@ export default function MobileBottomNav() {
       active: pathname.startsWith("/thong-bao"),
       badge: "Mới",
     },
-    {
-      id: "payroll",
-      label: "Phiếu lương",
-      href: "/bang-luong-hang-loat",
-      icon: Receipt,
-      active: pathname.startsWith("/bang-luong-hang-loat"),
-    },
+    isAccountBelowAdmin
+      ? {
+          id: "history",
+          label: "Lịch sử công",
+          href: "/cham-cong?tab=du-lieu-vao-ra",
+          icon: ClockCounterClockwise,
+          active: pathname.startsWith("/cham-cong") && pathname.includes("du-lieu-vao-ra"),
+        }
+      : {
+          id: "payroll",
+          label: "Bảng lương",
+          href: "/bang-luong-hang-loat",
+          icon: Receipt,
+          active: pathname.startsWith("/bang-luong-hang-loat"),
+        },
     {
       id: "profile",
       label: "Cá nhân",

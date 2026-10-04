@@ -51,8 +51,11 @@ import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
 import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
+import Link from "next/link";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function BatchPayrollPage() {
+  const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
   const [period, setPeriod] = useState<Period>("H1_2026");
   const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
   const currentMonthStr = () => {
@@ -420,6 +423,39 @@ export default function BatchPayrollPage() {
   const totalErrors = validationErrors.filter((e) => e.severity === "error").length;
   const totalWarnings = validationErrors.filter((e) => e.severity === "warning").length;
   const activeSummary = displaySummary || summary;
+
+  // Quyền truy cập: Chỉ Quản trị viên (Admin/SuperAdmin) hoặc Kế toán mới có quyền xem & tính toán bảng lương
+  if (!authLoading && !isAdmin && !isSuperAdmin && user?.role !== "ACCOUNTANT") {
+    return (
+      <div className="w-full max-w-xl mx-auto py-24 px-4 text-center space-y-4 font-sans">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 flex items-center justify-center mx-auto shadow-xs">
+          <ShieldCheck size={32} weight="bold" />
+        </div>
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            Quyền truy cập Bảng lương bị giới hạn
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed max-w-md mx-auto">
+            Chức năng quản lý quỹ lương, tính thuế TNCN và bảng tính lương doanh nghiệp chỉ dành cho Quản trị viên (Admin) và Phòng Kế toán. Bạn có thể xem lịch sử chấm công của bản thân tại mục Chấm công.
+          </p>
+        </div>
+        <div className="pt-2 flex items-center justify-center gap-3">
+          <Link
+            href="/cham-cong?tab=du-lieu-vao-ra"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-blue-600/25"
+          >
+            Xem lịch sử chấm công của tôi
+          </Link>
+          <Link
+            href="/"
+            className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all"
+          >
+            Quay lại trang chủ
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-6">

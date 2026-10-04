@@ -23,12 +23,13 @@ import {
   Bell,
   CheckCircle,
   Megaphone,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 import QrScannerModal from "@/components/attendance/qr-scanner-modal";
 
 export default function MobileEmployeePortal() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, isAdmin, isSuperAdmin } = useAuth();
   const [currentDateStr, setCurrentDateStr] = useState("");
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
 
@@ -85,15 +86,25 @@ export default function MobileEmployeePortal() {
       color: "text-blue-700 dark:text-blue-300",
       bgColor: "bg-blue-50 dark:bg-blue-950/50",
     },
-    {
-      id: "payslip",
-      name: "Phiếu lương",
-      href: "/bang-luong-hang-loat",
-      icon: Receipt,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
-      badge: "Gross-Net",
-    },
+    isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT"
+      ? {
+          id: "payslip",
+          name: "Bảng lương",
+          href: "/bang-luong-hang-loat",
+          icon: Receipt,
+          color: "text-emerald-600 dark:text-emerald-400",
+          bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
+          badge: "Quản lý",
+        }
+      : {
+          id: "attendance-history",
+          name: "Lịch sử chấm công",
+          href: "/cham-cong?tab=du-lieu-vao-ra",
+          icon: ClockCounterClockwise,
+          color: "text-emerald-600 dark:text-emerald-400",
+          bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
+          badge: "Cá nhân",
+        },
     {
       id: "advance",
       name: "Tạm ứng lương",

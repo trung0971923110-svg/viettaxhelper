@@ -1615,6 +1615,15 @@ export default function ErpAttendanceView({
           const matchDevice = (log.device || "").toLowerCase().includes(q);
           if (!matchCode && !matchName && !matchDept && !matchDevice) return false;
         }
+        // BẢO MẬT & PHÂN QUYỀN: Nếu là tài khoản nhân viên (không phải admin/kế toán), CHỈ ĐƯỢC XEM LỊCH SỬ CHẤM CÔNG CỦA BẢN THÂN
+        if (!isAdmin && user) {
+          const isOwnId = (log.employeeId && user.id && log.employeeId === user.id);
+          const isOwnCode = (user.employee_code && (log.employeeCode || "").trim().toLowerCase() === user.employee_code.trim().toLowerCase());
+          const isOwnName = (user.full_name && (log.employeeName || "").trim().toLowerCase() === user.full_name.trim().toLowerCase());
+          const isOwnUsername = (user.username && (log.employeeCode || "").trim().toLowerCase() === user.username.trim().toLowerCase());
+          if (!isOwnId && !isOwnCode && !isOwnName && !isOwnUsername) return false;
+        }
+
         // Lọc theo cây nhân sự (Tree View)
         if (treeSelectedEmp) {
           const matchId = log.employeeId && log.employeeId === treeSelectedEmp.id;
@@ -1636,7 +1645,7 @@ export default function ErpAttendanceView({
         if (dateCmp !== 0) return dateCmp;
         return b.time.localeCompare(a.time);
       });
-  }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept]);
+  }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept, isAdmin, user]);
 
   // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)
   const filteredAbsenceRecords = useMemo(() => {
@@ -3322,7 +3331,7 @@ export default function ErpAttendanceView({
           let title = "Khai báo ca";
           let Icon = CalendarCheck;
           if (tab === "du-lieu-vao-ra") {
-            title = "Dữ liệu vào/ra";
+            title = isAdmin ? "Dữ liệu vào/ra" : "Lịch sử chấm công";
             Icon = Timer;
           } else if (tab === "tong-hop-bao-cao") {
             title = "Tổng hợp Báo cáo";
