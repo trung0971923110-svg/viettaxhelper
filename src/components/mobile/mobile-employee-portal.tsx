@@ -86,25 +86,15 @@ export default function MobileEmployeePortal() {
       color: "text-blue-700 dark:text-blue-300",
       bgColor: "bg-blue-50 dark:bg-blue-950/50",
     },
-    isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT"
-      ? {
-          id: "payslip",
-          name: "Bảng lương",
-          href: "/bang-luong-hang-loat",
-          icon: Receipt,
-          color: "text-emerald-600 dark:text-emerald-400",
-          bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
-          badge: "Quản lý",
-        }
-      : {
-          id: "absence",
-          name: "Chấm công vắng",
-          href: "/cham-cong?tab=cham-cong-vang",
-          icon: CalendarPlus,
-          color: "text-rose-600 dark:text-rose-400",
-          bgColor: "bg-rose-50 dark:bg-rose-950/50",
-          badge: "Nghỉ phép",
-        },
+    {
+      id: "payslip",
+      name: "Bảng lương",
+      href: "/bang-luong-hang-loat",
+      icon: Receipt,
+      color: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
+      badge: isAdmin || isSuperAdmin ? "Quản lý" : "Cá nhân",
+    },
     {
       id: "advance",
       name: "Tạm ứng lương",

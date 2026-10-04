@@ -26,7 +26,16 @@ export default function MobileBottomNav() {
   // Thanh điều hướng đáy dành cho tài khoản dưới admin (hoặc tất cả nhân sự trên điện thoại)
   const isAccountBelowAdmin = !isAdmin && !isSuperAdmin;
 
-  const NAV_ITEMS = [
+  interface NavItem {
+    id: string;
+    label: string;
+    href: string;
+    icon: React.ElementType;
+    active: boolean;
+    badge?: string;
+  }
+
+  const NAV_ITEMS: NavItem[] = [
     {
       id: "home",
       label: "Trang chủ",
@@ -50,28 +59,19 @@ export default function MobileBottomNav() {
           active: pathname.startsWith("/cham-cong"),
         },
     {
-      id: "announcements",
-      label: "Thông báo",
-      href: "/thong-bao",
-      icon: Bell,
-      active: pathname.startsWith("/thong-bao"),
-      badge: "Mới",
+      id: "payroll",
+      label: "Bảng lương",
+      href: "/bang-luong-hang-loat",
+      icon: Receipt,
+      active: pathname.startsWith("/bang-luong-hang-loat"),
     },
-    isAccountBelowAdmin
-      ? {
-          id: "advance",
-          label: "Tạm ứng EWA",
-          href: "/tam-ung-luong",
-          icon: Wallet,
-          active: pathname.startsWith("/tam-ung-luong"),
-        }
-      : {
-          id: "payroll",
-          label: "Bảng lương",
-          href: "/bang-luong-hang-loat",
-          icon: Receipt,
-          active: pathname.startsWith("/bang-luong-hang-loat"),
-        },
+    {
+      id: "advance",
+      label: "Tạm ứng",
+      href: "/tam-ung-luong",
+      icon: Wallet,
+      active: pathname.startsWith("/tam-ung-luong"),
+    },
     {
       id: "profile",
       label: "Cá nhân",
