@@ -74,8 +74,8 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [fetchingProfile, setFetchingProfile] = useState(true);
 
-  // Active interactive modal: "bank" | "phone" | "password" | "profile" | "security_info" | null
-  const [activeModal, setActiveModal] = useState<"bank" | "phone" | "password" | "profile" | "security_info" | null>(null);
+  // Active interactive modal: "bank" | "phone" | "password" | "profile" | null
+  const [activeModal, setActiveModal] = useState<"bank" | "phone" | "password" | "profile" | null>(null);
 
   // Form states - Ngân hàng
   const [bankName, setBankName] = useState("");
@@ -459,7 +459,7 @@ export default function SettingsPage() {
               <ArrowLeft size={22} weight="bold" />
             </Link>
             <h1 className="text-base sm:text-lg font-bold tracking-tight text-white select-none">
-              Tài khoản và bảo mật
+              Cài đặt tài khoản
             </h1>
           </div>
         </header>
@@ -494,220 +494,161 @@ export default function SettingsPage() {
         </div>
 
         {/* ==================================================================== */}
-        {/* 2. NỘI DUNG CÀI ĐẶT DẠNG GROUPED LIST (KHỚP MẪU TRONG ẢNH)           */}
+        {/* 2. NỘI DUNG CÀI ĐẶT GỘP CHUNG (THỐNG NHẤT, GỌN GÀNG)                 */}
         {/* ==================================================================== */}
-        <main className="max-w-xl mx-auto px-0 sm:px-3 pt-3 space-y-4">
-          
-          {/* ------------------------------------------------------------------ */}
-          {/* MỤC 1: TÀI KHOẢN (Thông tin cá nhân, Ngân hàng, Số điện thoại)     */}
-          {/* ------------------------------------------------------------------ */}
-          <section>
-            <h2 className="text-xs font-bold text-blue-600 dark:text-blue-400 px-4 py-2 uppercase tracking-wide">
-              Tài khoản
-            </h2>
-
-            <div className="bg-white dark:bg-slate-900 sm:rounded-2xl border-y sm:border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xs overflow-hidden">
-              
-              {/* Thẻ 1: Thông tin cá nhân (Avatar + Tên) */}
-              <div
-                onClick={() => setActiveModal("profile")}
-                className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-14 rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 text-white flex items-center justify-center font-bold text-lg overflow-hidden shrink-0 shadow-sm border border-white dark:border-slate-800">
-                  {userInitials}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight">
-                    Thông tin cá nhân
-                  </p>
-                  <p className="text-base font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                    {currentFullName}
-                  </p>
-                  <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                    ID: {profile?.employee_code || user?.employee_code || user?.username || "NV001"}
-                  </p>
-                </div>
-                <CaretRight size={18} className="text-slate-400 shrink-0" />
+        <main className="max-w-xl mx-auto px-0 sm:px-3 pt-3 sm:pt-4 space-y-4">
+          <div className="bg-white dark:bg-slate-900 sm:rounded-2xl border-y sm:border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xs overflow-hidden">
+            
+            {/* 1. Thông tin cá nhân (Avatar + Tên + Mã NV) */}
+            <div
+              onClick={() => setActiveModal("profile")}
+              className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            >
+              <div className="size-14 rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 text-white flex items-center justify-center font-bold text-lg overflow-hidden shrink-0 shadow-sm border border-white dark:border-slate-800">
+                {userInitials}
               </div>
-
-              {/* Thẻ 2: Ngân hàng (Theo yêu cầu: Thêm, Sửa, Xóa) */}
-              <div
-                onClick={() => setActiveModal("bank")}
-                className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                  <Bank size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Ngân hàng
-                    </p>
-                    {bankAccountNumber ? (
-                      <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                        Đã liên kết
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                        Chưa liên kết
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
-                    {bankAccountNumber
-                      ? `${bankName} •••• ${bankAccountNumber.slice(-4)} (${bankAccountName})`
-                      : "Chưa thiết lập tài khoản nhận lương"}
-                  </p>
-                </div>
-                <CaretRight size={18} className="text-slate-400 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight">
+                  Thông tin cá nhân
+                </p>
+                <p className="text-base font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                  {currentFullName}
+                </p>
+                <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                  ID: {profile?.employee_code || user?.employee_code || user?.username || "NV001"}
+                </p>
               </div>
-
-              {/* Thẻ 3: Số điện thoại (Theo yêu cầu: Thêm, Sửa, Xóa) */}
-              <div
-                onClick={() => setActiveModal("phone")}
-                className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Phone size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Số điện thoại
-                    </p>
-                    {phoneNumber ? (
-                      <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
-                        Hoạt động
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                        Chưa có
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
-                    {phoneNumber ? phoneNumber : "Chưa cập nhật số điện thoại liên lạc"}
-                  </p>
-                </div>
-                <CaretRight size={18} className="text-slate-400 shrink-0" />
-              </div>
-
+              <CaretRight size={18} className="text-slate-400 shrink-0" />
             </div>
-          </section>
 
-          {/* ------------------------------------------------------------------ */}
-          {/* MỤC 2: BẢO MẬT (Mật khẩu, Kiểm tra bảo mật)                        */}
-          {/* ------------------------------------------------------------------ */}
-          <section>
-            <h2 className="text-xs font-bold text-blue-600 dark:text-blue-400 px-4 py-2 uppercase tracking-wide">
-              Bảo mật
-            </h2>
-
-            <div className="bg-white dark:bg-slate-900 sm:rounded-2xl border-y sm:border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xs overflow-hidden">
-              
-              {/* Thẻ 4: Mật khẩu (Theo yêu cầu: Thêm, Sửa, Xóa) */}
-              <div
-                onClick={() => {
-                  setOldPassword("");
-                  setNewPassword("");
-                  setConfirmPassword("");
-                  setShowOldPassword(false);
-                  setShowPassword(false);
-                  setActiveModal("password");
-                }}
-                className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <Key size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Mật khẩu
-                    </p>
-                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                      Đã thiết lập
+            {/* 2. Số điện thoại */}
+            <div
+              onClick={() => setActiveModal("phone")}
+              className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            >
+              <div className="size-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Phone size={20} weight="duotone" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Số điện thoại
+                  </p>
+                  {phoneNumber ? (
+                    <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                      Hoạt động
                     </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    •••••••• (Chạm để đổi hoặc đặt lại mật khẩu)
-                  </p>
+                  ) : (
+                    <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                      Chưa có
+                    </span>
+                  )}
                 </div>
-                <CaretRight size={18} className="text-slate-400 shrink-0" />
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
+                  {phoneNumber ? phoneNumber : "Chưa cập nhật số điện thoại liên lạc"}
+                </p>
               </div>
+              <CaretRight size={18} className="text-slate-400 shrink-0" />
+            </div>
 
-              {/* Thẻ 5: Kiểm tra bảo mật (Khớp với hình mẫu) */}
-              <div
-                onClick={() => setActiveModal("security_info")}
-                className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            {/* 3. Mật khẩu */}
+            <div
+              onClick={() => {
+                setOldPassword("");
+                setNewPassword("");
+                setConfirmPassword("");
+                setShowOldPassword(false);
+                setShowPassword(false);
+                setActiveModal("password");
+              }}
+              className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            >
+              <div className="size-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Key size={20} weight="duotone" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Mật khẩu
+                  </p>
+                  <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                    Đã thiết lập
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  •••••••• (Chạm để đổi mật khẩu)
+                </p>
+              </div>
+              <CaretRight size={18} className="text-slate-400 shrink-0" />
+            </div>
+
+            {/* 4. Tài khoản ngân hàng */}
+            <div
+              onClick={() => setActiveModal("bank")}
+              className="flex items-center gap-3.5 p-4 hover:bg-slate-50 dark:hover:bg-slate-850/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            >
+              <div className="size-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Bank size={20} weight="duotone" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Tài khoản ngân hàng
+                  </p>
+                  {bankAccountNumber ? (
+                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                      Đã liên kết
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                      Chưa liên kết
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
+                  {bankAccountNumber
+                    ? `${bankName} •••• ${bankAccountNumber.slice(-4)} (${bankAccountName})`
+                    : "Chưa thiết lập tài khoản nhận lương"}
+                </p>
+              </div>
+              <CaretRight size={18} className="text-slate-400 shrink-0" />
+            </div>
+
+            {/* 5. Thông báo phiếu lương */}
+            <div className="flex items-center gap-3.5 p-4 select-none">
+              <div className="size-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                <Bell size={20} weight="duotone" />
+              </div>
+              <div className="flex-1 min-w-0 pr-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Thông báo phiếu lương
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                  Gửi email tự động khi có phiếu lương mới hoặc hoàn tất giải ngân
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={emailNotifications}
+                onClick={() => {
+                  const next = !emailNotifications;
+                  setEmailNotifications(next);
+                  addToast("info", "Thông báo", next ? "Đã bật thông báo phiếu lương." : "Đã tắt thông báo.");
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  emailNotifications ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
+                }`}
               >
-                <div className="size-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <ShieldCheck size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Kiểm tra bảo mật
-                  </p>
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                    Không có vấn đề bảo mật nào
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <CheckCircle size={18} weight="fill" className="text-emerald-500" />
-                  <CaretRight size={18} className="text-slate-400" />
-                </div>
-              </div>
-
-            </div>
-          </section>
-
-          {/* ------------------------------------------------------------------ */}
-          {/* MỤC 3: THÔNG BÁO (Thông báo phiếu lương)                           */}
-          {/* ------------------------------------------------------------------ */}
-          <section>
-            <h2 className="text-xs font-bold text-blue-600 dark:text-blue-400 px-4 py-2 uppercase tracking-wide">
-              Thông báo
-            </h2>
-
-            <div className="bg-white dark:bg-slate-900 sm:rounded-2xl border-y sm:border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 shadow-2xs overflow-hidden">
-              
-              {/* Thẻ: Nhận thông báo qua Email */}
-              <div className="flex items-center gap-3.5 p-4 select-none">
-                <div className="size-9 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                  <Bell size={20} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0 pr-2">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Thông báo phiếu lương
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
-                    Gửi email tự động khi có phiếu lương mới hoặc hoàn tất giải ngân
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={emailNotifications}
-                  onClick={() => {
-                    const next = !emailNotifications;
-                    setEmailNotifications(next);
-                    addToast("info", "Thông báo", next ? "Đã bật thông báo phiếu lương." : "Đã tắt thông báo.");
-                  }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                    emailNotifications ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                    emailNotifications ? "translate-x-5" : "translate-x-0"
                   }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                      emailNotifications ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </div>
-
+                />
+              </button>
             </div>
-          </section>
 
+          </div>
         </main>
 
         {/* ==================================================================== */}
@@ -1119,72 +1060,6 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* ------------------------------------------------------------------ */}
-        {/* MODAL 5: KIỂM TRA BẢO MẬT SHEET                                    */}
-        {/* ------------------------------------------------------------------ */}
-        {activeModal === "security_info" && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs">
-              
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="size-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
-                    <ShieldCheck size={20} weight="duotone" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Kiểm tra bảo mật tài khoản
-                    </h3>
-                    <p className="text-[11px] text-emerald-600 font-medium">
-                      Trạng thái: An toàn & Được bảo vệ
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setActiveModal(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
-                  <CheckCircle size={16} weight="fill" className="text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Xác thực phiên bảo mật (HTTP-Only)</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Phiên đăng nhập được mã hóa Base64 và ký bảo mật chuẩn Cookie doanh nghiệp.</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
-                  <CheckCircle size={16} weight="fill" className="text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Đồng bộ đám mây Supabase Cloud</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Thông tin tài khoản, ngân hàng và quyền hạn được mã hóa đầu cuối qua kết nối SSL/TLS.</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
-                  <CheckCircle size={16} weight="fill" className="text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Tài khoản hoạt động bình thường</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Không phát hiện đăng nhập trái phép hoặc xung đột thiết bị.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end">
-                <button
-                  onClick={() => setActiveModal(null)}
-                  className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors cursor-pointer"
-                >
-                  Đã hiểu
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
       </div>
     </IconContext.Provider>
