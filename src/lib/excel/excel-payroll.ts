@@ -13,7 +13,7 @@ import { Region } from '@/types/salary';
 export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
   {
     employeeCode: 'NV001',
-    fullName: 'Nguyễn Văn An',
+    fullName: 'Nguyễn Thành Trung',
     department: 'Ban Giám Đốc',
     region: 'I',
     baseSalary: 45000000,
@@ -28,7 +28,7 @@ export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
   },
   {
     employeeCode: 'NV002',
-    fullName: 'Trần Thị Bích',
+    fullName: 'Kế Toán 1',
     department: 'Phòng Kế Toán',
     region: 'I',
     baseSalary: 28000000,
@@ -43,7 +43,7 @@ export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
   },
   {
     employeeCode: 'NV003',
-    fullName: 'Lê Hoàng Cường',
+    fullName: 'NV kĩ thuật 1',
     department: 'Phòng Kỹ Thuật (IT)',
     region: 'I',
     baseSalary: 32000000,

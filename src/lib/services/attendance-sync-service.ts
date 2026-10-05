@@ -496,10 +496,7 @@ export async function calculateMonthlyAttendance(
             p.date === dateStr &&
             (p.employee_id === emp.id ||
               (emp.employee_code && p.employee_code && (
-                emp.employee_code.toLowerCase() === p.employee_code.toLowerCase() ||
-                (emp.employee_code === "TP001" && (p.employee_code === "NV001" || p.employee_id === "emp-nv001")) ||
-                (emp.employee_code === "KT001" && (p.employee_code === "NV002" || p.employee_id === "emp-nv002")) ||
-                (emp.employee_code === "NV001" && (p.employee_code === "NV003" || p.employee_id === "emp-nv003"))
+                emp.employee_code.toLowerCase() === p.employee_code.toLowerCase()
               )) ||
               (emp.full_name && p.employee_name && (
                 emp.full_name.toLowerCase().includes(p.employee_name.toLowerCase()) ||
@@ -515,10 +512,7 @@ export async function calculateMonthlyAttendance(
           l.to_date >= dateStr &&
           (l.employee_id === emp.id ||
             (emp.employee_code && l.employee_code && (
-              emp.employee_code.toLowerCase() === l.employee_code.toLowerCase() ||
-              (emp.employee_code === "TP001" && (l.employee_code === "NV001" || l.employee_id === "emp-nv001")) ||
-              (emp.employee_code === "KT001" && (l.employee_code === "NV002" || l.employee_id === "emp-nv002")) ||
-              (emp.employee_code === "NV001" && (l.employee_code === "NV003" || l.employee_id === "emp-nv003"))
+              emp.employee_code.toLowerCase() === l.employee_code.toLowerCase()
             )) ||
             (emp.full_name && l.employee_name && (
               emp.full_name.toLowerCase().includes(l.employee_name.toLowerCase()) ||

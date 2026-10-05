@@ -953,13 +953,13 @@ export default function BatchPayrollPage() {
                 </div>
                 <div>
                   <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-block mb-1">
-                    Phiếu Lương Điện Tử • Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}
+                    Phiếu Lương Điện Tử • Tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}
                   </span>
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                    ${myPayslip.fullName} (${myPayslip.employeeCode})
+                    {myPayslip.fullName} ({myPayslip.employeeCode})
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Phòng ban: ${myPayslip.department} • Công thực tế: ${myPayslip.actualWorkDays}/${myPayslip.standardWorkDays} ngày
+                    Phòng ban: {myPayslip.department} • Vùng lương: Vùng {myPayslip.region}
                   </p>
                 </div>
               </div>

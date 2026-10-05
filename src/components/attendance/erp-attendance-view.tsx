@@ -1450,7 +1450,7 @@ export default function ErpAttendanceView({
     setRawDeptFilter("all");
   };
 
-  const handleCreateAbsenceRecord = () => {
+  const handleCreateAbsenceRecord = async () => {
     const validEmps = employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
     const currentEmp = !isAdmin && user
       ? employees.find((e) => e.id === user.id || (user.employee_code && e.employee_code === user.employee_code))
@@ -6687,7 +6687,7 @@ export default function ErpAttendanceView({
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> • <span className="font-semibold text-rose-600 dark:text-rose-400">{item.khongCC || item.note || "Không quẹt thẻ vào/ra"}</span>
+                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> • <span className="font-semibold text-rose-600 dark:text-rose-400">{item.reason || "Không quẹt thẻ vào/ra"}</span>
                               </p>
                             </div>
 

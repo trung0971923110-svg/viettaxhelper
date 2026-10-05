@@ -6348,7 +6348,7 @@
       "name": "Phòng Kỹ Thuật",
       "description": "Phát triển giải pháp công nghệ, hệ thống phần mềm và hạ tầng kỹ thuật",
       "head_employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
-      "head_employee_name": "Nguyễn Văn Trưởng Phòng"
+      "head_employee_name": "Trưởng phòng kĩ thuật"
     },
     {
       "id": "dept-sales",
@@ -6363,7 +6363,7 @@
       "name": "Phòng Kế Toán - Tài Chính",
       "description": "Hạch toán kế toán, quản trị dòng tiền, chốt bảng lương & quyết toán thuế TNCN",
       "head_employee_id": "b64348c0-88de-4da2-9f13-35f37af0206c",
-      "head_employee_name": "Trần Thị Kế Toán"
+      "head_employee_name": "Kế Toán 1"
     },
     {
       "id": "dept-hr",
@@ -6373,38 +6373,7 @@
       "head_employee_name": "Chưa chỉ định"
     }
   ],
-  "adjustments": [
-    {
-      "id": "adj-001",
-      "employee_id": "emp-nv001",
-      "employee_name": "Nguyễn Văn A",
-      "employee_code": "NV001",
-      "department": "Phòng Kỹ Thuật",
-      "date": "2026-09-28",
-      "check_in_proposed": "08:15:00",
-      "check_out_proposed": "17:45:00",
-      "reason_type": "forgot_card",
-      "reason_detail": "Tôi để quên thẻ nhân viên ở nhà, đã có mặt làm việc đúng 08:15 cùng nhóm Kỹ thuật.",
-      "status": "pending",
-      "created_at": "2026-09-28T18:00:00.000Z"
-    },
-    {
-      "id": "adj-002",
-      "employee_id": "emp-nv002",
-      "employee_name": "Trần Thị B",
-      "employee_code": "NV002",
-      "department": "Phòng Kế Toán - Tài Chính",
-      "date": "2026-09-25",
-      "check_in_proposed": "08:25:00",
-      "check_out_proposed": "18:00:00",
-      "reason_type": "business_trip",
-      "reason_detail": "Buổi sáng đi nộp hồ sơ quyết toán thuế tại Cục Thuế nên đến công ty muộn, chiều về đúng giờ.",
-      "status": "approved",
-      "approved_by": "Quản trị viên (Admin)",
-      "reviewed_at": "2026-09-26T09:00:00.000Z",
-      "created_at": "2026-09-25T18:30:00.000Z"
-    }
-  ],
+  "adjustments": [],
   "advances": [
     {
       "id": "ewa-004",
@@ -6618,6 +6587,86 @@
       "note": "Chấm công Vào qua QR Chấm Công - Ca sáng [C1] (Đi muộn 54p (Ca sáng [C1]))",
       "timestamp": "2026-10-03T06:54:58.000Z",
       "created_at": "2026-10-02T23:54:58.931+00:00"
+    },
+    {
+      "id": "raw-1791208983726-2nbr",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-05",
+      "time": "21:03:03",
+      "device": "QR Chấm Công",
+      "machine_status": "Ra",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Hành chính [HC] (Tăng ca (+4.1h OT - Hành chính [HC]))",
+      "timestamp": "2026-10-05T21:03:03.000Z",
+      "created_at": "2026-10-05T14:03:03.726+00:00"
+    },
+    {
+      "id": "raw-1791208943245-1bjb",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-05",
+      "time": "21:02:22",
+      "device": "QR Chấm Công",
+      "machine_status": "Ra",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Hành chính [HC] (Tăng ca (+4h OT - Hành chính [HC]))",
+      "timestamp": "2026-10-05T21:02:22.000Z",
+      "created_at": "2026-10-05T14:02:23.245+00:00"
+    },
+    {
+      "id": "raw-1791158583573-zgl2",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-05",
+      "time": "07:03:02",
+      "device": "QR Chấm Công",
+      "machine_status": "Ra",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Ca sáng [C1] (Về sớm 417p (Ca sáng [C1]))",
+      "timestamp": "2026-10-05T07:03:02.000Z",
+      "created_at": "2026-10-05T00:03:03.573+00:00"
+    },
+    {
+      "id": "raw-1791158524066-x08p",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-05",
+      "time": "07:02:03",
+      "device": "QR Chấm Công",
+      "machine_status": "Ra",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Chấm công Ra qua QR Chấm Công - Ca sáng [C1] (Về sớm 418p (Ca sáng [C1]))",
+      "timestamp": "2026-10-05T07:02:03.000Z",
+      "created_at": "2026-10-05T00:02:04.066+00:00"
+    },
+    {
+      "id": "raw-1791158499586-mmmt",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-05",
+      "time": "07:01:39",
+      "device": "QR Chấm Công",
+      "machine_status": "Vào",
+      "verify_type": "Mã QR Động",
+      "source": "machine",
+      "note": "Chấm công Vào qua QR Chấm Công - Hành chính [HC] (Đúng giờ (Hành chính [HC]))",
+      "timestamp": "2026-10-05T07:01:39.000Z",
+      "created_at": "2026-10-05T00:01:39.586+00:00"
     }
   ],
   "leave_records": [

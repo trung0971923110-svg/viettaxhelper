@@ -104,82 +104,134 @@ interface ErpEmployeeDetail {
 
 const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
   {
-    id: "emp-2",
-    code: "NV002",
-    fullName: "Nguyễn Văn B",
-    username: "nv002",
+    id: "6134cc45-f819-4926-b44e-4c64434c0c5c",
+    code: "NV004",
+    fullName: "Nguyễn Thành Trung",
+    username: "nv004",
     password: "password123",
-    dept: "Kế toán",
-    position: "Kế toán viên",
-    gender: "Nữ",
-    birthDate: "2011-01-07",
-    joinDate: "2000-01-01",
+    dept: "Phòng Kỹ Thuật",
+    position: "Nhân viên",
+    gender: "Nam",
+    birthDate: "1995-08-15",
+    joinDate: "2026-10-01",
     leaveDate: "9990-12-31",
     isOvertimeEligible: true,
-    biometricId: "2",
-    biometricName: "Nguyen Van B",
+    biometricId: "4",
+    biometricName: "Nguyen Thanh Trung",
     biometricPin: "1234",
     cardNumber: "0004928192",
-    rolePermission: "Nhân viên",
+    rolePermission: "EMPLOYEE",
     idCardNumber: "001295018294",
     idCardDate: "2021-05-10",
     idCardPlace: "Cục CS QLHC về TTXH",
-    phone: "0987654321",
-    email: "nguyenvanb@company.vn",
-    address: "Số 18 Hoàng Hoa Thám, Ba Đình, Hà Nội",
-    hometown: "Bắc Ninh",
-  },
-  {
-    id: "emp-1",
-    code: "NV001",
-    fullName: "Nguyễn Văn A",
-    username: "nv001",
-    password: "password123",
-    dept: "Hành chính",
-    position: "Trưởng phòng Hành chính",
-    gender: "Nam",
-    birthDate: "1992-05-15",
-    joinDate: "2018-03-01",
-    leaveDate: "9990-12-31",
-    isOvertimeEligible: true,
-    biometricId: "1",
-    biometricName: "Nguyen Van A",
-    biometricPin: "8888",
-    cardNumber: "0003819281",
-    rolePermission: "Trưởng phòng",
-    idCardNumber: "001192004819",
-    idCardDate: "2020-02-12",
-    idCardPlace: "Cục CS QLHC về TTXH",
-    phone: "0912345678",
-    email: "nguyenvana@company.vn",
-    address: "Tòa nhà Keangnam, Mễ Trì, Nam Từ Liêm, Hà Nội",
+    phone: "0971923110",
+    email: "nv004@company.local",
+    address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
   },
   {
-    id: "emp-3",
-    code: "NV003",
-    fullName: "Lê Văn C",
-    username: "nv003",
+    id: "f286d5f4-e25e-45a1-8e40-32d72759e13c",
+    code: "NV001",
+    fullName: "NV kĩ thuật 1",
+    username: "nhanvien01",
     password: "password123",
-    dept: "Kỹ thuật",
-    position: "Nhân viên",
+    dept: "Phòng Kỹ Thuật",
+    position: "Kỹ sư phần mềm",
     gender: "Nam",
-    birthDate: "1996-08-20",
-    joinDate: "2021-06-01",
+    birthDate: "1994-03-20",
+    joinDate: "2026-03-01",
     leaveDate: "9990-12-31",
     isOvertimeEligible: true,
-    biometricId: "3",
-    biometricName: "Le Van C",
+    biometricId: "1",
+    biometricName: "NV ki thuat 1",
+    biometricPin: "8888",
+    cardNumber: "0003819281",
+    rolePermission: "EMPLOYEE",
+    idCardNumber: "001192004819",
+    idCardDate: "2020-02-12",
+    idCardPlace: "Cục CS QLHC về TTXH",
+    phone: "0934567890",
+    email: "nhanvien01@company.local",
+    address: "Hà Nội, Việt Nam",
+    hometown: "Hà Nội",
+  },
+  {
+    id: "ef561b1f-e88d-4048-a284-db53a591c521",
+    code: "NV005",
+    fullName: "Trần Trọng Quyết",
+    username: "nv005",
+    password: "password123",
+    dept: "Phòng Kỹ Thuật",
+    position: "Nhân viên",
+    gender: "Nam",
+    birthDate: "1996-11-12",
+    joinDate: "2026-10-02",
+    leaveDate: "9990-12-31",
+    isOvertimeEligible: true,
+    biometricId: "5",
+    biometricName: "Tran Trong Quyet",
     biometricPin: "1111",
     cardNumber: "0005829103",
-    rolePermission: "Nhân viên",
+    rolePermission: "EMPLOYEE",
     idCardNumber: "025196001284",
     idCardDate: "2022-01-15",
     idCardPlace: "Cục CS QLHC về TTXH",
-    phone: "0934567890",
-    email: "levanc@company.vn",
-    address: "Số 45 Lê Duẩn, Quận 1, TP. Hồ Chí Minh",
-    hometown: "Đà Nẵng",
+    phone: "0912345679",
+    email: "nv005@company.local",
+    address: "Hà Nội, Việt Nam",
+    hometown: "Hà Nội",
+  },
+  {
+    id: "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
+    code: "TP001",
+    fullName: "Trưởng phòng kĩ thuật",
+    username: "truongphong_kt",
+    password: "password123",
+    dept: "Phòng Kỹ Thuật",
+    position: "Trưởng Phòng Kỹ Thuật",
+    gender: "Nam",
+    birthDate: "1988-06-25",
+    joinDate: "2026-02-01",
+    leaveDate: "9990-12-31",
+    isOvertimeEligible: true,
+    biometricId: "6",
+    biometricName: "Truong phong ki thuat",
+    biometricPin: "9999",
+    cardNumber: "0006829104",
+    rolePermission: "DEPARTMENT_HEAD",
+    idCardNumber: "025188001285",
+    idCardDate: "2019-04-10",
+    idCardPlace: "Cục CS QLHC về TTXH",
+    phone: "0912345678",
+    email: "truongphong@company.local",
+    address: "Hà Nội, Việt Nam",
+    hometown: "Hà Nội",
+  },
+  {
+    id: "b64348c0-88de-4da2-9f13-35f37af0206c",
+    code: "KT001",
+    fullName: "Kế Toán 1",
+    username: "ketoan01",
+    password: "password123",
+    dept: "Phòng Kế Toán - Tài Chính",
+    position: "Kế toán trưởng",
+    gender: "Nữ",
+    birthDate: "1991-09-18",
+    joinDate: "2026-02-15",
+    leaveDate: "9990-12-31",
+    isOvertimeEligible: true,
+    biometricId: "7",
+    biometricName: "Ke Toan 1",
+    biometricPin: "7777",
+    cardNumber: "0007829105",
+    rolePermission: "ACCOUNTANT",
+    idCardNumber: "025191001286",
+    idCardDate: "2020-08-20",
+    idCardPlace: "Cục CS QLHC về TTXH",
+    phone: "0987654321",
+    email: "ketoan@company.local",
+    address: "Hà Nội, Việt Nam",
+    hometown: "Hà Nội",
   },
 ];
 
@@ -338,9 +390,9 @@ export default function ErpManagementView({
   const [isCreatingNewPosition, setIsCreatingNewPosition] = useState<boolean>(false);
   const [isSavingPosition, setIsSavingPosition] = useState<boolean>(false);
 
-  // 2. Nhân viên đang được chọn (mặc định NV002 như trong ảnh)
+  // 2. Nhân viên đang được chọn (mặc định NV004)
   const [selectedId, setSelectedId] = useState<string>(
-    employeeList.find((e) => e.code === "NV002")?.id || employeeList[0]?.id || "emp-2"
+    employeeList.find((e) => e.code === "NV004")?.id || employeeList[0]?.id || "6134cc45-f819-4926-b44e-4c64434c0c5c"
   );
 
   // 3. Bộ lọc Tree view phòng ban bên trái
@@ -371,18 +423,18 @@ export default function ErpManagementView({
 
   const [formCode, setFormCode] = useState("");
   const [formFullName, setFormFullName] = useState("");
-  const [formDept, setFormDept] = useState("Kế toán");
+  const [formDept, setFormDept] = useState("Phòng Kỹ Thuật");
   const [formPosition, setFormPosition] = useState("Nhân viên");
-  const [formBirthDate, setFormBirthDate] = useState("2011-01-07");
-  const [formGender, setFormGender] = useState<"Nam" | "Nữ">("Nữ");
-  const [formJoinDate, setFormJoinDate] = useState("2000-01-01");
+  const [formBirthDate, setFormBirthDate] = useState("1995-08-15");
+  const [formGender, setFormGender] = useState<"Nam" | "Nữ">("Nam");
+  const [formJoinDate, setFormJoinDate] = useState("2026-10-01");
   const [formLeaveDate, setFormLeaveDate] = useState("9990-12-31");
   const [formIsOvertimeEligible, setFormIsOvertimeEligible] = useState(true);
 
-  const [formBiometricId, setFormBiometricId] = useState("2");
+  const [formBiometricId, setFormBiometricId] = useState("4");
   const [formBiometricName, setFormBiometricName] = useState("");
   const [formBiometricPin, setFormBiometricPin] = useState("");
-  const [formUsername, setFormUsername] = useState("nv002");
+  const [formUsername, setFormUsername] = useState("nv004");
   const [formPassword, setFormPassword] = useState("123456");
   const [showFormPassword, setShowFormPassword] = useState(false);
   const [formCardNumber, setFormCardNumber] = useState("");
@@ -456,7 +508,7 @@ export default function ErpManagementView({
     taxCode: "0109988776",
     address: "Tầng 12, Tòa nhà TAS Building, Số 28 Liễu Giai, Ba Đình, Hà Nội",
     phone: "024.3789.9999",
-    representative: "Nguyễn Văn A - Tổng Giám Đốc",
+    representative: "Ban Giám Đốc",
     email: "contact@viettax.vn",
   });
 
@@ -2001,7 +2053,7 @@ export default function ErpManagementView({
                       type="text"
                       value={formFullName}
                       onChange={(e) => setFormFullName(e.target.value)}
-                      placeholder="Nguyễn Văn A"
+                      placeholder="Nhập họ và tên..."
                       className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
                     />
                   </div>

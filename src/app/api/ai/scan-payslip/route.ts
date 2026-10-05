@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
       "AQ.Ab8RN6JKm973tmdYir4q8n4D3eYtchEFhTwEGASHFOU8fbHDmg";
 
     let extractedData = {
-      employeeName: "Nguyễn Văn A",
+      employeeName: "Chưa xác định",
       month: new Date().getMonth() + 1,
       year: 2026,
       baseSalary: 25000000,
