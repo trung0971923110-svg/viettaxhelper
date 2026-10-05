@@ -66,10 +66,11 @@ export default function AuthModal({
       if (error || !data) {
         setErrorMsg(error?.message || "Tên đăng nhập hoặc mật khẩu không chính xác");
       } else {
-        setSuccessMsg("Đăng nhập thành công!");
+        setSuccessMsg("Đăng nhập thành công! Đang tải lại hệ thống...");
         setTimeout(() => {
           onClose();
-        }, 500);
+          window.location.reload();
+        }, 200);
       }
     } catch (err: unknown) {
       setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý xác thực");

@@ -150,14 +150,30 @@ export function useAuth() {
       setLoading(true);
       await fetch("/api/auth/logout", { method: "POST" });
       setUser(null);
-      router.push("/dang-nhap");
-      router.refresh();
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.clear();
+        } catch {}
+        // Tự động tải lại toàn bộ trang (Hard reload / Shift+F5)
+        if (window.location.pathname === "/dang-nhap") {
+          window.location.reload();
+        } else {
+          window.location.href = "/dang-nhap";
+        }
+      }
     } catch (err) {
       console.error("Lỗi khi đăng xuất:", err);
+      if (typeof window !== "undefined") {
+        if (window.location.pathname === "/dang-nhap") {
+          window.location.reload();
+        } else {
+          window.location.href = "/dang-nhap";
+        }
+      }
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, []);
 
   return {
     user,
