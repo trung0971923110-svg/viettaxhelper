@@ -3536,7 +3536,7 @@ export default function ErpAttendanceView({
               <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
                 <Timer size={20} weight="duotone" />
               </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">Lịch sử chấm công</span>
+              <span className="text-[11px] leading-tight whitespace-nowrap">Chấm công</span>
             </button>
           </div>
         )}
@@ -3667,7 +3667,7 @@ export default function ErpAttendanceView({
           let title = "Khai báo ca";
           let Icon = CalendarCheck;
           if (tab === "du-lieu-vao-ra") {
-            title = isAdmin ? "Dữ liệu vào/ra" : "Lịch sử chấm công";
+            title = isAdmin ? "Dữ liệu vào/ra" : "Chấm công";
             Icon = Timer;
           } else if (tab === "tong-hop-bao-cao") {
             title = "Tổng hợp Báo cáo";
@@ -4497,7 +4497,7 @@ export default function ErpAttendanceView({
                             <User size={13} weight="bold" />
                           </span>
                           <span>
-                            {isAdmin ? "Đang lọc nhật ký quẹt thẻ của nhân viên: " : "Lịch sử chấm công của nhân viên: "}
+                            {isAdmin ? "Đang lọc nhật ký quẹt thẻ của nhân viên: " : "Dữ liệu chấm công của nhân viên: "}
                             <strong className="font-bold">
                               [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
                             </strong>

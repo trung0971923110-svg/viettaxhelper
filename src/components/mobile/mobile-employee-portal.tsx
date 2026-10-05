@@ -63,9 +63,9 @@ export default function MobileEmployeePortal() {
 
     {
       id: "attendance",
-      name: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? "Bảng chấm công" : "Lịch sử chấm công",
+      name: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? "Bảng chấm công" : "Chấm công",
       href: "/cham-cong",
-      icon: isAdmin || isSuperAdmin || user?.role === "ACCOUNTANT" ? Clock : ClockCounterClockwise,
+      icon: Clock,
       color: "text-blue-700 dark:text-blue-300",
       bgColor: "bg-blue-50 dark:bg-blue-950/50",
     },

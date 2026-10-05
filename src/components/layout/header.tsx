@@ -365,7 +365,7 @@ export default function Header() {
               )}
             </Link>
 
-            {/* Mục Chấm công: Admin hiển thị "Chấm công", Nhân viên hiển thị "Lịch sử chấm công" */}
+            {/* Mục Chấm công */}
             <Link
               href="/cham-cong"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
@@ -374,31 +374,15 @@ export default function Header() {
                   : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               }`}
             >
-              {canAccessManagement ? (
-                <>
-                  <Clock
-                    size={16}
-                    className={
-                      isActive("/cham-cong")
-                        ? "text-blue-600 dark:text-blue-400"
-                        : "text-slate-400 dark:text-slate-500"
-                    }
-                  />
-                  <span>Chấm công</span>
-                </>
-              ) : (
-                <>
-                  <ClockCounterClockwise
-                    size={16}
-                    className={
-                      isActive("/cham-cong")
-                        ? "text-blue-600 dark:text-blue-400"
-                        : "text-blue-500/70 dark:text-blue-400/70"
-                    }
-                  />
-                  <span>Lịch sử chấm công</span>
-                </>
-              )}
+              <Clock
+                size={16}
+                className={
+                  isActive("/cham-cong")
+                    ? "text-blue-600 dark:text-blue-400"
+                    : "text-slate-400 dark:text-slate-500"
+                }
+              />
+              <span>Chấm công</span>
             </Link>
 
             {/* Mục Tạm ứng lương: Hiển thị TRỰC TIẾP trên thanh menu header */}
@@ -772,9 +756,9 @@ export default function Header() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
-                      {canAccessManagement ? <Clock size={18} /> : <ClockCounterClockwise size={18} />}
+                      <Clock size={18} />
                     </div>
-                    <span>{canAccessManagement ? "Chấm công" : "Lịch sử chấm công"}</span>
+                    <span>Chấm công</span>
                   </div>
                   <ArrowRight size={14} className="text-slate-400" />
                 </Link>
