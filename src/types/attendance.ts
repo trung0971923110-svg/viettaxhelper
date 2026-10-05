@@ -182,6 +182,7 @@ export interface SalaryAdvanceRequest {
   disbursed_at?: string;
   email_sent?: boolean;
   email_status?: string;
+  notes?: string;
   created_at: string;
 }
 

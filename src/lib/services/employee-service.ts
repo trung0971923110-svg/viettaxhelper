@@ -1488,8 +1488,11 @@ export async function createSalaryAdvance(params: {
 export async function updateSalaryAdvanceFull(params: {
   id: string;
   status?: "pending" | "approved" | "disbursed" | "rejected";
+  amount?: number;
+  advance_amount?: number;
   approved_amount?: number;
   reason?: string;
+  notes?: string;
   rejection_reason?: string;
   recovery_period?: "current_month" | "two_months";
   fee_amount?: number;
@@ -1627,9 +1630,16 @@ export async function updateSalaryAdvanceFull(params: {
 
   const updated: SalaryAdvanceRequest = {
     ...adv,
+    advance_amount:
+      params.advance_amount !== undefined
+        ? params.advance_amount
+        : params.amount !== undefined
+        ? params.amount
+        : adv.advance_amount,
     status: newStatus,
     approved_amount: finalApprovedAmount,
     reason: params.reason !== undefined ? params.reason : adv.reason,
+    notes: params.notes !== undefined ? params.notes : adv.notes,
     rejection_reason:
       params.rejection_reason !== undefined ? params.rejection_reason : adv.rejection_reason,
     recovery_period: params.recovery_period || adv.recovery_period || "current_month",

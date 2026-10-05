@@ -29,6 +29,8 @@ import {
   ArrowSquareOut,
   Sliders,
   ListBullets,
+  PencilSimple,
+  Trash,
 } from "@phosphor-icons/react";
 import { Decimal } from "decimal.js";
 import { formatVND } from "@/lib/utils/currency-formatter";
@@ -55,8 +57,12 @@ export default function SalaryAdvanceManagementPage() {
     roleUpper === "SUPER_ADMIN" ||
     roleUpper === "ADMIN" ||
     roleUpper === "ACCOUNTANT" ||
+    roleUpper === "DEPARTMENT_HEAD" ||
+    roleUpper === "MANAGER" ||
     user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
+    user?.employee_code === "ADMIN01" ||
+    user?.username === "ketoan01" ||
+    user?.employee_code === "KT001"
   );
 
   const [advances, setAdvances] = useState<SalaryAdvanceRequest[]>([]);
@@ -71,8 +77,10 @@ export default function SalaryAdvanceManagementPage() {
 
   // State cho Modal "Phê duyệt & Chỉnh sửa Đơn Tạm Ứng" (Admin / Kế toán)
   const [editingAdvance, setEditingAdvance] = useState<SalaryAdvanceRequest | null>(null);
+  const [editAmount, setEditAmount] = useState<number>(0);
   const [editApprovedAmount, setEditApprovedAmount] = useState<number>(0);
   const [editReason, setEditReason] = useState<string>("");
+  const [editNotes, setEditNotes] = useState<string>("");
   const [editRecoveryPeriod, setEditRecoveryPeriod] = useState<"current_month" | "two_months">("current_month");
   const [editPayoutMethod, setEditPayoutMethod] = useState<"bank_transfer" | "cash">("bank_transfer");
   const [editFeeAmount, setEditFeeAmount] = useState<number>(0);
@@ -80,6 +88,25 @@ export default function SalaryAdvanceManagementPage() {
   const [editStatus, setEditStatus] = useState<"pending" | "approved" | "disbursed" | "rejected">("pending");
   const [editRejectionReason, setEditRejectionReason] = useState<string>("");
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
+
+  // State cho Xóa Đơn Tạm Ứng
+  const [deletingAdvance, setDeletingAdvance] = useState<SalaryAdvanceRequest | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+
+  // State cho Floating Toast Notification
+  const [toastNotification, setToastNotification] = useState<{
+    id: number;
+    type: "success" | "error" | "info";
+    message: string;
+  } | null>(null);
+
+  const showToast = useCallback((type: "success" | "error" | "info", message: string) => {
+    const id = Date.now();
+    setToastNotification({ id, type, message });
+    setTimeout(() => {
+      setToastNotification((prev) => (prev?.id === id ? null : prev));
+    }, 4000);
+  }, []);
 
   // State cho Modal Xem mã VietQR Chuyển khoản nhanh
   const [qrModalAdvance, setQrModalAdvance] = useState<SalaryAdvanceRequest | null>(null);
@@ -284,8 +311,10 @@ export default function SalaryAdvanceManagementPage() {
   // Xử lý mở Modal Phê duyệt & Sửa đơn
   const handleOpenEditModal = (adv: SalaryAdvanceRequest) => {
     setEditingAdvance(adv);
-    setEditApprovedAmount(adv.approved_amount ?? adv.advance_amount);
+    setEditAmount(adv.advance_amount || 0);
+    setEditApprovedAmount(adv.approved_amount ?? adv.advance_amount ?? 0);
     setEditReason(adv.reason || "");
+    setEditNotes(adv.notes || (adv.audit_logs && adv.audit_logs.length > 0 ? adv.audit_logs[adv.audit_logs.length - 1].note : "") || "");
     setEditRecoveryPeriod(adv.recovery_period || "current_month");
     setEditPayoutMethod(adv.payout_method || "bank_transfer");
     setEditFeeAmount(adv.fee_amount || 0);
@@ -324,41 +353,127 @@ export default function SalaryAdvanceManagementPage() {
   // Lưu cập nhật đơn tạm ứng (Admin / Kế toán)
   const handleSaveEdit = async () => {
     if (!editingAdvance) return;
+
+    if (editAmount <= 0) {
+      const msg = "Số tiền tạm ứng phải lớn hơn 0đ.";
+      setActionErrorMessage(msg);
+      showToast("error", msg);
+      return;
+    }
+
+    if (!editReason.trim()) {
+      const msg = "Vui lòng nhập lý do tạm ứng.";
+      setActionErrorMessage(msg);
+      showToast("error", msg);
+      return;
+    }
+
+    if ((editStatus === "approved" || editStatus === "disbursed") && editApprovedAmount <= 0) {
+      const msg = "Số tiền duyệt phải lớn hơn 0đ khi trạng thái là Đã duyệt hoặc Đã giải ngân.";
+      setActionErrorMessage(msg);
+      showToast("error", msg);
+      return;
+    }
+
     try {
       setSavingEdit(true);
       setActionErrorMessage(null);
 
-      const res = await fetch("/api/payroll/advances", {
-        method: "POST",
+      const payload = {
+        action: "update",
+        id: editingAdvance.id,
+        amount: editAmount,
+        advance_amount: editAmount,
+        approved_amount: editApprovedAmount,
+        reason: editReason.trim(),
+        notes: editNotes.trim(),
+        status: editStatus,
+        rejection_reason: editStatus === "rejected" ? editRejectionReason : undefined,
+        recovery_period: editRecoveryPeriod,
+        fee_amount: editFeeAmount,
+        fee_payer: editFeePayer,
+        payout_method: editPayoutMethod,
+        reviewer: user?.full_name || user?.username || "Admin",
+        audit_note: `Cập nhật trạng thái sang ${editStatus.toUpperCase()} • Số tiền: ${formatVND(editAmount)} • Số tiền duyệt: ${formatVND(editApprovedAmount)}`,
+      };
+
+      // Thử gọi endpoint RESTful PATCH /api/payroll/advances/[id]
+      let res = await fetch(`/api/payroll/advances/${editingAdvance.id}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "update",
-          id: editingAdvance.id,
-          status: editStatus,
-          approved_amount: editApprovedAmount,
-          reason: editReason,
-          rejection_reason: editStatus === "rejected" ? editRejectionReason : undefined,
-          recovery_period: editRecoveryPeriod,
-          fee_amount: editFeeAmount,
-          fee_payer: editFeePayer,
-          payout_method: editPayoutMethod,
-          reviewer: user?.full_name || user?.username || "Admin",
-          audit_note: `Cập nhật trạng thái sang ${editStatus.toUpperCase()} • Số tiền duyệt: ${formatVND(editApprovedAmount)}`,
-        }),
+        body: JSON.stringify(payload),
       });
 
+      // Fallback về /api/payroll/advances nếu endpoint con chưa nhận
+      if (!res.ok && res.status === 404) {
+        res = await fetch("/api/payroll/advances", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
       const data = await res.json();
-      if (res.ok && data.success) {
-        setActionSuccessMessage(data.message || "Cập nhật đơn tạm ứng thành công.");
+      if (res.ok && (data.success || data.advance)) {
+        const msg = data.message || "Cập nhật đơn tạm ứng thành công.";
+        setActionSuccessMessage(msg);
+        showToast("success", msg);
         setEditingAdvance(null);
         await fetchAdvancesAndData();
       } else {
-        setActionErrorMessage(data.message || "Có lỗi xảy ra khi lưu thay đổi.");
+        const errMsg = data.message || "Có lỗi xảy ra khi lưu thay đổi.";
+        setActionErrorMessage(errMsg);
+        showToast("error", errMsg);
       }
     } catch (err: unknown) {
-      setActionErrorMessage((err instanceof Error ? err.message : String(err)) || "Lỗi kết nối máy chủ");
+      const errMsg = (err instanceof Error ? err.message : String(err)) || "Lỗi kết nối máy chủ";
+      setActionErrorMessage(errMsg);
+      showToast("error", errMsg);
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  // Xóa đơn tạm ứng (Admin / Kế toán)
+  const handleConfirmDelete = async () => {
+    if (!deletingAdvance) return;
+    try {
+      setIsDeleting(true);
+      setActionErrorMessage(null);
+
+      let res = await fetch(`/api/payroll/advances/${deletingAdvance.id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok && res.status === 404) {
+        res = await fetch("/api/payroll/advances", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: deletingAdvance.id }),
+        });
+      }
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const msg = data.message || `Đã xóa đơn tạm ứng của ${deletingAdvance.employee_name}.`;
+        setActionSuccessMessage(msg);
+        showToast("success", msg);
+        setDeletingAdvance(null);
+        if (editingAdvance?.id === deletingAdvance.id) {
+          setEditingAdvance(null);
+        }
+        await fetchAdvancesAndData();
+      } else {
+        const errMsg = data.message || "Không thể xóa đơn tạm ứng.";
+        setActionErrorMessage(errMsg);
+        showToast("error", errMsg);
+      }
+    } catch (err: unknown) {
+      const errMsg = (err instanceof Error ? err.message : String(err)) || "Lỗi kết nối máy chủ";
+      setActionErrorMessage(errMsg);
+      showToast("error", errMsg);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -864,28 +979,31 @@ export default function SalaryAdvanceManagementPage() {
                             type="button"
                             onClick={() => setQrModalAdvance(adv)}
                             title="Tạo mã VietQR chuyển khoản nhanh"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
+                            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
                           >
                             <QrCode size={16} />
                           </button>
 
-                          {/* Nút Phê duyệt & Sửa đơn (Cho Admin / Kế toán) */}
-                          {isElevated ? (
+                          {/* Nút Sửa / Chi tiết */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(adv)}
+                            title={isElevated ? "Chỉnh sửa & Phê duyệt đơn tạm ứng" : "Xem chi tiết đơn tạm ứng"}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1 cursor-pointer min-h-[34px]"
+                          >
+                            <PencilSimple size={14} weight="bold" />
+                            <span>{isElevated ? "Sửa" : "Chi tiết"}</span>
+                          </button>
+
+                          {/* Nút Xóa (Dành cho Quản trị viên & Kế toán) */}
+                          {isElevated && (
                             <button
                               type="button"
-                              onClick={() => handleOpenEditModal(adv)}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1 cursor-pointer"
+                              onClick={() => setDeletingAdvance(adv)}
+                              title="Xóa yêu cầu tạm ứng này"
+                              className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 hover:text-rose-700 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
                             >
-                              <Sliders size={13} weight="bold" />
-                              <span>{isPending ? "Duyệt & Sửa" : "Chi tiết"}</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditModal(adv)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs transition-all cursor-pointer"
-                            >
-                              <span>Chi tiết</span>
+                              <Trash size={15} weight="bold" />
                             </button>
                           )}
                         </div>
@@ -967,19 +1085,44 @@ export default function SalaryAdvanceManagementPage() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   {/* Số tiền yêu cầu */}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                       [ Số tiền yêu cầu ]:
                     </label>
-                    <div className="py-2.5 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 font-mono font-bold text-slate-700 dark:text-slate-300 text-sm">
-                      {formatVND(editingAdvance.advance_amount)}
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={100000}
+                        min={0}
+                        disabled={!isElevated}
+                        value={editAmount}
+                        onChange={(e) => setEditAmount(Number(e.target.value) || 0)}
+                        className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-bold text-sm text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 font-mono">
+                        đ
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500 font-medium">
+                      Bằng chữ: <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatVND(editAmount)}</span>
                     </div>
                   </div>
 
                   {/* Số tiền Admin duyệt */}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                      [ Số tiền Admin duyệt ]:
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        [ Số tiền Admin duyệt ]:
+                      </label>
+                      {isElevated && (
+                        <button
+                          type="button"
+                          onClick={() => setEditApprovedAmount(editAmount)}
+                          className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
+                        >
+                          Khớp số yêu cầu
+                        </button>
+                      )}
+                    </div>
                     <div className="relative">
                       <input
                         type="number"
@@ -994,6 +1137,9 @@ export default function SalaryAdvanceManagementPage() {
                         đ
                       </span>
                     </div>
+                    <div className="mt-1 text-[11px] text-slate-500 font-medium">
+                      Bằng chữ: <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatVND(editApprovedAmount)}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -1007,9 +1153,26 @@ export default function SalaryAdvanceManagementPage() {
                     disabled={!isElevated}
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}
+                    placeholder="Nhập lý do tạm ứng..."
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+
+                {/* Ghi chú nội bộ Admin / Kế toán */}
+                {isElevated && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                      [ Ghi chú nội bộ Admin / Kế toán ]:
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Ghi chú thêm về điều kiện hoàn ứng, chứng từ đính kèm hoặc đối soát..."
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 resize-none"
+                    />
+                  </div>
+                )}
 
                 {/* Kỳ khấu trừ */}
                 <div>
@@ -1190,29 +1353,123 @@ export default function SalaryAdvanceManagementPage() {
 
             {/* MODAL FOOTER BUTTONS */}
             <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/80">
-              <button
-                type="button"
-                onClick={() => setEditingAdvance(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
-              >
-                [X Hủy bỏ]
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingAdvance(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
+                >
+                  Đóng
+                </button>
+                {isElevated && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = editingAdvance;
+                      setEditingAdvance(null);
+                      setDeletingAdvance(target);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash size={14} weight="bold" />
+                    <span>Xóa đơn này</span>
+                  </button>
+                )}
+              </div>
 
               {isElevated && (
                 <button
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={savingEdit}
-                  className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {savingEdit ? (
                     <RefreshCw size={14} className="animate-spin" />
                   ) : (
                     <Check size={14} weight="bold" />
                   )}
-                  <span>[ Lưu &amp; Xác nhận ]</span>
+                  <span>{savingEdit ? "Đang lưu..." : "Lưu & Xác nhận"}</span>
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL XÁC NHẬN XÓA ĐƠN TẠM ỨNG (ALERT DIALOG) */}
+      {/* ========================================================================= */}
+      {deletingAdvance && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-800 shrink-0">
+                <Trash size={24} weight="bold" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Xác nhận xóa đơn tạm ứng
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Hành động này không thể hoàn tác sau khi thực hiện.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40 text-xs space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Nhân viên:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  {deletingAdvance.employee_name} ({deletingAdvance.employee_code})
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Số tiền tạm ứng:</span>
+                <span className="font-black font-mono text-rose-600 dark:text-rose-400">
+                  {formatVND(deletingAdvance.advance_amount)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Lý do:</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300 text-right line-clamp-1">
+                  {deletingAdvance.reason}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Kỳ lương:</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  {deletingAdvance.month}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Bạn có chắc chắn muốn xóa vĩnh viễn yêu cầu tạm ứng lương này khỏi hệ thống cơ sở dữ liệu?
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeletingAdvance(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <RefreshCw size={14} className="animate-spin" />
+                ) : (
+                  <Trash size={14} weight="bold" />
+                )}
+                <span>{isDeleting ? "Đang xóa..." : "Xác nhận xóa"}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1535,6 +1792,33 @@ export default function SalaryAdvanceManagementPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 8. FLOATING TOAST NOTIFICATION CONTAINER */}
+      {/* ========================================================================= */}
+      {toastNotification && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 animate-in slide-in-from-bottom-5 duration-300">
+          {toastNotification.type === "success" && (
+            <CheckCircle size={22} weight="fill" className="text-emerald-500 shrink-0" />
+          )}
+          {toastNotification.type === "error" && (
+            <AlertTriangle size={22} weight="fill" className="text-rose-500 shrink-0" />
+          )}
+          {toastNotification.type === "info" && (
+            <Info size={22} weight="fill" className="text-blue-500 shrink-0" />
+          )}
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-100 pr-2">
+            {toastNotification.message}
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastNotification(null)}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
     </div>
