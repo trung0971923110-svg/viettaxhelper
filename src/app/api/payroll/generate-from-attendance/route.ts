@@ -11,7 +11,7 @@ import {
 import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from "@/types/batch-payroll";
 import { Period } from "@/types/salary";
 
-async function generatePayroll(options: { month?: string; period?: Period }) {
+async function generatePayroll(options: { month?: string; period?: Period }, user?: { id?: string; employee_code?: string; username?: string; full_name?: string; role?: string } | null) {
   try {
     const now = new Date();
     const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -30,6 +30,35 @@ async function generatePayroll(options: { month?: string; period?: Period }) {
         emp.status !== "inactive"
       );
     });
+
+    const roleUpper = String(user?.role || "").toUpperCase();
+    const isAdmin =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ADMIN" ||
+      user?.username === "admin" ||
+      user?.employee_code === "ADMIN01";
+    const isAccountant = roleUpper === "ACCOUNTANT";
+
+    // Phân quyền bảo mật: Nếu là nhân viên thường, CHỈ tính toán và trả về bảng lương của chính mình
+    let targetEmployees = activeEmployees;
+    if (!isAdmin && !isAccountant && user) {
+      targetEmployees = activeEmployees.filter(
+        (emp) =>
+          (user.employee_code && emp.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
+          (user.username && (emp.username?.toLowerCase() === user.username.toLowerCase() || emp.employee_code?.toLowerCase() === user.username.toLowerCase())) ||
+          (user.id && emp.id === user.id) ||
+          (user.full_name && emp.full_name?.toLowerCase() === user.full_name.toLowerCase())
+      );
+
+      if (targetEmployees.length === 0) {
+        // Fallback: Tìm trong toàn bộ danh sách nhân sự
+        targetEmployees = allEmployees.filter(
+          (emp) =>
+            (user.employee_code && emp.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
+            (user.username && emp.username?.toLowerCase() === user.username.toLowerCase())
+        );
+      }
+    }
 
     // 2. Tính toán bảng tổng hợp chấm công tháng này
     let attendanceSummary;
@@ -98,7 +127,7 @@ async function generatePayroll(options: { month?: string; period?: Period }) {
     }
 
     // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine
-    const payrollInputs: PayrollInputItem[] = activeEmployees.map((emp) => {
+    const payrollInputs: PayrollInputItem[] = targetEmployees.map((emp) => {
       const att =
         attendanceMap.get(emp.id) ||
         (emp.employee_code ? attendanceMap.get(emp.employee_code) : undefined) || {
@@ -254,25 +283,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
-  const isAccountant = String(user?.role || "").toUpperCase() === "ACCOUNTANT";
-
-  if (!isAdmin && !isAccountant) {
-    return NextResponse.json(
-      { error: "Bạn không có quyền truy cập bảng lương hàng loạt của toàn công ty." },
-      { status: 403 }
-    );
-  }
-
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month") || undefined;
   const period = (searchParams.get("period") as Period) || undefined;
-  return generatePayroll({ month, period });
+  return generatePayroll({ month, period }, user);
 }
 
 export async function POST(request: Request) {
@@ -281,21 +295,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
-  const isAccountant = String(user?.role || "").toUpperCase() === "ACCOUNTANT";
-
-  if (!isAdmin && !isAccountant) {
-    return NextResponse.json(
-      { error: "Bạn không có quyền truy cập bảng lương hàng loạt của toàn công ty." },
-      { status: 403 }
-    );
-  }
-
   const body = await request.json().catch(() => ({}));
-  return generatePayroll(body);
+  return generatePayroll(body, user);
 }

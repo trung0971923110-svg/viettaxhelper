@@ -900,7 +900,7 @@ export default function BatchPayrollPage() {
             <div>
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <BarChart3 className="size-5 text-emerald-600 dark:text-emerald-400" />
-                <span>Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp</span>
+                <span>{isElevated ? "Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp" : "Tổng hợp Thu Nhập & Thuế Cá Nhân"}</span>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                   {activeSummary.totalEmployees} nhân sự {treeSelectedDept || treeSelectedEmp ? `(Đã lọc / ${calculatedList.length})` : ""}
                 </span>
@@ -910,17 +910,81 @@ export default function BatchPayrollPage() {
               </p>
             </div>
 
-            {/* Nút Xuất Bảng Lương Đầy Đủ */}
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={calculatedList.length === 0}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <FileDown size={18} />
-              <span>Xuất Bảng Lương Đầy Đủ (.xlsx)</span>
-            </button>
+            {/* Nút hành động */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {!isElevated && myPayslip && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmployeeForPayslip(myPayslip)}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                  >
+                    <Receipt size={18} />
+                    <span>Xem Phiếu Lương Chi Tiết</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="flex items-center gap-1.5 px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer size={16} />
+                    <span>In Phiếu</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={calculatedList.length === 0}
+                className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white active:scale-[0.98] text-white dark:text-slate-900 rounded-xl text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                <FileDown size={18} />
+                <span>Xuất Excel (.xlsx)</span>
+              </button>
+            </div>
           </div>
+
+          {/* CARD PHIẾU LƯƠNG CÁ NHÂN NỔI BẬT DÀNH CHO NHÂN VIÊN */}
+          {!isElevated && myPayslip && (
+            <div className="p-5 sm:p-6 bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent rounded-3xl border border-emerald-500/30 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/30 shrink-0">
+                  <Receipt size={28} weight="bold" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-block mb-1">
+                    Phiếu Lương Điện Tử • Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}
+                  </span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                    ${myPayslip.fullName} (${myPayslip.employeeCode})
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Phòng ban: ${myPayslip.department} • Công thực tế: ${myPayslip.actualWorkDays}/${myPayslip.standardWorkDays} ngày
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white flex flex-col items-start md:items-end shadow-md shadow-emerald-600/20">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
+                    THỰC LĨNH CHUYỂN KHOẢN
+                  </span>
+                  <span className="text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums">
+                    {formatVND(myPayslip.finalTakeHome)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmployeeForPayslip(myPayslip)}
+                  className="px-3.5 py-3 rounded-2xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 hover:bg-emerald-50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Eye size={16} />
+                  <span className="hidden sm:inline">Chi tiết</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 7 THẺ KPI TỔNG HỢP QUỸ LƯƠNG GROSS - NET TOÀN DOANH NGHIỆP */}
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
