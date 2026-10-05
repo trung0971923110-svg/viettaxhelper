@@ -500,8 +500,24 @@ export function resolveEmployeeShift({
     (inOutMode.includes("cố định") || scheduleCode.startsWith("CD-"));
 
   // 1. TÌM CA ĐƯỢC XẾP LỊCH CHO NGÀY NÀY (Scheduled Shift)
+  const dayShiftFromSchedule =
+    dayIdx === 0
+      ? empSchedule?.sundayShift
+      : dayIdx === 1
+      ? empSchedule?.mondayShift
+      : dayIdx === 2
+      ? empSchedule?.tuesdayShift
+      : dayIdx === 3
+      ? empSchedule?.wednesdayShift
+      : dayIdx === 4
+      ? empSchedule?.thursdayShift
+      : dayIdx === 5
+      ? empSchedule?.fridayShift
+      : empSchedule?.saturdayShift;
+
   let scheduledShiftCode = "";
-  if (empSchedule?.shifts && empSchedule.shifts.length > 0) {
+  // Nếu là lịch trình ca cố định, lấy ca từ shifts row của lịch trình
+  if (isPreScheduled && empSchedule?.shifts && empSchedule.shifts.length > 0) {
     for (const row of empSchedule.shifts) {
       const codeForDay =
         dayIdx === 0
@@ -524,21 +540,9 @@ export function resolveEmployeeShift({
     }
   }
 
+  // Nếu chưa có, lấy từ cấu hình ca theo ngày của lịch trình (mondayShift, fridayShift...)
   if (!scheduledShiftCode && empSchedule) {
-    scheduledShiftCode =
-      dayIdx === 0
-        ? empSchedule.sundayShift || "OFF"
-        : dayIdx === 1
-        ? empSchedule.mondayShift || "HC"
-        : dayIdx === 2
-        ? empSchedule.tuesdayShift || "HC"
-        : dayIdx === 3
-        ? empSchedule.wednesdayShift || "HC"
-        : dayIdx === 4
-        ? empSchedule.thursdayShift || "HC"
-        : dayIdx === 5
-        ? empSchedule.fridayShift || "HC"
-        : empSchedule.saturdayShift || "HC";
+    scheduledShiftCode = dayShiftFromSchedule || "";
   }
 
   if (!scheduledShiftCode) {
@@ -573,18 +577,16 @@ export function resolveEmployeeShift({
     candidateShifts = DEFAULT_WORK_SHIFTS;
   }
 
-  // Phát hiện lỗi không phù hợp với giờ ca làm việc
-  const mismatchError = detectShiftMismatch({
-    scheduledShiftCode,
-    scheduledShiftObj,
-    isScheduledDayOff,
-    timeIn,
-    timeOut,
-    candidateShifts,
-  });
-
   // 2. TRƯỜNG HỢP ĐÃ ĐƯỢC XẾP CA CỐ ĐỊNH TRƯỚC ĐÓ:
   if (isPreScheduled) {
+    const mismatchError = detectShiftMismatch({
+      scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff,
+      timeIn,
+      timeOut,
+      candidateShifts,
+    });
     return {
       shiftCode: scheduledShiftCode,
       shiftObj: scheduledShiftObj,
@@ -609,21 +611,55 @@ export function resolveEmployeeShift({
       scheduledShiftCode,
       scheduledShiftObj,
       isScheduledDayOff,
+      mismatchError: null,
+    };
+  }
+
+  // CÓ GIỜ QUẸT THẺ TRONG CHẾ ĐỘ TỰ ĐỘNG: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
+  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
+
+  // Nếu lịch xếp ngày nghỉ tuần nhưng nhân viên có chấm công
+  if (isScheduledDayOff) {
+    const mismatchError = detectShiftMismatch({
+      scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff: true,
+      timeIn,
+      timeOut,
+      candidateShifts,
+    });
+    return {
+      shiftCode: matchedShift.code,
+      shiftObj: matchedShift,
+      isDayOff: false,
+      isPreScheduled: false,
+      scheduleName,
+      scheduledShiftCode,
+      scheduledShiftObj,
+      isScheduledDayOff: true,
       mismatchError,
     };
   }
 
-  // CÓ GIỜ QUẸT THẺ: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
-  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
+  // Kiểm tra vi phạm đối với chính ca đã được khớp (matchedShift)
+  const mismatchError = detectShiftMismatch({
+    scheduledShiftCode: matchedShift.code,
+    scheduledShiftObj: matchedShift,
+    isScheduledDayOff: false,
+    timeIn,
+    timeOut,
+    candidateShifts,
+  });
+
   return {
     shiftCode: matchedShift.code,
     shiftObj: matchedShift,
     isDayOff: false,
     isPreScheduled: false,
     scheduleName,
-    scheduledShiftCode,
-    scheduledShiftObj,
-    isScheduledDayOff,
+    scheduledShiftCode: matchedShift.code,
+    scheduledShiftObj: matchedShift,
+    isScheduledDayOff: false,
     mismatchError,
   };
 }
