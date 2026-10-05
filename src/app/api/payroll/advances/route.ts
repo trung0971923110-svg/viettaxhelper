@@ -75,12 +75,18 @@ export async function POST(request: Request) {
 
     // 1. TẠO YÊU CẦU TẠM ỨNG MỚI (Nhân viên tạo cho mình, hoặc Admin tạo hộ)
     if (action === "create") {
-      const targetEmpId = body.employee_id || user.id;
-      const targetEmpCode = body.employee_code || user.employee_code || user.username?.toUpperCase() || "NV";
-      const targetEmpName = body.employee_name || user.full_name || user.username || "Nhân viên";
+      const targetEmpId = isElevated ? (body.employee_id || user.id) : (user.id || body.employee_id);
+      const targetEmpCode = isElevated ? (body.employee_code || user.employee_code || "NV") : (user.employee_code || body.employee_code || "NV");
+      const targetEmpName = isElevated ? (body.employee_name || user.full_name || "Nhân viên") : (user.full_name || user.username || body.employee_name || "Nhân viên");
+      const targetEmpDept = isElevated ? (body.department || user.department || "Văn phòng") : (user.department || body.department || "Văn phòng");
+
+      const isSelf =
+        targetEmpId === user.id ||
+        (user.employee_code && String(targetEmpCode).trim().toUpperCase() === String(user.employee_code).trim().toUpperCase()) ||
+        (user.username && String(targetEmpCode).trim().toUpperCase() === String(user.username).trim().toUpperCase());
 
       // Kiểm tra bảo mật IDOR: Nhân viên thường không được tạo đơn cho người khác
-      if (!isElevated && targetEmpId !== user.id && targetEmpCode !== user.employee_code) {
+      if (!isElevated && !isSelf) {
         return NextResponse.json(
           { success: false, message: "Bạn chỉ có thể tạo yêu cầu tạm ứng cho chính tài khoản của mình." },
           { status: 403 }
@@ -127,39 +133,63 @@ export async function POST(request: Request) {
       });
     }
 
-    // 2. PHÊ DUYỆT / CHỈNH SỬA / GIẢI NGÂN / TỪ CHỐI (Dành cho Admin & Kế toán)
+    // 2. PHÊ DUYỆT / CHỈNH SỬA / GIẢI NGÂN / TỪ CHỐI
     if (action === "review" || action === "update") {
-      if (!isElevated) {
-        return NextResponse.json(
-          { success: false, message: "Bạn không có quyền phê duyệt hoặc điều chỉnh đơn tạm ứng." },
-          { status: 403 }
-        );
-      }
-
       const { id } = body;
       if (!id) {
         return NextResponse.json({ success: false, message: "Thiếu mã phiếu tạm ứng." }, { status: 400 });
       }
 
-      const reviewerName = body.reviewer || user.full_name || user.username || "Quản trị viên";
-      const reviewerRole = roleUpper || "ADMIN";
+      const advances = await getSalaryAdvances();
+      const existing = advances.find((a) => a.id === id);
+      if (!existing) {
+        return NextResponse.json({ success: false, message: "Không tìm thấy đơn tạm ứng." }, { status: 404 });
+      }
+
+      const isOwner =
+        existing.employee_id === user.id ||
+        (user.employee_code && String(existing.employee_code).trim().toUpperCase() === String(user.employee_code).trim().toUpperCase()) ||
+        (user.username && String(existing.employee_code).trim().toUpperCase() === String(user.username).trim().toUpperCase());
+
+      if (!isElevated) {
+        if (!isOwner) {
+          return NextResponse.json(
+            { success: false, message: "Bạn chỉ có thể chỉnh sửa đơn tạm ứng của chính mình." },
+            { status: 403 }
+          );
+        }
+        if (existing.status !== "pending") {
+          return NextResponse.json(
+            { success: false, message: "Đơn tạm ứng đã được xử lý (đã duyệt/giải ngân/từ chối), không thể chỉnh sửa." },
+            { status: 400 }
+          );
+        }
+      }
+
+      const finalAmount = body.advance_amount !== undefined ? Number(body.advance_amount) : (body.amount !== undefined ? Number(body.amount) : undefined);
+      const reviewerName = isElevated ? (body.reviewer || user.full_name || user.username || "Quản trị viên") : (user.full_name || user.username || "Nhân viên");
+      const reviewerRole = roleUpper || "EMPLOYEE";
 
       const res = await updateSalaryAdvanceFull({
         id,
-        status: body.status,
-        approved_amount: body.approved_amount !== undefined ? Number(body.approved_amount) : undefined,
+        status: isElevated ? body.status : undefined,
+        amount: finalAmount,
+        advance_amount: finalAmount,
+        approved_amount: isElevated && body.approved_amount !== undefined ? Number(body.approved_amount) : finalAmount,
         reason: body.reason,
-        rejection_reason: body.rejection_reason,
+        rejection_reason: isElevated ? body.rejection_reason : undefined,
         recovery_period: body.recovery_period,
-        fee_amount: body.fee_amount !== undefined ? Number(body.fee_amount) : undefined,
-        fee_payer: body.fee_payer,
-        payout_method: body.payout_method,
+        fee_amount: isElevated && body.fee_amount !== undefined ? Number(body.fee_amount) : undefined,
+        fee_payer: isElevated ? body.fee_payer : undefined,
+        payout_method: isElevated ? body.payout_method : undefined,
         bank_name: body.bank_name,
         bank_account_number: body.bank_account_number,
         bank_account_name: body.bank_account_name,
         reviewer_name: reviewerName,
         reviewer_role: reviewerRole,
-        audit_note: body.audit_note,
+        audit_note: isElevated
+          ? body.audit_note
+          : `Nhân viên điều chỉnh số tiền: ${finalAmount ? finalAmount.toLocaleString("vi-VN") + " đ" : ""}`,
       });
 
       if (res.error) {
@@ -191,8 +221,24 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "Thiếu mã phiếu tạm ứng." }, { status: 400 });
       }
 
+      const advances = await getSalaryAdvances();
+      const existing = advances.find((a) => a.id === id);
+      if (!existing) {
+        return NextResponse.json({ success: false, message: "Không tìm thấy đơn tạm ứng." }, { status: 404 });
+      }
+
+      const isOwner =
+        existing.employee_id === user.id ||
+        (user.employee_code && String(existing.employee_code).trim().toUpperCase() === String(user.employee_code).trim().toUpperCase()) ||
+        (user.username && String(existing.employee_code).trim().toUpperCase() === String(user.username).trim().toUpperCase());
+
       if (!isElevated) {
-        return NextResponse.json({ success: false, message: "Chỉ Admin mới có quyền xóa đơn tạm ứng." }, { status: 403 });
+        if (!isOwner) {
+          return NextResponse.json({ success: false, message: "Bạn chỉ có thể xóa đơn tạm ứng của chính mình." }, { status: 403 });
+        }
+        if (existing.status !== "pending" && existing.status !== "rejected") {
+          return NextResponse.json({ success: false, message: "Không thể xóa đơn tạm ứng đã được duyệt hoặc giải ngân." }, { status: 400 });
+        }
       }
 
       const delRes = await deleteSalaryAdvance(id);
@@ -200,7 +246,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: delRes.error }, { status: 400 });
       }
 
-      return NextResponse.json({ success: true, message: "Đã xóa đơn tạm ứng." });
+      return NextResponse.json({ success: true, message: "Đã xóa đơn tạm ứng thành công." });
     }
 
     return NextResponse.json({ success: false, message: "Hành động không hợp lệ." }, { status: 400 });

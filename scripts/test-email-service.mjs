@@ -92,7 +92,7 @@ async function runTests() {
         body: JSON.stringify({
           id: targetAdv.id,
           status: "approved",
-          reviewer: "Trần Thị B (Kế toán trưởng)",
+          reviewer: "Kế Toán 1 (Kế toán trưởng)",
         }),
       });
 
@@ -121,7 +121,7 @@ async function runTests() {
       body: JSON.stringify({
         id: "ewa-001",
         status: "disbursed",
-        reviewer: "Trần Thị B (Kế toán trưởng)",
+        reviewer: "Kế Toán 1 (Kế toán trưởng)",
       }),
     });
 
@@ -147,7 +147,7 @@ async function runTests() {
         employeeId: "emp-nv001",
         month: "2026-09",
         netSalary: 18450000,
-        reviewer: "Trần Thị B (Kế toán trưởng)",
+        reviewer: "Kế Toán 1 (Kế toán trưởng)",
         note: "Chi trả lương Tháng 09/2026 theo bảng chốt",
       }),
     });
@@ -179,7 +179,7 @@ async function runTests() {
           { id: "emp-nv003", netSalary: 14100000 },
         ],
         month: "2026-09",
-        reviewer: "Trần Thị B (Kế toán trưởng)",
+        reviewer: "Kế Toán 1 (Kế toán trưởng)",
       }),
     });
 

@@ -173,6 +173,25 @@ export interface ErpAbsenceRecord {
   isPaidLeave?: boolean; // Cờ hưởng lương: true (1 công) / false (0 công)
 }
 
+export function normalizeAbsenceStatus(status?: string): "Đã duyệt" | "Chờ duyệt" | "Từ chối" {
+  const s = String(status || "").toLowerCase().trim();
+  if (s === "approved" || s === "đã duyệt" || s === "da duyet" || s === "daduyet") return "Đã duyệt";
+  if (
+    s === "rejected" ||
+    s === "từ chối" ||
+    s === "tu choi" ||
+    s === "tuchoi" ||
+    s === "đã bị từ chối" ||
+    s === "da bi tu choi" ||
+    s === "cancelled" ||
+    s === "canceled" ||
+    s === "hủy"
+  ) {
+    return "Từ chối";
+  }
+  return "Chờ duyệt";
+}
+
 // 6. Dữ liệu vào/ra thô ban đầu (Raw Logs - Ghi nhận mỗi lần chấm công QR Động, Web Terminal)
 export interface ErpRawPunchLog {
   id: string;
@@ -965,9 +984,12 @@ export default function ErpAttendanceView({
             daysCount: l.days_count,
             isPaidLeave: l.is_paid_leave,
             reason: l.reason,
-            status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+            status: normalizeAbsenceStatus(l.status),
           }));
           setAbsenceRecords(mappedLeaves);
+          try {
+            localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(mappedLeaves));
+          } catch {}
         }
       });
     }
@@ -1471,8 +1493,9 @@ export default function ErpAttendanceView({
     const initialStatus: "Chờ duyệt" | "Đã duyệt" = isSubmittedByEmployee ? "Chờ duyệt" : "Đã duyệt";
     const apiStatus = isSubmittedByEmployee ? "pending" : "approved";
 
+    const newRecordId = `leave-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const newRecord: ErpAbsenceRecord = {
-      id: `abs-rec-${Date.now()}`,
+      id: newRecordId,
       employeeId: targetEmp.id,
       employeeCode: targetEmp.employee_code || "NV",
       employeeName: targetEmp.full_name,
@@ -1500,6 +1523,7 @@ export default function ErpAttendanceView({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: newRecordId,
           employee_id: targetEmp.id,
           employee_code: targetEmp.employee_code || "NV",
           employee_name: targetEmp.full_name,
@@ -1515,11 +1539,31 @@ export default function ErpAttendanceView({
           reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
         }),
       });
-      if (res.ok && onRefreshData) {
-        await onRefreshData();
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.leave?.id) {
+          const syncedId = json.leave.id;
+          const mappedStatus = normalizeAbsenceStatus(json.leave.status);
+          setAbsenceRecords((prev) => {
+            const updated = prev.map((r) =>
+              r.id === newRecordId ? { ...r, id: syncedId, status: mappedStatus } : r
+            );
+            try {
+              localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(updated));
+            } catch {}
+            return updated;
+          });
+        }
+        if (onRefreshData) {
+          await onRefreshData();
+        }
+      } else {
+        const errJson = await res.json().catch(() => null);
+        showToast(errJson?.error || "Lỗi khi lưu đơn lên máy chủ", "error");
       }
     } catch (e) {
       console.error("Lỗi khi gửi đơn xin nghỉ:", e);
+      showToast("Lỗi kết nối khi gửi đơn xin nghỉ", "error");
     }
 
     setLeaveReason("");
@@ -1551,14 +1595,19 @@ export default function ErpAttendanceView({
           status: "approved",
         }),
       });
-      if (res.ok && onRefreshData) {
-        await onRefreshData();
+      if (res.ok) {
+        showToast(`Đã duyệt đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}! Đã tự động cập nhật vào Báo cáo.`);
+        if (onRefreshData) {
+          await onRefreshData();
+        }
+      } else {
+        const errJson = await res.json().catch(() => null);
+        showToast(errJson?.error || "Không thể duyệt đơn trên máy chủ", "error");
       }
     } catch (e) {
       console.error("Lỗi khi duyệt đơn:", e);
+      showToast("Lỗi kết nối khi gửi yêu cầu duyệt", "error");
     }
-
-    showToast(`Đã duyệt đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}! Đã tự động cập nhật vào Báo cáo.`);
   };
 
   // Từ chối đơn xin nghỉ (Chỉ Admin)
@@ -1582,14 +1631,19 @@ export default function ErpAttendanceView({
           status: "rejected",
         }),
       });
-      if (res.ok && onRefreshData) {
-        await onRefreshData();
+      if (res.ok) {
+        showToast(`Đã từ chối đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}.`);
+        if (onRefreshData) {
+          await onRefreshData();
+        }
+      } else {
+        const errJson = await res.json().catch(() => null);
+        showToast(errJson?.error || "Không thể cập nhật từ chối đơn trên máy chủ", "error");
       }
     } catch (e) {
       console.error("Lỗi khi từ chối đơn:", e);
+      showToast("Lỗi kết nối khi gửi yêu cầu từ chối", "error");
     }
-
-    showToast(`Đã từ chối đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}.`);
   };
 
   // Quản lý duyệt ngày nhân viên không chấm công
@@ -2027,7 +2081,7 @@ export default function ErpAttendanceView({
           daysCount: l.days_count,
           isPaidLeave: l.is_paid_leave,
           reason: l.reason,
-          status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+          status: normalizeAbsenceStatus(l.status),
         }));
         setAbsenceRecords(mappedLeaves);
         try {
@@ -2734,7 +2788,7 @@ export default function ErpAttendanceView({
           daysCount: l.days_count,
           isPaidLeave: l.is_paid_leave,
           reason: l.reason,
-          status: l.status === "approved" ? "Đã duyệt" : l.status === "rejected" ? "Từ chối" : "Chờ duyệt",
+          status: normalizeAbsenceStatus(l.status),
         }));
         setAbsenceRecords((prev) => {
           const ids = new Set(mappedLeaves.map((m) => m.id));
@@ -6748,20 +6802,26 @@ export default function ErpAttendanceView({
                       {/* 2. HIỂN THỊ CÁC ĐƠN XIN NGHỈ (TỪ NHÂN VIÊN HOẶC ADMIN ĐĂNG KÝ) */}
                       {filteredAbsenceRecords
                         .filter((ar) => {
+                          const normStatus = normalizeAbsenceStatus(ar.status);
                           if (!isAdmin) return true;
                           if (absenceTabFilter === "all" || absenceTabFilter === "records") return true;
-                          if (absenceTabFilter === "pending") return ar.status === "Chờ duyệt";
-                          if (absenceTabFilter === "approved") return ar.status === "Đã duyệt";
+                          if (absenceTabFilter === "pending") return normStatus === "Chờ duyệt";
+                          if (absenceTabFilter === "approved") return normStatus === "Đã duyệt";
                           return false; // when "unpunched", don't show regular absence records
                         })
-                        .map((ar) => (
+                        .map((ar) => {
+                          const normStatus = normalizeAbsenceStatus(ar.status);
+                          const isPending = normStatus === "Chờ duyệt";
+                          const isRejected = normStatus === "Từ chối";
+
+                          return (
                           <div
                             key={ar.id}
                             className={`p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
-                              ar.status === "Chờ duyệt"
+                              isPending
                                 ? "border-l-4 border-l-amber-500 bg-amber-50/20 dark:bg-amber-950/10"
-                                : ar.status === "Từ chối"
-                                ? "border-l-4 border-l-rose-400 opacity-80"
+                                : isRejected
+                                ? "border-l-4 border-l-rose-500 bg-rose-50/20 dark:bg-rose-950/10"
                                 : ""
                             }`}
                           >
@@ -6797,15 +6857,15 @@ export default function ErpAttendanceView({
                                   {ar.daysCount} ngày
                                 </span>
                                 <div className="mt-0.5">
-                                  {ar.status === "Chờ duyệt" ? (
+                                  {isPending ? (
                                     <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                       <Clock size={10} weight="bold" />
                                       <span>Chờ duyệt</span>
                                     </span>
-                                  ) : ar.status === "Từ chối" ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                  ) : isRejected ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-700 shadow-2xs">
                                       <XCircle size={10} weight="bold" />
-                                      <span>Từ chối</span>
+                                      <span>Đã bị từ chối</span>
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
@@ -6816,7 +6876,7 @@ export default function ErpAttendanceView({
                                 </div>
                               </div>
 
-                              {isAdmin && ar.status === "Chờ duyệt" && (
+                              {isAdmin && isPending && (
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
@@ -6851,7 +6911,8 @@ export default function ErpAttendanceView({
                               )}
                             </div>
                           </div>
-                        ))}
+                        );
+                      })}
 
                       {/* Trạng thái rỗng */}
                       {filteredAbsenceRecords.length === 0 && (!isAdmin || unpunchedAbsenceDays.length === 0) && (

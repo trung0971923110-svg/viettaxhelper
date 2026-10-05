@@ -78,7 +78,7 @@ async function runTests() {
       phoneNumber: "0988776655",
       bankName: "Vietcombank",
       bankAccountNumber: "0011002233445",
-      bankAccountName: "nguyễn văn admin thử nghiệm",
+      bankAccountName: "nguyen thanh trung test",
       emailNotifications: true,
       smsNotifications: true,
     };

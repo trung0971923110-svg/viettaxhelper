@@ -186,6 +186,19 @@ export default function SalaryAdvanceManagementPage() {
   // Bộ lọc dữ liệu theo quyền và input
   const filteredAdvances = useMemo(() => {
     return advances.filter((item) => {
+      // Loại bỏ nhân viên mẫu/chưa được tạo
+      const empName = (item.employee_name || "").toLowerCase().trim();
+      if (
+        empName.includes("nguyễn văn a") ||
+        empName.includes("trần thị b") ||
+        empName.includes("lê văn c") ||
+        empName.includes("nguyen van a") ||
+        empName.includes("tran thi b") ||
+        empName.includes("le van c")
+      ) {
+        return false;
+      }
+
       // 1. Phân quyền: Nếu không phải Admin/Accountant, chỉ xem đơn của chính mình
       if (!isElevated) {
         const isMine =
@@ -368,7 +381,7 @@ export default function SalaryAdvanceManagementPage() {
       return;
     }
 
-    if ((editStatus === "approved" || editStatus === "disbursed") && editApprovedAmount <= 0) {
+    if (isElevated && (editStatus === "approved" || editStatus === "disbursed") && editApprovedAmount <= 0) {
       const msg = "Số tiền duyệt phải lớn hơn 0đ khi trạng thái là Đã duyệt hoặc Đã giải ngân.";
       setActionErrorMessage(msg);
       showToast("error", msg);
@@ -384,17 +397,19 @@ export default function SalaryAdvanceManagementPage() {
         id: editingAdvance.id,
         amount: editAmount,
         advance_amount: editAmount,
-        approved_amount: editApprovedAmount,
+        approved_amount: isElevated ? editApprovedAmount : editAmount,
         reason: editReason.trim(),
-        notes: editNotes.trim(),
-        status: editStatus,
-        rejection_reason: editStatus === "rejected" ? editRejectionReason : undefined,
+        notes: isElevated ? editNotes.trim() : undefined,
+        status: isElevated ? editStatus : undefined,
+        rejection_reason: isElevated && editStatus === "rejected" ? editRejectionReason : undefined,
         recovery_period: editRecoveryPeriod,
-        fee_amount: editFeeAmount,
-        fee_payer: editFeePayer,
-        payout_method: editPayoutMethod,
-        reviewer: user?.full_name || user?.username || "Admin",
-        audit_note: `Cập nhật trạng thái sang ${editStatus.toUpperCase()} • Số tiền: ${formatVND(editAmount)} • Số tiền duyệt: ${formatVND(editApprovedAmount)}`,
+        fee_amount: isElevated ? editFeeAmount : undefined,
+        fee_payer: isElevated ? editFeePayer : undefined,
+        payout_method: isElevated ? editPayoutMethod : undefined,
+        reviewer: user?.full_name || user?.username || (isElevated ? "Quản trị viên" : "Nhân viên"),
+        audit_note: isElevated
+          ? `Cập nhật trạng thái sang ${editStatus.toUpperCase()} • Số tiền: ${formatVND(editAmount)} • Số tiền duyệt: ${formatVND(editApprovedAmount)}`
+          : `Nhân viên điều chỉnh số tiền: ${formatVND(editAmount)} • Lý do: ${editReason.trim()}`,
       };
 
       // Thử gọi endpoint RESTful PATCH /api/payroll/advances/[id]
@@ -404,24 +419,24 @@ export default function SalaryAdvanceManagementPage() {
         body: JSON.stringify(payload),
       });
 
-      // Fallback về /api/payroll/advances nếu endpoint con chưa nhận
-      if (!res.ok && res.status === 404) {
+      // Fallback về /api/payroll/advances nếu endpoint con lỗi
+      if (!res.ok) {
         res = await fetch("/api/payroll/advances", {
-          method: "PUT",
+          method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
       }
 
-      const data = await res.json();
-      if (res.ok && (data.success || data.advance)) {
-        const msg = data.message || "Cập nhật đơn tạm ứng thành công.";
+      const data = await res.json().catch(() => null);
+      if (res.ok && (data?.success || data?.advance)) {
+        const msg = data?.message || "Cập nhật đơn tạm ứng thành công.";
         setActionSuccessMessage(msg);
         showToast("success", msg);
         setEditingAdvance(null);
         await fetchAdvancesAndData();
       } else {
-        const errMsg = data.message || "Có lỗi xảy ra khi lưu thay đổi.";
+        const errMsg = data?.message || "Có lỗi xảy ra khi lưu thay đổi.";
         setActionErrorMessage(errMsg);
         showToast("error", errMsg);
       }
@@ -434,7 +449,62 @@ export default function SalaryAdvanceManagementPage() {
     }
   };
 
-  // Xóa đơn tạm ứng (Admin / Kế toán)
+  // Hủy bỏ yêu cầu tạm ứng (Chuyển trạng thái sang rejected/Đã hủy)
+  const handleCancelAdvance = async (adv: SalaryAdvanceRequest) => {
+    try {
+      setIsDeleting(true);
+      setActionErrorMessage(null);
+      let res = await fetch(`/api/payroll/advances/${adv.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          id: adv.id,
+          status: "rejected",
+          rejection_reason: isElevated ? "Quản lý / Kế toán hủy bỏ yêu cầu tạm ứng" : "Nhân viên tự hủy bỏ yêu cầu tạm ứng",
+          audit_note: isElevated ? "Admin / Quản lý hủy bỏ yêu cầu tạm ứng" : "Nhân viên tự hủy bỏ yêu cầu tạm ứng",
+        }),
+      });
+
+      if (!res.ok) {
+        res = await fetch("/api/payroll/advances", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "review",
+            id: adv.id,
+            status: "rejected",
+            rejection_reason: isElevated ? "Quản lý / Kế toán hủy bỏ yêu cầu tạm ứng" : "Nhân viên tự hủy bỏ yêu cầu tạm ứng",
+            audit_note: isElevated ? "Admin / Quản lý hủy bỏ yêu cầu tạm ứng" : "Nhân viên tự hủy bỏ yêu cầu tạm ứng",
+          }),
+        });
+      }
+
+      const data = await res.json().catch(() => null);
+      if (res.ok && (data?.success || data?.advance)) {
+        const msg = `Đã hủy bỏ yêu cầu tạm ứng của ${adv.employee_name} thành công.`;
+        setActionSuccessMessage(msg);
+        showToast("success", msg);
+        setDeletingAdvance(null);
+        if (editingAdvance?.id === adv.id) {
+          setEditingAdvance(null);
+        }
+        await fetchAdvancesAndData();
+      } else {
+        const errMsg = data?.message || "Không thể hủy bỏ yêu cầu tạm ứng.";
+        setActionErrorMessage(errMsg);
+        showToast("error", errMsg);
+      }
+    } catch (err: unknown) {
+      const errMsg = (err instanceof Error ? err.message : String(err)) || "Lỗi kết nối máy chủ";
+      setActionErrorMessage(errMsg);
+      showToast("error", errMsg);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Xóa đơn tạm ứng vĩnh viễn (Admin / Kế toán / Nhân viên tự xóa đơn pending/rejected)
   const handleConfirmDelete = async () => {
     if (!deletingAdvance) return;
     try {
@@ -445,16 +515,16 @@ export default function SalaryAdvanceManagementPage() {
         method: "DELETE",
       });
 
-      if (!res.ok && res.status === 404) {
+      if (!res.ok) {
         res = await fetch("/api/payroll/advances", {
-          method: "DELETE",
+          method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: deletingAdvance.id }),
+          body: JSON.stringify({ action: "delete", id: deletingAdvance.id }),
         });
       }
 
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
         const msg = data.message || `Đã xóa đơn tạm ứng của ${deletingAdvance.employee_name}.`;
         setActionSuccessMessage(msg);
         showToast("success", msg);
@@ -464,7 +534,7 @@ export default function SalaryAdvanceManagementPage() {
         }
         await fetchAdvancesAndData();
       } else {
-        const errMsg = data.message || "Không thể xóa đơn tạm ứng.";
+        const errMsg = data?.message || "Không thể xóa đơn tạm ứng.";
         setActionErrorMessage(errMsg);
         showToast("error", errMsg);
       }
@@ -852,8 +922,16 @@ export default function SalaryAdvanceManagementPage() {
                     <Wallet size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="font-semibold text-slate-600 dark:text-slate-300">Không có yêu cầu tạm ứng nào</p>
                     <p className="text-[11px] mt-0.5">
-                      {statusFilter !== "all" || searchTerm ? "Thử bỏ bớt bộ lọc để tìm kiếm." : "Bấm nút 'Tạo yêu cầu tạm ứng' để gửi đơn mới."}
+                      {statusFilter !== "all" || searchTerm ? "Thử bỏ bớt bộ lọc để tìm kiếm." : "Bấm nút bên dưới để tạo yêu cầu tạm ứng mới."}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateModalOpen(true)}
+                      className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+                    >
+                      <Plus size={14} weight="bold" />
+                      <span>{isElevated ? "Tạo phiếu tạm ứng mới" : "Nộp đơn tạm ứng lương ngay"}</span>
+                    </button>
                   </td>
                 </tr>
               ) : (
@@ -988,19 +1066,19 @@ export default function SalaryAdvanceManagementPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(adv)}
-                            title={isElevated ? "Chỉnh sửa & Phê duyệt đơn tạm ứng" : "Xem chi tiết đơn tạm ứng"}
+                            title={isElevated || adv.status === "pending" ? "Chỉnh sửa đơn tạm ứng" : "Xem chi tiết đơn tạm ứng"}
                             className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1 cursor-pointer min-h-[34px]"
                           >
                             <PencilSimple size={14} weight="bold" />
-                            <span>{isElevated ? "Sửa" : "Chi tiết"}</span>
+                            <span>{isElevated || adv.status === "pending" ? "Sửa" : "Chi tiết"}</span>
                           </button>
 
-                          {/* Nút Xóa (Dành cho Quản trị viên & Kế toán) */}
-                          {isElevated && (
+                          {/* Nút Hủy / Xóa đơn tạm ứng */}
+                          {(isElevated || adv.status === "pending" || adv.status === "rejected") && (
                             <button
                               type="button"
                               onClick={() => setDeletingAdvance(adv)}
-                              title="Xóa yêu cầu tạm ứng này"
+                              title="Hủy bỏ hoặc xóa yêu cầu tạm ứng này"
                               className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 hover:text-rose-700 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
                             >
                               <Trash size={15} weight="bold" />
@@ -1093,7 +1171,7 @@ export default function SalaryAdvanceManagementPage() {
                         type="number"
                         step={100000}
                         min={0}
-                        disabled={!isElevated}
+                        disabled={!isElevated && editingAdvance.status !== "pending"}
                         value={editAmount}
                         onChange={(e) => setEditAmount(Number(e.target.value) || 0)}
                         className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-bold text-sm text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
@@ -1150,7 +1228,7 @@ export default function SalaryAdvanceManagementPage() {
                   </label>
                   <input
                     type="text"
-                    disabled={!isElevated}
+                    disabled={!isElevated && editingAdvance.status !== "pending"}
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}
                     placeholder="Nhập lý do tạm ứng..."
@@ -1184,7 +1262,7 @@ export default function SalaryAdvanceManagementPage() {
                       <input
                         type="radio"
                         name="recovery"
-                        disabled={!isElevated}
+                        disabled={!isElevated && editingAdvance.status !== "pending"}
                         checked={editRecoveryPeriod === "current_month"}
                         onChange={() => setEditRecoveryPeriod("current_month")}
                         className="text-emerald-600 focus:ring-emerald-500 cursor-pointer"
@@ -1196,7 +1274,7 @@ export default function SalaryAdvanceManagementPage() {
                       <input
                         type="radio"
                         name="recovery"
-                        disabled={!isElevated}
+                        disabled={!isElevated && editingAdvance.status !== "pending"}
                         checked={editRecoveryPeriod === "two_months"}
                         onChange={() => setEditRecoveryPeriod("two_months")}
                         className="text-emerald-600 focus:ring-emerald-500 cursor-pointer"
@@ -1361,7 +1439,7 @@ export default function SalaryAdvanceManagementPage() {
                 >
                   Đóng
                 </button>
-                {isElevated && (
+                {(isElevated || editingAdvance.status === "pending" || editingAdvance.status === "rejected") && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1372,12 +1450,12 @@ export default function SalaryAdvanceManagementPage() {
                     className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <Trash size={14} weight="bold" />
-                    <span>Xóa đơn này</span>
+                    <span>Hủy / Xóa đơn này</span>
                   </button>
                 )}
               </div>
 
-              {isElevated && (
+              {(isElevated || editingAdvance.status === "pending") && (
                 <button
                   type="button"
                   onClick={handleSaveEdit}
@@ -1389,7 +1467,7 @@ export default function SalaryAdvanceManagementPage() {
                   ) : (
                     <Check size={14} weight="bold" />
                   )}
-                  <span>{savingEdit ? "Đang lưu..." : "Lưu & Xác nhận"}</span>
+                  <span>{savingEdit ? "Đang lưu..." : isElevated ? "Lưu & Xác nhận" : "Lưu thay đổi"}</span>
                 </button>
               )}
             </div>
@@ -1398,7 +1476,7 @@ export default function SalaryAdvanceManagementPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL XÁC NHẬN XÓA ĐƠN TẠM ỨNG (ALERT DIALOG) */}
+      {/* MODAL XÁC NHẬN HỦY BỎ HOẶC XÓA ĐƠN TẠM ỨNG (ALERT DIALOG) */}
       {/* ========================================================================= */}
       {deletingAdvance && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
@@ -1409,10 +1487,10 @@ export default function SalaryAdvanceManagementPage() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Xác nhận xóa đơn tạm ứng
+                  Hủy bỏ hoặc Xóa đơn tạm ứng
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Hành động này không thể hoàn tác sau khi thực hiện.
+                  Chọn hành động bạn muốn thực hiện đối với yêu cầu này:
                 </p>
               </div>
             </div>
@@ -1437,38 +1515,49 @@ export default function SalaryAdvanceManagementPage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Kỳ lương:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  {deletingAdvance.month}
+                <span className="text-slate-500">Trạng thái hiện tại:</span>
+                <span className="font-bold text-amber-600 dark:text-amber-400">
+                  {deletingAdvance.status === "pending" ? "Chờ duyệt" : deletingAdvance.status === "approved" ? "Đã duyệt" : deletingAdvance.status === "disbursed" ? "Đã giải ngân" : "Từ chối"}
                 </span>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              Bạn có chắc chắn muốn xóa vĩnh viễn yêu cầu tạm ứng lương này khỏi hệ thống cơ sở dữ liệu?
-            </p>
+            <div className="space-y-2 pt-1">
+              {/* Nút 1: Hủy bỏ yêu cầu tạm ứng (Từ chối) */}
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => handleCancelAdvance(deletingAdvance)}
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <X size={16} weight="bold" />
+                <span>Hủy bỏ yêu cầu này (Chuyển sang Từ chối)</span>
+              </button>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+              {/* Nút 2: Xóa vĩnh viễn khỏi DB */}
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <RefreshCw size={15} className="animate-spin" />
+                ) : (
+                  <Trash size={15} weight="bold" />
+                )}
+                <span>{isDeleting ? "Đang xử lý..." : "Xóa vĩnh viễn khỏi danh sách"}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end pt-1">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingAdvance(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
               >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={handleConfirmDelete}
-                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {isDeleting ? (
-                  <RefreshCw size={14} className="animate-spin" />
-                ) : (
-                  <Trash size={14} weight="bold" />
-                )}
-                <span>{isDeleting ? "Đang xóa..." : "Xác nhận xóa"}</span>
+                Đóng (Quay lại)
               </button>
             </div>
           </div>

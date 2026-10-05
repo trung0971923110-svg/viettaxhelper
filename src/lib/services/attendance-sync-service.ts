@@ -258,15 +258,23 @@ export async function getLeaveRecords(filter?: {
 
       const { data, error } = await query;
       if (!error && data && data.length > 0) {
-        const localIds = new Set((store.leave_records || []).map((l) => l.id));
-        let hasNew = false;
+        const localMap = new Map((store.leave_records || []).map((l, idx) => [l.id, idx]));
+        let hasChanges = false;
         for (const sbLeave of data as LeaveRecord[]) {
-          if (!localIds.has(sbLeave.id)) {
+          if (!localMap.has(sbLeave.id)) {
             store.leave_records.push(sbLeave);
-            hasNew = true;
+            localMap.set(sbLeave.id, store.leave_records.length - 1);
+            hasChanges = true;
+          } else {
+            const idx = localMap.get(sbLeave.id)!;
+            const current = store.leave_records[idx];
+            if (current.status !== sbLeave.status || current.approved_by !== sbLeave.approved_by) {
+              store.leave_records[idx] = { ...current, ...sbLeave };
+              hasChanges = true;
+            }
           }
         }
-        if (hasNew) {
+        if (hasChanges) {
           saveDataFile(store);
         }
       }
@@ -356,7 +364,7 @@ export async function saveLeaveRecord(
   return newLeave;
 }
 
-// Cập nhật trạng thái duyệt đơn chấm công vắng - LOCAL-FIRST: Cập nhật dự án trước, đồng bộ Supabase sau
+// Cập nhật trạng thái duyệt đơn chấm công vắng - LOCAL-FIRST: Cập nhật dự án và đồng bộ Supabase
 export async function updateLeaveRecordStatus(
   id: string,
   status: "approved" | "pending" | "rejected",
@@ -364,9 +372,32 @@ export async function updateLeaveRecordStatus(
 ): Promise<LeaveRecord | null> {
   // 1. CẬP NHẬT TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
-  if (!store.leave_records) return null;
+  if (!store.leave_records) store.leave_records = [];
 
-  const idx = store.leave_records.findIndex((l) => l.id === id);
+  let idx = store.leave_records.findIndex((l) => l.id === id);
+
+  // Nếu không tìm thấy trong local cache, thử tìm trên Supabase
+  if (idx === -1 && isSupabaseConfigured) {
+    try {
+      const { data } = await supabase.from("leave_records").select("*").eq("id", id).maybeSingle();
+      if (data) {
+        store.leave_records.unshift(data as LeaveRecord);
+        idx = 0;
+      }
+    } catch (e) {
+      console.warn("Lỗi tra cứu leave_records từ Supabase:", e);
+    }
+  }
+
+  // Nếu vẫn không thấy, thử tìm khớp bằng timestamp trong ID (vd: abs-rec-1791213075698 vs leave-1791213075698-iryb)
+  if (idx === -1) {
+    const tsMatch = id.match(/\d{12,14}/);
+    if (tsMatch) {
+      const ts = tsMatch[0];
+      idx = store.leave_records.findIndex((l) => l.id.includes(ts));
+    }
+  }
+
   if (idx === -1) return null;
 
   store.leave_records[idx].status = status;
@@ -375,47 +406,56 @@ export async function updateLeaveRecordStatus(
   }
   saveDataFile(store);
 
-  // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
+  // 2. ĐỒNG BỘ LÊN SUPABASE
   if (isSupabaseConfigured) {
+    const targetId = store.leave_records[idx].id;
     const updatePayload: Record<string, unknown> = { status };
     if (approvedBy) updatePayload.approved_by = approvedBy;
-    Promise.resolve(
-      supabase.from("leave_records").update(updatePayload).eq("id", id)
-    ).then(({ error }) => {
+    try {
+      const { error } = await supabase.from("leave_records").update(updatePayload).eq("id", targetId);
       if (error) console.warn("Lỗi đồng bộ update leave_records trên Supabase:", error.message);
-      else console.log(`✓ Đã đồng bộ cập nhật đơn vắng ${id} lên Supabase`);
-    }).catch((err: unknown) => {
-      console.warn("Ngoại lệ khi đồng bộ update leave_records trên Supabase:", err);
-    });
+      else console.log(`✓ Đã đồng bộ trạng thái ${status} đơn vắng ${targetId} lên Supabase`);
+    } catch (sbErr) {
+      console.warn("Ngoại lệ khi đồng bộ update leave_records trên Supabase:", sbErr);
+    }
   }
 
   return store.leave_records[idx];
 }
 
-// Xóa đơn chấm công vắng - LOCAL-FIRST: Xóa trên dự án trước, đồng bộ Supabase sau
+// Xóa đơn chấm công vắng - LOCAL-FIRST: Xóa trên dự án và đồng bộ Supabase
 export async function deleteLeaveRecord(id: string): Promise<boolean> {
-  // 1. XÓA TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
   let deleted = false;
+  let targetId = id;
+
   if (store.leave_records) {
-    const initialLen = store.leave_records.length;
-    store.leave_records = store.leave_records.filter((l) => l.id !== id);
-    if (store.leave_records.length !== initialLen) {
+    let idx = store.leave_records.findIndex((l) => l.id === id);
+    if (idx === -1) {
+      const tsMatch = id.match(/\d{12,14}/);
+      if (tsMatch) {
+        idx = store.leave_records.findIndex((l) => l.id.includes(tsMatch[0]));
+      }
+    }
+    if (idx !== -1) {
+      targetId = store.leave_records[idx].id;
+      store.leave_records.splice(idx, 1);
       saveDataFile(store);
       deleted = true;
     }
   }
 
-  // 2. ĐỒNG BỘ XÓA TRÊN SUPABASE SAU (async, không chặn)
-  if (isSupabaseConfigured && deleted) {
-    Promise.resolve(
-      supabase.from("leave_records").delete().eq("id", id)
-    ).then(({ error }) => {
+  if (isSupabaseConfigured) {
+    try {
+      const { error } = await supabase.from("leave_records").delete().eq("id", targetId);
       if (error) console.warn("Lỗi đồng bộ xóa leave_records trên Supabase:", error.message);
-      else console.log(`✓ Đã đồng bộ xóa đơn vắng ${id} trên Supabase`);
-    }).catch((err: unknown) => {
-      console.warn("Ngoại lệ khi đồng bộ xóa leave_records trên Supabase:", err);
-    });
+      else {
+        console.log(`✓ Đã đồng bộ xóa đơn vắng ${targetId} trên Supabase`);
+        deleted = true;
+      }
+    } catch (sbErr) {
+      console.warn("Ngoại lệ khi đồng bộ xóa leave_records trên Supabase:", sbErr);
+    }
   }
 
   return deleted;

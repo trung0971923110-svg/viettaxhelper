@@ -402,12 +402,16 @@ export async function getEmployees(options?: { includeSuperAdmin?: boolean }): P
         store.employees = data as CompanyEmployee[];
         saveDataFile(store);
 
-        const filtered = includeSuperAdmin
+        const filtered = (includeSuperAdmin
           ? (data as CompanyEmployee[])
           : (data as CompanyEmployee[]).filter((emp) => {
               const r = String(emp.role || "").toUpperCase();
               return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
-            });
+            })
+        ).filter((emp) => {
+          const n = (emp.full_name || "").toLowerCase().trim();
+          return !n.includes("nguyễn văn a") && !n.includes("trần thị b") && !n.includes("lê văn c");
+        });
 
         return filtered;
       }
@@ -418,13 +422,17 @@ export async function getEmployees(options?: { includeSuperAdmin?: boolean }): P
 
   // 2. Fallback đọc dữ liệu local
   const store = ensureDataFile();
-  if (!includeSuperAdmin) {
-    return store.employees.filter((emp) => {
-      const r = String(emp.role || "").toUpperCase();
-      return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
-    });
-  }
-  return store.employees;
+  const rawList = !includeSuperAdmin
+    ? store.employees.filter((emp) => {
+        const r = String(emp.role || "").toUpperCase();
+        return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
+      })
+    : store.employees;
+
+  return rawList.filter((emp) => {
+    const n = (emp.full_name || "").toLowerCase().trim();
+    return !n.includes("nguyễn văn a") && !n.includes("trần thị b") && !n.includes("lê văn c");
+  });
 }
 
 export async function getEmployeeByUsername(identifier: string): Promise<CompanyEmployee | null> {
@@ -1314,7 +1322,30 @@ export async function updateAttendanceAdjustmentStatus(
 // ============================================================================
 export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
   const store = ensureDataFile();
-  return store.advances || DEFAULT_ADVANCES;
+  const allAdvances = store.advances || DEFAULT_ADVANCES;
+
+  const validEmployees = store.employees || DEFAULT_EMPLOYEES;
+  const validEmpIds = new Set(validEmployees.map((e) => e.id));
+  const validEmpCodes = new Set(
+    validEmployees.map((e) => (e.employee_code || "").trim().toUpperCase()).filter(Boolean)
+  );
+
+  return allAdvances.filter((a) => {
+    const name = (a.employee_name || "").toLowerCase().trim();
+    if (
+      name.includes("nguyễn văn a") ||
+      name.includes("trần thị b") ||
+      name.includes("lê văn c") ||
+      name.includes("nguyen van a") ||
+      name.includes("tran thi b") ||
+      name.includes("le van c")
+    ) {
+      return false;
+    }
+    const empIdMatch = Boolean(a.employee_id && validEmpIds.has(a.employee_id));
+    const empCodeMatch = Boolean(a.employee_code && validEmpCodes.has(a.employee_code.trim().toUpperCase()));
+    return empIdMatch || empCodeMatch;
+  });
 }
 
 export async function updateSalaryAdvanceStatus(
@@ -1767,7 +1798,7 @@ export async function disburseSalaryPayment(params: {
 
 /**
  * Chuẩn hóa tên chủ tài khoản ngân hàng thành in hoa không dấu:
- * "Nguyễn Văn A" -> "NGUYEN VAN A"
+ * "Nguyễn Thành Trung" -> "NGUYEN THANH TRUNG"
  */
 export function normalizeBankAccountName(name?: string | null): string {
   if (!name) return "";
