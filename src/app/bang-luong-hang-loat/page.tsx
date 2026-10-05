@@ -78,19 +78,11 @@ export default function BatchPayrollPage() {
     return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
   }, []);
 
-  // Mặc định đối với tài khoản từ Admin trở xuống: chỉ xem tháng trước (đã chốt kỳ)
+  // Mặc định chọn tháng hiện tại
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const d = new Date();
-    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-    return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
-
-  // Nếu là Admin, tự động chuyển về tháng hiện tại
-  useEffect(() => {
-    if (!authLoading && isElevated && selectedMonth === prevMonthStr) {
-      setSelectedMonth(currentMonthStr);
-    }
-  }, [authLoading, isElevated, currentMonthStr, prevMonthStr]);
 
   // Nguồn dữ liệu: 'system' (Tự động đồng bộ Realtime từ Chấm công, Nhân sự, Tạm ứng) hoặc 'custom_file' (File Excel tải lên)
   const [dataSource, setDataSource] = useState<"system" | "custom_file">("system");
@@ -465,15 +457,17 @@ export default function BatchPayrollPage() {
   // Phiếu lương của chính tài khoản nhân sự đang đăng nhập
   const myPayslip = useMemo(() => {
     if (!user || calculatedList.length === 0) return null;
+    if (!isElevated && filteredCalculated.length > 0) return filteredCalculated[0];
     return (
       calculatedList.find(
         (c) =>
-          (user.employee_code && c.employeeCode === user.employee_code) ||
-          (user.username && (c.employeeCode === user.username || c.fullName === user.full_name)) ||
+          (user.employee_code && c.employeeCode?.toLowerCase() === user.employee_code.toLowerCase()) ||
+          (user.username && (c.employeeCode?.toLowerCase() === user.username.toLowerCase() || c.fullName?.toLowerCase() === user.full_name?.toLowerCase())) ||
+          (user.full_name && c.fullName?.toLowerCase() === user.full_name.toLowerCase()) ||
           (user.id && c.employeeCode === user.id)
-      ) || calculatedList[0]
+      ) || (filteredCalculated.length > 0 ? filteredCalculated[0] : calculatedList[0])
     );
-  }, [user, calculatedList]);
+  }, [user, isElevated, calculatedList, filteredCalculated]);
 
     // Nếu chưa đăng nhập, hiển thị thông báo đăng nhập
   if (!authLoading && !user) {
