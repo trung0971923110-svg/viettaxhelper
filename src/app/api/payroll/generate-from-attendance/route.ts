@@ -120,9 +120,22 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       const matchMonth = adv.month === month || (adv.created_at && adv.created_at.startsWith(month));
       const isApproved = adv.status === "approved" || adv.status === "disbursed";
       if (matchMonth && isApproved) {
-        const key = adv.employee_id || adv.employee_code;
-        const currentVal = advancesMap.get(key) || 0;
-        advancesMap.set(key, currentVal + (adv.advance_amount || 0));
+        const amt =
+          adv.approved_amount !== undefined && adv.approved_amount !== null
+            ? Number(adv.approved_amount)
+            : Number(adv.advance_amount || 0);
+        // Nếu chọn trừ trong 2 kỳ, mỗi tháng trừ 50%
+        const finalAmt = adv.recovery_period === "two_months" ? Math.round(amt / 2) : amt;
+
+        if (adv.employee_id) {
+          advancesMap.set(adv.employee_id, (advancesMap.get(adv.employee_id) || 0) + finalAmt);
+        }
+        if (adv.employee_code) {
+          const code = adv.employee_code.trim();
+          advancesMap.set(code, (advancesMap.get(code) || 0) + finalAmt);
+          advancesMap.set(code.toLowerCase(), (advancesMap.get(code.toLowerCase()) || 0) + finalAmt);
+          advancesMap.set(code.toUpperCase(), (advancesMap.get(code.toUpperCase()) || 0) + finalAmt);
+        }
       }
     }
 
@@ -141,6 +154,9 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       const advance =
         advancesMap.get(emp.id) ||
         (emp.employee_code ? advancesMap.get(emp.employee_code) : undefined) ||
+        (emp.employee_code ? advancesMap.get(emp.employee_code.toLowerCase()) : undefined) ||
+        (emp.employee_code ? advancesMap.get(emp.employee_code.toUpperCase()) : undefined) ||
+        (emp.username ? advancesMap.get(emp.username.toLowerCase()) : undefined) ||
         0;
       const contractSalary = Number(emp.base_salary || emp.salary || 10000000);
 

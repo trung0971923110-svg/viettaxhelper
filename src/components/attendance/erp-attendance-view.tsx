@@ -583,12 +583,14 @@ interface ErpAttendanceViewProps {
   employees: CompanyEmployee[];
   attendanceRecords: AttendanceRecord[];
   onRefreshData?: () => Promise<void>;
+  initialTab?: AttendanceTabType;
 }
 
 export default function ErpAttendanceView({
   employees,
   attendanceRecords,
   onRefreshData,
+  initialTab,
 }: ErpAttendanceViewProps) {
   const { user, isAdmin: authIsAdmin, isSuperAdmin: authIsSuperAdmin } = useAuth();
   const isAdmin =
@@ -622,12 +624,21 @@ export default function ErpAttendanceView({
   }, [employees, isAdmin, user]);
 
   // Tab đang kích hoạt & danh sách Tab đang mở trên thanh MDI
-  const [activeTab, setActiveTab] = useState<AttendanceTabType>("khai-bao-ca");
-  const [openTabs, setOpenTabs] = useState<AttendanceTabType[]>([
-    "khai-bao-ca",
-    "du-lieu-vao-ra",
-    "tong-hop-bao-cao",
-  ]);
+  const [activeTab, setActiveTab] = useState<AttendanceTabType>(() => {
+    if (initialTab) return initialTab;
+    return isAdmin ? "khai-bao-ca" : "du-lieu-vao-ra";
+  });
+  const [openTabs, setOpenTabs] = useState<AttendanceTabType[]>(() => {
+    const defaultTabs: AttendanceTabType[] = [
+      "khai-bao-ca",
+      "du-lieu-vao-ra",
+      "tong-hop-bao-cao",
+    ];
+    if (initialTab && !defaultTabs.includes(initialTab)) {
+      defaultTabs.push(initialTab);
+    }
+    return defaultTabs;
+  });
 
   // Bộ dữ liệu cấu hình
   const [shifts, setShifts] = useState<ErpShift[]>(DEFAULT_SHIFTS);
@@ -712,7 +723,7 @@ export default function ErpAttendanceView({
         activeTab === "sap-xep-lich-trinh" ||
         activeTab === "khai-bao-nghi-vang"
       ) {
-        setActiveTab("du-lieu-vao-ra");
+        setActiveTab(initialTab === "cham-cong-vang" ? "cham-cong-vang" : "du-lieu-vao-ra");
       }
       setOpenTabs((prev) => {
         const list = prev.filter(
@@ -727,7 +738,7 @@ export default function ErpAttendanceView({
         return list;
       });
     }
-  }, [isAdmin, user, treeSelectedEmpId, activeTab]);
+  }, [isAdmin, user, treeSelectedEmpId, activeTab, initialTab]);
 
   // Modal Quét mã QR Chấm Công (Dynamic QR Kiosk)
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
@@ -1484,25 +1495,32 @@ export default function ErpAttendanceView({
     } catch {}
 
     // Đồng bộ sang backend API
-    fetch("/api/attendance/leave-records", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        employee_id: targetEmp.id,
-        employee_code: targetEmp.employee_code || "NV",
-        employee_name: targetEmp.full_name,
-        department: targetEmp.department || "Văn phòng",
-        from_date: leaveFromDate,
-        to_date: leaveToDate,
-        leave_type: targetAbs?.code || "P",
-        leave_type_name: targetAbs?.name || "Nghỉ phép",
-        session: leaveSession,
-        days_count: daysCount,
-        is_paid_leave: leaveIsPaid,
-        status: apiStatus,
-        reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
-      }),
-    }).catch(() => {});
+    try {
+      const res = await fetch("/api/attendance/leave-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: targetEmp.id,
+          employee_code: targetEmp.employee_code || "NV",
+          employee_name: targetEmp.full_name,
+          department: targetEmp.department || "Văn phòng",
+          from_date: leaveFromDate,
+          to_date: leaveToDate,
+          leave_type: targetAbs?.code || "P",
+          leave_type_name: targetAbs?.name || "Nghỉ phép",
+          session: leaveSession,
+          days_count: daysCount,
+          is_paid_leave: leaveIsPaid,
+          status: apiStatus,
+          reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
+        }),
+      });
+      if (res.ok && onRefreshData) {
+        await onRefreshData();
+      }
+    } catch (e) {
+      console.error("Lỗi khi gửi đơn xin nghỉ:", e);
+    }
 
     setLeaveReason("");
     if (isSubmittedByEmployee) {
@@ -1513,7 +1531,7 @@ export default function ErpAttendanceView({
   };
 
   // Duyệt đơn xin nghỉ của nhân viên (Chỉ Admin)
-  const handleApproveAbsenceRecord = (recordId: string) => {
+  const handleApproveAbsenceRecord = async (recordId: string) => {
     const rec = absenceRecords.find((r) => r.id === recordId);
     const nextRecords = absenceRecords.map((r) =>
       r.id === recordId ? { ...r, status: "Đã duyệt" as const } : r
@@ -1523,21 +1541,28 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
 
-    fetch("/api/attendance/leave-records", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_status",
-        id: recordId,
-        status: "approved",
-      }),
-    }).catch(() => {});
+    try {
+      const res = await fetch("/api/attendance/leave-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_status",
+          id: recordId,
+          status: "approved",
+        }),
+      });
+      if (res.ok && onRefreshData) {
+        await onRefreshData();
+      }
+    } catch (e) {
+      console.error("Lỗi khi duyệt đơn:", e);
+    }
 
     showToast(`Đã duyệt đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}! Đã tự động cập nhật vào Báo cáo.`);
   };
 
   // Từ chối đơn xin nghỉ (Chỉ Admin)
-  const handleRejectAbsenceRecord = (recordId: string) => {
+  const handleRejectAbsenceRecord = async (recordId: string) => {
     const rec = absenceRecords.find((r) => r.id === recordId);
     const nextRecords = absenceRecords.map((r) =>
       r.id === recordId ? { ...r, status: "Từ chối" as const } : r
@@ -1547,21 +1572,28 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
 
-    fetch("/api/attendance/leave-records", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_status",
-        id: recordId,
-        status: "rejected",
-      }),
-    }).catch(() => {});
+    try {
+      const res = await fetch("/api/attendance/leave-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_status",
+          id: recordId,
+          status: "rejected",
+        }),
+      });
+      if (res.ok && onRefreshData) {
+        await onRefreshData();
+      }
+    } catch (e) {
+      console.error("Lỗi khi từ chối đơn:", e);
+    }
 
     showToast(`Đã từ chối đơn xin nghỉ của ${rec?.employeeName || "nhân viên"}.`);
   };
 
   // Quản lý duyệt ngày nhân viên không chấm công
-  const handleApproveUnpunchedDay = (
+  const handleApproveUnpunchedDay = async (
     item: {
       employeeId: string;
       employeeCode: string;
@@ -1569,7 +1601,7 @@ export default function ErpAttendanceView({
       department: string;
       date: string;
     },
-    absenceCode: "P" | "Ro" | "CT",
+    absenceCode: "P" | "Ro" | "CT" | "OM",
     isPaid: boolean
   ) => {
     const targetAbs = absenceTypes.find((a) => a.code === absenceCode) || absenceTypes[0];
@@ -1596,41 +1628,55 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
 
-    fetch("/api/attendance/leave-records", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        employee_id: item.employeeId,
-        employee_code: item.employeeCode,
-        employee_name: item.employeeName,
-        department: item.department || "Văn phòng",
-        from_date: item.date,
-        to_date: item.date,
-        leave_type: newRecord.absenceTypeCode,
-        leave_type_name: newRecord.absenceTypeName,
-        session: "Cả ngày",
-        days_count: 1.0,
-        is_paid_leave: isPaid,
-        status: "approved",
-        reason: newRecord.reason,
-      }),
-    }).catch(() => {});
+    try {
+      const res = await fetch("/api/attendance/leave-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: item.employeeId,
+          employee_code: item.employeeCode,
+          employee_name: item.employeeName,
+          department: item.department || "Văn phòng",
+          from_date: item.date,
+          to_date: item.date,
+          leave_type: newRecord.absenceTypeCode,
+          leave_type_name: newRecord.absenceTypeName,
+          session: "Cả ngày",
+          days_count: 1.0,
+          is_paid_leave: isPaid,
+          status: "approved",
+          reason: newRecord.reason,
+        }),
+      });
+      if (res.ok && onRefreshData) {
+        await onRefreshData();
+      }
+    } catch (e) {
+      console.error("Lỗi khi duyệt vắng:", e);
+    }
 
     showToast(
       `Đã duyệt [${newRecord.absenceTypeName} - ${isPaid ? "Có lương (1 công)" : "Không lương"}] ngày ${item.date} cho ${item.employeeName}!`
     );
   };
 
-  const handleDeleteAbsenceRecord = (recordId: string) => {
+  const handleDeleteAbsenceRecord = async (recordId: string) => {
     const nextRecords = absenceRecords.filter((r) => r.id !== recordId);
     setAbsenceRecords(nextRecords);
     try {
       localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
     } catch {}
 
-    fetch(`/api/attendance/leave-records?id=${recordId}`, {
-      method: "DELETE",
-    }).catch(() => {});
+    try {
+      const res = await fetch(`/api/attendance/leave-records?id=${recordId}`, {
+        method: "DELETE",
+      });
+      if (res.ok && onRefreshData) {
+        await onRefreshData();
+      }
+    } catch (e) {
+      console.error("Lỗi khi xóa đơn vắng:", e);
+    }
 
     showToast("Đã xóa bản ghi chấm công vắng và cập nhật lại bảng tổng hợp công");
   };
@@ -6641,11 +6687,11 @@ export default function ErpAttendanceView({
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> - {item.reason}
+                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> • <span className="font-semibold text-rose-600 dark:text-rose-400">{item.khongCC || item.note || "Không quẹt thẻ vào/ra"}</span>
                               </p>
                             </div>
 
-                            <div className="text-right shrink-0 flex items-center gap-1.5">
+                            <div className="text-right shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
                               <button
                                 type="button"
                                 onClick={() => handleApproveUnpunchedDay(item, "P", true)}
@@ -6653,12 +6699,29 @@ export default function ErpAttendanceView({
                                 title="Duyệt nghỉ phép năm hưởng 100% lương (1 công)"
                               >
                                 <Check size={12} weight="bold" />
-                                <span>Duyệt phép (P)</span>
+                                <span>Phép (P)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUnpunchedDay(item, "CT", true)}
+                                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                title="Duyệt đi công tác hưởng 100% lương (1 công)"
+                              >
+                                <Check size={12} weight="bold" />
+                                <span>Công tác (CT)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUnpunchedDay(item, "OM", true)}
+                                className="px-2 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                title="Duyệt nghỉ ốm theo chế độ BHXH"
+                              >
+                                <span>Ốm (OM)</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleApproveUnpunchedDay(item, "Ro", false)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
+                                className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
                                 title="Duyệt nghỉ không lương (0 công)"
                               >
                                 <X size={12} weight="bold" />

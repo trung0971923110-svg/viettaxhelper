@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { CircleNotch as Loader2 } from "@phosphor-icons/react";
-import ErpAttendanceView from "@/components/attendance/erp-attendance-view";
+import ErpAttendanceView, { AttendanceTabType } from "@/components/attendance/erp-attendance-view";
 import { AttendanceRecord, CompanyEmployee } from "@/types/attendance";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -25,6 +26,8 @@ export default function ChamCongPage() {
 
 function ChamCongContent() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const tabParam = (searchParams.get("tab") as AttendanceTabType) || undefined;
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,6 +89,7 @@ function ChamCongContent() {
         employees={employees}
         attendanceRecords={attendanceRecords}
         onRefreshData={loadData}
+        initialTab={tabParam}
       />
     </div>
   );

@@ -34,7 +34,7 @@ import { Decimal } from "decimal.js";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import { useAuth } from "@/hooks/use-auth";
 import TermHelp from "@/components/shared/term-help";
-import { SalaryAdvanceRequest, SalaryAdvanceAuditLog } from "@/types/attendance";
+import { SalaryAdvanceRequest, SalaryAdvanceAuditLog, CompanyEmployee } from "@/types/attendance";
 import Link from "next/link";
 
 // Lý do từ chối mẫu theo chuẩn nghiệp vụ
@@ -60,6 +60,9 @@ export default function SalaryAdvanceManagementPage() {
   );
 
   const [advances, setAdvances] = useState<SalaryAdvanceRequest[]>([]);
+  const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
+  const [attendanceMap, setAttendanceMap] = useState<Map<string, number>>(new Map());
+  const [selectedCreateEmpId, setSelectedCreateEmpId] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -91,26 +94,67 @@ export default function SalaryAdvanceManagementPage() {
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
 
-  // Fetch danh sách tạm ứng từ API
-  const fetchAdvances = useCallback(async () => {
+  const currentMonthStr = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }, []);
+
+  // Fetch danh sách tạm ứng, nhân sự và bảng chấm công đồng bộ
+  const fetchAdvancesAndData = useCallback(async () => {
     try {
       setRefreshing(true);
-      const res = await fetch("/api/payroll/advances", { cache: "no-store" });
-      const data = await res.json();
-      if (res.ok && data.success && Array.isArray(data.advances)) {
-        setAdvances(data.advances);
+      const [advRes, empRes, attRes] = await Promise.all([
+        fetch("/api/payroll/advances", { cache: "no-store" }),
+        fetch("/api/employees", { cache: "no-store" }),
+        fetch(`/api/attendance/calculate?month=${currentMonthStr}`, { cache: "no-store" }),
+      ]);
+
+      const advData = await advRes.json().catch(() => null);
+      if (advRes.ok && advData?.success && Array.isArray(advData.advances)) {
+        setAdvances(advData.advances);
+      }
+
+      if (empRes.ok) {
+        const empData = await empRes.json().catch(() => null);
+        if (empData?.employees && Array.isArray(empData.employees)) {
+          const valid = (empData.employees as CompanyEmployee[]).filter(
+            (e) => e.role !== "SUPER_ADMIN" && e.username !== "admin" && e.employee_code !== "ADMIN01"
+          );
+          setEmployees(valid);
+          if (valid.length > 0 && !selectedCreateEmpId) {
+            setSelectedCreateEmpId(valid[0].id);
+          }
+        }
+      }
+
+      if (attRes.ok) {
+        const attData = await attRes.json().catch(() => null);
+        if (attData?.result?.records && Array.isArray(attData.result.records)) {
+          const map = new Map<string, number>();
+          for (const rec of attData.result.records) {
+            const empKey = rec.employee_id || rec.employee_code;
+            const currentDays = map.get(empKey) || 0;
+            const dayVal = Number(rec.work_day) || 0;
+            map.set(empKey, currentDays + dayVal);
+            if (rec.employee_code) {
+              const codeKey = rec.employee_code;
+              map.set(codeKey, (map.get(codeKey) || 0) + dayVal);
+            }
+          }
+          setAttendanceMap(map);
+        }
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách tạm ứng:", err);
+      console.error("Lỗi khi tải dữ liệu đồng bộ tạm ứng:", err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [currentMonthStr, selectedCreateEmpId]);
 
   useEffect(() => {
-    fetchAdvances();
-  }, [fetchAdvances]);
+    fetchAdvancesAndData();
+  }, [fetchAdvancesAndData]);
 
   // Bộ lọc dữ liệu theo quyền và input
   const filteredAdvances = useMemo(() => {
@@ -157,16 +201,12 @@ export default function SalaryAdvanceManagementPage() {
     return Array.from(set);
   }, [advances]);
 
-  // Thống kê số liệu KPI (sử dụng Decimal.js đảm bảo tính chính xác tài chính)
+  // Thống kê số liệu KPI (Đồng bộ thời gian thực với Nhân sự & Bảng chấm công)
   const kpiStats = useMemo(() => {
     let totalEligible = new Decimal(0);
     let totalApproved = new Decimal(0);
     let totalDisbursed = new Decimal(0);
     let pendingCount = 0;
-    let myAccruedDays = 12; // Mặc định tính toán
-    let myAccruedSalary = new Decimal(0);
-    let myMaxLimit = new Decimal(0);
-    let myAlreadyAdvanced = new Decimal(0);
 
     const targetList = isElevated ? advances : filteredAdvances;
 
@@ -186,17 +226,40 @@ export default function SalaryAdvanceManagementPage() {
       }
     });
 
-    // Dành cho giao diện cá nhân nhân viên
-    if (!isElevated && user) {
-      // Ước tính lương cơ bản của nhân viên (ví dụ 12-16 triệu nếu chưa có cấu hình)
-      const baseSalary = new Decimal(12000000);
+    // Nhân sự đang thao tác (Nhân viên tự xem tài khoản mình, hoặc Admin đang chọn nhân sự trên form)
+    const activeTargetEmp = !isElevated && user
+      ? employees.find(
+          (e) =>
+            e.id === user.id ||
+            (user.employee_code && e.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
+            (user.username && e.username?.toLowerCase() === user.username.toLowerCase())
+        )
+      : employees.find((e) => e.id === selectedCreateEmpId) || employees[0];
+
+    let myAccruedDays = 0;
+    let myAccruedSalary = new Decimal(0);
+    let myMaxLimit = new Decimal(0);
+    let myAlreadyAdvanced = new Decimal(0);
+
+    if (activeTargetEmp) {
+      const days =
+        attendanceMap.get(activeTargetEmp.id) ||
+        (activeTargetEmp.employee_code ? attendanceMap.get(activeTargetEmp.employee_code) : 0) ||
+        0;
+      myAccruedDays = Math.round(days * 10) / 10;
+      const baseSalary = new Decimal(activeTargetEmp.base_salary || activeTargetEmp.salary || 12000000);
       const standardDays = new Decimal(22);
       const accrued = new Decimal(myAccruedDays);
       myAccruedSalary = baseSalary.dividedBy(standardDays).times(accrued).round();
       myMaxLimit = myAccruedSalary.times(0.7).round(); // 70% trần an toàn EWA
 
-      filteredAdvances.forEach((a) => {
-        if (a.status === "approved" || a.status === "disbursed" || a.status === "pending") {
+      // Tính tổng tiền đã tạm ứng trong tháng hiện tại của nhân sự này
+      advances.forEach((a) => {
+        const isMatchEmp =
+          a.employee_id === activeTargetEmp.id ||
+          (activeTargetEmp.employee_code && a.employee_code === activeTargetEmp.employee_code);
+        const isCurrentMonth = a.month === currentMonthStr || (a.created_at && a.created_at.startsWith(currentMonthStr));
+        if (isMatchEmp && isCurrentMonth && (a.status === "approved" || a.status === "disbursed" || a.status === "pending")) {
           myAlreadyAdvanced = myAlreadyAdvanced.plus(new Decimal(a.approved_amount ?? a.advance_amount ?? 0));
         }
       });
@@ -209,13 +272,14 @@ export default function SalaryAdvanceManagementPage() {
       totalApproved: totalApproved.toNumber(),
       totalDisbursed: totalDisbursed.toNumber(),
       pendingCount,
+      activeTargetEmp,
       myAccruedDays,
       myAccruedSalary: myAccruedSalary.toNumber(),
       myMaxLimit: myMaxLimit.toNumber(),
       myAlreadyAdvanced: myAlreadyAdvanced.toNumber(),
       myRemainingAdvance: myRemainingAdvance.toNumber(),
     };
-  }, [advances, filteredAdvances, isElevated, user]);
+  }, [advances, filteredAdvances, isElevated, user, employees, attendanceMap, selectedCreateEmpId, currentMonthStr]);
 
   // Xử lý mở Modal Phê duyệt & Sửa đơn
   const handleOpenEditModal = (adv: SalaryAdvanceRequest) => {
@@ -287,7 +351,7 @@ export default function SalaryAdvanceManagementPage() {
       if (res.ok && data.success) {
         setActionSuccessMessage(data.message || "Cập nhật đơn tạm ứng thành công.");
         setEditingAdvance(null);
-        await fetchAdvances();
+        await fetchAdvancesAndData();
       } else {
         setActionErrorMessage(data.message || "Có lỗi xảy ra khi lưu thay đổi.");
       }
@@ -305,6 +369,12 @@ export default function SalaryAdvanceManagementPage() {
       return;
     }
 
+    const targetEmp = kpiStats.activeTargetEmp;
+    const empId = isElevated && targetEmp ? targetEmp.id : user?.id;
+    const empCode = isElevated && targetEmp ? (targetEmp.employee_code || "NV") : (user?.employee_code || "NV");
+    const empName = isElevated && targetEmp ? targetEmp.full_name : (user?.full_name || user?.username || "Nhân viên");
+    const empDept = isElevated && targetEmp ? (targetEmp.department || "Văn phòng") : (user?.department || "Văn phòng");
+
     try {
       setCreating(true);
       setActionErrorMessage(null);
@@ -314,16 +384,20 @@ export default function SalaryAdvanceManagementPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create",
+          employee_id: empId,
+          employee_code: empCode,
+          employee_name: empName,
+          department: empDept,
           advance_amount: createAmount,
           reason: createReason,
           recovery_period: createRecoveryPeriod,
-          month: new Date().toISOString().slice(0, 7),
+          month: currentMonthStr,
           accrued_days: kpiStats.myAccruedDays,
           accrued_salary: kpiStats.myAccruedSalary,
           max_advance_limit: kpiStats.myMaxLimit,
-          bank_name: user?.bankName || "MB Bank",
-          bank_account_number: user?.bankAccountNumber || "0987654321",
-          bank_account_name: user?.bankAccountName || user?.full_name?.toUpperCase() || "NGUYEN THANH TRUNG",
+          bank_name: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_name as string : undefined) || user?.bankName || "MB Bank",
+          bank_account_number: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_account_number as string : undefined) || user?.bankAccountNumber || "0987654321",
+          bank_account_name: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_account_name as string : undefined) || user?.bankAccountName || empName.toUpperCase(),
         }),
       });
 
@@ -331,7 +405,7 @@ export default function SalaryAdvanceManagementPage() {
       if (res.ok && data.success) {
         setActionSuccessMessage(data.message || "Đã gửi yêu cầu tạm ứng thành công.");
         setIsCreateModalOpen(false);
-        await fetchAdvances();
+        await fetchAdvancesAndData();
       } else {
         setActionErrorMessage(data.message || "Không thể gửi yêu cầu tạm ứng.");
       }
@@ -396,12 +470,12 @@ export default function SalaryAdvanceManagementPage() {
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
-            onClick={fetchAdvances}
+            onClick={fetchAdvancesAndData}
             disabled={refreshing}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-2xs cursor-pointer"
           >
             <RefreshCw size={14} className={refreshing ? "animate-spin text-emerald-600" : ""} />
-            <span>Làm mới</span>
+            <span>Đồng bộ Chấm công &amp; Tạm ứng</span>
           </button>
 
           <button
@@ -1296,16 +1370,68 @@ export default function SalaryAdvanceManagementPage() {
               </button>
             </div>
 
-            {/* Hạn mức an toàn tham chiếu */}
-            <div className="p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 text-xs space-y-1">
-              <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>Số ngày công tích lũy:</span>
-                <strong>{kpiStats.myAccruedDays} ngày</strong>
+            {/* Chọn nhân sự (Dành cho Admin / Kế toán tạo hộ) */}
+            {isElevated && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Chọn nhân sự cần tạm ứng:
+                </label>
+                <select
+                  value={selectedCreateEmpId}
+                  onChange={(e) => setSelectedCreateEmpId(e.target.value)}
+                  className="w-full py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:ring-2 focus:ring-emerald-500"
+                >
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      [{e.employee_code || "NV"}] {e.full_name} – {e.department || "Văn phòng"}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                <span>Hạn mức tối đa an toàn (70%):</span>
-                <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                  {formatVND(kpiStats.myMaxLimit || 4800000)}
+            )}
+
+            {/* Hạn mức an toàn tham chiếu (Đồng bộ trực tiếp từ Chấm công & Hồ sơ nhân sự) */}
+            <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 text-xs space-y-1.5">
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Nhân sự:</span>
+                <strong className="font-bold text-slate-900 dark:text-white">
+                  [{kpiStats.activeTargetEmp?.employee_code || "NV"}] {kpiStats.activeTargetEmp?.full_name || "Nhân viên"}
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Lương cơ bản hợp đồng:</span>
+                <strong className="font-mono text-slate-800 dark:text-slate-200">
+                  {formatVND(kpiStats.activeTargetEmp?.base_salary || kpiStats.activeTargetEmp?.salary || 12000000)}
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Công tích lũy (Đồng bộ chấm công):</span>
+                <strong className="text-emerald-700 dark:text-emerald-300 font-bold">
+                  {kpiStats.myAccruedDays} / 22 ngày
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Lương tích lũy đã làm ra:</span>
+                <strong className="font-mono text-slate-800 dark:text-slate-200">
+                  {formatVND(kpiStats.myAccruedSalary)}
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300 border-t border-emerald-200/60 dark:border-emerald-800/40 pt-1.5">
+                <span>Hạn mức tối đa an toàn EWA (70%):</span>
+                <strong className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  {formatVND(kpiStats.myMaxLimit)}
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                <span>Đã tạm ứng trong tháng {currentMonthStr.slice(5)}/{currentMonthStr.slice(0, 4)}:</span>
+                <strong className="font-mono text-amber-600 dark:text-amber-400">
+                  {formatVND(kpiStats.myAlreadyAdvanced)}
+                </strong>
+              </div>
+              <div className="flex justify-between items-center text-slate-700 dark:text-slate-200 font-bold border-t border-emerald-200/60 dark:border-emerald-800/40 pt-1.5">
+                <span>Hạn mức còn lại có thể ứng:</span>
+                <strong className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
+                  {formatVND(kpiStats.myRemainingAdvance)}
                 </strong>
               </div>
             </div>
@@ -1328,6 +1454,14 @@ export default function SalaryAdvanceManagementPage() {
                   đ
                 </span>
               </div>
+              {createAmount > kpiStats.myRemainingAdvance && (
+                <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2 animate-in fade-in">
+                  <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="font-bold">Cảnh báo rủi ro EWA:</strong> Số tiền ({formatVND(createAmount)}) vượt quá hạn mức an toàn còn lại ({formatVND(kpiStats.myRemainingAdvance)}). Có rủi ro thâm hụt lương khi chốt kỳ!
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Lý do tạm ứng */}

@@ -97,7 +97,7 @@ export default function MobileEmployeePortal() {
     {
       id: "leave",
       name: "Đơn xin nghỉ",
-      href: "/cham-cong",
+      href: "/cham-cong?tab=cham-cong-vang",
       icon: CalendarPlus,
       color: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-50 dark:bg-amber-950/50",
