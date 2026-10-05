@@ -52,10 +52,16 @@ export default function AdminQrKioskPage() {
 
   const prevScansCountRef = useRef<number>(0);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const lastKioskSoundTimestampRef = useRef<number>(0);
 
-  // Phát âm thanh beep bằng Web Audio API
+  // Phát âm thanh beep bằng Web Audio API (Có debounce chống lặp tiếng)
   const playKioskSound = useCallback((type: "beep" | "success" = "success") => {
     if (!soundEnabled) return;
+    const now = Date.now();
+    // Chặn âm thanh phát dồn dập trong vòng 2.5 giây
+    if (now - lastKioskSoundTimestampRef.current < 2500) return;
+    lastKioskSoundTimestampRef.current = now;
+
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;

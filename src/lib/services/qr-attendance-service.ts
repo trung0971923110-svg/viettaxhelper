@@ -298,25 +298,76 @@ export async function processQrAttendanceScan({
     )
     .sort((a, b) => a.time.localeCompare(b.time));
 
-  // Kiểm tra chống quét lặp lại trong vòng 30 giây
+  // 4.1. Cơ chế Chống quét lặp lại & Chống nhảy nhầm Vào/Ra trong khoảng thời gian ngắn
+  function parseTimeToSeconds(timeStr: string): number {
+    const [h = 0, m = 0, s = 0] = timeStr.split(":").map(Number);
+    return h * 3600 + m * 60 + s;
+  }
+
   if (empTodayLogs.length > 0) {
     const lastPunch = empTodayLogs[empTodayLogs.length - 1];
-    const lastMinutes = timeStringToMinutes(lastPunch.time) ?? 0;
-    if (Math.abs(currentMinutes - lastMinutes) < 1) {
+    
+    // Tính khoảng cách chính xác theo giây (seconds) giữa 2 lần quét
+    let diffSeconds = 999999;
+    if (lastPunch.timestamp) {
+      const lastTimeMs = new Date(lastPunch.timestamp).getTime();
+      if (!isNaN(lastTimeMs)) {
+        diffSeconds = Math.round(Math.abs(Date.now() - lastTimeMs) / 1000);
+      }
+    }
+    if (diffSeconds === 999999 || isNaN(diffSeconds)) {
+      const currentSec = parseTimeToSeconds(vnTimeStr);
+      const lastSec = parseTimeToSeconds(lastPunch.time);
+      diffSeconds = Math.abs(currentSec - lastSec);
+    }
+
+    const isLastCheckIn = lastPunch.machine_status === "Vào";
+
+    // QUY TẮC 1: Khóa chống quét đúp trong vòng 5 phút (300 giây)
+    // Nếu nhân viên vừa quẹt xong chưa kịp thu điện thoại xuống hoặc quẹt nhiều lần liên tiếp:
+    // Hệ thống chỉ giữ kết quả của lần quét đầu tiên, TUYỆT ĐỐI KHÔNG ghi nhận lần 2 và KHÔNG đảo Vào -> Ra!
+    if (diffSeconds < 300) {
       return {
         success: true,
         alreadyProcessed: true,
-        scanType: lastPunch.machine_status === "Vào" ? "CHECK_IN" : "CHECK_OUT",
+        scanType: isLastCheckIn ? "CHECK_IN" : "CHECK_OUT",
+        scanTypeLabel: isLastCheckIn ? "VÀO CA" : "RA CA",
         employee: {
           id: employee.id,
           code: employee.employee_code || "NV",
           name: employee.full_name,
           department: employee.department || "Phòng Kỹ Thuật",
+          position: employee.position || "",
         },
         time: lastPunch.time,
         date: todayStr,
-        statusText: "Đã ghi nhận trước đó",
-        message: `Lần quét này đã được ghi nhận lúc ${lastPunch.time}!`,
+        statusText: `Đã ghi nhận ${isLastCheckIn ? "Vào ca" : "Ra ca"} trước đó`,
+        statusType: "on_time",
+        message: `Bạn vừa chấm công ${isLastCheckIn ? "VÀO CA" : "RA CA"} lúc ${lastPunch.time}! Hệ thống đã tự động khóa chống quét trùng (khoảng cách tối thiểu 5 phút). Không cần quét lại!`,
+      };
+    }
+
+    // QUY TẮC 2: Bảo vệ ca sáng - Chống vô tình Ra ca trong vòng 45 phút đầu ca
+    // Nếu nhân viên mới chỉ có 1 lần Vào ca và thời gian trôi qua chưa tới 45 phút:
+    // Nhân viên không thể vừa vào 15-30 phút đã ra về, nên coi đây là quét xác nhận lại Vào ca.
+    if (empTodayLogs.length === 1 && isLastCheckIn && diffSeconds < 45 * 60) {
+      return {
+        success: true,
+        alreadyProcessed: true,
+        scanType: "CHECK_IN",
+        scanTypeLabel: "VÀO CA",
+        employee: {
+          id: employee.id,
+          code: employee.employee_code || "NV",
+          name: employee.full_name,
+          department: employee.department || "Phòng Kỹ Thuật",
+          position: employee.position || "",
+        },
+        time: lastPunch.time,
+        date: todayStr,
+        statusText: "Đã ghi nhận Vào ca",
+        statusType: "on_time",
+        message: `Bạn đã chấm công Vào ca lúc ${lastPunch.time}. Giờ vào ca hợp lệ trong ngày đã được lưu an toàn!`,
       };
     }
   }

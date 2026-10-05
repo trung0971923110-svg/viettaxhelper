@@ -13,13 +13,15 @@ import {
   Building,
   ShieldCheck,
   ArrowRight,
-  Maximize2,
   Scan,
+  RefreshCw,
 } from "lucide-react";
 import { CompanyEmployee } from "@/types/attendance";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 interface ScanSuccessData {
+  success: boolean;
+  alreadyProcessed?: boolean;
   scanType: "CHECK_IN" | "CHECK_OUT";
   scanTypeLabel: string;
   employee: {
@@ -69,12 +71,19 @@ export default function QrScannerModal({
     currentUser?.id || (employees.length > 0 ? employees[0].id : "")
   );
 
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const isProcessingLockRef = useRef<boolean>(false);
+  // Camera & Scanner refs
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+  const scannerFallbackRef = useRef<Html5Qrcode | null>(null);
+
+  // Khóa chống quét nhiều lần liên tiếp & chống phát âm thanh tút tút dồn dập
+  const isScanningLockedRef = useRef<boolean>(false);
   const lastScanTimestampRef = useRef<number>(0);
+  const lastBeepTimestampRef = useRef<number>(0);
   const lastScannedTokenRef = useRef<string>("");
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const containerId = "html5qr-camera-viewport";
+  const containerId = "html5qr-camera-viewport-fallback";
 
   // Cập nhật selectedEmpId khi currentUser thay đổi
   useEffect(() => {
@@ -85,10 +94,17 @@ export default function QrScannerModal({
     }
   }, [currentUser, employees, selectedEmpId]);
 
-  // Phát âm thanh tiếng "Tít" bằng Web Audio API
+  // Phát âm thanh tiếng "Tít" duy nhất 1 lần (Có debounce chống lặp tiếng tút tút)
   const playBeep = useCallback((type: "success" | "error" = "success") => {
+    const now = Date.now();
+    // Chặn triệt để hiện tượng kêu tút tút liên tục: Tối thiểu 3 giây mới được phát lại âm thanh
+    if (now - lastBeepTimestampRef.current < 2500) return;
+    lastBeepTimestampRef.current = now;
+
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioCtx();
@@ -99,60 +115,70 @@ export default function QrScannerModal({
       }
 
       if (type === "success") {
-        // Âm thanh báo thành công: 2 tone 880Hz -> 1320Hz rất vui tai
+        // Âm thanh báo thành công: 1 tone ngọt ngào dịu êm (880Hz -> 1320Hz trong 150ms)
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(880, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
-        gain.gain.setValueAtTime(0.3, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } else {
+        // Âm thanh cảnh báo lỗi nhẹ nhàng, không gây chói tai
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(320, ctx.currentTime);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + 0.2);
-      } else {
-        // Âm thanh cảnh báo lỗi
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(220, ctx.currentTime);
-        gain.gain.setValueAtTime(0.3, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.3);
       }
-    } catch (e) {
-      console.warn("Audio playback error:", e);
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn autoplay
     }
   }, []);
 
-  // Xử lý gửi mã QR lên backend
+  // Xử lý gửi mã QR lên backend (Được gọi duy nhất 1 lần khi nhận diện)
   const handleTokenScanned = useCallback(
     async (decodedText: string) => {
       const now = Date.now();
-      // Khóa đồng bộ tức thì (Synchronous Ref Lock): Chặn 100% các frame tiếp theo từ camera
-      if (isProcessingLockRef.current) return;
-      if (now - lastScanTimestampRef.current < 2500) return;
-      if (lastScannedTokenRef.current === decodedText && now - lastScanTimestampRef.current < 8000) return;
 
-      isProcessingLockRef.current = true;
+      // Khóa đồng bộ tức thì: Nếu đã khóa hoặc vừa quét thì bỏ qua ngay lập tức
+      if (isScanningLockedRef.current) return;
+      if (now - lastScanTimestampRef.current < 3000) return;
+      if (lastScannedTokenRef.current === decodedText && now - lastScanTimestampRef.current < 10000) {
+        return;
+      }
+
+      // Khóa ngay lập tức, ngưng quét frame mới
+      isScanningLockedRef.current = true;
       lastScanTimestampRef.current = now;
       lastScannedTokenRef.current = decodedText;
+
       setIsProcessing(true);
       setScanDetected(true);
-      playBeep("success");
 
-      // Rung haptic nếu thiết bị hỗ trợ
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
+      // Đóng băng video ngay lập tức giống Zalo (tránh rung lắc camera sau khi quét)
+      if (videoRef.current) {
         try {
-          navigator.vibrate([40]);
+          videoRef.current.pause();
         } catch {}
       }
 
-      // Giữ camera stream tiếp tục chạy để hình ảnh không bị giật/đơ khung hình
+      // Phát 1 tiếng bíp chuẩn xác & rung haptic
+      playBeep("success");
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        try {
+          navigator.vibrate([45]);
+        } catch {}
+      }
 
       try {
         const emp = employees.find((e) => e.id === selectedEmpId);
@@ -178,37 +204,148 @@ export default function QrScannerModal({
           setErrorMessage(data.error || "Mã QR không hợp lệ hoặc đã hết hạn!");
           playBeep("error");
           setScanDetected(false);
+          // Cho phép thử lại sau 2.5s nếu lỗi
+          setTimeout(() => {
+            if (!scanResult) {
+              isScanningLockedRef.current = false;
+              setIsProcessing(false);
+              if (videoRef.current) {
+                videoRef.current.play().catch(() => {});
+              }
+            }
+          }, 2500);
         }
       } catch (err: unknown) {
-        setErrorMessage((err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi xử lý chấm công");
+        setErrorMessage(
+          (err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi xử lý chấm công"
+        );
         playBeep("error");
         setScanDetected(false);
-      } finally {
         setTimeout(() => {
-          isProcessingLockRef.current = false;
-          setIsProcessing(false);
-          setScanDetected(false);
-        }, 1500);
+          if (!scanResult) {
+            isScanningLockedRef.current = false;
+            setIsProcessing(false);
+            if (videoRef.current) {
+              videoRef.current.play().catch(() => {});
+            }
+          }
+        }, 2500);
+      } finally {
+        setIsProcessing(false);
       }
     },
-    [currentUser, employees, onAttendanceSuccess, playBeep, selectedEmpId]
+    [currentUser, employees, onAttendanceSuccess, playBeep, scanResult, selectedEmpId]
   );
 
-  // Khởi động Camera khi mở Modal
+  // Tắt toàn bộ camera và dọn dẹp tài nguyên
+  const stopCamera = useCallback(() => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {}
+      });
+      streamRef.current = null;
+    }
+
+    if (videoRef.current) {
+      try {
+        videoRef.current.srcObject = null;
+      } catch {}
+    }
+
+    if (scannerFallbackRef.current) {
+      try {
+        if (scannerFallbackRef.current.isScanning) {
+          scannerFallbackRef.current.stop();
+        }
+      } catch {}
+      scannerFallbackRef.current = null;
+    }
+
+    setCameraActive(false);
+  }, []);
+
+  // Khởi động Camera với công nghệ BarcodeDetector Native (tăng tốc GPU như Zalo)
   const startCamera = useCallback(async () => {
     try {
       setCameraError(null);
-      setCameraActive(false);
+      stopCamera();
+      isScanningLockedRef.current = false;
+      setScanDetected(false);
 
-      if (scannerRef.current) {
-        try {
-          if (scannerRef.current.isScanning) {
-            await scannerRef.current.stop();
+      // 1. Kiểm tra hỗ trợ BarcodeDetector Native
+      const hasBarcodeDetector = typeof window !== "undefined" && "BarcodeDetector" in window;
+
+      if (hasBarcodeDetector && videoRef.current) {
+        // Cấu hình Camera chất lượng cao, 60fps mượt mà, tự động lấy nét liên tục (focusMode continuous)
+        const constraints: MediaStreamConstraints = {
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280, min: 640 },
+            height: { ideal: 720, min: 480 },
+          },
+          audio: false,
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        streamRef.current = stream;
+
+        // Bật continuous autofocus nếu camera hỗ trợ
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          const capabilities = videoTrack.getCapabilities?.() as unknown as { focusMode?: string[] };
+          if (capabilities?.focusMode?.includes("continuous")) {
+            try {
+              await (videoTrack as unknown as { applyConstraints: (c: unknown) => Promise<void> }).applyConstraints({
+                advanced: [{ focusMode: "continuous" }],
+              });
+            } catch {}
           }
-        } catch {}
+        }
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+          setCameraActive(true);
+
+          // Tạo BarcodeDetector phần cứng Native (Đọc mã trong 10-25ms)
+          const detector = new (window as unknown as {
+            BarcodeDetector: new (opt: { formats: string[] }) => {
+              detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
+            };
+          }).BarcodeDetector({ formats: ["qr_code"] });
+
+          // Vòng lặp nhận diện bằng requestAnimationFrame (0% giật lag, 0% chớp màn hình)
+          const scanLoop = async () => {
+            if (isScanningLockedRef.current || !videoRef.current) return;
+
+            if (videoRef.current.readyState >= 2 && !videoRef.current.paused) {
+              try {
+                const barcodes = await detector.detect(videoRef.current);
+                if (barcodes.length > 0 && barcodes[0].rawValue) {
+                  handleTokenScanned(barcodes[0].rawValue);
+                  return;
+                }
+              } catch {
+                // Tiếp tục vòng lặp nếu frame chưa sẵn sàng
+              }
+            }
+
+            animFrameRef.current = requestAnimationFrame(scanLoop);
+          };
+
+          animFrameRef.current = requestAnimationFrame(scanLoop);
+          return;
+        }
       }
 
-      // Tạo đối tượng Scanner mới với BarcodeDetector tăng tốc phần cứng Native
+      // 2. Fallback sang Html5Qrcode nếu BarcodeDetector không có sẵn
       const scanner = new Html5Qrcode(containerId, {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         verbose: false,
@@ -216,60 +353,37 @@ export default function QrScannerModal({
           useBarCodeDetectorIfSupported: true,
         },
       });
-      scannerRef.current = scanner;
+      scannerFallbackRef.current = scanner;
 
-      // Cấu hình 25 FPS và tỷ lệ quét phản hồi theo khung nhìn
-      const config = {
-        fps: 25,
-        qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-          const edge = Math.floor(minEdge * 0.82);
-          return { width: edge, height: edge };
-        },
-        aspectRatio: 1.0,
-      };
-
-      // Ưu tiên camera sau (facingMode: environment)
+      // Không dùng qrbox để tránh Html5Qrcode tạo overlay che phủ gây chớp màn hình
       await scanner.start(
         { facingMode: "environment" },
-        config,
+        {
+          fps: 15,
+          aspectRatio: 1.0,
+        },
         (decodedText) => {
           handleTokenScanned(decodedText);
         },
-        () => {
-          // Bỏ qua frame không có QR để giữ fps mượt mà
-        }
+        () => {}
       );
 
       setCameraActive(true);
     } catch (err: unknown) {
-      console.warn("Lỗi mở camera:", err);
+      console.warn("Lỗi khởi động camera:", err);
       setCameraError(
-        "Không thể truy cập camera. Vui lòng cấp quyền cho trình duyệt hoặc kiểm tra thiết bị của bạn."
+        "Không thể mở camera. Vui lòng cho phép quyền truy cập máy ảnh trong trình duyệt của bạn."
       );
       setCameraActive(false);
     }
-  }, [handleTokenScanned]);
+  }, [handleTokenScanned, stopCamera]);
 
-  // Tắt camera khi đóng modal
-  const stopCamera = useCallback(async () => {
-    if (scannerRef.current) {
-      try {
-        if (scannerRef.current.isScanning) {
-          await scannerRef.current.stop();
-        }
-      } catch {}
-      scannerRef.current = null;
-    }
-    setCameraActive(false);
-  }, []);
-
+  // Quản lý vòng đời mở / đóng modal
   useEffect(() => {
     if (isOpen && !scanResult) {
-      // Đợi DOM render viewport
       const timer = setTimeout(() => {
         startCamera();
-      }, 250);
+      }, 200);
       return () => {
         clearTimeout(timer);
         stopCamera();
@@ -282,65 +396,23 @@ export default function QrScannerModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <style jsx global>{`
-        #html5qr-camera-viewport {
-          position: relative !important;
-          width: 100% !important;
-          height: 100% !important;
-          overflow: hidden !important;
-          border: none !important;
-        }
-        #html5qr-camera-viewport video {
-          object-fit: cover !important;
-          width: 100% !important;
-          height: 100% !important;
-          border-radius: 1.5rem !important;
-        }
-        #html5qr-camera-viewport img[alt="Info icon"] {
-          display: none !important;
-        }
-        @keyframes smoothVerticalScan {
-          0% {
-            top: 6%;
-            opacity: 0.85;
-          }
-          50% {
-            opacity: 1;
-          }
-          100% {
-            top: 94%;
-            opacity: 0.85;
-          }
-        }
-        .smooth-vertical-laser {
-          position: absolute;
-          left: 8%;
-          right: 8%;
-          height: 2px;
-          border-radius: 9999px;
-          background: linear-gradient(90deg, transparent, #10b981 15%, #34d399 50%, #10b981 85%, transparent);
-          box-shadow: 0 0 12px #10b981, 0 0 4px #34d399;
-          animation: smoothVerticalScan 2s ease-in-out infinite alternate;
-        }
-      `}</style>
-
-      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* MODAL HEADER */}
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/70 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
               <Scan className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                 Quét Mã QR Chấm Công
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  Dynamic QR
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  Auto-Detect
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Hướng camera về phía màn hình QR chấm công để chấm công
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Hướng camera về phía mã QR trên màn hình Kiosk
               </p>
             </div>
           </div>
@@ -350,97 +422,100 @@ export default function QrScannerModal({
               stopCamera();
               onClose();
             }}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* MODAL BODY */}
-        <div className="p-6 flex flex-col items-center">
-          {/* TRƯỜNG HỢP 1: ĐÃ QUÉT THÀNH CÔNG -> HIỂN THỊ KẾT QUẢ ĐẸP MẮT */}
+        <div className="p-4 sm:p-5 flex flex-col items-center overflow-y-auto">
+          {/* TRƯỜNG HỢP 1: KẾT QUẢ QUÉT (THÀNH CÔNG HOẶC ĐÃ GHI NHẬN) */}
           {scanResult ? (
-            <div className="w-full flex flex-col items-center text-center py-4 space-y-5 animate-in zoom-in-95 duration-200">
-              {/* Celebration Icon */}
+            <div className="w-full flex flex-col items-center text-center py-2 space-y-4 animate-in zoom-in-95 duration-200">
+              {/* Icon trạng thái */}
               <div className="relative">
-                <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-xl shadow-emerald-500/20 border-2 border-emerald-500/30">
-                  <CheckCircle2 className="w-10 h-10" />
+                <div
+                  className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg border-2 ${
+                    scanResult.alreadyProcessed
+                      ? "bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-400/40 shadow-blue-500/20"
+                      : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-400/40 shadow-emerald-500/20"
+                  }`}
+                >
+                  <CheckCircle2 className="w-9 h-9" />
                 </div>
-                <div className="absolute -top-1 -right-1 bg-amber-400 text-slate-900 rounded-full p-1.5 shadow-md">
-                  <Sparkles className="w-3.5 h-3.5 fill-current" />
+                <div className="absolute -top-1 -right-1 bg-amber-400 text-slate-900 rounded-full p-1 shadow-xs">
+                  <Sparkles className="w-3 h-3 fill-current" />
                 </div>
               </div>
 
               <div>
                 <span
                   className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2 ${
-                    scanResult.scanType === "CHECK_IN"
-                      ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
-                      : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                    scanResult.alreadyProcessed
+                      ? "bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      : scanResult.scanType === "CHECK_IN"
+                      ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      : "bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
                   }`}
                 >
-                  Chấm Công {scanResult.scanTypeLabel} Thành Công
+                  {scanResult.alreadyProcessed
+                    ? "ĐÃ GHI NHẬN TRƯỚC ĐÓ"
+                    : `CHẤM CÔNG ${scanResult.scanTypeLabel} THÀNH CÔNG`}
                 </span>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   {scanResult.employee.name}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Mã NV: <strong className="text-slate-700 dark:text-slate-300">{scanResult.employee.code}</strong> • {scanResult.employee.department}
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Mã NV: <strong className="text-slate-700 dark:text-slate-200">{scanResult.employee.code}</strong> • {scanResult.employee.department}
                 </p>
               </div>
 
-              {/* Time & Status Card */}
-              <div className="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-4 flex items-center justify-around">
+              {/* Thông báo chi tiết */}
+              <div
+                className={`w-full p-3 rounded-2xl text-xs text-left border ${
+                  scanResult.alreadyProcessed
+                    ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-200/80 dark:border-blue-800/60 text-blue-900 dark:text-blue-200"
+                    : "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200"
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  <p className="leading-relaxed font-medium">{scanResult.message}</p>
+                </div>
+              </div>
+
+              {/* Thẻ thời gian và trạng thái */}
+              <div className="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3 flex items-center justify-around text-xs">
                 <div className="text-center">
-                  <span className="text-[11px] text-slate-400 font-medium block">Thời gian</span>
-                  <div className="flex items-center justify-center gap-1.5 mt-0.5 text-slate-800 dark:text-slate-100 font-mono font-bold text-lg">
-                    <Clock className="w-4 h-4 text-emerald-500" />
+                  <span className="text-[10px] text-slate-400 font-medium block">Giờ ghi nhận</span>
+                  <div className="flex items-center justify-center gap-1 mt-0.5 text-slate-800 dark:text-slate-100 font-mono font-bold text-base">
+                    <Clock className="w-3.5 h-3.5 text-emerald-500" />
                     <span>{scanResult.time}</span>
                   </div>
                 </div>
 
-                <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
+                <div className="h-7 w-px bg-slate-200 dark:bg-slate-700" />
 
                 <div className="text-center">
-                  <span className="text-[11px] text-slate-400 font-medium block">Trạng thái</span>
-                  <span
-                    className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-md text-xs font-bold ${
-                      scanResult.statusType === "on_time"
-                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                        : scanResult.statusType === "late"
-                        ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
-                        : "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-                    }`}
-                  >
+                  <span className="text-[10px] text-slate-400 font-medium block">Trạng thái</span>
+                  <span className="inline-block mt-0.5 font-bold text-slate-800 dark:text-slate-200">
                     {scanResult.statusText}
-                  </span>
-                </div>
-
-                <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
-
-                <div className="text-center">
-                  <span className="text-[11px] text-slate-400 font-medium block">Ngày</span>
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 mt-0.5 block">
-                    {scanResult.date}
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                ✅ Đã đồng bộ tức thì vào <strong>Dữ liệu vào/ra</strong> và <strong>Bảng tổng hợp công tháng</strong>.
-              </p>
-
               {/* Action Buttons */}
-              <div className="flex items-center gap-3 w-full pt-2">
+              <div className="flex items-center gap-2.5 w-full pt-1">
                 <button
                   onClick={() => {
                     setScanResult(null);
                     setErrorMessage(null);
                     startCamera();
                   }}
-                  className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                   <span>Quét tiếp</span>
                 </button>
 
@@ -449,26 +524,26 @@ export default function QrScannerModal({
                     stopCamera();
                     onClose();
                   }}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>Hoàn tất</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           ) : (
             /* TRƯỜNG HỢP 2: ĐANG BẬT CAMERA QUÉT */
-            <div className="w-full flex flex-col items-center space-y-4">
+            <div className="w-full flex flex-col items-center space-y-3.5">
               {/* Chọn nhân viên nếu là quản lý/HR */}
               {employees.length > 0 && (
                 <div className="w-full">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                  <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                     Nhân viên chấm công:
                   </label>
                   <select
                     value={selectedEmpId}
                     onChange={(e) => setSelectedEmpId(e.target.value)}
-                    className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                    className="w-full py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     {employees.map((emp) => (
                       <option key={emp.id} value={emp.id}>
@@ -479,89 +554,107 @@ export default function QrScannerModal({
                 </div>
               )}
 
-              {/* Viewport Camera HTML5 */}
-              <div className="relative w-full max-w-[340px] aspect-square bg-slate-900 rounded-3xl overflow-hidden border-2 border-slate-700/80 shadow-inner flex items-center justify-center">
-                {/* ID element cho html5-qrcode */}
-                <div id={containerId} className="w-full h-full object-cover" />
+              {/* Viewport Camera: 100% Native mượt mà, không chớp tắt */}
+              <div className="relative w-full max-w-[320px] aspect-square bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-xl flex items-center justify-center">
+                {/* 1. Native Video Element (Tăng tốc phần cứng 60fps) */}
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  autoPlay
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
 
-                {/* Khung ngắm quét QR (Target Viewport) - Mượt mà không chớp */}
+                {/* 2. Fallback Container cho Html5Qrcode nếu trình duyệt không hỗ trợ BarcodeDetector */}
+                <div id={containerId} className="absolute inset-0 w-full h-full object-cover" />
+
+                {/* 3. KHUNG NGẮM TỰ ĐỘNG CHUẨN ZALO: 4 GÓC VÀNG/XANH BẮT NÉT NHANH */}
                 <div
-                  className={`absolute inset-8 pointer-events-none rounded-2xl transition-all duration-300 ${
+                  className={`absolute inset-7 pointer-events-none rounded-2xl transition-all duration-200 ${
                     scanDetected
-                      ? "border-2 border-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.6)]"
-                      : "border-2 border-emerald-400/40"
+                      ? "border-2 border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.8)] scale-95"
+                      : "border-2 border-white/20"
                   }`}
                 >
-                  {/* Corner Targets */}
-                  <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-emerald-400 rounded-tl-md" />
-                  <div className="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-emerald-400 rounded-tr-md" />
-                  <div className="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-emerald-400 rounded-bl-md" />
-                  <div className="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-emerald-400 rounded-br-md" />
+                  {/* 4 Góc Target định vị mã QR (Phong cách Zalo) */}
+                  <div className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-3 border-l-3 border-amber-400 rounded-tl-lg" />
+                  <div className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-3 border-r-3 border-amber-400 rounded-tr-lg" />
+                  <div className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-3 border-l-3 border-amber-400 rounded-bl-lg" />
+                  <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-3 border-r-3 border-amber-400 rounded-br-lg" />
 
-                  {/* Tia laser quét lướt êm dịu, không chớp tắt */}
+                  {/* Tia quét laser lướt êm dịu */}
                   {!isProcessing && !scanDetected && (
-                    <div className="smooth-vertical-laser" />
+                    <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_8px_#fbbf24] animate-[scanLaser_2s_ease-in-out_infinite_alternate]" />
                   )}
                 </div>
 
-                {/* Overlay khi đang đối soát kết quả */}
+                {/* Overlay khi vừa bắt được mã và đang gửi lên server */}
                 {isProcessing && (
-                  <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px] flex flex-col items-center justify-center text-white gap-2 z-20 animate-in fade-in duration-150">
-                    <div className="w-9 h-9 border-3 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs font-bold text-emerald-200">Đang đối soát & ghi nhận...</span>
+                  <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 z-20 animate-in fade-in duration-100">
+                    <div className="w-8 h-8 border-3 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs font-bold text-amber-200">Đang nhận diện...</span>
                   </div>
                 )}
 
-                {/* Thông báo lỗi camera */}
+                {/* Lỗi camera */}
                 {cameraError && (
-                  <div className="absolute inset-0 bg-slate-900 p-6 flex flex-col items-center justify-center text-center z-10 text-slate-300 gap-3">
-                    <Camera className="w-10 h-10 text-rose-500" />
+                  <div className="absolute inset-0 bg-slate-900 p-5 flex flex-col items-center justify-center text-center z-30 text-slate-300 gap-2.5">
+                    <Camera className="w-9 h-9 text-rose-500" />
                     <p className="text-xs leading-relaxed">{cameraError}</p>
                     <button
                       onClick={startCamera}
-                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                     >
-                      Thử lại Camera
+                      Thử lại
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Thông báo lỗi quét mã (hết hạn / sai mã) */}
+              {/* Thông báo lỗi nếu mã không hợp lệ */}
               {errorMessage && (
-                <div className="w-full p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex items-start gap-2.5 text-xs animate-in slide-in-from-top-1">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <p className="font-bold">Chưa thể ghi nhận chấm công:</p>
-                    <p className="mt-0.5">{errorMessage}</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setErrorMessage(null);
-                      setScanDetected(false);
-                      isProcessingLockRef.current = false;
-                      setIsProcessing(false);
-                    }}
-                    className="p-1 text-rose-500 hover:text-rose-700"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
+                <div className="w-full p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 animate-in fade-in duration-150">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
+                  <p className="leading-tight font-medium">{errorMessage}</p>
                 </div>
               )}
 
-              {/* Hướng dẫn ngắn */}
-              <div className="text-center space-y-1">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Căn chỉnh mã QR trên màn hình kiosk vào giữa khung ngắm
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Mã QR đổi liên tục mỗi 30 giây để chống gian lận. Quét ngay khi mã hiển thị.
-                </p>
-              </div>
+              {/* Dòng hướng dẫn thao tác */}
+              <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Căn chỉnh mã QR vào trong khung ngắm, hệ thống tự động bắt mã tức thì
+              </p>
             </div>
           )}
         </div>
       </div>
+
+      <style jsx global>{`
+        @keyframes scanLaser {
+          0% {
+            top: 5%;
+            opacity: 0.7;
+          }
+          50% {
+            opacity: 1;
+          }
+          100% {
+            top: 95%;
+            opacity: 0.7;
+          }
+        }
+        #html5qr-camera-viewport-fallback {
+          border: none !important;
+        }
+        #html5qr-camera-viewport-fallback video {
+          object-fit: cover !important;
+          width: 100% !important;
+          height: 100% !important;
+        }
+        #html5qr-camera-viewport-fallback img[alt="Info icon"] {
+          display: none !important;
+        }
+      `}</style>
     </div>
   );
 }
