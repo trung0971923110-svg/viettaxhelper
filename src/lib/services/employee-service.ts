@@ -145,7 +145,121 @@ export const DEFAULT_DEPARTMENTS: Department[] = [
 
 export const DEFAULT_ADJUSTMENTS: AttendanceAdjustmentRequest[] = [];
 
-export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [];
+export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
+  {
+    id: "ewa-004",
+    employee_id: "6134cc45-f819-4926-b44e-4c64434c0c5c",
+    employee_name: "Nguyễn Thành Trung",
+    employee_code: "NV004",
+    department: "Phòng Kỹ Thuật",
+    month: "2026-10",
+    accrued_days: 12,
+    accrued_salary: 6545455,
+    max_advance_limit: 4800000,
+    advance_amount: 3000000,
+    approved_amount: 3000000,
+    reason: "Chi phí y tế phát sinh",
+    status: "approved",
+    payout_method: "bank_transfer",
+    bank_name: "MB Bank",
+    bank_account_number: "0987654321",
+    bank_account_name: "NGUYEN THANH TRUNG",
+    recovery_period: "current_month",
+    fee_amount: 0,
+    fee_payer: "company",
+    net_disbursed_amount: 3000000,
+    audit_logs: [
+      {
+        id: "log-nv004-1",
+        user_name: "Nguyễn Thành Trung",
+        role: "EMPLOYEE",
+        action: "TẠO ĐƠN",
+        new_value: "3.000.000 đ",
+        timestamp: "2026-10-03T09:15:00.000Z",
+        note: "Chi phí y tế phát sinh",
+      },
+      {
+        id: "log-nv004-2",
+        user_name: "Quản trị viên (Admin)",
+        role: "ADMIN",
+        action: "ĐỔI TRẠNG THÁI",
+        old_value: "PENDING",
+        new_value: "APPROVED",
+        timestamp: "2026-10-04T10:30:00.000Z",
+        note: "Phê duyệt hạn mức 3.000.000 đ theo đề xuất",
+      },
+    ],
+    approved_by: "Quản trị viên (Admin)",
+    reviewed_at: "2026-10-04T10:30:00.000Z",
+    transaction_code: "EWA-20261004-NV004",
+    created_at: "2026-10-03T09:15:00.000Z",
+  },
+  {
+    id: "ewa-001",
+    employee_id: "emp-nv001",
+    employee_name: "Lê Văn Nhân Viên",
+    employee_code: "NV001",
+    department: "Phòng Kỹ Thuật",
+    month: "2026-10",
+    accrued_days: 10,
+    accrued_salary: 7272727,
+    max_advance_limit: 5090909,
+    advance_amount: 3000000,
+    approved_amount: 3000000,
+    reason: "Thanh toán viện phí gia đình đột xuất",
+    status: "pending",
+    payout_method: "bank_transfer",
+    bank_name: "Vietcombank",
+    bank_account_number: "1018899889",
+    bank_account_name: "LE VAN NHAN VIEN",
+    recovery_period: "current_month",
+    fee_amount: 0,
+    fee_payer: "company",
+    net_disbursed_amount: 3000000,
+    audit_logs: [
+      {
+        id: "log-nv001-1",
+        user_name: "Lê Văn Nhân Viên",
+        role: "EMPLOYEE",
+        action: "TẠO ĐƠN",
+        new_value: "3.000.000 đ",
+        timestamp: "2026-10-04T08:15:00.000Z",
+        note: "Thanh toán viện phí gia đình đột xuất",
+      },
+    ],
+    created_at: "2026-10-04T08:15:00.000Z",
+  },
+  {
+    id: "ewa-002",
+    employee_id: "b64348c0-88de-4da2-9f13-35f37af0206c",
+    employee_name: "Trần Thị Kế Toán",
+    employee_code: "NV002",
+    department: "Phòng Kế Toán - Tài Chính",
+    month: "2026-09",
+    accrued_days: 20,
+    accrued_salary: 13636363,
+    max_advance_limit: 9545454,
+    advance_amount: 2500000,
+    approved_amount: 2500000,
+    reason: "Đóng học phí đầu năm cho con",
+    status: "disbursed",
+    payout_method: "bank_transfer",
+    bank_name: "Techcombank",
+    bank_account_number: "19033445566",
+    bank_account_name: "TRAN THI KE TOAN",
+    recovery_period: "current_month",
+    fee_amount: 0,
+    fee_payer: "company",
+    net_disbursed_amount: 2500000,
+    approved_by: "Quản trị viên (Admin)",
+    reviewed_at: "2026-09-28T14:00:00.000Z",
+    disbursed_at: "2026-09-28T14:05:00.000Z",
+    transaction_code: "EWA-20260928-NV002",
+    email_sent: true,
+    email_status: "SENT",
+    created_at: "2026-09-28T08:30:00.000Z",
+  },
+];
 
 export interface CompanyDataStore {
   employees: CompanyEmployee[];
@@ -1301,6 +1415,277 @@ export async function updateSalaryAdvanceStatus(
   saveDataFile(store);
   return { data: updated, emailResult, error: null };
 }
+export async function createSalaryAdvance(params: {
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  department: string;
+  month: string;
+  accrued_days: number;
+  accrued_salary: number;
+  max_advance_limit: number;
+  advance_amount: number;
+  reason: string;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_name?: string;
+  payout_method?: "bank_transfer" | "cash";
+  recovery_period?: "current_month" | "two_months";
+  fee_amount?: number;
+  fee_payer?: "company" | "employee";
+  actor_name?: string;
+  actor_role?: string;
+}): Promise<{ data: SalaryAdvanceRequest | null; error: string | null }> {
+  const store = ensureDataFile();
+  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+
+  // Kiểm tra số lần tạm ứng trong tháng (tối đa 2 lần/tháng)
+  const currentMonthAdvances = store.advances.filter(
+    (a) =>
+      (a.employee_id === params.employee_id || a.employee_code === params.employee_code) &&
+      a.month === params.month &&
+      a.status !== "rejected"
+  );
+  if (currentMonthAdvances.length >= 2) {
+    return {
+      data: null,
+      error: `Nhân viên ${params.employee_code} đã đạt giới hạn tối đa 2 lần tạm ứng trong kỳ lương tháng ${params.month}.`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const newId = `ewa-${Date.now()}`;
+  const actorName = params.actor_name || params.employee_name;
+  const actorRole = params.actor_role || "EMPLOYEE";
+
+  const newAdvance: SalaryAdvanceRequest = {
+    id: newId,
+    employee_id: params.employee_id,
+    employee_name: params.employee_name,
+    employee_code: params.employee_code,
+    department: params.department || "Văn phòng",
+    month: params.month,
+    accrued_days: params.accrued_days || 0,
+    accrued_salary: params.accrued_salary || 0,
+    max_advance_limit: params.max_advance_limit || 0,
+    advance_amount: params.advance_amount,
+    approved_amount: params.advance_amount,
+    reason: params.reason,
+    status: "pending",
+    payout_method: params.payout_method || "bank_transfer",
+    bank_name: params.bank_name,
+    bank_account_number: params.bank_account_number,
+    bank_account_name: params.bank_account_name,
+    recovery_period: params.recovery_period || "current_month",
+    fee_amount: params.fee_amount || 0,
+    fee_payer: params.fee_payer || "company",
+    net_disbursed_amount: params.advance_amount,
+    audit_logs: [
+      {
+        id: `log-${Date.now()}`,
+        user_name: actorName,
+        role: actorRole,
+        action: "TẠO ĐƠN",
+        new_value: `${params.advance_amount.toLocaleString("vi-VN")} đ`,
+        timestamp: now,
+        note: `Tạo yêu cầu tạm ứng mới với lý do: ${params.reason}`,
+      },
+    ],
+    created_at: now,
+  };
+
+  store.advances.unshift(newAdvance);
+  saveDataFile(store);
+  return { data: newAdvance, error: null };
+}
+
+export async function updateSalaryAdvanceFull(params: {
+  id: string;
+  status?: "pending" | "approved" | "disbursed" | "rejected";
+  approved_amount?: number;
+  reason?: string;
+  rejection_reason?: string;
+  recovery_period?: "current_month" | "two_months";
+  fee_amount?: number;
+  fee_payer?: "company" | "employee";
+  payout_method?: "bank_transfer" | "cash";
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_name?: string;
+  reviewer_name: string;
+  reviewer_role?: string;
+  audit_note?: string;
+}): Promise<{
+  data: SalaryAdvanceRequest | null;
+  emailResult?: EmailSendResult;
+  error: string | null;
+}> {
+  const store = ensureDataFile();
+  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+
+  const idx = store.advances.findIndex((a) => a.id === params.id);
+  if (idx === -1) {
+    return { data: null, error: "Không tìm thấy yêu cầu tạm ứng" };
+  }
+
+  const adv = store.advances[idx];
+  const now = new Date().toISOString();
+  const auditLogs = adv.audit_logs ? [...adv.audit_logs] : [];
+
+  const finalApprovedAmount =
+    params.approved_amount !== undefined
+      ? params.approved_amount
+      : adv.approved_amount ?? adv.advance_amount;
+  const feeAmount = params.fee_amount !== undefined ? params.fee_amount : adv.fee_amount ?? 0;
+  const feePayer = params.fee_payer || adv.fee_payer || "company";
+
+  let netDisbursed = finalApprovedAmount;
+  if (feePayer === "employee" && feeAmount > 0) {
+    netDisbursed = Math.max(0, finalApprovedAmount - feeAmount);
+  }
+
+  // Ghi log kiểm toán nếu có thay đổi số tiền duyệt
+  if (
+    params.approved_amount !== undefined &&
+    params.approved_amount !== (adv.approved_amount ?? adv.advance_amount)
+  ) {
+    const oldVal = (adv.approved_amount ?? adv.advance_amount).toLocaleString("vi-VN") + " đ";
+    const newVal = params.approved_amount.toLocaleString("vi-VN") + " đ";
+    auditLogs.push({
+      id: `log-${Date.now()}-amount`,
+      user_name: params.reviewer_name,
+      role: params.reviewer_role || "ADMIN",
+      action: "ĐIỀU CHỈNH SỐ TIỀN",
+      old_value: oldVal,
+      new_value: newVal,
+      timestamp: now,
+      note: params.audit_note || `Điều chỉnh số tiền từ ${oldVal} sang ${newVal}`,
+    });
+  }
+
+  // Ghi log kiểm toán nếu đổi trạng thái
+  if (params.status && params.status !== adv.status) {
+    auditLogs.push({
+      id: `log-${Date.now()}-status`,
+      user_name: params.reviewer_name,
+      role: params.reviewer_role || "ADMIN",
+      action: "ĐỔI TRẠNG THÁI",
+      old_value: adv.status.toUpperCase(),
+      new_value: params.status.toUpperCase(),
+      timestamp: now,
+      note: params.rejection_reason ? `Lý do từ chối: ${params.rejection_reason}` : undefined,
+    });
+  }
+
+  // Ghi log kiểm toán nếu đổi kỳ khấu trừ
+  if (params.recovery_period && params.recovery_period !== adv.recovery_period) {
+    auditLogs.push({
+      id: `log-${Date.now()}-recovery`,
+      user_name: params.reviewer_name,
+      role: params.reviewer_role || "ADMIN",
+      action: "ĐỔI KỲ KHẤU TRỪ",
+      old_value: adv.recovery_period === "two_months" ? "Chia 2 kỳ" : "Tháng hiện tại",
+      new_value: params.recovery_period === "two_months" ? "Chia 2 kỳ" : "Tháng hiện tại",
+      timestamp: now,
+      note: params.recovery_period === "two_months" ? "Trừ 50% tháng này, 50% tháng tiếp theo" : "Trừ toàn bộ vào kỳ lương tháng này",
+    });
+  }
+
+  const newStatus = params.status || adv.status;
+  const txnCode =
+    adv.transaction_code ||
+    (newStatus === "approved" || newStatus === "disbursed"
+      ? generateTransactionCode("EWA")
+      : undefined);
+
+  let emailResult: EmailSendResult | undefined;
+  if ((newStatus === "approved" || newStatus === "disbursed") && adv.status !== newStatus) {
+    try {
+      const profile = await getUserProfile(adv.employee_id);
+      const recipientEmail = profile?.email || `${adv.employee_code.toLowerCase()}@company.local`;
+      const recipientName = profile?.full_name || adv.employee_name;
+      const bankName =
+        params.bank_name || adv.bank_name || profile?.bankName || "Tài khoản nhận lương";
+      const bankAccountNumber =
+        params.bank_account_number ||
+        adv.bank_account_number ||
+        profile?.bankAccountNumber ||
+        "Theo hồ sơ";
+      const bankAccountName =
+        params.bank_account_name ||
+        adv.bank_account_name ||
+        profile?.bankAccountName ||
+        adv.employee_name.toUpperCase();
+      const emailNotifications =
+        profile?.emailNotifications !== undefined ? profile.emailNotifications : true;
+
+      emailResult = await sendPaymentDisbursementEmail({
+        recipientEmail,
+        recipientName,
+        type: "ADVANCE",
+        amount: netDisbursed,
+        bankName,
+        bankAccountNumber,
+        bankAccountName,
+        transactionCode: txnCode || "EWA-PENDING",
+        period: `Tạm ứng lương Tháng ${adv.month.slice(5)}/${adv.month.slice(0, 4)}`,
+        reviewerName: params.reviewer_name,
+        disbursedAt: `${new Date().toLocaleDateString("vi-VN")} ${new Date().toLocaleTimeString("vi-VN")}`,
+        reason: params.reason || adv.reason,
+        emailNotificationsEnabled: emailNotifications,
+      });
+    } catch (err) {
+      console.error("[EmployeeService] Lỗi gửi email tạm ứng:", err);
+    }
+  }
+
+  const updated: SalaryAdvanceRequest = {
+    ...adv,
+    status: newStatus,
+    approved_amount: finalApprovedAmount,
+    reason: params.reason !== undefined ? params.reason : adv.reason,
+    rejection_reason:
+      params.rejection_reason !== undefined ? params.rejection_reason : adv.rejection_reason,
+    recovery_period: params.recovery_period || adv.recovery_period || "current_month",
+    fee_amount: feeAmount,
+    fee_payer: feePayer,
+    net_disbursed_amount: netDisbursed,
+    payout_method: params.payout_method || adv.payout_method || "bank_transfer",
+    bank_name: params.bank_name || adv.bank_name,
+    bank_account_number: params.bank_account_number || adv.bank_account_number,
+    bank_account_name: params.bank_account_name || adv.bank_account_name,
+    approved_by: params.reviewer_name,
+    reviewed_at: now,
+    transaction_code: txnCode,
+    disbursed_at: newStatus === "disbursed" ? now : adv.disbursed_at,
+    audit_logs: auditLogs,
+    email_sent: emailResult ? emailResult.success && !emailResult.skipped : adv.email_sent,
+    email_status: emailResult?.skipped
+      ? emailResult.reason
+      : emailResult?.success
+      ? "SENT"
+      : emailResult
+      ? "FAILED"
+      : adv.email_status,
+  };
+
+  store.advances[idx] = updated;
+  saveDataFile(store);
+  return { data: updated, emailResult, error: null };
+}
+
+export async function deleteSalaryAdvance(id: string): Promise<{ success: boolean; error: string | null }> {
+  const store = ensureDataFile();
+  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+  const idx = store.advances.findIndex((a) => a.id === id);
+  if (idx === -1) {
+    return { success: false, error: "Không tìm thấy yêu cầu tạm ứng" };
+  }
+  store.advances.splice(idx, 1);
+  saveDataFile(store);
+  return { success: true, error: null };
+}
+
 
 /**
  * Duyệt chi trả lương tháng cho nhân viên kèm gửi Email thông báo tự động

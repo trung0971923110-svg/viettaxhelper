@@ -141,6 +141,17 @@ export interface AttendanceAdjustmentRequest {
   created_at: string;
 }
 
+export interface SalaryAdvanceAuditLog {
+  id: string;
+  user_name: string;
+  role: string;
+  action: string;
+  old_value?: string;
+  new_value?: string;
+  timestamp: string;
+  note?: string;
+}
+
 export interface SalaryAdvanceRequest {
   id: string;
   employee_id: string;
@@ -152,8 +163,19 @@ export interface SalaryAdvanceRequest {
   accrued_salary: number;
   max_advance_limit: number;
   advance_amount: number;
+  approved_amount?: number;
   reason: string;
+  rejection_reason?: string;
   status: "pending" | "approved" | "disbursed" | "rejected";
+  payout_method?: "bank_transfer" | "cash";
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_name?: string;
+  recovery_period?: "current_month" | "two_months";
+  fee_amount?: number;
+  fee_payer?: "company" | "employee";
+  net_disbursed_amount?: number;
+  audit_logs?: SalaryAdvanceAuditLog[];
   approved_by?: string;
   reviewed_at?: string;
   transaction_code?: string;

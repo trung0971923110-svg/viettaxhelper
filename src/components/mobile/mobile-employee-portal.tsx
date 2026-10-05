@@ -51,15 +51,7 @@ export default function MobileEmployeePortal() {
 
   // Danh sách 16 chức năng cốt lõi (Lưới 4x4 chuẩn Mobile Portal như thiết kế)
   const PORTAL_ITEMS = [
-    {
-      id: "home",
-      name: "Trang chủ",
-      href: "/",
-      icon: House,
-      color: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-50 dark:bg-blue-950/50",
-    },
-    {
+        {
       id: "qr",
       name: "Quét mã QR",
       href: "/admin/qr-kiosk",
