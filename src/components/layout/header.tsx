@@ -47,9 +47,8 @@ export default function Header() {
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<"admin" | "tools" | "guides" | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"tools" | "guides" | null>(null);
 
-  const adminDropdownRef = useRef<HTMLDivElement>(null);
   const toolsDropdownRef = useRef<HTMLDivElement>(null);
   const guidesDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -65,13 +64,6 @@ export default function Header() {
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        openDropdown === "admin" &&
-        adminDropdownRef.current &&
-        !adminDropdownRef.current.contains(target)
-      ) {
-        setOpenDropdown(null);
-      }
       if (
         openDropdown === "tools" &&
         toolsDropdownRef.current &&
@@ -214,82 +206,7 @@ export default function Header() {
     },
   ];
 
-  // Danh sách các mục Quản lý Doanh nghiệp & Nghiệp vụ (Chỉ dành riêng cho Admin/SuperAdmin)
-  const managementData = useMemo(() => {
-    if (!canAccessManagement) {
-      return {
-        hasAccess: false,
-        label: "Quản lý",
-        roleTag: "",
-        groups: [] as {
-          title: string;
-          subtitle: string;
-          icon: React.ElementType;
-          color: string;
-          items: {
-            name: string;
-            href: string;
-            desc: string;
-            icon: React.ElementType;
-            iconColor: string;
-            bgColor: string;
-          }[];
-        }[],
-      };
-    }
-
-    const fullGroups = [
-      {
-        title: "Nhân sự & Chức vụ",
-        subtitle: "Hồ sơ & Phân quyền",
-        icon: Users,
-        color: "text-purple-600 dark:text-purple-400",
-        items: [
-          {
-            name: "Tài khoản & Nhân sự",
-            href: "/quan-ly-nhan-su",
-            desc: "Quản lý hồ sơ nhân sự, chấm công & phân quyền",
-            icon: Users,
-            iconColor: "text-purple-600 dark:text-purple-400",
-            bgColor: "bg-purple-50 dark:bg-purple-950/60",
-          },
-        ],
-      },
-      {
-        title: "Vận hành & Nghiệp vụ",
-        subtitle: "Lương & Tạm ứng EWA",
-        icon: FileSpreadsheet,
-        color: "text-blue-600 dark:text-blue-400",
-        items: [
-          {
-            name: "Lương & Tạm ứng EWA",
-            href: "/tam-ung-luong",
-            desc: "Bảng chốt lương tháng, tính thuế TNCN 2026 & duyệt tạm ứng",
-            icon: Wallet,
-            iconColor: "text-emerald-600 dark:text-emerald-400",
-            bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
-          },
-          {
-            name: "Bảng lương Doanh nghiệp",
-            href: "/bang-luong-hang-loat",
-            desc: "Tính lương hàng loạt, BHXH & khấu trừ thuế TNCN 2026",
-            icon: FileSpreadsheet,
-            iconColor: "text-blue-600 dark:text-blue-400",
-            bgColor: "bg-blue-50 dark:bg-blue-950/60",
-          },
-        ],
-      },
-    ];
-
-    return {
-      hasAccess: true,
-      label: "Quản lý",
-      roleTag: isSuperAdmin ? "SUPER_ADMIN" : "ADMIN",
-      groups: fullGroups,
-    };
-  }, [canAccessManagement, isSuperAdmin]);
-
-  const isManagementActive =
+  const isPersonnelActive =
     canAccessManagement &&
     (pathname.startsWith("/quan-ly-nhan-su") ||
       pathname.startsWith("/quan-ly") ||
@@ -408,77 +325,29 @@ export default function Header() {
               </span>
             </Link>
 
-            {/* MỤC QUẢN LÝ DOANH NGHIỆP & NGHIỆP VỤ (Dropdown Thường Trực - CHỈ DÀNH CHO ADMIN) */}
+            {/* MỤC QUẢN LÝ NHÂN SỰ (Link Trực Tiếp Trên Header - DÀNH CHO ADMIN) */}
             {canAccessManagement && (
-              <div className="relative" ref={adminDropdownRef}>
-                <button
-                  type="button"
-                  aria-haspopup="true"
-                  aria-expanded={openDropdown === "admin"}
-                  onClick={() => setOpenDropdown(openDropdown === "admin" ? null : "admin")}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer ${
-                    isManagementActive || openDropdown === "admin"
-                      ? "text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/70 border border-purple-200/70 dark:border-purple-800/70 shadow-xs"
-                      : "text-slate-600 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                  }`}
-                >
-                  <Shield
-                    size={16}
-                    className={
-                      isManagementActive
-                        ? "text-purple-600 dark:text-purple-400"
-                        : "text-purple-500/80 dark:text-purple-400/80"
-                    }
-                  />
-                  <span>{managementData.label || "Quản lý"}</span>
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-200 ${
-                      openDropdown === "admin" ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {/* Popover Card Quản lý (Tinh Gọn) */}
-                {openDropdown === "admin" && (
-                  <div className="absolute top-full left-0 mt-2.5 w-[330px] p-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
-                    <div className="flex flex-col gap-1">
-                      {managementData.groups.flatMap((g) => g.items).map((item) => {
-                        const Icon = item.icon;
-                        const [basePath, searchParams] = item.href.split("?");
-                        const active =
-                          pathname.startsWith(basePath) &&
-                          (!searchParams || pathname.includes(searchParams));
-
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setOpenDropdown(null)}
-                            className={`flex items-start gap-2.5 p-2 rounded-xl transition-all duration-150 active:scale-[0.98] ${
-                              active
-                                ? "bg-purple-50/90 dark:bg-purple-950/70 border border-purple-200/90 dark:border-purple-800/90 text-purple-700 dark:text-purple-300 shadow-2xs"
-                                : "hover:bg-slate-50 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300"
-                            }`}
-                          >
-                            <div className={`p-1.5 rounded-lg shrink-0 ${item.bgColor} ${item.iconColor}`}>
-                              <Icon size={16} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold leading-tight text-slate-900 dark:text-white truncate">
-                                {item.name}
-                              </p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1 leading-snug">
-                                {item.desc}
-                              </p>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <Link
+                href="/quan-ly-nhan-su"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  isPersonnelActive
+                    ? "text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/70 border border-purple-200/70 dark:border-purple-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Users
+                  size={16}
+                  className={
+                    isPersonnelActive
+                      ? "text-purple-600 dark:text-purple-400"
+                      : "text-purple-500/80 dark:text-purple-400/80"
+                  }
+                />
+                <span>Tài khoản &amp; Nhân sự</span>
+                <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 rounded-md">
+                  Admin
+                </span>
+              </Link>
             )}
 
             {/* Dropdown: Công cụ nâng cao */}
@@ -669,53 +538,34 @@ export default function Header() {
         <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl shadow-2xl animate-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-4.25rem)] overflow-y-auto">
           <div className="px-4 py-4 flex flex-col gap-4">
             
-            {/* NHÓM 1: PHÂN HỆ QUẢN LÝ & DOANH NGHIỆP (Chỉ dành cho Admin/SuperAdmin) */}
+            {/* PHÂN HỆ QUẢN LÝ NHÂN SỰ (Chỉ dành cho Admin/SuperAdmin) */}
             {canAccessManagement && (
-              <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-800/60 flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                    <Shield size={14} className="text-purple-600 dark:text-purple-400" />
-                    <span>{managementData.label || "Quản trị & Doanh nghiệp"}</span>
-                  </p>
+              <div className="flex flex-col gap-1.5">
+                <p className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                  Quản trị hệ thống
+                </p>
+                <Link
+                  href="/quan-ly-nhan-su"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    isActive("/quan-ly-nhan-su")
+                      ? "bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80 font-bold"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-purple-100/70 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400">
+                      <Users size={18} />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="leading-tight font-bold">Tài khoản &amp; Nhân sự</span>
+                      <span className="text-[10px] text-slate-400 font-normal">Quản lý hồ sơ nhân viên, phân quyền &amp; chấm công</span>
+                    </div>
+                  </div>
                   <span className="px-2 py-0.5 text-[9px] font-extrabold uppercase rounded-full bg-purple-100 dark:bg-purple-900/80 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80">
-                    {managementData.roleTag}
+                    {isSuperAdmin ? "SUPER_ADMIN" : "ADMIN"}
                   </span>
-                </div>
-
-                {/* Lối tắt quản trị */}
-                <div className="flex flex-col gap-1">
-                  {managementData.groups.flatMap((g) => g.items).map((item) => {
-                    const Icon = item.icon;
-                    const [basePath, searchParams] = item.href.split("?");
-                    const active =
-                      pathname.startsWith(basePath) &&
-                      (!searchParams || pathname.includes(searchParams));
-
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                          active
-                            ? "bg-purple-100/90 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 font-bold border border-purple-300/80 dark:border-purple-700/80"
-                            : "text-slate-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className={`p-1.5 rounded-lg ${item.bgColor} ${item.iconColor}`}>
-                            <Icon size={15} />
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="leading-tight">{item.name}</span>
-                            <span className="text-[10px] text-slate-400 font-normal line-clamp-1">{item.desc}</span>
-                          </div>
-                        </div>
-                        <ArrowRight size={13} className="text-slate-400 shrink-0" />
-                      </Link>
-                    );
-                  })}
-                </div>
+                </Link>
               </div>
             )}
 
