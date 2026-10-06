@@ -307,18 +307,16 @@ export async function processQrAttendanceScan({
   if (empTodayLogs.length > 0) {
     const lastPunch = empTodayLogs[empTodayLogs.length - 1];
     
-    // Tính khoảng cách chính xác theo giây (seconds) giữa 2 lần quét
-    let diffSeconds = 999999;
-    if (lastPunch.timestamp) {
-      const lastTimeMs = new Date(lastPunch.timestamp).getTime();
-      if (!isNaN(lastTimeMs)) {
-        diffSeconds = Math.round(Math.abs(Date.now() - lastTimeMs) / 1000);
+    // Tính khoảng cách chính xác theo giây (seconds) giữa 2 lần quét trong ngày
+    const currentSec = parseTimeToSeconds(vnTimeStr);
+    const lastSec = parseTimeToSeconds(lastPunch.time);
+    let diffSeconds = Math.abs(currentSec - lastSec);
+    if (lastPunch.created_at) {
+      const lastCreatedMs = new Date(lastPunch.created_at).getTime();
+      if (!isNaN(lastCreatedMs)) {
+        const createdDiffSec = Math.round(Math.abs(Date.now() - lastCreatedMs) / 1000);
+        diffSeconds = Math.min(diffSeconds, createdDiffSec);
       }
-    }
-    if (diffSeconds === 999999 || isNaN(diffSeconds)) {
-      const currentSec = parseTimeToSeconds(vnTimeStr);
-      const lastSec = parseTimeToSeconds(lastPunch.time);
-      diffSeconds = Math.abs(currentSec - lastSec);
     }
 
     const isLastCheckIn = lastPunch.machine_status === "Vào";
