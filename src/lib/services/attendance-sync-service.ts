@@ -17,6 +17,14 @@ export function timeStringToMinutes(timeStr: string | null | undefined): number 
   return parts[0] * 60 + (parts[1] || 0);
 }
 
+// Helper chuyển đổi HH:mm:ss sang giây
+export function timeStringToSeconds(timeStr: string | null | undefined): number | null {
+  if (!timeStr) return null;
+  const [h = 0, m = 0, s = 0] = timeStr.trim().split(":").map(Number);
+  if (isNaN(h)) return null;
+  return h * 3600 + m * 60 + s;
+}
+
 // Helper định dạng phút sang HH:mm
 export function minutesToTimeString(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -144,18 +152,24 @@ export async function saveRawPunchLog(
   const store = ensureDataFile();
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
 
-  // Kiểm tra chống lưu bản ghi quét trùng lặp trong vòng 30 giây cho cùng nhân viên
+  // Kiểm tra chống lưu bản ghi quét trùng lặp trong vòng 5 phút (300 giây) cho cùng nhân viên
   const dupLog = (store.raw_punch_logs || []).find((l) => {
     if (punch.id && l.id === punch.id) return false;
-    const sameEmp = l.employee_id === punch.employee_id || (l.employee_code && l.employee_code === punch.employee_code);
+    const sameEmp =
+      l.employee_id === punch.employee_id ||
+      (l.employee_code && punch.employee_code && l.employee_code.toLowerCase() === punch.employee_code.toLowerCase());
     if (!sameEmp || l.date !== punch.date) return false;
-    const t1 = timeStringToMinutes(l.time) ?? 0;
-    const t2 = timeStringToMinutes(punch.time) ?? 0;
-    return Math.abs(t1 - t2) < 1;
+
+    // So sánh khoảng cách tính theo giây
+    const s1 = timeStringToSeconds(l.time) ?? ((timeStringToMinutes(l.time) ?? 0) * 60);
+    const s2 = timeStringToSeconds(punch.time) ?? ((timeStringToMinutes(punch.time) ?? 0) * 60);
+    return Math.abs(s1 - s2) < 300;
   });
 
   if (dupLog) {
-    console.log(`[Deduplication] Bỏ qua lượt quét trùng cho ${punch.employee_code} (${punch.time} trùng với ${dupLog.time})`);
+    console.log(
+      `[Deduplication] Bỏ qua lượt quét trùng lặp cho ${punch.employee_code} (${punch.time} cách ${dupLog.time} dưới 5 phút)`
+    );
     return dupLog;
   }
 

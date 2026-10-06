@@ -6610,22 +6610,6 @@
       "created_at": "2026-10-02T23:54:58.931+00:00"
     },
     {
-      "id": "raw-1791208983726-2nbr",
-      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
-      "employee_code": "NV004",
-      "employee_name": "Nguyễn Thành Trung",
-      "department": "Phòng Kỹ Thuật",
-      "date": "2026-10-05",
-      "time": "21:03:03",
-      "device": "QR Chấm Công",
-      "machine_status": "Ra",
-      "verify_type": "Mã QR Động",
-      "source": "machine",
-      "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Hành chính [HC] (Tăng ca (+4.1h OT - Hành chính [HC]))",
-      "timestamp": "2026-10-05T21:03:03.000Z",
-      "created_at": "2026-10-05T14:03:03.726+00:00"
-    },
-    {
       "id": "raw-1791208943245-1bjb",
       "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
       "employee_code": "NV004",
@@ -6640,38 +6624,6 @@
       "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Hành chính [HC] (Tăng ca (+4h OT - Hành chính [HC]))",
       "timestamp": "2026-10-05T21:02:22.000Z",
       "created_at": "2026-10-05T14:02:23.245+00:00"
-    },
-    {
-      "id": "raw-1791158583573-zgl2",
-      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
-      "employee_code": "NV004",
-      "employee_name": "Nguyễn Thành Trung",
-      "department": "Phòng Kỹ Thuật",
-      "date": "2026-10-05",
-      "time": "07:03:02",
-      "device": "QR Chấm Công",
-      "machine_status": "Ra",
-      "verify_type": "Mã QR Động",
-      "source": "machine",
-      "note": "Cập nhật giờ Ra mới nhất qua QR Chấm Công - Ca sáng [C1] (Về sớm 417p (Ca sáng [C1]))",
-      "timestamp": "2026-10-05T07:03:02.000Z",
-      "created_at": "2026-10-05T00:03:03.573+00:00"
-    },
-    {
-      "id": "raw-1791158524066-x08p",
-      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
-      "employee_code": "NV004",
-      "employee_name": "Nguyễn Thành Trung",
-      "department": "Phòng Kỹ Thuật",
-      "date": "2026-10-05",
-      "time": "07:02:03",
-      "device": "QR Chấm Công",
-      "machine_status": "Ra",
-      "verify_type": "Mã QR Động",
-      "source": "machine",
-      "note": "Chấm công Ra qua QR Chấm Công - Ca sáng [C1] (Về sớm 418p (Ca sáng [C1]))",
-      "timestamp": "2026-10-05T07:02:03.000Z",
-      "created_at": "2026-10-05T00:02:04.066+00:00"
     },
     {
       "id": "raw-1791158499586-mmmt",
