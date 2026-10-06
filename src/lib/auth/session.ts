@@ -8,11 +8,12 @@ export interface SessionUserData {
   id?: string;
   username: string;
   role?: string;
-  full_name?: string;
-  employee_code?: string;
-  department?: string;
-  position?: string;
-  email?: string;
+  full_name?: string | null;
+  name?: string | null;
+  employee_code?: string | null;
+  department?: string | null;
+  position?: string | null;
+  email?: string | null;
   phone?: string | null;
   permissions?: string[];
   createdAt?: string;

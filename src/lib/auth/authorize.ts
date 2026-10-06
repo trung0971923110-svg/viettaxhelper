@@ -11,12 +11,13 @@ import { decodeSessionCookie } from "@/lib/auth/session";
 export interface AuthenticatedUser {
   id: string;
   username?: string;
-  email?: string;
-  full_name?: string;
+  email?: string | null;
+  full_name?: string | null;
   name?: string;
   role: UserRole;
-  department?: string;
-  position?: string;
+  employee_code?: string | null;
+  department?: string | null;
+  position?: string | null;
   permissions?: string[];
   status?: string;
   [key: string]: unknown;
@@ -177,8 +178,9 @@ export async function extractUserFromRequest(
         const normalized = normalizeRole(liveRole);
         return {
           ...user,
+          id: user.id || user.username || "unknown",
           role: normalized,
-          name: user.full_name || user.name || user.username,
+          name: (user.full_name as string) || (user.name as string) || (user.username as string) || "Người dùng",
         };
       }
     } catch (e) {
