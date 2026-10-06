@@ -459,13 +459,11 @@ export async function processQrAttendanceScan({
     note: note,
   });
 
-  // 7. Tự động tính toán lại bảng tổng hợp công của tháng này
+  // 7. Tự động tính toán lại bảng tổng hợp công của tháng này ở chế độ nền (không chặn response)
   const currentMonth = todayStr.slice(0, 7);
-  try {
-    await calculateMonthlyAttendance(currentMonth);
-  } catch (calcErr) {
+  calculateMonthlyAttendance(currentMonth).catch((calcErr) => {
     console.warn("Lỗi đồng bộ bảng công tháng:", calcErr);
-  }
+  });
 
   // 8. Đưa vào danh sách lượt quét gần nhất của Kiosk
   const recentItem: RecentScanItem = {

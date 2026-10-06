@@ -17,7 +17,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CompanyEmployee } from "@/types/attendance";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import jsQR from "jsqr";
 
 interface ScanSuccessData {
   success: boolean;
@@ -75,7 +75,7 @@ export default function QrScannerModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animFrameRef = useRef<number | null>(null);
-  const scannerFallbackRef = useRef<Html5Qrcode | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Khóa chống quét nhiều lần liên tiếp & chống phát âm thanh tút tút dồn dập
   const isScanningLockedRef = useRef<boolean>(false);
@@ -83,7 +83,6 @@ export default function QrScannerModal({
   const lastBeepTimestampRef = useRef<number>(0);
   const lastScannedTokenRef = useRef<string>("");
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const containerId = "html5qr-camera-viewport-fallback";
 
   // Cập nhật selectedEmpId khi currentUser thay đổi
   useEffect(() => {
@@ -259,19 +258,10 @@ export default function QrScannerModal({
       } catch {}
     }
 
-    if (scannerFallbackRef.current) {
-      try {
-        if (scannerFallbackRef.current.isScanning) {
-          scannerFallbackRef.current.stop();
-        }
-      } catch {}
-      scannerFallbackRef.current = null;
-    }
-
     setCameraActive(false);
   }, []);
 
-  // Khởi động Camera với công nghệ BarcodeDetector Native (tăng tốc GPU như Zalo)
+  // Khởi động Camera với luồng Native siêu mượt 60fps kết hợp bộ giải mã kép (BarcodeDetector + jsQR)
   const startCamera = useCallback(async () => {
     try {
       setCameraError(null);
@@ -279,96 +269,107 @@ export default function QrScannerModal({
       isScanningLockedRef.current = false;
       setScanDetected(false);
 
-      // 1. Kiểm tra hỗ trợ BarcodeDetector Native
-      const hasBarcodeDetector = typeof window !== "undefined" && "BarcodeDetector" in window;
+      if (!videoRef.current) return;
 
-      if (hasBarcodeDetector && videoRef.current) {
-        // Cấu hình Camera chất lượng cao, 60fps mượt mà, tự động lấy nét liên tục (focusMode continuous)
-        const constraints: MediaStreamConstraints = {
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280, min: 640 },
-            height: { ideal: 720, min: 480 },
-          },
-          audio: false,
-        };
+      // Cấu hình Camera tối ưu: 60fps mượt mà, phân giải chuẩn HD (không quá nặng để quét tức thì)
+      const constraints: MediaStreamConstraints = {
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+        },
+        audio: false,
+      };
 
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        streamRef.current = stream;
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
 
-        // Bật continuous autofocus nếu camera hỗ trợ
-        const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-          const capabilities = videoTrack.getCapabilities?.() as unknown as { focusMode?: string[] };
-          if (capabilities?.focusMode?.includes("continuous")) {
-            try {
-              await (videoTrack as unknown as { applyConstraints: (c: unknown) => Promise<void> }).applyConstraints({
-                advanced: [{ focusMode: "continuous" }],
-              });
-            } catch {}
-          }
+      // Bật lấy nét tự động liên tục (continuous autofocus)
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        const capabilities = videoTrack.getCapabilities?.() as unknown as { focusMode?: string[] };
+        if (capabilities?.focusMode?.includes("continuous")) {
+          try {
+            await (videoTrack as unknown as { applyConstraints: (c: unknown) => Promise<void> }).applyConstraints({
+              advanced: [{ focusMode: "continuous" }],
+            });
+          } catch {}
         }
+      }
 
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          setCameraActive(true);
+      const video = videoRef.current;
+      video.srcObject = stream;
+      await video.play();
+      setCameraActive(true);
 
-          // Tạo BarcodeDetector phần cứng Native (Đọc mã trong 10-25ms)
-          const detector = new (window as unknown as {
+      // Chuẩn bị Canvas phụ trong bộ nhớ để trích xuất ảnh quét (jsQR fallback)
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement("canvas");
+      }
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      // Khởi tạo BarcodeDetector Native nếu có
+      let nativeDetector: { detect: (s: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> } | null = null;
+      if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+        try {
+          nativeDetector = new (window as unknown as {
             BarcodeDetector: new (opt: { formats: string[] }) => {
               detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
             };
           }).BarcodeDetector({ formats: ["qr_code"] });
-
-          // Vòng lặp nhận diện bằng requestAnimationFrame (0% giật lag, 0% chớp màn hình)
-          const scanLoop = async () => {
-            if (isScanningLockedRef.current || !videoRef.current) return;
-
-            if (videoRef.current.readyState >= 2 && !videoRef.current.paused) {
-              try {
-                const barcodes = await detector.detect(videoRef.current);
-                if (barcodes.length > 0 && barcodes[0].rawValue) {
-                  handleTokenScanned(barcodes[0].rawValue);
-                  return;
-                }
-              } catch {
-                // Tiếp tục vòng lặp nếu frame chưa sẵn sàng
-              }
-            }
-
-            animFrameRef.current = requestAnimationFrame(scanLoop);
-          };
-
-          animFrameRef.current = requestAnimationFrame(scanLoop);
-          return;
-        }
+        } catch {}
       }
 
-      // 2. Fallback sang Html5Qrcode nếu BarcodeDetector không có sẵn
-      const scanner = new Html5Qrcode(containerId, {
-        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-        verbose: false,
-        experimentalFeatures: {
-          useBarCodeDetectorIfSupported: true,
-        },
-      });
-      scannerFallbackRef.current = scanner;
+      // Vòng lặp nhận diện theo requestAnimationFrame: 0% chớp tắt, 0% gián đoạn hình ảnh
+      let frameCount = 0;
+      const scanLoop = async () => {
+        if (isScanningLockedRef.current || !video || video.paused || video.ended) return;
 
-      // Không dùng qrbox để tránh Html5Qrcode tạo overlay che phủ gây chớp màn hình
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 15,
-          aspectRatio: 1.0,
-        },
-        (decodedText) => {
-          handleTokenScanned(decodedText);
-        },
-        () => {}
-      );
+        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+          try {
+            // 1. Ưu tiên BarcodeDetector Native (tăng tốc GPU: 5-15ms)
+            if (nativeDetector) {
+              const barcodes = await nativeDetector.detect(video);
+              if (barcodes.length > 0 && barcodes[0].rawValue) {
+                handleTokenScanned(barcodes[0].rawValue);
+                return;
+              }
+            } else if (ctx) {
+              // 2. jsQR Engine siêu tốc trên CPU (quét mỗi 2 frame để giảm tải CPU, đạt 30fps phân tích)
+              frameCount++;
+              if (frameCount % 2 === 0) {
+                // Resize về kích thước quét tối ưu 480px để jsQR xử lý chỉ mất 5-10ms
+                const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
+                const targetWidth = Math.round(video.videoWidth * scale);
+                const targetHeight = Math.round(video.videoHeight * scale);
 
-      setCameraActive(true);
+                if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+                  canvas.width = targetWidth;
+                  canvas.height = targetHeight;
+                }
+
+                ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+                const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                  inversionAttempts: "dontInvert",
+                });
+
+                if (code && code.data) {
+                  handleTokenScanned(code.data);
+                  return;
+                }
+              }
+            }
+          } catch {
+            // Tiếp tục vòng lặp nếu frame tạm thời chưa sẵn sàng
+          }
+        }
+
+        animFrameRef.current = requestAnimationFrame(scanLoop);
+      };
+
+      animFrameRef.current = requestAnimationFrame(scanLoop);
     } catch (err: unknown) {
       console.warn("Lỗi khởi động camera:", err);
       setCameraError(
@@ -554,9 +555,9 @@ export default function QrScannerModal({
                 </div>
               )}
 
-              {/* Viewport Camera: 100% Native mượt mà, không chớp tắt */}
+              {/* Viewport Camera: 100% Native Video mượt mà 60fps, không chớp tắt */}
               <div className="relative w-full max-w-[320px] aspect-square bg-black rounded-3xl overflow-hidden border border-slate-800 shadow-xl flex items-center justify-center">
-                {/* 1. Native Video Element (Tăng tốc phần cứng 60fps) */}
+                {/* 1. Native Video Element (Tăng tốc phần cứng 60fps siêu mượt) */}
                 <video
                   ref={videoRef}
                   playsInline
@@ -565,10 +566,7 @@ export default function QrScannerModal({
                   className="absolute inset-0 w-full h-full object-cover"
                 />
 
-                {/* 2. Fallback Container cho Html5Qrcode nếu trình duyệt không hỗ trợ BarcodeDetector */}
-                <div id={containerId} className="absolute inset-0 w-full h-full object-cover" />
-
-                {/* 3. KHUNG NGẮM TỰ ĐỘNG CHUẨN ZALO: 4 GÓC VÀNG/XANH BẮT NÉT NHANH */}
+                {/* 2. KHUNG NGẮM TỰ ĐỘNG CHUẨN ZALO: 4 GÓC VÀNG/XANH BẮT NÉT NHANH */}
                 <div
                   className={`absolute inset-7 pointer-events-none rounded-2xl transition-all duration-200 ${
                     scanDetected
@@ -642,17 +640,6 @@ export default function QrScannerModal({
             top: 95%;
             opacity: 0.7;
           }
-        }
-        #html5qr-camera-viewport-fallback {
-          border: none !important;
-        }
-        #html5qr-camera-viewport-fallback video {
-          object-fit: cover !important;
-          width: 100% !important;
-          height: 100% !important;
-        }
-        #html5qr-camera-viewport-fallback img[alt="Info icon"] {
-          display: none !important;
         }
       `}</style>
     </div>

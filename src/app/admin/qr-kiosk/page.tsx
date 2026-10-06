@@ -377,9 +377,9 @@ export default function AdminQrKioskPage() {
                     <QRCodeSVG
                       value={token}
                       size={280}
-                      level="H"
+                      level="M"
                       includeMargin={false}
-                      fgColor="#0f172a"
+                      fgColor="#000000"
                     />
                   ) : (
                     <div className="w-[280px] h-[280px] flex flex-col items-center justify-center text-slate-400 gap-3">
