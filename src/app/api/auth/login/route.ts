@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getEmployeeByUsername } from "@/lib/services/employee-service";
+import { encodeSessionCookie } from "@/lib/auth/session";
 
 export async function POST(request: Request) {
   try {
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
           createdAt: employee.created_at || new Date().toISOString(),
         };
 
-        const sessionValue = Buffer.from(JSON.stringify(sessionUser)).toString("base64");
+        const sessionValue = encodeSessionCookie(sessionUser);
         const response = NextResponse.json({
           success: true,
           user: sessionUser,
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
       };
 
-      const sessionValue = Buffer.from(JSON.stringify(adminUser)).toString("base64");
+      const sessionValue = encodeSessionCookie(adminUser);
       const response = NextResponse.json({
         success: true,
         user: adminUser,

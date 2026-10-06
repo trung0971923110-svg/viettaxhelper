@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { extractUserFromRequest } from "@/lib/auth/authorize";
 import { getUserProfile, updateUserProfile } from "@/lib/services/employee-service";
+import { decodeSessionCookie, encodeSessionCookie } from "@/lib/auth/session";
 
 /**
  * GET /api/user/profile
@@ -156,21 +157,21 @@ export async function PUT(request: Request) {
       const cookieStore = await cookies();
       const currentSession = cookieStore.get("company_session");
       if (currentSession && currentSession.value) {
-        const decoded = Buffer.from(currentSession.value, "base64").toString("utf-8");
-        const sessionObj = JSON.parse(decoded);
-        const updatedSession = {
-          ...sessionObj,
-          phone: result.data.phoneNumber || sessionObj.phone,
-          phoneNumber: result.data.phoneNumber || sessionObj.phoneNumber,
-        };
-        const encoded = Buffer.from(JSON.stringify(updatedSession)).toString("base64");
-        response.cookies.set("company_session", encoded, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          path: "/",
-          maxAge: 60 * 60 * 24 * 7,
-        });
+        const sessionObj = decodeSessionCookie(currentSession.value);
+        if (sessionObj) {
+          const updatedSession = {
+            ...sessionObj,
+            phone: result.data.phoneNumber || sessionObj.phone,
+            phoneNumber: result.data.phoneNumber || sessionObj.phoneNumber,
+          };
+          const encoded = encodeSessionCookie(updatedSession);
+          response.cookies.set("company_session", encoded, {
+            httpOnly: false,
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24 * 30,
+          });
+        }
       }
     } catch {
       // Bỏ qua lỗi cập nhật cookie phụ trợ

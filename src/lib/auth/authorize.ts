@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { UserRole } from "@/types/attendance";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
+import { decodeSessionCookie } from "@/lib/auth/session";
 
 /**
  * Thông tin người dùng đã được xác thực từ JWT hoặc Session
@@ -140,8 +141,7 @@ export async function extractUserFromRequest(
 
   if (sessionCookieValue) {
     try {
-      const decoded = Buffer.from(sessionCookieValue, "base64").toString("utf-8");
-      const user = JSON.parse(decoded);
+      const user = decodeSessionCookie(sessionCookieValue);
       if (user && (user.id || user.username)) {
         let liveRole = user.role;
 

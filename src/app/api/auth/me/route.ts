@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { decodeSessionCookie } from "@/lib/auth/session";
 
 export async function GET() {
   try {
@@ -10,8 +11,7 @@ export async function GET() {
       return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
     }
 
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    const user = JSON.parse(decoded);
+    const user = decodeSessionCookie(sessionCookie.value);
 
     if (user && user.username) {
       return NextResponse.json({ authenticated: true, user });

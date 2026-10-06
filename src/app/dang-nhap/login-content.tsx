@@ -99,7 +99,10 @@ export default function LoginPageContent() {
       } else {
         setSuccessMsg("Đăng nhập thành công! Đang tự động tải lại hệ thống...");
         setTimeout(() => {
-          const targetUrl = redirectParam && redirectParam !== "/dang-nhap" ? redirectParam : "/";
+          let targetUrl = "/";
+          if (redirectParam && redirectParam !== "/dang-nhap" && redirectParam !== "/login") {
+            targetUrl = redirectParam;
+          }
           window.location.href = targetUrl;
         }, 200);
       }

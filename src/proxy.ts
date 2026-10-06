@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { decodeSessionCookie } from "@/lib/auth/session";
 
 interface SessionUser {
   id?: string;
@@ -23,19 +24,7 @@ export function proxy(request: NextRequest) {
 
   // 2. Kiểm tra cookie phiên đăng nhập công ty
   const sessionCookie = request.cookies.get("company_session");
-  let currentUser: SessionUser | null = null;
-
-  if (sessionCookie?.value) {
-    try {
-      const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-      const user = JSON.parse(decoded);
-      if (user && user.username) {
-        currentUser = user;
-      }
-    } catch {
-      currentUser = null;
-    }
-  }
+  const currentUser: SessionUser | null = decodeSessionCookie(sessionCookie?.value);
 
   const isAuthenticated = !!currentUser;
   const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
