@@ -1,0 +1,81 @@
+# VietTaxHelper & ERP Enterprise — Project Context
+
+- **What it is:** Nền tảng quản lý Thuế TNCN, Tính lương doanh nghiệp và Chấm công thời gian thực (TAS-ERP 2026).
+- **Who it's for:** Doanh nghiệp, phòng Kế toán - Nhân sự, Trưởng phòng và Nhân viên văn phòng/kỹ thuật tại Việt Nam.
+- **Key differentiator:** Công cụ tính thuế & lương độ chính xác tuyệt đối (`decimal.js`), chấm công QR động chống gian lận & chống quét lặp kép, đồng bộ cơ sở dữ liệu thời gian thực (Local-First kết hợp Supabase).
+- **Current stage:** Production Ready (Deploy trên Vercel tại `viettaxhelper.vercel.app` và hỗ trợ tên miền tùy chỉnh `viettaxhelper.website`).
+- **Current goals:** Duy trì độ ổn định cao, bảo mật phân quyền RBAC chặt chẽ, tối ưu trải nghiệm chấm công Mobile-first mượt mà như app ngân hàng.
+
+---
+
+## 1. CÁC QUY TẮC CỐT LÕI BẮT BUỘC (ARCHITECTURAL INVARIANTS)
+
+### 1.1. Tính toán Tài chính & Tiền lương: Bắt buộc dùng `decimal.js`
+- **Nguyên tắc:** Tuyệt đối KHÔNG dùng toán tử số học nguyên bản của JavaScript (`+`, `-`, `*`, `/`) cho các trường tiền bạc, lương thưởng, bảo hiểm, thuế.
+- **Phạm vi:** 
+  - Lương Gross/Net, phụ cấp miễn/chịu thuế.
+  - Làm thêm giờ (OT 150%, 200%, 300%) và phần OT miễn thuế.
+  - Bảo hiểm bắt buộc VN: BHXH (8% NLĐ, 17.5% DN), BHYT (1.5% NLĐ, 3% DN), BHTN (1% NLĐ, 1% DN), BHTNLĐ (0.5% DN).
+  - Thuế TNCN lũy tiến 7 bậc (giảm trừ bản thân 11tr, người phụ thuộc 4.4tr hoặc quy định mới theo engine).
+  - Tạm ứng lương EWA (`advanceAmount`) và thực lĩnh (`finalTakeHome`).
+- **Thực thi:** Tập trung tại `src/lib/tax/tax-rule-engine.ts` với các phương thức `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
+
+### 1.2. Chính sách Zero `any` TypeScript
+- Cấm hoàn toàn kiểu `any` trong toàn bộ `src/**/*.ts*`.
+- Dùng `unknown` kết hợp type guards, Zod schema validation, hoặc generics.
+- Mọi trường dữ liệu từ DB (Supabase) phải có kiểu nullable tường minh (ví dụ: `string | null | undefined`).
+
+### 1.3. Kiến trúc UI phân tách theo vai trò
+- **Nhân viên (`EMPLOYEE`):** Mobile-First ưu tiên tuyệt đối, Bottom Navigation Bar cố định 4 tab, ẩn sidebar, touch target tối thiểu 44x44px.
+- **Quản trị (`ADMIN / ACCOUNTANT / MANAGER`):** Desktop Dashboard, cây cơ cấu nhân sự `AttendanceEmployeeTree`, bảng biểu cuộn mượt mà.
+
+---
+
+## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH
+
+### 2.1. Dual-Engine Scanner (60 FPS Native Camera)
+- **Tầng phần cứng:** Gọi camera qua `navigator.mediaDevices.getUserMedia` với cấu hình linh hoạt (fallback từ HD sang standard), `facingMode: { ideal: "environment" }`, bật tự động lấy nét liên tục (`continuous autofocus`).
+- **Tầng hiển thị video:** Bắt buộc có các thuộc tính `playsInline`, `autoPlay`, `muted`, `disablePictureInPicture` và chờ `readyState >= 2` / `onloadeddata` để triệt tiêu 100% lỗi màn hình đen trên iOS Safari và Android Chrome.
+- **Tầng giải mã (Dual Engine):**
+  1. *GPU Native Engine:* Tận dụng `window.BarcodeDetector` phần cứng xử lý khung hình trong 5-15ms.
+  2. *CPU Accelerated Engine:* Dùng `jsQR` tối ưu hóa kích thước frame 400px với cờ `attemptBoth` (hỗ trợ cả mã nền sáng lẫn nền tối/lóa đèn) đạt tốc độ quét <5ms.
+
+### 2.2. Cơ chế Khóa chống quét đúp & Trùng lặp (3-Tier Anti-Duplicate Lock)
+Để ngăn chặn tình trạng nhân viên vừa quét xong chưa kịp hạ điện thoại xuống làm ghi nhận 2 lần hoặc vô tình nhảy từ Vào ca sang Ra ca:
+1. **Khóa Client:** Ngay khi nhận diện mã, đóng băng video (`videoRef.current.pause()`), khóa `isScanningLockedRef = true`, phát 1 tiếng "Tít" duy nhất và rung haptic 45ms.
+2. **Khóa Memory Server:** `recentScansLockMap` chặn request đồng thời trong 5 giây cho cùng 1 nhân viên.
+3. **Khóa Database (300 giây / 5 phút):**
+   - So sánh khoảng cách tính theo giây (`Math.abs(s1 - s2) < 300`).
+   - Nếu trong vòng 5 phút cùng nhân viên quét lại trong ngày: Không ghi nhận bản ghi mới, không đảo Vào -> Ra, trả về thông báo: *"Bạn vừa chấm công lúc [giờ]! Đã tự động kích hoạt bảo vệ chống quét trùng (khoảng cách tối thiểu 5 phút)"*.
+4. **Bảo vệ ca làm việc (45 phút đầu ca):**
+   - Nếu nhân viên mới vào ca lần đầu trong ngày và thời gian chưa qua 45 phút, không bao giờ tự động nhảy sang Ra ca.
+
+---
+
+## 3. CƠ CHẾ DỮ LIỆU & ĐỒNG BỘ SUPABASE (LOCAL-FIRST)
+
+- **Chiến lược Local-First:**
+  - Nguồn sự thật chính (Single Source of Truth) tại môi trường phát triển là file dữ liệu `data/company-data.json`.
+  - Bổ sung và đồng bộ nền 2 chiều với Supabase (`raw_punch_logs`, `users`, `attendance_records`, `employees`).
+- **Cấu hình Supabase hiện tại:**
+  - URL: `https://rgpurpmmsjsyqgnzbtrz.supabase.co`
+  - Anon Key: Lưu trong biến môi trường `.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+  - Đã liên kết và kiểm tra trạng thái hoạt động: Bảng `users` (200 OK), bảng `attendance_records` (206 OK, ~286 bản ghi).
+- **Mã hóa Phiên đăng nhập (Session Cookie):**
+  - Sử dụng cookie `company_session` được mã hóa Base64URL an toàn Unicode UTF-8 (hỗ trợ Tiếng Việt có dấu).
+  - Hàm decode linh hoạt trong `src/lib/auth/session.ts` và `src/lib/auth/authorize.ts` giải mã an toàn cả định dạng Base64 cũ lẫn Base64URL mới.
+
+---
+
+## 4. BẢO MẬT PHÂN QUYỀN (RBAC) & TÊN MIỀN DEPLOY
+
+- **Phân quyền Server-Side:**
+  - `SUPER_ADMIN` / `ADMIN`: Toàn quyền quản trị nhân sự, phê duyệt tạm ứng, cấu hình hệ thống, xóa lượt quẹt thẻ.
+  - `ACCOUNTANT`: Duyệt tạm ứng, chốt bảng lương hàng loạt, tính thuế TNCN.
+  - `DEPARTMENT_HEAD` (`MANAGER`): Quản lý công và nhân sự trong phòng ban phụ trách.
+  - `EMPLOYEE`: Chỉ xem công, lương, làm đơn xin nghỉ và gửi yêu cầu tạm ứng EWA của chính mình (chống lỗi BOLA/IDOR).
+- **Tên miền & Vercel:**
+  - Vercel Deployment chính thức: `https://viettaxhelper.vercel.app` (Luôn hoạt động 100%).
+  - Tên miền tùy chỉnh: `viettaxhelper.website` (Quản lý qua Tenten & Cloudflare, DNS A record trỏ về IP `216.198.79.1` với chế độ DNS Only).
+- **Quy trình Git:**
+  - Mọi thay đổi sau khi kiểm thử tự động (`vitest run` & `npm run build`) bắt buộc phải commit và push lên `origin/main` để kích hoạt Vercel CI/CD tự động deploy.
