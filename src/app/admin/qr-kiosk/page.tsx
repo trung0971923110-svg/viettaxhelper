@@ -45,7 +45,6 @@ export default function AdminQrKioskPage() {
   const [refreshDuration, setRefreshDuration] = useState<number>(30);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [latestScanNotification, setLatestScanNotification] = useState<RecentScan | null>(null);
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDate, setCurrentDate] = useState<string>("");
   const [fetching, setFetching] = useState<boolean>(false);
@@ -147,21 +146,13 @@ export default function AdminQrKioskPage() {
           setRefreshDuration(refreshSec);
           setCountdown(refreshSec);
 
-          // Kiểm tra xem có lượt quẹt mới không để thông báo và phát âm thanh
+          // Kiểm tra xem có lượt quẹt mới không để phát âm thanh tít
           if (Array.isArray(data.recentScans) && data.recentScans.length > 0) {
-            const latest = data.recentScans[0];
-            // Nếu xuất hiện bản ghi mới so với lần trước
             if (
               prevScansCountRef.current > 0 &&
-              data.recentScans.length >= prevScansCountRef.current &&
-              latest.id !== latestScanNotification?.id
+              data.recentScans.length > prevScansCountRef.current
             ) {
-              setLatestScanNotification(latest);
               playKioskSound("success");
-              // Tự ẩn thông báo sau 5 giây
-              setTimeout(() => {
-                setLatestScanNotification((prev) => (prev?.id === latest.id ? null : prev));
-              }, 5000);
             }
             prevScansCountRef.current = data.recentScans.length;
           }
@@ -172,7 +163,7 @@ export default function AdminQrKioskPage() {
     } finally {
       setFetching(false);
     }
-  }, [isActive, kioskId, latestScanNotification?.id, playKioskSound]);
+  }, [isActive, kioskId, playKioskSound]);
 
   // Vòng lặp đếm ngược 8 giây và tự động làm mới mã QR
   useEffect(() => {
@@ -333,30 +324,6 @@ export default function AdminQrKioskPage() {
         </div>
       </header>
 
-      {/* POPUP NOTIFICATION KHI CÓ NHÂN VIÊN CHECK-IN THÀNH CÔNG */}
-      {latestScanNotification && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-6 py-3.5 rounded-2xl shadow-2xl shadow-emerald-500/40 border border-emerald-400/40 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase tracking-wider font-extrabold bg-white/20 px-2 py-0.5 rounded-md">
-                  {latestScanNotification.scan_type === "CHECK_IN" ? "Vào ca" : "Ra ca"}
-                </span>
-                <span className="font-bold text-sm">{latestScanNotification.employee_name}</span>
-                <span className="text-xs text-emerald-100">({latestScanNotification.employee_code})</span>
-              </div>
-              <p className="text-xs text-emerald-100 mt-0.5">
-                Chấm công thành công lúc {latestScanNotification.time} • {latestScanNotification.status_text}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MAIN CONTENT AREA */}
       {/* MAIN CONTENT AREA (CĂN GIỮA MÀN HÌNH TỐI GIẢN & TẬP TRUNG MÃ QR) */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-6 max-w-3xl mx-auto w-full">
         {/* CENTER: QR STAGE */}
