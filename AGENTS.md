@@ -122,3 +122,16 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
   - Sử dụng cơ chế ghi nhớ 2 lớp:
     1. *Semantic Facts*: Các quy tắc bất biến của dự án (ví dụ: dùng `decimal.js`, Mobile-First cho NV).
     2. *Episodic Context*: Nhật ký các thay đổi, tính năng vừa hoàn thành theo từng phiên làm việc.
+
+---
+
+## 8. NGUYÊN TẮC BẮT BUỘC LUÔN ÁP DỤNG SKILLS VÀO MỌI TÁC VỤ (CONTINUOUS SKILLS ENFORCEMENT)
+
+- **Cam kết thực thi vĩnh viễn (Iron Rule)**:
+  - Mọi yêu cầu từ người dùng (User Request) trong bất kỳ phiên làm việc nào ĐỀU BẮT BUỘC phải đối chiếu và áp dụng các kỹ năng tương ứng từ kho `./antigravity skills/` và hệ thống Agent Skills toàn cục:
+  1. **Khi lập trình Frontend / UI / UX**: Luôn kích hoạt các chuẩn từ `ui-ux-pro-max-skill`, `shadcn`, `taste-skill` (chống vỡ layout, responsive mobile-first 44x44px, độ tương phản WCAG AA, không dùng emoji thay icon, xử lý đầy đủ 4 trạng thái: Loading, Empty, Error, Success).
+  2. **Khi lập trình Logic, Tính toán, Domain**: Áp dụng quy chuẩn `mattpocock-skills` (Zero `any`, Discriminated Unions, Type Narrowing) và Luật tính lương tài chính bắt buộc dùng `decimal.js`.
+  3. **Khi thiết kế luồng giải quyết bài toán phức tạp**: Áp dụng quy trình kỷ luật 5 bước của `cursor-memory-riper` (Research -> Innovate -> Plan -> Execute -> Review), không tự ý sửa đổi ngoài phạm vi kế hoạch.
+  4. **Khi thao tác Cơ sở dữ liệu, API & Supabase**: Áp dụng `prisma` và `supabase-agent-kit` (Index khóa ngoại, ACID transactions, server-side RBAC auth, chống IDOR).
+  5. **Khi hoàn thành tính năng mới**: Tự động lưu và cập nhật tri thức dự án thông qua `saving-workspace-context` và `context/project-context.md`.
+
