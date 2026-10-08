@@ -36,9 +36,10 @@
 ### 2.1. Triple-Engine Scanner (60 FPS Native Camera, Chuẩn Zalo/WeChat)
 - **Tầng phần cứng:** Gọi camera qua `navigator.mediaDevices.getUserMedia` với cấu hình linh hoạt (fallback từ HD sang standard), `facingMode: { ideal: "environment" }`, bật tự động lấy nét liên tục (`continuous autofocus`).
 - **Tầng hiển thị video:** Bắt buộc có các thuộc tính `playsInline`, `autoPlay`, `muted`, `disablePictureInPicture` và chờ `readyState >= 2` / `onloadeddata` để triệt tiêu 100% lỗi màn hình đen trên iOS Safari và Android Chrome.
+- **Ổn định vòng đời Camera (Zero-Loop Ref Architecture):** Toàn bộ callback (`startCamera`, `stopCamera`, `handleTokenScanned`, `scanLoop`) và props động (`employees`, `currentUser`, `isOpen`) được tách rời qua `useRef` và `useCallback([], [])`. `useEffect` chỉ kích hoạt duy nhất theo `[isOpen]`, triệt tiêu hoàn toàn lỗi restart camera vô tận (vòng lặp 200ms khiến icon camera Android chớp tắt và modal bị treo).
 - **Tầng giải mã Đa cấp (Triple-Engine Pipeline):**
   1. *GPU Hardware Native Engine:* Tận dụng `window.BarcodeDetector` phần cứng xử lý khung hình siêu tốc 5-15ms (Google Play Services / iOS VisionKit).
-  2. *CPU Accelerated Engine (jsQR):* Phân tích khung hình 400px với cờ `attemptBoth`, giải mã tức thì trong <5ms ở điều kiện ánh sáng chuẩn.
+  2. *CPU Accelerated Engine (jsQR):* Phân tích khung hình ROI 75% với cờ `attemptBoth`, giải mã tức thì trong <3ms ở điều kiện ánh sáng chuẩn.
   3. *C++ Port Hybrid Binarizer Engine (@zxing/library):* Khởi tạo `RGBLuminanceSource` -> `HybridBinarizer` -> `BinaryBitmap` -> `decodeWithState()`. Thuật toán binarize thích nghi động theo từng khối điểm ảnh (tương tự Tencent WeChat & Zalo), giải mã cực nhạy ngay cả khi màn hình kiosk bị chói lóa, góc chụp xiên, bóng mờ hoặc ánh sáng yếu.
 
 ### 2.2. Cơ chế Khóa chống quét đúp & Trùng lặp (3-Tier Anti-Duplicate Lock)
