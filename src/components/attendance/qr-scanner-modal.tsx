@@ -269,7 +269,7 @@ export default function QrScannerModal({
     setCameraActive(false);
   }, []);
 
-  // Khởi động Camera với luồng Native siêu mượt 60fps kết hợp bộ giải mã kép (BarcodeDetector + jsQR)
+  // Khởi động Camera với luồng Native siêu mượt 60fps kết hợp bộ giải mã kép (BarcodeDetector + jsQR + ZXing)
   const startCamera = useCallback(async () => {
     try {
       setCameraError(null);
@@ -277,28 +277,62 @@ export default function QrScannerModal({
       isScanningLockedRef.current = false;
       setScanDetected(false);
 
-      if (!videoRef.current) return;
-
-      // Cấu hình Camera tối ưu: ưu tiên camera sau (facingMode: { ideal: "environment" }), hỗ trợ mọi thiết bị di động
-      const constraints: MediaStreamConstraints = {
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
-        },
-        audio: false,
-      };
-
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
-      } catch {
-        // Fallback đơn giản cho các dòng máy kén constraints
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-          audio: false,
-        });
+      // Đợi phần tử video mount vào DOM nếu cần
+      let retries = 0;
+      while (!videoRef.current && retries < 10) {
+        await new Promise((r) => setTimeout(r, 50));
+        retries++;
       }
+
+      if (!videoRef.current) {
+        setCameraError("Không tìm thấy khung hình hiển thị máy ảnh. Vui lòng thử lại.");
+        return;
+      }
+
+      // Danh sách cấu hình máy ảnh theo thứ tự ưu tiên (ưu tiên camera sau, độ phân giải linh hoạt)
+      const streamConfigs: MediaStreamConstraints[] = [
+        {
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        },
+        {
+          video: {
+            facingMode: { exact: "environment" },
+          },
+          audio: false,
+        },
+        {
+          video: {
+            facingMode: "environment",
+          },
+          audio: false,
+        },
+        {
+          video: true,
+          audio: false,
+        },
+      ];
+
+      let stream: MediaStream | null = null;
+      let lastErr: unknown = null;
+
+      for (const config of streamConfigs) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(config);
+          if (stream) break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+
+      if (!stream) {
+        throw lastErr || new Error("Không thể kết nối với thiết bị máy ảnh.");
+      }
+
       streamRef.current = stream;
 
       // Bật lấy nét tự động liên tục (continuous autofocus) và chống rung nếu phần cứng hỗ trợ
@@ -319,16 +353,26 @@ export default function QrScannerModal({
       video.setAttribute("playsinline", "true");
       video.setAttribute("webkit-playsinline", "true");
       video.muted = true;
+      video.playsInline = true;
 
-      // Đảm bảo video bắt đầu phát hình ảnh thực tế (chống màn hình đen thui)
+      // Đảm bảo video bắt đầu phát hình ảnh thực tế (chống màn hình đen thui trên Safari & Android)
       await new Promise<void>((resolve) => {
-        if (video.readyState >= 2) {
-          resolve();
+        let isResolved = false;
+        const done = () => {
+          if (!isResolved) {
+            isResolved = true;
+            resolve();
+          }
+        };
+
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          done();
         } else {
-          video.onloadeddata = () => resolve();
-          video.oncanplay = () => resolve();
-          // Timeout dự phòng 500ms
-          setTimeout(() => resolve(), 500);
+          video.onloadeddata = done;
+          video.oncanplay = done;
+          video.onloadedmetadata = done;
+          // Timeout an toàn tối đa 1500ms
+          setTimeout(done, 1500);
         }
       });
 
@@ -640,6 +684,22 @@ export default function QrScannerModal({
                   disablePictureInPicture
                   className="absolute inset-0 w-full h-full object-cover z-0"
                 />
+
+                {/* Placeholder Loading: Đang khởi động camera thay vì để màn hình đen kịt */}
+                {!cameraActive && !cameraError && (
+                  <div className="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-3 z-10 animate-in fade-in duration-150">
+                    <div className="relative">
+                      <div className="w-12 h-12 rounded-full border-2 border-emerald-500/20 border-t-emerald-500 animate-spin" />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Camera className="w-5 h-5 text-emerald-400 animate-pulse" />
+                      </div>
+                    </div>
+                    <div className="text-center px-4">
+                      <p className="text-xs font-semibold text-slate-200">Đang kết nối Camera...</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">Vui lòng chờ trong giây lát</p>
+                    </div>
+                  </div>
+                )}
 
                 {/* 2. KHUNG NGẮM TỰ ĐỘNG CHUẨN ZALO: 4 GÓC VÀNG/XANH BẮT NÉT NHANH */}
                 <div
