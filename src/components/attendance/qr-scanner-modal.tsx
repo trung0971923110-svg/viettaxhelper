@@ -93,7 +93,23 @@ export default function QrScannerModal({
   const streamRef = useRef<MediaStream | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Đồng bộ props và state động vào Refs để tránh re-render trigger lại lifecycle máy ảnh
+  const employeesRef = useRef(employees);
+  employeesRef.current = employees;
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
+  const selectedEmpIdRef = useRef(selectedEmpId);
+  selectedEmpIdRef.current = selectedEmpId;
+  const onAttendanceSuccessRef = useRef(onAttendanceSuccess);
+  onAttendanceSuccessRef.current = onAttendanceSuccess;
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
+  // Cờ kiểm soát trạng thái khởi động & vòng lặp quét
+  const isStartingRef = useRef<boolean>(false);
+  const scanLoopRef = useRef<() => void>(() => {});
+  const handleTokenScannedRef = useRef<(token: string) => Promise<void>>(() => Promise.resolve());
 
   // Khóa chống quét nhiều lần liên tiếp & chống phát âm thanh tút tút dồn dập
   const isScanningLockedRef = useRef<boolean>(false);
@@ -143,7 +159,7 @@ export default function QrScannerModal({
   // Phát âm thanh tiếng "Tít" duy nhất 1 lần (Có debounce chống lặp tiếng tút tút)
   const playBeep = useCallback((type: "success" | "error" = "success") => {
     const now = Date.now();
-    // Chặn triệt để hiện tượng kêu tút tút liên tục: Tối thiểu 3 giây mới được phát lại âm thanh
+    // Chặn triệt để hiện tượng kêu tút tút liên tục: Tối thiểu 2.5 giây mới được phát lại âm thanh
     if (now - lastBeepTimestampRef.current < 2500) return;
     lastBeepTimestampRef.current = now;
 
@@ -191,99 +207,7 @@ export default function QrScannerModal({
     }
   }, []);
 
-  // Xử lý gửi mã QR lên backend (Được gọi duy nhất 1 lần khi nhận diện)
-  const handleTokenScanned = useCallback(
-    async (decodedText: string) => {
-      const now = Date.now();
-
-      // Khóa đồng bộ tức thì: Nếu đã khóa hoặc vừa quét thì bỏ qua ngay lập tức
-      if (isScanningLockedRef.current) return;
-      if (now - lastScanTimestampRef.current < 3000) return;
-      if (lastScannedTokenRef.current === decodedText && now - lastScanTimestampRef.current < 10000) {
-        return;
-      }
-
-      // Khóa ngay lập tức, ngưng quét frame mới
-      isScanningLockedRef.current = true;
-      lastScanTimestampRef.current = now;
-      lastScannedTokenRef.current = decodedText;
-
-      setIsProcessing(true);
-      setScanDetected(true);
-
-      // Đóng băng video ngay lập tức giống Zalo (tránh rung lắc camera sau khi quét)
-      if (videoRef.current) {
-        try {
-          videoRef.current.pause();
-        } catch {}
-      }
-
-      // Phát 1 tiếng bíp chuẩn xác & rung haptic
-      playBeep("success");
-      if (typeof navigator !== "undefined" && navigator.vibrate) {
-        try {
-          navigator.vibrate([45]);
-        } catch {}
-      }
-
-      try {
-        const emp = employees.find((e) => e.id === selectedEmpId);
-        const res = await fetch("/api/attendance/scan-qr", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            token: decodedText,
-            employeeId: emp?.id || currentUser?.id,
-            employeeCode: emp?.employee_code || currentUser?.employee_code,
-          }),
-        });
-
-        const data = await res.json();
-
-        if (res.ok && data.success) {
-          setScanResult(data);
-          setErrorMessage(null);
-          if (onAttendanceSuccess) {
-            onAttendanceSuccess();
-          }
-        } else {
-          setErrorMessage(data.error || "Mã QR không hợp lệ hoặc đã hết hạn!");
-          playBeep("error");
-          setScanDetected(false);
-          // Cho phép thử lại sau 2.5s nếu lỗi
-          setTimeout(() => {
-            if (!scanResult) {
-              isScanningLockedRef.current = false;
-              setIsProcessing(false);
-              if (videoRef.current) {
-                videoRef.current.play().catch(() => {});
-              }
-            }
-          }, 2500);
-        }
-      } catch (err: unknown) {
-        setErrorMessage(
-          (err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi xử lý chấm công"
-        );
-        playBeep("error");
-        setScanDetected(false);
-        setTimeout(() => {
-          if (!scanResult) {
-            isScanningLockedRef.current = false;
-            setIsProcessing(false);
-            if (videoRef.current) {
-              videoRef.current.play().catch(() => {});
-            }
-          }
-        }, 2500);
-      } finally {
-        setIsProcessing(false);
-      }
-    },
-    [currentUser, employees, onAttendanceSuccess, playBeep, scanResult, selectedEmpId]
-  );
-
-  // Tắt toàn bộ camera và dọn dẹp tài nguyên
+  // Tắt toàn bộ camera và dọn dẹp tài nguyên (Hàm ổn định 100%, không re-create)
   const stopCamera = useCallback(() => {
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
@@ -306,10 +230,123 @@ export default function QrScannerModal({
     }
 
     setCameraActive(false);
+    setTorchActive(false);
+    setTorchSupported(false);
+    setZoomSupported(false);
   }, []);
+
+  // Xử lý gửi mã QR lên backend (Sử dụng refs, hoàn toàn tách biệt khỏi lifecycle máy ảnh)
+  const handleTokenScanned = useCallback(
+    async (decodedText: string) => {
+      const now = Date.now();
+
+      // Khóa đồng bộ tức thì: Nếu đã khóa hoặc vừa quét thì bỏ qua ngay lập tức
+      if (isScanningLockedRef.current) return;
+      if (now - lastScanTimestampRef.current < 3000) return;
+      if (lastScannedTokenRef.current === decodedText && now - lastScanTimestampRef.current < 10000) {
+        return;
+      }
+
+      // Khóa ngay lập tức, ngưng quét frame mới
+      isScanningLockedRef.current = true;
+      lastScanTimestampRef.current = now;
+      lastScannedTokenRef.current = decodedText;
+
+      setIsProcessing(true);
+      setScanDetected(true);
+
+      // Dừng vòng lặp quét ngay lập tức
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+
+      // Đóng băng video ngay lập tức giống Zalo (tránh rung lắc camera sau khi quét)
+      if (videoRef.current) {
+        try {
+          videoRef.current.pause();
+        } catch {}
+      }
+
+      // Phát 1 tiếng bíp chuẩn xác & rung haptic
+      playBeep("success");
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        try {
+          navigator.vibrate([45]);
+        } catch {}
+      }
+
+      try {
+        const emp = employeesRef.current.find((e) => e.id === selectedEmpIdRef.current);
+        const res = await fetch("/api/attendance/scan-qr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: decodedText,
+            employeeId: emp?.id || currentUserRef.current?.id,
+            employeeCode: emp?.employee_code || currentUserRef.current?.employee_code,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          setScanResult(data);
+          setErrorMessage(null);
+          // Tắt camera phần cứng sau khi đã ghi nhận thành công để tiết kiệm pin & giải phóng thiết bị
+          stopCamera();
+          if (onAttendanceSuccessRef.current) {
+            onAttendanceSuccessRef.current();
+          }
+        } else {
+          setErrorMessage(data.error || "Mã QR không hợp lệ hoặc đã hết hạn!");
+          playBeep("error");
+          setScanDetected(false);
+          // Cho phép thử lại sau 2.5s nếu lỗi
+          setTimeout(() => {
+            if (!isOpenRef.current) return;
+            isScanningLockedRef.current = false;
+            setIsProcessing(false);
+            if (videoRef.current) {
+              videoRef.current.play().catch(() => {});
+            }
+            if (scanLoopRef.current && !animFrameRef.current) {
+              animFrameRef.current = requestAnimationFrame(scanLoopRef.current);
+            }
+          }, 2500);
+        }
+      } catch (err: unknown) {
+        setErrorMessage(
+          (err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi xử lý chấm công"
+        );
+        playBeep("error");
+        setScanDetected(false);
+        setTimeout(() => {
+          if (!isOpenRef.current) return;
+          isScanningLockedRef.current = false;
+          setIsProcessing(false);
+          if (videoRef.current) {
+            videoRef.current.play().catch(() => {});
+          }
+          if (scanLoopRef.current && !animFrameRef.current) {
+            animFrameRef.current = requestAnimationFrame(scanLoopRef.current);
+          }
+        }, 2500);
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [playBeep, stopCamera]
+  );
+
+  // Luôn cập nhật ref cho handleTokenScanned
+  handleTokenScannedRef.current = handleTokenScanned;
 
   // Khởi động Camera với luồng Native siêu mượt 60fps kết hợp bộ giải mã kép (BarcodeDetector + jsQR + ZXing)
   const startCamera = useCallback(async () => {
+    if (isStartingRef.current) return;
+    isStartingRef.current = true;
+
     try {
       setCameraError(null);
       stopCamera();
@@ -318,13 +355,13 @@ export default function QrScannerModal({
 
       // Đợi phần tử video mount vào DOM nếu cần
       let retries = 0;
-      while (!videoRef.current && retries < 10) {
-        await new Promise((r) => setTimeout(r, 50));
+      while (!videoRef.current && retries < 15) {
+        await new Promise((r) => setTimeout(r, 40));
         retries++;
       }
 
-      if (!videoRef.current) {
-        setCameraError("Không tìm thấy khung hình hiển thị máy ảnh. Vui lòng thử lại.");
+      if (!videoRef.current || !isOpenRef.current) {
+        isStartingRef.current = false;
         return;
       }
 
@@ -335,12 +372,6 @@ export default function QrScannerModal({
             facingMode: { ideal: "environment" },
             width: { ideal: 1280 },
             height: { ideal: 720 },
-          },
-          audio: false,
-        },
-        {
-          video: {
-            facingMode: { exact: "environment" },
           },
           audio: false,
         },
@@ -366,6 +397,19 @@ export default function QrScannerModal({
         } catch (err) {
           lastErr = err;
         }
+      }
+
+      // Kiểm tra nếu modal đã bị đóng trong lúc chờ getUserMedia
+      if (!isOpenRef.current) {
+        if (stream) {
+          stream.getTracks().forEach((t) => {
+            try {
+              t.stop();
+            } catch {}
+          });
+        }
+        isStartingRef.current = false;
+        return;
       }
 
       if (!stream) {
@@ -411,33 +455,18 @@ export default function QrScannerModal({
       }
 
       const video = videoRef.current;
+      if (!video) {
+        isStartingRef.current = false;
+        return;
+      }
+
       video.srcObject = stream;
       video.setAttribute("playsinline", "true");
       video.setAttribute("webkit-playsinline", "true");
       video.muted = true;
       video.playsInline = true;
 
-      // Đảm bảo video bắt đầu phát hình ảnh thực tế (chống màn hình đen thui trên Safari & Android)
-      await new Promise<void>((resolve) => {
-        let isResolved = false;
-        const done = () => {
-          if (!isResolved) {
-            isResolved = true;
-            resolve();
-          }
-        };
-
-        if (video.readyState >= 2 && video.videoWidth > 0) {
-          done();
-        } else {
-          video.onloadeddata = done;
-          video.oncanplay = done;
-          video.onloadedmetadata = done;
-          // Timeout an toàn tối đa 1500ms
-          setTimeout(done, 1500);
-        }
-      });
-
+      // Kích hoạt phát video ngay lập tức
       try {
         await video.play();
       } catch (playErr) {
@@ -481,15 +510,18 @@ export default function QrScannerModal({
       // Vòng lặp nhận diện theo requestAnimationFrame: 0% chớp tắt, 0% gián đoạn hình ảnh
       let frameCount = 0;
       const scanLoop = async () => {
-        if (isScanningLockedRef.current || !video || video.paused || video.ended) return;
+        if (!isOpenRef.current || isScanningLockedRef.current || !videoRef.current || videoRef.current.paused || videoRef.current.ended) {
+          return;
+        }
 
-        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const currentVideo = videoRef.current;
+        if (currentVideo.readyState >= 2 && currentVideo.videoWidth > 0 && currentVideo.videoHeight > 0) {
           try {
             // TẦNG 1: Ưu tiên BarcodeDetector Native (tăng tốc GPU: 5-15ms)
             if (nativeDetector) {
-              const barcodes = await nativeDetector.detect(video);
+              const barcodes = await nativeDetector.detect(currentVideo);
               if (barcodes.length > 0 && barcodes[0].rawValue) {
-                handleTokenScanned(barcodes[0].rawValue);
+                handleTokenScannedRef.current(barcodes[0].rawValue);
                 return;
               }
             }
@@ -498,10 +530,9 @@ export default function QrScannerModal({
             if (ctx) {
               frameCount++;
               if (frameCount % 2 === 0) {
-                // Tối ưu hóa Zalo/WeChat: Khi người dùng đưa mã vào khung ngắm, 90% mã nằm ở 70% vùng trung tâm.
-                // Quét ROI trung tâm giảm 50% số lượng pixel cần duyệt ma trận -> Tốc độ tăng gấp đôi (<3ms)!
-                const vw = video.videoWidth;
-                const vh = video.videoHeight;
+                // Tối ưu hóa Zalo/WeChat: Quét ROI trung tâm 75% khung hình
+                const vw = currentVideo.videoWidth;
+                const vh = currentVideo.videoHeight;
                 const cropSize = Math.min(vw, vh) * 0.75;
                 const cropX = (vw - cropSize) / 2;
                 const cropY = (vh - cropSize) / 2;
@@ -513,16 +544,16 @@ export default function QrScannerModal({
                 }
 
                 // Cắt trực tiếp vùng trung tâm khung ngắm vào canvas
-                ctx.drawImage(video, cropX, cropY, cropSize, cropSize, 0, 0, targetDim, targetDim);
+                ctx.drawImage(currentVideo, cropX, cropY, cropSize, cropSize, 0, 0, targetDim, targetDim);
                 const imageData = ctx.getImageData(0, 0, targetDim, targetDim);
 
                 // TẦNG 2: jsQR Engine siêu tốc trên CPU (<3ms trên ROI crop)
-                let code = jsQR(imageData.data, imageData.width, imageData.height, {
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
                   inversionAttempts: "attemptBoth",
                 });
 
                 if (code && code.data) {
-                  handleTokenScanned(code.data);
+                  handleTokenScannedRef.current(code.data);
                   return;
                 }
 
@@ -537,7 +568,7 @@ export default function QrScannerModal({
                     const binaryBitmap = new BinaryBitmap(new HybridBinarizer(luminanceSource));
                     const zxingResult = zxingReader.decodeWithState(binaryBitmap);
                     if (zxingResult && zxingResult.getText()) {
-                      handleTokenScanned(zxingResult.getText());
+                      handleTokenScannedRef.current(zxingResult.getText());
                       return;
                     }
                   } catch {
@@ -554,6 +585,7 @@ export default function QrScannerModal({
         animFrameRef.current = requestAnimationFrame(scanLoop);
       };
 
+      scanLoopRef.current = scanLoop;
       animFrameRef.current = requestAnimationFrame(scanLoop);
     } catch (err: unknown) {
       console.warn("Lỗi khởi động camera:", err);
@@ -561,15 +593,17 @@ export default function QrScannerModal({
         "Không thể mở camera. Vui lòng cho phép quyền truy cập máy ảnh trong trình duyệt của bạn."
       );
       setCameraActive(false);
+    } finally {
+      isStartingRef.current = false;
     }
-  }, [handleTokenScanned, stopCamera]);
+  }, [stopCamera]);
 
-  // Quản lý vòng đời mở / đóng modal
+  // Quản lý vòng đời mở / đóng modal: Ổn định tuyệt đối, chỉ chạy khi trạng thái isOpen thay đổi!
   useEffect(() => {
-    if (isOpen && !scanResult) {
+    if (isOpen) {
       const timer = setTimeout(() => {
         startCamera();
-      }, 200);
+      }, 50);
       return () => {
         clearTimeout(timer);
         stopCamera();
@@ -577,7 +611,7 @@ export default function QrScannerModal({
     } else {
       stopCamera();
     }
-  }, [isOpen, scanResult, startCamera, stopCamera]);
+  }, [isOpen, startCamera, stopCamera]);
 
   if (!isOpen) return null;
 
