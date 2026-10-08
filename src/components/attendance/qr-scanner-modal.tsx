@@ -18,6 +18,14 @@ import {
 } from "lucide-react";
 import { CompanyEmployee } from "@/types/attendance";
 import jsQR from "jsqr";
+import {
+  MultiFormatReader,
+  BarcodeFormat,
+  DecodeHintType,
+  RGBLuminanceSource,
+  BinaryBitmap,
+  HybridBinarizer,
+} from "@zxing/library";
 
 interface ScanSuccessData {
   success: boolean;
@@ -352,6 +360,18 @@ export default function QrScannerModal({
         } catch {}
       }
 
+      // Khởi tạo bộ giải mã ZXing C++ Port tối ưu cho QR Code với HybridBinarizer (chống lóa/nghiêng như WeChat/Zalo)
+      let zxingReader: MultiFormatReader | null = null;
+      try {
+        const hints = new Map<DecodeHintType, unknown>();
+        hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.QR_CODE]);
+        hints.set(DecodeHintType.TRY_HARDER, true);
+        zxingReader = new MultiFormatReader();
+        zxingReader.setHints(hints);
+      } catch (e) {
+        console.warn("[ZXing] Khởi tạo reader thất bại:", e);
+      }
+
       // Vòng lặp nhận diện theo requestAnimationFrame: 0% chớp tắt, 0% gián đoạn hình ảnh
       let frameCount = 0;
       const scanLoop = async () => {
@@ -359,15 +379,17 @@ export default function QrScannerModal({
 
         if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
           try {
-            // 1. Ưu tiên BarcodeDetector Native (tăng tốc GPU: 5-15ms)
+            // TẦNG 1: Ưu tiên BarcodeDetector Native (tăng tốc GPU: 5-15ms)
             if (nativeDetector) {
               const barcodes = await nativeDetector.detect(video);
               if (barcodes.length > 0 && barcodes[0].rawValue) {
                 handleTokenScanned(barcodes[0].rawValue);
                 return;
               }
-            } else if (ctx) {
-              // 2. jsQR Engine siêu tốc trên CPU: Quét mỗi 2 frame với kích thước tối ưu 400px (tốc độ <5ms, siêu nhạy)
+            }
+
+            // TẦNG 2 & 3: Xử lý qua Canvas CPU mỗi 2 frame với kích thước tối ưu 400px
+            if (ctx) {
               frameCount++;
               if (frameCount % 2 === 0) {
                 const maxDim = 400;
@@ -382,6 +404,8 @@ export default function QrScannerModal({
 
                 ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
                 const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+
+                // TẦNG 2: jsQR Engine siêu tốc trên CPU (<5ms, nhận diện tức thì trong điều kiện bình thường)
                 const code = jsQR(imageData.data, imageData.width, imageData.height, {
                   inversionAttempts: "attemptBoth",
                 });
@@ -389,6 +413,25 @@ export default function QrScannerModal({
                 if (code && code.data) {
                   handleTokenScanned(code.data);
                   return;
+                }
+
+                // TẦNG 3: ZXing với thuật toán HybridBinarizer (xử lý môi trường lóa đèn, ánh sáng yếu, chụp góc nghiêng)
+                if (zxingReader) {
+                  try {
+                    const luminanceSource = new RGBLuminanceSource(
+                      imageData.data,
+                      imageData.width,
+                      imageData.height
+                    );
+                    const binaryBitmap = new BinaryBitmap(new HybridBinarizer(luminanceSource));
+                    const zxingResult = zxingReader.decodeWithState(binaryBitmap);
+                    if (zxingResult && zxingResult.getText()) {
+                      handleTokenScanned(zxingResult.getText());
+                      return;
+                    }
+                  } catch {
+                    // Không tìm thấy mã QR ở frame này trong ZXing, tiếp tục vòng lặp tiếp theo
+                  }
                 }
               }
             }
