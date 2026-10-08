@@ -33,12 +33,13 @@
 
 ## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH
 
-### 2.1. Dual-Engine Scanner (60 FPS Native Camera)
+### 2.1. Triple-Engine Scanner (60 FPS Native Camera, Chuẩn Zalo/WeChat)
 - **Tầng phần cứng:** Gọi camera qua `navigator.mediaDevices.getUserMedia` với cấu hình linh hoạt (fallback từ HD sang standard), `facingMode: { ideal: "environment" }`, bật tự động lấy nét liên tục (`continuous autofocus`).
 - **Tầng hiển thị video:** Bắt buộc có các thuộc tính `playsInline`, `autoPlay`, `muted`, `disablePictureInPicture` và chờ `readyState >= 2` / `onloadeddata` để triệt tiêu 100% lỗi màn hình đen trên iOS Safari và Android Chrome.
-- **Tầng giải mã (Dual Engine):**
-  1. *GPU Native Engine:* Tận dụng `window.BarcodeDetector` phần cứng xử lý khung hình trong 5-15ms.
-  2. *CPU Accelerated Engine:* Dùng `jsQR` tối ưu hóa kích thước frame 400px với cờ `attemptBoth` (hỗ trợ cả mã nền sáng lẫn nền tối/lóa đèn) đạt tốc độ quét <5ms.
+- **Tầng giải mã Đa cấp (Triple-Engine Pipeline):**
+  1. *GPU Hardware Native Engine:* Tận dụng `window.BarcodeDetector` phần cứng xử lý khung hình siêu tốc 5-15ms (Google Play Services / iOS VisionKit).
+  2. *CPU Accelerated Engine (jsQR):* Phân tích khung hình 400px với cờ `attemptBoth`, giải mã tức thì trong <5ms ở điều kiện ánh sáng chuẩn.
+  3. *C++ Port Hybrid Binarizer Engine (@zxing/library):* Khởi tạo `RGBLuminanceSource` -> `HybridBinarizer` -> `BinaryBitmap` -> `decodeWithState()`. Thuật toán binarize thích nghi động theo từng khối điểm ảnh (tương tự Tencent WeChat & Zalo), giải mã cực nhạy ngay cả khi màn hình kiosk bị chói lóa, góc chụp xiên, bóng mờ hoặc ánh sáng yếu.
 
 ### 2.2. Cơ chế Khóa chống quét đúp & Trùng lặp (3-Tier Anti-Duplicate Lock)
 Để ngăn chặn tình trạng nhân viên vừa quét xong chưa kịp hạ điện thoại xuống làm ghi nhận 2 lần hoặc vô tình nhảy từ Vào ca sang Ra ca:
