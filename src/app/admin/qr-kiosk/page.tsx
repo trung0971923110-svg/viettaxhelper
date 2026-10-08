@@ -41,8 +41,8 @@ export default function AdminQrKioskPage() {
   const [isActive, setIsActive] = useState<boolean>(true);
   const [token, setToken] = useState<string>("");
   const [kioskId] = useState<string>("kiosk-reception");
-  const [countdown, setCountdown] = useState<number>(30);
-  const [refreshDuration, setRefreshDuration] = useState<number>(30);
+  const [countdown, setCountdown] = useState<number>(5);
+  const [refreshDuration, setRefreshDuration] = useState<number>(5);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<string>("");
@@ -142,7 +142,7 @@ export default function AdminQrKioskPage() {
         const data = await res.json();
         if (data.token) {
           setToken(data.token);
-          const refreshSec = data.refreshInterval ? Math.floor(data.refreshInterval / 1000) : 30;
+          const refreshSec = data.refreshInterval ? Math.floor(data.refreshInterval / 1000) : 5;
           setRefreshDuration(refreshSec);
           setCountdown(refreshSec);
 
@@ -368,7 +368,7 @@ export default function AdminQrKioskPage() {
                     </span>
                   </div>
 
-                  {/* Progress Bar (8s countdown) */}
+                  {/* Progress Bar (5s countdown) */}
                   <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700/50">
                     <div
                       className="h-full bg-gradient-to-r from-teal-400 to-emerald-500 transition-all duration-1000 ease-linear rounded-full"

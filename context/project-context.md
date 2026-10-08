@@ -37,6 +37,10 @@
 - **Tầng phần cứng:** Gọi camera qua `navigator.mediaDevices.getUserMedia` với cấu hình linh hoạt (fallback từ HD sang standard), `facingMode: { ideal: "environment" }`, bật tự động lấy nét liên tục (`continuous autofocus`).
 - **Tầng hiển thị video:** Bắt buộc có các thuộc tính `playsInline`, `autoPlay`, `muted`, `disablePictureInPicture` và chờ `readyState >= 2` / `onloadeddata` để triệt tiêu 100% lỗi màn hình đen trên iOS Safari và Android Chrome.
 - **Ổn định vòng đời Camera (Zero-Loop Ref Architecture):** Toàn bộ callback (`startCamera`, `stopCamera`, `handleTokenScanned`, `scanLoop`) và props động (`employees`, `currentUser`, `isOpen`) được tách rời qua `useRef` và `useCallback([], [])`. `useEffect` chỉ kích hoạt duy nhất theo `[isOpen]`, triệt tiêu hoàn toàn lỗi restart camera vô tận (vòng lặp 200ms khiến icon camera Android chớp tắt và modal bị treo).
+- **Chu kỳ Đổi mã Siêu tốc 5 Giây (Anti-Proxy Photo Lock):**
+  - Kiosk tự động sinh và xoay vòng mã QR mới sau **mỗi 5 giây** (`QR_REFRESH_INTERVAL_MS = 5000`).
+  - Thời hạn tối đa chấp nhận mã là **10 giây** (`QR_EXPIRY_MS = 10000`, bù 5 giây trễ mạng 4G).
+  - Triệt tiêu 100% tình trạng nhân viên đứng tại kiosk chụp ảnh mã gửi qua Zalo/Telegram cho người khác chấm công hộ (vì chu kỳ gửi và mở ảnh vượt quá 5-10 giây).
 - **Tầng giải mã Đa cấp (Triple-Engine Pipeline):**
   1. *GPU Hardware Native Engine:* Tận dụng `window.BarcodeDetector` phần cứng xử lý khung hình siêu tốc 5-15ms (Google Play Services / iOS VisionKit).
   2. *CPU Accelerated Engine (jsQR):* Phân tích khung hình ROI 75% với cờ `attemptBoth`, giải mã tức thì trong <3ms ở điều kiện ánh sáng chuẩn.
