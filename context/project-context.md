@@ -25,8 +25,9 @@
 - Dùng `unknown` kết hợp type guards, Zod schema validation, hoặc generics.
 - Mọi trường dữ liệu từ DB (Supabase) phải có kiểu nullable tường minh (ví dụ: `string | null | undefined`).
 
-### 1.3. Kiến trúc UI phân tách theo vai trò
-- **Nhân viên (`EMPLOYEE`):** Mobile-First ưu tiên tuyệt đối, Bottom Navigation Bar cố định 4 tab, ẩn sidebar, touch target tối thiểu 44x44px.
+### 1.3. Kiến trúc UI phân tách theo vai trò & Trang chủ Chấm công mặc định
+- **Trang chủ mặc định (`/` -> `/cham-cong`):** Toàn bộ truy cập vào trang chủ (`/`) hoặc sau khi đăng nhập thành công đều được chuyển hướng trực tiếp vào Hệ thống Quản lý Chấm công (`/cham-cong`), loại bỏ hoàn toàn landing page tính lương cá nhân cũ để tập trung phục vụ vận hành doanh nghiệp.
+- **Nhân viên (`EMPLOYEE`):** Mobile-First ưu tiên tuyệt đối, Bottom Navigation Bar cố định 4 tab (Chấm công, Bảng lương, Tạm ứng, Thông báo), ẩn sidebar, touch target tối thiểu 44x44px.
 - **Quản trị (`ADMIN / ACCOUNTANT / MANAGER`):** Desktop Dashboard, cây cơ cấu nhân sự `AttendanceEmployeeTree`, bảng biểu cuộn mượt mà.
 
 ---

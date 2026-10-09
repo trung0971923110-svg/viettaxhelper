@@ -396,9 +396,9 @@ export default function AdminUsersPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <Link href="/" className="hover:text-purple-600 transition-colors flex items-center gap-1">
+            <Link href="/cham-cong" className="hover:text-purple-600 transition-colors flex items-center gap-1">
               <ArrowLeft size={13} />
-              <span>Trang chủ</span>
+              <span>Chấm công</span>
             </Link>
             <ChevronRight size={12} className="text-slate-400" />
             <span className="text-purple-600 dark:text-purple-400">Quản trị Hệ thống</span>

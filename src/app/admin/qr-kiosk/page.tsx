@@ -218,10 +218,10 @@ export default function AdminQrKioskPage() {
           Tài khoản nhân viên chỉ có thể quét mã để chấm công, không thể xem hoặc phát mã QR Chấm Công của công ty. Vui lòng mở chức năng Quét mã trên điện thoại.
         </p>
         <Link
-          href="/"
+          href="/cham-cong"
           className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-600/30"
         >
-          Quay lại trang chủ
+          Quay lại hệ thống Chấm công
         </Link>
       </div>
     );

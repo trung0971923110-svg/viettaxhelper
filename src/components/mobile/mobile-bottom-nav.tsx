@@ -34,27 +34,12 @@ export default function MobileBottomNav() {
 
   const NAV_ITEMS: NavItem[] = [
     {
-      id: "home",
-      label: "Trang chủ",
-      href: "/",
-      icon: House,
-      active: pathname === "/",
+      id: "attendance",
+      label: "Chấm công",
+      href: "/cham-cong",
+      icon: isAccountBelowAdmin ? ClockCounterClockwise : CalendarCheck,
+      active: pathname === "/" || pathname.startsWith("/cham-cong"),
     },
-    isAccountBelowAdmin
-      ? {
-          id: "attendance-history",
-          label: "Chấm công",
-          href: "/cham-cong",
-          icon: ClockCounterClockwise,
-          active: pathname.startsWith("/cham-cong"),
-        }
-      : {
-          id: "attendance",
-          label: "Chấm công",
-          href: "/cham-cong",
-          icon: CalendarCheck,
-          active: pathname.startsWith("/cham-cong"),
-        },
     {
       id: "payslip",
       label: "Bảng lương",

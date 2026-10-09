@@ -743,7 +743,7 @@ function AdminOrganizationContent() {
         <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1.5 font-medium">
-              <Link href="/" className="hover:text-emerald-600 transition-colors">Trang chủ</Link>
+              <Link href="/cham-cong" className="hover:text-emerald-600 transition-colors">Chấm công</Link>
               <ChevronRight className="w-3.5 h-3.5" />
               <span>Quản trị hệ thống</span>
               <ChevronRight className="w-3.5 h-3.5" />

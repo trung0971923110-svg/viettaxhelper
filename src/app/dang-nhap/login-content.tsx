@@ -99,8 +99,8 @@ export default function LoginPageContent() {
       } else {
         setSuccessMsg("Đăng nhập thành công! Đang tự động tải lại hệ thống...");
         setTimeout(() => {
-          let targetUrl = "/";
-          if (redirectParam && redirectParam !== "/dang-nhap" && redirectParam !== "/login") {
+          let targetUrl = "/cham-cong";
+          if (redirectParam && redirectParam !== "/dang-nhap" && redirectParam !== "/login" && redirectParam !== "/") {
             targetUrl = redirectParam;
           }
           window.location.href = targetUrl;
@@ -240,7 +240,7 @@ export default function LoginPageContent() {
           <div className="mt-6 flex flex-col gap-3">
             <button
               onClick={() => {
-                const targetUrl = redirectParam && redirectParam !== "/dang-nhap" ? redirectParam : "/";
+                const targetUrl = redirectParam && redirectParam !== "/dang-nhap" && redirectParam !== "/" ? redirectParam : "/cham-cong";
                 window.location.href = targetUrl;
               }}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2"
