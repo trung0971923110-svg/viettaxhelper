@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Gear,
@@ -80,7 +81,12 @@ export default function SettingsCenterModal({
   initialTab = "general",
 }: SettingsCenterModalProps) {
   const { user, isSuperAdmin: authIsSuperAdmin, isAdmin } = useAuth();
+  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Profile data
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -494,7 +500,7 @@ export default function SettingsCenterModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const isSuperAdmin = Boolean(authIsSuperAdmin || user?.role === "SUPER_ADMIN" || user?.role === "admin" || user?.role === "ADMIN");
   const isAccountant = user?.role === "ACCOUNTANT" || user?.role === "accountant";
@@ -522,8 +528,8 @@ export default function SettingsCenterModal({
     { id: "appearance", label: "Giao diện", icon: <Palette size={17} weight={activeTab === "appearance" ? "fill" : "regular"} /> },
   ];
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       {/* KHUNG MODAL CHÍNH ZALO STYLE Ở GIỮA */}
       <div className="relative w-full max-w-4xl h-[620px] max-h-[92vh] bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col overflow-hidden text-slate-800 dark:text-slate-100">
         
@@ -1244,6 +1250,7 @@ export default function SettingsCenterModal({
           </div>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
