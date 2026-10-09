@@ -8,8 +8,6 @@ import {
   SignOut as LogOut,
   Shield,
   CaretDown as ChevronDown,
-  Clock,
-  UsersThree as Users,
   Gear,
   Key,
   Bank,
@@ -131,12 +129,6 @@ export default function GuestModeToggle() {
   }
 
   const isSuperAdmin = Boolean(authIsSuperAdmin || user.role === "SUPER_ADMIN" || user.role === "admin" || user.role === "ADMIN");
-  const canAccessManagement = Boolean(
-    isSuperAdmin ||
-    isAdmin ||
-    user.username === "admin" ||
-    user.employee_code === "ADMIN01"
-  );
   const isAccountant = user.role === "ACCOUNTANT" || user.role === "accountant";
   const isDeptHead = user.role === "DEPARTMENT_HEAD" || user.role === "manager";
 
@@ -251,34 +243,7 @@ export default function GuestModeToggle() {
               </div>
             </div>
 
-            {/* KHỐI 2: LỐI TẮT ĐIỀU HƯỚNG NHANH */}
-            <div className="py-1.5 space-y-0.5">
-              {/* Lối tắt Chấm công cá nhân */}
-              <Link
-                href="/cham-cong"
-                onClick={() => setShowUserMenu(false)}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors font-medium select-none"
-              >
-                <Clock size={16} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="flex-1">Chấm công cá nhân</span>
-                <CaretRight size={14} className="text-slate-400 shrink-0" />
-              </Link>
-
-              {/* Lối tắt Quản lý nhân sự (Chỉ Admin / SuperAdmin) */}
-              {canAccessManagement && (
-                <Link
-                  href="/quan-ly-nhan-su"
-                  onClick={() => setShowUserMenu(false)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors font-medium select-none"
-                >
-                  <Users size={16} weight="duotone" className="text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span className="flex-1">Quản lý nhân sự &amp; phòng ban</span>
-                  <CaretRight size={14} className="text-slate-400 shrink-0" />
-                </Link>
-              )}
-            </div>
-
-            {/* KHỐI 3: CÁC MỤC CÀI ĐẶT -> MỞ KHUNG CÀI ĐẶT TRUNG TÂM (ZALO STYLE) */}
+            {/* KHỐI 2: CÁC MỤC CÀI ĐẶT -> MỞ KHUNG CÀI ĐẶT TRUNG TÂM (ZALO STYLE) */}
             <div className="py-2 space-y-1">
               <div className="px-3 pb-1 flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
