@@ -657,10 +657,20 @@ export default function SalaryAdvanceManagementPage() {
             type="button"
             onClick={fetchAdvancesAndData}
             disabled={refreshing}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            title="Đồng bộ Chấm công & Tạm ứng"
+            aria-label="Đồng bộ Chấm công & Tạm ứng"
+            className={
+              isElevated
+                ? "flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                : "flex items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 transition-all shadow-2xs cursor-pointer min-w-[38px] min-h-[38px]"
+            }
           >
-            <RefreshCw size={14} className={refreshing ? "animate-spin text-emerald-600" : ""} />
-            <span>Đồng bộ Chấm công &amp; Tạm ứng</span>
+            <RefreshCw
+              size={isElevated ? 14 : 17}
+              weight={isElevated ? "regular" : "bold"}
+              className={refreshing ? "animate-spin text-emerald-600" : "text-slate-600 dark:text-slate-300"}
+            />
+            {isElevated && <span>Đồng bộ Chấm công &amp; Tạm ứng</span>}
           </button>
 
           <button
