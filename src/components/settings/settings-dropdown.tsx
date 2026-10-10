@@ -411,38 +411,6 @@ export default function SettingsDropdown({
     }
   };
 
-  // Reset Password Default
-  const handleResetPasswordDefault = async () => {
-    if (!oldPassword || !oldPassword.trim()) {
-      addToast("error", "Thiếu mật khẩu hiện tại", "Vui lòng nhập mật khẩu hiện tại để đặt lại về mặc định (123456).");
-      return;
-    }
-    try {
-      setSavingPassword(true);
-      const res = await fetch("/api/user/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          oldPassword: oldPassword.trim(),
-          password: "123456",
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        addToast("success", "Đã đặt lại", "Mật khẩu đã được khôi phục về mặc định (123456).");
-        setOldPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-        setActiveModal(null);
-      } else {
-        addToast("error", "Lỗi đặt lại", data.message || "Không thể đặt lại mật khẩu.");
-      }
-    } catch {
-      addToast("error", "Lỗi kết nối", "Không thể khôi phục mật khẩu mặc định.");
-    } finally {
-      setSavingPassword(false);
-    }
-  };
 
   // Save Full Name
   const handleSaveFullName = async (e?: React.FormEvent) => {
@@ -1029,6 +997,39 @@ export default function SettingsDropdown({
                       {showPassword ? <EyeSlash size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
+                  {newPassword && (
+                    <div className="mt-1 space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-slate-500 dark:text-slate-400">Độ mạnh:</span>
+                        <span
+                          className={
+                            newPassword.length < 6
+                              ? "text-rose-500 font-bold"
+                              : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                              ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                              : "text-amber-500 font-bold"
+                          }
+                        >
+                          {newPassword.length < 6
+                            ? "Yếu"
+                            : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                            ? "Rất mạnh"
+                            : "Trung bình"}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden flex">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            newPassword.length < 6
+                              ? "w-1/3 bg-rose-500"
+                              : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                              ? "w-full bg-emerald-500"
+                              : "w-2/3 bg-amber-500"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1044,40 +1045,27 @@ export default function SettingsDropdown({
                   />
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={handleResetPasswordDefault}
-                    disabled={savingPassword}
-                    title="Đặt lại mật khẩu mặc định: 123456"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-medium cursor-pointer"
+                    onClick={() => {
+                      setOldPassword("");
+                      setNewPassword("");
+                      setConfirmPassword("");
+                      setActiveModal(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium cursor-pointer"
                   >
-                    <ArrowsClockwise size={13} />
-                    <span>Reset (123456)</span>
+                    Hủy
                   </button>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOldPassword("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setActiveModal(null);
-                      }}
-                      className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium cursor-pointer"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingPassword}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-[0.98] transition-all disabled:opacity-50"
-                    >
-                      {savingPassword ? <CircleNotch size={14} className="animate-spin" /> : <FloppyDisk size={14} weight="duotone" />}
-                      <span>Đổi mật khẩu</span>
-                    </button>
-                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingPassword}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs cursor-pointer active:scale-[0.98] transition-all disabled:opacity-50"
+                  >
+                    {savingPassword ? <CircleNotch size={14} className="animate-spin" /> : <FloppyDisk size={14} weight="duotone" />}
+                    <span>Đổi mật khẩu</span>
+                  </button>
                 </div>
               </form>
             </div>

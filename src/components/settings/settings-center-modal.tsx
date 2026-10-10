@@ -428,37 +428,6 @@ export default function SettingsCenterModal({
     }
   };
 
-  // Reset Password Default
-  const handleResetPasswordDefault = async () => {
-    if (!oldPassword || !oldPassword.trim()) {
-      addToast("error", "Thiếu mật khẩu hiện tại", "Vui lòng nhập mật khẩu hiện tại để đặt lại về mặc định (123456).");
-      return;
-    }
-    try {
-      setSavingPassword(true);
-      const res = await fetch("/api/user/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          oldPassword: oldPassword.trim(),
-          password: "123456",
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        addToast("success", "Đã đặt lại", "Mật khẩu đã được khôi phục về mặc định (123456).");
-        setOldPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-      } else {
-        addToast("error", "Lỗi đặt lại", data.message || "Không thể đặt lại mật khẩu.");
-      }
-    } catch {
-      addToast("error", "Lỗi kết nối", "Không thể khôi phục mật khẩu mặc định.");
-    } finally {
-      setSavingPassword(false);
-    }
-  };
 
   // Save Bank
   const handleSaveBank = async (e?: React.FormEvent) => {
@@ -980,9 +949,9 @@ export default function SettingsCenterModal({
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="size-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <div className="size-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                       <Key size={18} weight="duotone" />
                     </div>
                     <div>
@@ -990,16 +959,17 @@ export default function SettingsCenterModal({
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">•••••••• (Tối thiểu 6 ký tự)</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleResetPasswordDefault}
-                    disabled={savingPassword}
-                    title="Đặt lại mật khẩu mặc định (123456) khi cần khôi phục"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer transition-colors"
-                  >
-                    <ArrowsClockwise size={13} />
-                    <span>Reset (123456)</span>
-                  </button>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-semibold">
+                    <ShieldCheck size={13} weight="bold" />
+                    Được mã hóa an toàn
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40 text-[11px] text-blue-700 dark:text-blue-300 flex items-start gap-2">
+                  <Info size={15} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                  <span>
+                    <strong>Lưu ý bảo mật:</strong> Không chia sẻ mật khẩu cho bất kỳ ai. Để bảo vệ tài khoản, bạn nên đặt mật khẩu có chữ hoa, chữ thường và chữ số. Nếu quên mật khẩu, vui lòng liên hệ <strong>Quản trị viên (Admin)</strong> để được cấp lại an toàn.
+                  </span>
                 </div>
 
                 <form onSubmit={handleSavePassword} className="space-y-3.5">
@@ -1045,6 +1015,39 @@ export default function SettingsCenterModal({
                         {showPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
+                    {newPassword && (
+                      <div className="pt-1 space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 dark:text-slate-400">Độ mạnh mật khẩu:</span>
+                          <span
+                            className={
+                              newPassword.length < 6
+                                ? "text-rose-500 font-bold"
+                                : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                                ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                                : "text-amber-500 font-bold"
+                            }
+                          >
+                            {newPassword.length < 6
+                              ? "Quá ngắn (Yếu)"
+                              : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                              ? "Rất mạnh"
+                              : "Trung bình"}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden flex">
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              newPassword.length < 6
+                                ? "w-1/3 bg-rose-500"
+                                : /(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])/.test(newPassword) && newPassword.length >= 8
+                                ? "w-full bg-emerald-500"
+                                : "w-2/3 bg-amber-500"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1">
