@@ -21,6 +21,11 @@ import {
   WarningCircle,
   ShieldCheck,
   ArrowsClockwise,
+  Globe,
+  CalendarBlank,
+  DeviceMobile,
+  Info,
+  Clock,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
 import { UserProfile } from "@/types/attendance";
@@ -122,11 +127,65 @@ export default function SettingsCenterModal({
   const [bankAccountName, setBankAccountName] = useState("");
   const [savingBank, setSavingBank] = useState(false);
 
-  // Form states - Cài đặt chung & Tùy chọn (Zalo desktop style toggles)
-  const [rememberLogin, setRememberLogin] = useState(true);
-  const [autoOpenApp, setAutoOpenApp] = useState(true);
-  const [contactsDisplayMode, setContactsDisplayMode] = useState<"all" | "active">("active");
+  // Form states - Cài đặt chung & Tùy chọn (LocalStorage persisted)
   const [language, setLanguage] = useState("vi");
+  const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
+  const [rememberLogin, setRememberLogin] = useState(true);
+  const [attendanceReminder, setAttendanceReminder] = useState(true);
+
+  // Load General Settings from LocalStorage
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedLang = localStorage.getItem("setting_language");
+      if (savedLang) setLanguage(savedLang);
+
+      const savedDateFormat = localStorage.getItem("setting_date_format");
+      if (savedDateFormat) setDateFormat(savedDateFormat);
+
+      const savedRemember = localStorage.getItem("setting_remember_login");
+      if (savedRemember !== null) setRememberLogin(savedRemember === "true");
+
+      const savedReminder = localStorage.getItem("setting_attendance_reminder");
+      if (savedReminder !== null) setAttendanceReminder(savedReminder === "true");
+    } catch {
+      // Bỏ qua nếu môi trường chặn localStorage
+    }
+  }, []);
+
+  const handleLanguageChange = (newLang: string) => {
+    setLanguage(newLang);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("setting_language", newLang);
+    }
+    addToast("info", "Ngôn ngữ", newLang === "vi" ? "Đã chuyển ngôn ngữ sang Tiếng Việt." : "Language changed to English (US).");
+  };
+
+  const handleDateFormatChange = (newFormat: string) => {
+    setDateFormat(newFormat);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("setting_date_format", newFormat);
+    }
+    addToast("info", "Định dạng ngày", `Đã lưu định dạng ngày tháng: ${newFormat}`);
+  };
+
+  const handleToggleRememberLogin = () => {
+    const nextVal = !rememberLogin;
+    setRememberLogin(nextVal);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("setting_remember_login", String(nextVal));
+    }
+    addToast("info", "Ghi nhớ đăng nhập", nextVal ? "Đã bật ghi nhớ tài khoản trên thiết bị này." : "Đã tắt ghi nhớ tài khoản.");
+  };
+
+  const handleToggleAttendanceReminder = () => {
+    const nextVal = !attendanceReminder;
+    setAttendanceReminder(nextVal);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("setting_attendance_reminder", String(nextVal));
+    }
+    addToast("info", "Nhắc nhở chấm công", nextVal ? "Đã bật nhắc nhở chấm công trước ca làm 10 phút." : "Đã tắt nhắc nhở chấm công.");
+  };
 
   // Form states - Thông báo
   const [emailNotifications, setEmailNotifications] = useState(true);
@@ -593,101 +652,100 @@ export default function SettingsCenterModal({
           <div className="flex-1 bg-white dark:bg-slate-900 p-5 sm:p-7 overflow-y-auto">
             
             {/* ======================================================== */}
-            {/* TAB 1: CÀI ĐẶT CHUNG (DANH BẠ, NGÔN NGỮ, KHỞI ĐỘNG/GHI NHỚ) */}
+            {/* TAB 1: CÀI ĐẶT CHUNG (NGÔN NGỮ, THIẾT BỊ, HỆ THỐNG)       */}
             {/* ======================================================== */}
             {activeTab === "general" && (
               <div className="space-y-6 max-w-xl animate-in fade-in duration-150">
                 
-                {/* Khối 1: Danh bạ nhân viên */}
-                <div className="space-y-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Danh bạ</h3>
+                {/* NHÓM 1: NGÔN NGỮ & ĐỊNH DẠNG */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Globe size={16} className="text-blue-600 dark:text-blue-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Ngôn ngữ &amp; Định dạng
+                    </h3>
+                  </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Danh sách đồng nghiệp và nhân viên được hiển thị trong hệ thống chấm công
+                    Tùy chỉnh ngôn ngữ hiển thị và cấu hình hiển thị thời gian trong hệ thống
                   </p>
-                  <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 space-y-3">
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Hiển thị tất cả nhân viên công ty
-                      </span>
-                      <input
-                        type="radio"
-                        name="contactsMode"
-                        checked={contactsDisplayMode === "all"}
-                        onChange={() => setContactsDisplayMode("all")}
-                        className="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
-                      />
-                    </label>
-                    <div className="border-t border-slate-100 dark:border-slate-800" />
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Chỉ hiển thị nhân viên thuộc phòng ban đang phụ trách
-                      </span>
-                      <input
-                        type="radio"
-                        name="contactsMode"
-                        checked={contactsDisplayMode === "active"}
-                        onChange={() => setContactsDisplayMode("active")}
-                        className="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Khối 2: Ngôn ngữ */}
-                <div className="space-y-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Ngôn ngữ</h3>
-                  <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      Thay đổi ngôn ngữ hiển thị
-                    </span>
-                    <select
-                      value={language}
-                      onChange={(e) => {
-                        setLanguage(e.target.value);
-                        addToast("info", "Ngôn ngữ", "Đã lưu cài đặt ngôn ngữ Tiếng Việt.");
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    >
-                      <option value="vi">Tiếng Việt</option>
-                      <option value="en">English (US)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Khối 3: Khởi động & Ghi nhớ tài khoản */}
-                <div className="space-y-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Khởi động &amp; ghi nhớ tài khoản</h3>
+                  
                   <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 space-y-3.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Tự động mở chấm công khi truy cập trang chủ
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={autoOpenApp}
-                        onClick={() => setAutoOpenApp(!autoOpenApp)}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          autoOpenApp ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
-                        }`}
+                    {/* Ngôn ngữ hiển thị */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                          Ngôn ngữ hiển thị
+                        </span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Ngôn ngữ sử dụng trong giao diện bảng công và thông báo
+                        </span>
+                      </div>
+                      <select
+                        value={language}
+                        onChange={(e) => handleLanguageChange(e.target.value)}
+                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 shrink-0"
                       >
-                        <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                            autoOpenApp ? "translate-x-4" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
+                        <option value="vi">Tiếng Việt</option>
+                        <option value="en">English (US)</option>
+                      </select>
                     </div>
+
                     <div className="border-t border-slate-100 dark:border-slate-800" />
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Ghi nhớ tài khoản đăng nhập trên thiết bị này
-                      </span>
+
+                    {/* Định dạng ngày tháng */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarBlank size={14} className="text-slate-400 shrink-0" />
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Định dạng ngày tháng
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Chuẩn hiển thị ngày công và lịch làm việc
+                        </span>
+                      </div>
+                      <select
+                        value={dateFormat}
+                        onChange={(e) => handleDateFormatChange(e.target.value)}
+                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 shrink-0"
+                      >
+                        <option value="DD/MM/YYYY">DD/MM/YYYY (Việt Nam)</option>
+                        <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601)</option>
+                        <option value="MM/DD/YYYY">MM/DD/YYYY (Hoa Kỳ)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* NHÓM 2: THIẾT BỊ & ĐĂNG NHẬP */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <DeviceMobile size={16} className="text-emerald-600 dark:text-emerald-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Thiết bị &amp; Đăng nhập
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Bảo mật phiên đăng nhập và các tiện ích hỗ trợ chấm công trên thiết bị
+                  </p>
+                  
+                  <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 space-y-3.5">
+                    {/* Ghi nhớ tài khoản */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                          Ghi nhớ tài khoản đăng nhập trên thiết bị này
+                        </span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Duy trì đăng nhập tự động an toàn trong 30 ngày
+                        </span>
+                      </div>
                       <button
                         type="button"
                         role="switch"
                         aria-checked={rememberLogin}
-                        onClick={() => setRememberLogin(!rememberLogin)}
+                        onClick={handleToggleRememberLogin}
                         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                           rememberLogin ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
                         }`}
@@ -699,6 +757,65 @@ export default function SettingsCenterModal({
                         />
                       </button>
                     </div>
+
+                    <div className="border-t border-slate-100 dark:border-slate-800" />
+
+                    {/* Nhắc nhở chấm công */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Clock size={14} className="text-slate-400 shrink-0" />
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Nhắc nhở chấm công trước ca làm 10 phút
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Gửi thông báo nhắc quét mã QR vào ca khi chuẩn bị đến giờ
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={attendanceReminder}
+                        onClick={handleToggleAttendanceReminder}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          attendanceReminder ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700"
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                            attendanceReminder ? "translate-x-4" : "translate-x-0"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* NHÓM 3: DỮ LIỆU & HỆ THỐNG */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Info size={16} className="text-slate-500 dark:text-slate-400" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Dữ liệu &amp; Hệ thống
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Thông tin phiên bản ứng dụng và trạng thái kết nối
+                  </p>
+
+                  <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                        Phiên bản ứng dụng
+                      </span>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Phiên bản v1.0.0 (Bản dành cho Nhân viên)
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                      Ổn định (Stable)
+                    </span>
                   </div>
                 </div>
 
