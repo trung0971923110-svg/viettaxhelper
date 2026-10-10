@@ -280,6 +280,22 @@ export function ensureDataFile(): CompanyDataStore {
     const parsed = JSON.parse(content);
 
     let changed = false;
+    // Đảm bảo tài khoản Quản trị viên (admin) luôn tồn tại trong store để lưu cài đặt & hồ sơ
+    if (!parsed.employees || parsed.employees.length === 0) {
+      parsed.employees = DEFAULT_EMPLOYEES;
+      changed = true;
+    } else {
+      const hasAdmin = parsed.employees.some(
+        (e: CompanyEmployee) =>
+          e.id === DEFAULT_EMPLOYEES[0].id ||
+          e.username?.toLowerCase() === "admin" ||
+          e.employee_code === "ADMIN01"
+      );
+      if (!hasAdmin) {
+        parsed.employees.unshift(DEFAULT_EMPLOYEES[0]);
+        changed = true;
+      }
+    }
     if (!parsed.departments || parsed.departments.length === 0) {
       parsed.departments = DEFAULT_DEPARTMENTS;
       changed = true;
@@ -1900,6 +1916,7 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
     (e) =>
       e.id === identifier ||
       e.username.toLowerCase() === lower ||
+      (e.employee_code && e.employee_code.toLowerCase() === lower) ||
       (e.email && e.email.toLowerCase() === lower)
   );
 
@@ -2020,10 +2037,11 @@ export async function updateUserProfile(
   // 1. Cập nhật local file company-data.json
   const store = ensureDataFile();
   const lower = identifier.toLowerCase();
-  const empIdx = store.employees.findIndex(
+  let empIdx = store.employees.findIndex(
     (e) =>
       e.id === identifier ||
       e.username.toLowerCase() === lower ||
+      (e.employee_code && e.employee_code.toLowerCase() === lower) ||
       (e.email && e.email.toLowerCase() === lower)
   );
 
@@ -2063,6 +2081,28 @@ export async function updateUserProfile(
     if (String(currentPassword).trim() !== oldPasswordVal) {
       return { data: null, error: "Mật khẩu hiện tại không chính xác. Vui lòng kiểm tra lại." };
     }
+  }
+
+  // Nếu chưa có trong store (ví dụ tài khoản admin mới hoặc tài khoản từ Supabase/session)
+  if (empIdx === -1) {
+    const isSuperAdmin = lower === "admin" || identifier === DEFAULT_EMPLOYEES[0].id;
+    const baseEmp: CompanyEmployee = isSuperAdmin ? { ...DEFAULT_EMPLOYEES[0] } : {
+      id: identifier,
+      username: identifier,
+      password: "password123",
+      full_name: fullNameVal || identifier,
+      employee_code: identifier.toUpperCase(),
+      email: `${identifier}@company.local`,
+      phone: null,
+      role: "EMPLOYEE",
+      department: "Phòng Kỹ Thuật",
+      position: "Nhân viên",
+      permissions: ["cham_cong", "xem_luong"],
+      status: "active",
+      created_at: nowIso,
+    };
+    store.employees.unshift(baseEmp);
+    empIdx = 0;
   }
 
   if (empIdx !== -1) {

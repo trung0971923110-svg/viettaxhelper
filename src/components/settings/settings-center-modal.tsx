@@ -82,11 +82,18 @@ export default function SettingsCenterModal({
 }: SettingsCenterModalProps) {
   const { user, isSuperAdmin: authIsSuperAdmin, isAdmin } = useAuth();
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
+  const isSuperAdmin = Boolean(authIsSuperAdmin || user?.role === "SUPER_ADMIN" || user?.role === "admin" || user?.role === "ADMIN");
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(isSuperAdmin && initialTab === "bank" ? "general" : initialTab);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (isSuperAdmin && activeTab === "bank") {
+      setActiveTab("general");
+    }
+  }, [isSuperAdmin, activeTab]);
 
   // Profile data
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -502,7 +509,6 @@ export default function SettingsCenterModal({
 
   if (!isOpen || !mounted) return null;
 
-  const isSuperAdmin = Boolean(authIsSuperAdmin || user?.role === "SUPER_ADMIN" || user?.role === "admin" || user?.role === "ADMIN");
   const isAccountant = user?.role === "ACCOUNTANT" || user?.role === "accountant";
   const isDeptHead = user?.role === "DEPARTMENT_HEAD" || user?.role === "manager";
 
@@ -523,7 +529,10 @@ export default function SettingsCenterModal({
     { id: "profile", label: "Thông tin cá nhân", icon: <User size={17} weight={activeTab === "profile" ? "fill" : "regular"} /> },
     { id: "phone", label: "Số điện thoại", icon: <Phone size={17} weight={activeTab === "phone" ? "fill" : "regular"} /> },
     { id: "security", label: "Tài khoản & bảo mật", icon: <Key size={17} weight={activeTab === "security" ? "fill" : "regular"} /> },
-    { id: "bank", label: "Tài khoản ngân hàng", icon: <Bank size={17} weight={activeTab === "bank" ? "fill" : "regular"} /> },
+    // Quản trị viên (Super Admin) không phải đối tượng nhận lương nhân viên -> ẩn mục Tài khoản ngân hàng
+    ...(!isSuperAdmin
+      ? [{ id: "bank" as SettingsTabId, label: "Tài khoản ngân hàng", icon: <Bank size={17} weight={activeTab === "bank" ? "fill" : "regular"} /> }]
+      : []),
     { id: "notifications", label: "Thông báo", icon: <Bell size={17} weight={activeTab === "notifications" ? "fill" : "regular"} /> },
     { id: "appearance", label: "Giao diện", icon: <Palette size={17} weight={activeTab === "appearance" ? "fill" : "regular"} /> },
   ];
@@ -951,7 +960,7 @@ export default function SettingsCenterModal({
             {/* ======================================================== */}
             {/* TAB 5: TÀI KHOẢN NGÂN HÀNG (CHI TRẢ LƯƠNG & TẠM ỨNG)        */}
             {/* ======================================================== */}
-            {activeTab === "bank" && (
+            {!isSuperAdmin && activeTab === "bank" && (
               <div className="space-y-6 max-w-xl animate-in fade-in duration-150">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Tài khoản ngân hàng</h3>

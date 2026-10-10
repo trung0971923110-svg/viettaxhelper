@@ -349,37 +349,39 @@ export default function GuestModeToggle() {
                 <CaretRight size={14} className="text-slate-400 shrink-0" />
               </div>
 
-              {/* Mục 4: Tài khoản ngân hàng */}
-              <div
-                onClick={() => openSettingsWithTab("bank")}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
-                  <Bank size={16} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[11px] font-bold text-slate-900 dark:text-white">
-                      Tài khoản ngân hàng
-                    </p>
-                    {bankAccountNumber ? (
-                      <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                        Đã liên kết
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
-                        Chưa liên kết
-                      </span>
-                    )}
+              {/* Mục 4: Tài khoản ngân hàng (Ẩn đối với Quản trị viên Super Admin) */}
+              {!isSuperAdmin && (
+                <div
+                  onClick={() => openSettingsWithTab("bank")}
+                  className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
+                >
+                  <div className="size-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
+                    <Bank size={16} weight="duotone" />
                   </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
-                    {bankAccountNumber
-                      ? `${bankName} •••• ${bankAccountNumber.slice(-4)} (${bankAccountName})`
-                      : "Chưa thiết lập tài khoản nhận lương"}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] font-bold text-slate-900 dark:text-white">
+                        Tài khoản ngân hàng
+                      </p>
+                      {bankAccountNumber ? (
+                        <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                          Đã liên kết
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
+                          Chưa liên kết
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
+                      {bankAccountNumber
+                        ? `${bankName} •••• ${bankAccountNumber.slice(-4)} (${bankAccountName})`
+                        : "Chưa thiết lập tài khoản nhận lương"}
+                    </p>
+                  </div>
+                  <CaretRight size={14} className="text-slate-400 shrink-0" />
                 </div>
-                <CaretRight size={14} className="text-slate-400 shrink-0" />
-              </div>
+              )}
             </div>
 
             {/* KHỐI 4: ĐĂNG XUẤT */}
