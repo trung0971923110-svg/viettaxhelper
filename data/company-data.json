@@ -6644,6 +6644,23 @@
   ],
   "leave_records": [
     {
+      "id": "leave-1791643491768-quen",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "from_date": "2026-10-08",
+      "to_date": "2026-10-09",
+      "leave_type": "P",
+      "leave_type_name": "Nghỉ phép",
+      "session": "Cả ngày",
+      "days_count": 2,
+      "is_paid_leave": true,
+      "status": "pending",
+      "reason": "quên",
+      "created_at": "2026-10-08T08:00:00.000Z"
+    },
+    {
       "id": "leave-1791199179785-3s8q",
       "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
       "employee_code": "NV004",

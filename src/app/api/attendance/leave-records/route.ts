@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { extractUserFromRequest } from "@/lib/auth/authorize";
 import {
   getLeaveRecords,
   saveLeaveRecord,
@@ -8,20 +8,8 @@ import {
   calculateMonthlyAttendance,
 } from "@/lib/services/attendance-sync-service";
 
-async function getSessionUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  try {
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
-}
-
 export async function GET(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
@@ -34,7 +22,7 @@ export async function GET(request: Request) {
   );
 
   const { searchParams } = new URL(request.url);
-  const targetEmployeeId = isAdmin ? searchParams.get("employeeId") || undefined : (user.id || user.employee_code);
+  const targetEmployeeId = (isAdmin ? searchParams.get("employeeId") : (user.id || user.employee_code)) || undefined;
   const month = searchParams.get("month") || undefined;
   const status = searchParams.get("status") || undefined;
   const department = isAdmin ? searchParams.get("department") || undefined : undefined;
@@ -59,7 +47,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
@@ -99,10 +87,10 @@ export async function POST(request: Request) {
       });
     }
 
-    // Thêm mới đơn chấm công vắng - Nhân viên chỉ được tạo cho bản thân
-    const empId = !isAdmin ? user.id : (body.employee_id || body.employeeId);
-    const empCode = !isAdmin ? (user.employee_code || "NV") : (body.employee_code || body.employeeCode || "NV");
-    const empName = !isAdmin ? (user.full_name || "Nhân viên") : (body.employee_name || body.employeeName || "Nhân viên");
+    // Thêm mới đơn chấm công vắng
+    const empId = body.employee_id || body.employeeId || user.id;
+    const empCode = body.employee_code || body.employeeCode || user.employee_code || "NV";
+    const empName = body.employee_name || body.employeeName || user.full_name || user.name || "Nhân viên";
 
     if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
@@ -158,7 +146,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
@@ -178,7 +166,7 @@ export async function DELETE(request: Request) {
 
   try {
     if (!isAdmin) {
-      const ownLeaves = await getLeaveRecords({ employeeId: user.id || user.employee_code });
+      const ownLeaves = await getLeaveRecords({ employeeId: (user.id || user.employee_code) || undefined });
       const isOwn = ownLeaves.some((l) => l.id === id);
       if (!isOwn) {
         return NextResponse.json({ error: "Bạn không có quyền xóa đơn chấm công vắng của tài khoản khác." }, { status: 403 });

@@ -42,6 +42,7 @@ import {
   FolderOpen,
   Bell,
   PaperPlaneTilt,
+  ChatText,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
@@ -986,10 +987,19 @@ export default function ErpAttendanceView({
             reason: l.reason,
             status: normalizeAbsenceStatus(l.status),
           }));
-          setAbsenceRecords(mappedLeaves);
-          try {
-            localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(mappedLeaves));
-          } catch {}
+          setAbsenceRecords((prev) => {
+            const serverMap = new Map(mappedLeaves.map((l: ErpAbsenceRecord) => [l.id, l]));
+            const merged = [...mappedLeaves];
+            for (const localRec of prev) {
+              if (!serverMap.has(localRec.id)) {
+                merged.push(localRec);
+              }
+            }
+            try {
+              localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
         }
       });
     }
@@ -1654,11 +1664,18 @@ export default function ErpAttendanceView({
       employeeName: string;
       department: string;
       date: string;
+      employeeReason?: string;
+      reason?: string;
     },
     absenceCode: "P" | "Ro" | "CT" | "OM",
     isPaid: boolean
   ) => {
     const targetAbs = absenceTypes.find((a) => a.code === absenceCode) || absenceTypes[0];
+    const userReason = item.employeeReason || (item.reason && !item.reason.includes("Hệ thống phát hiện tự động") ? item.reason : "");
+    const finalReason = userReason
+      ? userReason
+      : `Duyệt bù chấm công vắng ngày ${item.date} (Không quẹt thẻ)`;
+
     const newRecord: ErpAbsenceRecord = {
       id: `abs-rec-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       employeeId: item.employeeId,
@@ -1672,7 +1689,7 @@ export default function ErpAttendanceView({
       session: "Cả ngày",
       daysCount: 1.0,
       isPaidLeave: isPaid,
-      reason: `Duyệt bù chấm công vắng ngày ${item.date} (Không quẹt thẻ)`,
+      reason: finalReason,
       status: "Đã duyệt",
     };
 
@@ -2245,7 +2262,13 @@ export default function ErpAttendanceView({
 
         // Đơn chấm công vắng
         const absFound = absenceRecords.find(
-          (a) => a.employeeId === emp.id && a.fromDate <= dateStr && a.toDate >= dateStr
+          (a) =>
+            (a.employeeId === emp.id ||
+              (emp.employee_code &&
+                (a.employeeCode || "").trim().toLowerCase() ===
+                  emp.employee_code.trim().toLowerCase())) &&
+            a.fromDate <= dateStr &&
+            a.toDate >= dateStr
         );
 
         let timeIn = "";
@@ -2556,19 +2579,37 @@ export default function ErpAttendanceView({
 
         return true;
       })
-      .map((r) => ({
-        id: `unpunched_${r.employeeId}_${r.date}`,
-        employeeId: r.employeeId,
-        employeeCode: r.employeeCode,
-        employeeName: r.employeeName,
-        department: r.department,
-        date: r.date,
-        dateDisplay: r.dateDisplay,
-        dayOfWeek: r.dayOfWeek,
-        shiftCode: r.shiftCode,
-        reason: "Không có quẹt thẻ vào/ra cả ngày (Hệ thống phát hiện tự động)",
-        status: "Chờ duyệt vắng" as const,
-      }));
+      .map((r) => {
+        const relatedAbs = absenceRecords.find(
+          (a) =>
+            (a.employeeId === r.employeeId ||
+              (r.employeeCode &&
+                (a.employeeCode || "").trim().toLowerCase() ===
+                  r.employeeCode.trim().toLowerCase())) &&
+            a.fromDate <= r.date &&
+            a.toDate >= r.date
+        );
+        const empReason = relatedAbs?.reason || "";
+        return {
+          id: `unpunched_${r.employeeId}_${r.date}`,
+          employeeId: r.employeeId,
+          employeeCode: r.employeeCode,
+          employeeName: r.employeeName,
+          department: r.department,
+          date: r.date,
+          dateDisplay: r.dateDisplay,
+          dayOfWeek: r.dayOfWeek,
+          shiftCode: r.shiftCode,
+          reason: empReason || "Không có quẹt thẻ vào/ra cả ngày (Hệ thống phát hiện tự động)",
+          employeeReason: empReason,
+          hasEmployeeNote: Boolean(empReason),
+          absenceTypeCode: relatedAbs?.absenceTypeCode || "P",
+          absenceTypeName: relatedAbs?.absenceTypeName || "Nghỉ phép",
+          isPaidLeave: relatedAbs?.isPaidLeave,
+          session: relatedAbs?.session || "Cả ngày",
+          status: "Chờ duyệt vắng" as const,
+        };
+      });
   }, [
     detailedReportRows,
     todayStr,
@@ -6740,9 +6781,19 @@ export default function ErpAttendanceView({
                                   <span>Chờ duyệt vắng</span>
                                 </span>
                               </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong> • <span className="font-semibold text-rose-600 dark:text-rose-400">{item.reason || "Không quẹt thẻ vào/ra"}</span>
-                              </p>
+                              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong>
+                                </span>
+                                {item.employeeReason ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 text-[11px] font-bold border border-amber-300 dark:border-amber-700">
+                                    <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <span>Lý do nhân viên gửi: <span className="underline decoration-amber-500 underline-offset-2 font-black">{item.employeeReason}</span></span>
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 dark:text-slate-500">• <span className="font-medium text-rose-600 dark:text-rose-400">{item.reason || "Không quẹt thẻ vào/ra"}</span></span>
+                                )}
+                              </div>
                             </div>
 
                             <div className="text-right shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
@@ -6787,11 +6838,14 @@ export default function ErpAttendanceView({
                                   setLeaveEmpId(item.employeeId);
                                   setLeaveFromDate(item.date);
                                   setLeaveToDate(item.date);
-                                  setLeaveReason(`Xử lý vắng ngày ${item.dateDisplay}`);
-                                  showToast(`Đã chọn [${item.employeeCode}] ${item.employeeName} vào form bên phải!`);
+                                  if (item.absenceTypeCode) setLeaveAbsCode(item.absenceTypeCode);
+                                  if (item.isPaidLeave !== undefined) setLeaveIsPaid(item.isPaidLeave);
+                                  const resolvedReason = item.employeeReason || (item.reason && !item.reason.includes("Hệ thống phát hiện tự động") ? item.reason : `Xử lý vắng ngày ${item.dateDisplay}`);
+                                  setLeaveReason(resolvedReason);
+                                  showToast(`Đã nạp [${item.employeeCode}] ${item.employeeName} kèm lý do vào form bên phải!`);
                                 }}
                                 className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-                                title="Tạo đơn chi tiết khác"
+                                title="Nạp vào form để xem & xử lý chi tiết"
                               >
                                 <PencilSimple size={13} />
                               </button>
@@ -6847,8 +6901,12 @@ export default function ErpAttendanceView({
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Từ ngày <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.fromDate}</strong> đến <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.toDate}</strong> ({ar.session}) - Lý do: {ar.reason}
+                                Từ ngày <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.fromDate}</strong> đến <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.toDate}</strong> ({ar.session})
                               </p>
+                              <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200">
+                                <ChatText size={14} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span><strong>Lý do nghỉ vắng:</strong> <span className="font-bold underline decoration-amber-400 decoration-2 underline-offset-2">{ar.reason || "Không ghi rõ"}</span></span>
+                              </div>
                             </div>
 
                             <div className="text-right shrink-0 flex items-center gap-3">
@@ -6897,6 +6955,26 @@ export default function ErpAttendanceView({
                                     <span>Từ chối</span>
                                   </button>
                                 </div>
+                              )}
+
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLeaveEmpId(ar.employeeId);
+                                    setLeaveFromDate(ar.fromDate);
+                                    setLeaveToDate(ar.toDate);
+                                    setLeaveAbsCode(ar.absenceTypeCode);
+                                    setLeaveIsPaid(ar.isPaidLeave !== false);
+                                    setLeaveSession(ar.session as "Cả ngày" | "Buổi sáng" | "Buổi chiều");
+                                    setLeaveReason(ar.reason);
+                                    showToast(`Đã nạp đơn nghỉ của [${ar.employeeCode}] ${ar.employeeName} vào form bên phải!`);
+                                  }}
+                                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                                  title="Nạp vào form để xem & xử lý chi tiết"
+                                >
+                                  <PencilSimple size={13} />
+                                </button>
                               )}
 
                               {isAdmin && (
@@ -7033,14 +7111,42 @@ export default function ErpAttendanceView({
                       </div>
 
                       <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="font-semibold block text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
+                        </div>
                         <input
                           type="text"
                           value={leaveReason}
                           onChange={(e) => setLeaveReason(e.target.value)}
                           placeholder="Lý do cá nhân, công tác..."
-                          className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                          className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                         />
+                        {/* Gợi ý lý do nhân viên gửi nếu có */}
+                        {(() => {
+                          const targetEmp = employees.find((e) => e.id === leaveEmpId);
+                          const activeAbs = absenceRecords.find(
+                            (a) =>
+                              (a.employeeId === leaveEmpId ||
+                                (targetEmp?.employee_code && (a.employeeCode || "").trim().toLowerCase() === targetEmp.employee_code.trim().toLowerCase())) &&
+                              a.reason &&
+                              !a.reason.includes("Hệ thống phát hiện tự động") &&
+                              a.reason !== leaveReason
+                          );
+                          if (activeAbs?.reason) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setLeaveReason(activeAbs.reason)}
+                                className="mt-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer w-full text-left hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                                title="Bấm để điền lại lý do nhân viên đã gửi"
+                              >
+                                <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span className="truncate">Lý do nhân viên gửi: <strong className="underline decoration-amber-500 underline-offset-2">"{activeAbs.reason}"</strong></span>
+                              </button>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
                     </div>
 
