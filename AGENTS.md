@@ -42,6 +42,17 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
 - Nếu chưa rõ kiểu dữ liệu trả về từ bên ngoài (API, JSON parse), bắt buộc dùng `unknown` kết hợp type guards, Zod schema validation, hoặc generics.
 - Định nghĩa rõ ràng các `interface` / `type` cho mọi payload, props, state và response.
 
+### 1.4. Quy tắc Bất biến: Giữ nguyên 100% Hệ thống Màu sắc (Strict Color System Preservation)
+- **Nguyên tắc**: Trong tất cả các thao tác phát triển và tái cấu trúc về sau, BẮT BUỘC giữ nguyên 100% màu sắc hiện tại của dự án:
+  - Giữ nguyên toàn bộ màu chữ, màu số, và màu badge/pill của từng thẻ KPI, từng cột dữ liệu, và từng module chức năng như cũ.
+  - Tông màu nhận diện nghiệp vụ:
+    - `Emerald` / `Teal`: Tài chính, Thực lĩnh, Live ERP, Chấm công hợp lệ.
+    - `Blue`: Ca làm việc, Lương NET, Excel export.
+    - `Amber`: Lịch trình, Cảnh báo, BH NLĐ (10.5%), Tạm ứng lương EWA.
+    - `Purple`: Thuế TNCN, Sắp xếp/Báo cáo.
+    - `Red`: Tạm ứng khấu trừ, Lỗi/Cảnh báo đỏ.
+  - Khi người dùng yêu cầu chỉnh sửa giao diện: CHỈ thay đổi layout, bố cục, kích thước, gom nhóm nút hoặc trải nghiệm UX, TUYỆT ĐỐI KHÔNG tự ý thay đổi màu sắc, không tự tiện đổi mã màu hex/token sang gam màu khác.
+
 ---
 
 ## 2. QUY CHUẨN TYPESCRIPT & THIẾT KẾ DOMAIN (`mattpocock-skills`)

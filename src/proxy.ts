@@ -64,21 +64,21 @@ export function proxy(request: NextRequest) {
     if (pathname !== "/" && pathname !== "") {
       loginUrl.searchParams.set("redirect", pathname + search);
     } else {
-      loginUrl.searchParams.set("redirect", "/cham-cong");
+      loginUrl.searchParams.set("redirect", "/bang-luong-hang-loat");
     }
     return NextResponse.redirect(loginUrl);
   }
 
-  // 5. Nếu ĐÃ đăng nhập mà truy cập trang đăng nhập -> Chuyển về trang được yêu cầu hoặc trang Chấm công
+  // 5. Nếu ĐÃ đăng nhập mà truy cập trang đăng nhập -> Chuyển về trang được yêu cầu hoặc trang Bảng lương
   if (isLoginPage) {
-    const rawRedirect = request.nextUrl.searchParams.get("redirect") || "/cham-cong";
-    const redirectUrl = rawRedirect === "/" ? "/cham-cong" : rawRedirect;
+    const rawRedirect = request.nextUrl.searchParams.get("redirect") || "/bang-luong-hang-loat";
+    const redirectUrl = rawRedirect === "/" ? "/bang-luong-hang-loat" : rawRedirect;
     return NextResponse.redirect(new URL(redirectUrl, request.url));
   }
 
-  // Nếu ĐÃ đăng nhập mà truy cập trang chủ / -> Chuyển thẳng về trang Chấm công
+  // Nếu ĐÃ đăng nhập mà truy cập trang chủ / -> Chuyển thẳng về trang Bảng lương
   if (pathname === "/" || pathname === "") {
-    return NextResponse.redirect(new URL("/cham-cong", request.url));
+    return NextResponse.redirect(new URL("/bang-luong-hang-loat", request.url));
   }
 
   // 6. Kiểm tra phân quyền chi tiết cho khu vực quản trị cao cấp /admin (Bao gồm /admin/qr-kiosk phát mã QR chấm công - nhân viên không được truy cập)
@@ -88,7 +88,7 @@ export function proxy(request: NextRequest) {
     currentUser?.role === "admin";
   if (pathname.startsWith("/admin")) {
     if (!isAdminOrSuperAdmin) {
-      return NextResponse.redirect(new URL("/cham-cong", request.url));
+      return NextResponse.redirect(new URL("/bang-luong-hang-loat", request.url));
     }
   }
 

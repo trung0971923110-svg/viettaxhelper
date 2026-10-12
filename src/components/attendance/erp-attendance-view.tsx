@@ -43,6 +43,7 @@ import {
   Bell,
   PaperPlaneTilt,
   ChatText,
+  Eye,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
@@ -3558,259 +3559,176 @@ export default function ErpAttendanceView({
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. COMMAND RIBBON TOOLBAR (Chuẩn 7 Chức Năng media_1790769572933.png)     */}
+      {/* 2. FLAT NAVIGATION TABS (Chuẩn Shadcn UI Flat Horizontal Bar - Giữ màu cũ) */}
       {/* ========================================================================= */}
-      <div className="flex items-stretch bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 overflow-x-auto select-none scrollbar-none p-1.5 gap-2">
-        
-        {/* CỤM 1: LỊCH TRÌNH & CA LÀM VIỆC - CHỈ DÀNH CHO ADMIN */}
-        {isAdmin && (
-          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-            {/* Nút 1: Khai báo ca */}
-            <button
-              type="button"
-              onClick={() => handleOpenTab("khai-bao-ca")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[76px] ${
-                activeTab === "khai-bao-ca"
-                  ? "bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 text-blue-700 dark:text-blue-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-            >
-              <div className="size-9 rounded-xl bg-blue-100/80 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <CalendarCheck size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">Khai báo ca</span>
-            </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 select-none">
+        {/* Nhóm tab chính dạng Segmented Control / Flat Tabs */}
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-x-auto scrollbar-none">
+          {isAdmin ? (
+            <>
+              {/* Tab 1: Khai báo ca (Màu Xanh Dương Blue) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("khai-bao-ca")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "khai-bao-ca"
+                    ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50/50 font-medium"
+                }`}
+              >
+                <CalendarCheck size={16} weight={activeTab === "khai-bao-ca" ? "fill" : "duotone"} className="text-blue-600 dark:text-blue-400" />
+                <span>Khai báo ca</span>
+              </button>
 
-            {/* Nút 2: Khai báo lịch trình làm việc */}
-            <button
-              type="button"
-              onClick={() => handleOpenTab("khai-bao-lich-trinh")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[94px] ${
-                activeTab === "khai-bao-lich-trinh"
-                  ? "bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-700 dark:text-amber-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-            >
-              <div className="size-9 rounded-xl bg-amber-100/80 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <CalendarPlus size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight text-center max-w-[90px]">Khai báo lịch trình làm việc</span>
-            </button>
+              {/* Tab 2: Khai báo lịch trình (Màu Vàng Hổ Phách Amber) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("khai-bao-lich-trinh")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "khai-bao-lich-trinh"
+                    ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-50/50 font-medium"
+                }`}
+              >
+                <CalendarPlus size={16} weight={activeTab === "khai-bao-lich-trinh" ? "fill" : "duotone"} className="text-amber-600 dark:text-amber-400" />
+                <span>Khai báo lịch trình</span>
+              </button>
 
-            {/* Nút 3: Sắp xếp lịch trình */}
-            <button
-              type="button"
-              onClick={() => handleOpenTab("sap-xep-lich-trinh")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[80px] ${
-                activeTab === "sap-xep-lich-trinh"
-                  ? "bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-            >
-              <div className="size-9 rounded-xl bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <UsersThree size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight text-center max-w-[76px]">Sắp xếp lịch trình</span>
-            </button>
-          </div>
-        )}
+              {/* Tab 3: Sắp xếp lịch trình (Màu Chàm Indigo) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("sap-xep-lich-trinh")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "sap-xep-lich-trinh"
+                    ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-50/50 font-medium"
+                }`}
+              >
+                <UsersThree size={16} weight={activeTab === "sap-xep-lich-trinh" ? "fill" : "duotone"} className="text-indigo-600 dark:text-indigo-400" />
+                <span>Sắp xếp lịch trình</span>
+              </button>
 
-        {/* NÚT LỊCH SỬ CHẤM CÔNG DÀNH CHO NHÂN VIÊN (HIỂN THỊ ĐẦU TIÊN KHI KHÔNG PHẢI ADMIN) */}
-        {!isAdmin && (
-          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => handleOpenTab("du-lieu-vao-ra")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[84px] ${
-                activeTab === "du-lieu-vao-ra"
-                  ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-              title="Xem lịch sử chấm công vào/ra của bạn"
-            >
-              <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <Timer size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">Chấm công</span>
-            </button>
-          </div>
-        )}
+              {/* Tab 4: Loại nghỉ vắng (Màu Xanh Mòng Két Teal) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("khai-bao-nghi-vang")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "khai-bao-nghi-vang"
+                    ? "bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-teal-700 dark:hover:text-teal-300 hover:bg-teal-50/50 font-medium"
+                }`}
+              >
+                <FileText size={16} weight={activeTab === "khai-bao-nghi-vang" ? "fill" : "duotone"} className="text-teal-600 dark:text-teal-400" />
+                <span>Loại nghỉ vắng</span>
+              </button>
 
-        {/* CỤM 2: NGHỈ VẮNG & PHÉP */}
-        <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-          {/* Nút 4: Khai báo loại nghỉ vắng (Chỉ Admin) */}
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => handleOpenTab("khai-bao-nghi-vang")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[90px] ${
-                activeTab === "khai-bao-nghi-vang"
-                  ? "bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800/80 text-teal-700 dark:text-teal-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-              title="Khai báo các loại nghỉ: Phép năm, thai sản, ốm đau..."
-            >
-              <div className="size-9 rounded-xl bg-teal-100/80 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <FileText size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight text-center max-w-[85px]">Khai báo loại nghỉ vắng</span>
-            </button>
+              {/* Tab 5: Chấm công vắng (Màu Hồng Đỏ Rose) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("cham-cong-vang")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "cham-cong-vang"
+                    ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50/50 font-medium"
+                }`}
+              >
+                <UserMinus size={16} weight={activeTab === "cham-cong-vang" ? "fill" : "duotone"} className="text-rose-600 dark:text-rose-400" />
+                <span>Chấm công vắng</span>
+              </button>
+
+              {/* Tab 6: Dữ liệu vào/ra (Màu Xanh Lá Emerald) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("du-lieu-vao-ra")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "du-lieu-vao-ra"
+                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50/50 font-medium"
+                }`}
+              >
+                <Timer size={16} weight={activeTab === "du-lieu-vao-ra" ? "fill" : "duotone"} className="text-emerald-600 dark:text-emerald-400" />
+                <span>Dữ liệu vào/ra</span>
+              </button>
+
+              {/* Tab 7: Tổng hợp Báo cáo (Màu Tím Purple) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("tong-hop-bao-cao")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === "tong-hop-bao-cao"
+                    ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50/50 font-medium"
+                }`}
+              >
+                <Calculator size={16} weight={activeTab === "tong-hop-bao-cao" ? "fill" : "duotone"} className="text-purple-600 dark:text-purple-400" />
+                <span>Tổng hợp Báo cáo</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab("du-lieu-vao-ra")}
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === "du-lieu-vao-ra"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
+              >
+                <Timer size={15} weight="duotone" className="text-emerald-600" />
+                <span>Chấm công</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("cham-cong-vang")}
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === "cham-cong-vang"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                }`}
+              >
+                <FileText size={15} weight="duotone" className="text-rose-600" />
+                <span>Đơn xin nghỉ</span>
+              </button>
+            </>
           )}
-
-          {/* Nút 5: Chấm công vắng / Đơn xin nghỉ */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("cham-cong-vang")}
-            className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[80px] ${
-              activeTab === "cham-cong-vang"
-                ? "bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-rose-100/80 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              {isAdmin ? <UserMinus size={20} weight="duotone" /> : <FileText size={20} weight="duotone" />}
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">
-              {isAdmin ? "Chấm công vắng" : "Đơn xin nghỉ"}
-            </span>
-          </button>
         </div>
 
-        {/* CỤM 3: NHẬT KÝ VÀO / RA (DÀNH CHO ADMIN) */}
-        {isAdmin && (
-          <div className="flex items-center gap-1 pr-2.5 border-r border-slate-200 dark:border-slate-800">
-            {/* Nút 6: Dữ liệu vào/ra */}
-            <button
-              type="button"
-              onClick={() => handleOpenTab("du-lieu-vao-ra")}
-              className={`group flex flex-col items-center justify-center px-3 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[84px] ${
-                activeTab === "du-lieu-vao-ra"
-                  ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
-                  : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-              }`}
-              title="Xem toàn bộ dữ liệu quẹt thẻ, chấm công thô ban đầu"
-            >
-              <div className="size-9 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-                <Timer size={20} weight="duotone" />
-              </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">Dữ liệu vào/ra</span>
-            </button>
-          </div>
-        )}
-
-        {/* CỤM 4: BÁO CÁO & TỔNG HỢP */}
-        <div className="flex items-center gap-1">
-          {/* Nút 7: Tổng hợp Báo cáo */}
-          <button
-            type="button"
-            onClick={() => handleOpenTab("tong-hop-bao-cao")}
-            className={`group flex flex-col items-center justify-center px-3.5 py-2 rounded-xl text-center transition-all cursor-pointer min-w-[88px] ${
-              activeTab === "tong-hop-bao-cao"
-                ? "bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/80 text-purple-700 dark:text-purple-300 shadow-2xs font-bold"
-                : "hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-medium"
-            }`}
-          >
-            <div className="size-9 rounded-xl bg-purple-100/80 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
-              <Calculator size={20} weight="duotone" />
-            </div>
-            <span className="text-[11px] leading-tight whitespace-nowrap">Tổng hợp Báo cáo</span>
-          </button>
-        </div>
-
-        {/* CỤM 5: CHẤM CÔNG QR ĐỘNG (QR CHẤM CÔNG & CAMERA SCANNER) */}
-        <div className="flex items-center gap-2 pl-2.5 border-l border-slate-200 dark:border-slate-800 ml-auto">
-          {/* Nút: Quét mã QR chấm công - Chỉ tài khoản nhân viên mới cần, tài khoản admin không cần nên ẩn */}
-          {!isAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsQrScannerOpen(true)}
-              className="group flex flex-col items-center justify-center px-3.5 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[94px] bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold shadow-md shadow-emerald-600/25 active:scale-95 border border-emerald-400/40"
-              title="Mở camera quét mã QR chấm công (dành cho nhân viên)"
-            >
-              <div className="size-8 rounded-lg bg-white/20 text-white flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
-                <CameraIcon className="w-4 h-4" />
-              </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">Quét mã QR</span>
-            </button>
-          )}
-
-          {/* Nút: QR Chấm Công (màn hình phát mã QR) - Chỉ hiển thị cho Quản trị viên/Admin */}
+        {/* Nút hành động bên phải: QR Chấm Công (Kiosk) & Đồng bộ */}
+        <div className="flex items-center gap-2">
           {isAdmin && (
             <a
               href="/admin/qr-kiosk"
               target="_blank"
               rel="noopener noreferrer"
-              title="Mở màn hình phát mã Dynamic QR chấm công (tự động làm mới mỗi 8s)"
-              className="group flex flex-col items-center justify-center px-3 py-1.5 rounded-xl text-center transition-all cursor-pointer min-w-[84px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/80 active:scale-95"
+              title="Mở màn hình phát mã Dynamic QR chấm công (Kiosk)"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white dark:bg-slate-800 dark:hover:bg-slate-700 transition-all shadow-xs cursor-pointer border border-slate-700"
             >
-              <div className="size-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform border border-purple-500/30">
-                <QrIcon className="w-4 h-4" />
-              </div>
-              <span className="text-[11px] leading-tight whitespace-nowrap">QR chấm công</span>
+              <QrIcon className="w-4 h-4 text-purple-400" />
+              <span>QR Chấm công</span>
             </a>
           )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 2.5. MODERN MDI TAB BAR (Chuyển Đổi Tab Đang Làm Việc)                     */}
-      {/* ========================================================================= */}
-      <div className="flex items-center px-3 pt-1.5 bg-slate-100/70 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 select-none overflow-x-auto gap-1">
-        {openTabs
-          .filter((tab) => isAdmin || tab === "cham-cong-vang" || tab === "du-lieu-vao-ra" || tab === "tong-hop-bao-cao")
-          .map((tab) => {
-          let title = "Khai báo ca";
-          let Icon = CalendarCheck;
-          if (tab === "du-lieu-vao-ra") {
-            title = isAdmin ? "Dữ liệu vào/ra" : "Chấm công";
-            Icon = Timer;
-          } else if (tab === "tong-hop-bao-cao") {
-            title = "Tổng hợp Báo cáo";
-            Icon = Calculator;
-          } else if (tab === "khai-bao-lich-trinh") {
-            title = "Khai báo lịch trình";
-            Icon = CalendarPlus;
-          } else if (tab === "sap-xep-lich-trinh") {
-            title = "Sắp xếp lịch trình";
-            Icon = UsersThree;
-          } else if (tab === "khai-bao-nghi-vang") {
-            title = "Loại nghỉ vắng";
-            Icon = FileText;
-          } else if (tab === "cham-cong-vang") {
-            title = isAdmin ? "Chấm công vắng" : "Đơn xin nghỉ";
-            Icon = isAdmin ? UserMinus : FileText;
-          }
-
-          const isCurrent = activeTab === tab;
-          const visibleTabsCount = openTabs.filter(
-            (t) => isAdmin || t === "cham-cong-vang" || t === "du-lieu-vao-ra" || t === "tong-hop-bao-cao"
-          ).length;
-
-          return (
-            <div
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-lg text-xs transition-all cursor-pointer select-none -mb-px ${
-                isCurrent
-                  ? "bg-white dark:bg-slate-900 border-t-2 border-t-slate-900 dark:border-t-white border-x border-slate-200 dark:border-slate-800 font-semibold text-slate-900 dark:text-white shadow-2xs"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-900/40 font-medium"
-              }`}
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-all cursor-pointer"
             >
-              <Icon size={14} weight={isCurrent ? "fill" : "duotone"} className={isCurrent ? "text-slate-900 dark:text-white" : "text-slate-400"} />
-              <span>{title}</span>
-              {visibleTabsCount > 1 && (
-                <button
-                  type="button"
-                  title="Đóng tab"
-                  onClick={(e) => handleCloseTab(tab, e)}
-                  className="p-0.5 hover:bg-slate-200/80 dark:hover:bg-slate-800 rounded-md text-slate-400 hover:text-rose-600 ml-1 transition-colors"
-                >
-                  <X size={11} />
-                </button>
-              )}
-            </div>
-          );
-        })}
+              <CameraIcon className="w-4 h-4" />
+              <span>Quét QR</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSynchronizeAllData}
+            title="Đồng bộ lại danh sách nhân sự, ca làm việc, lịch trình và báo cáo"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
+          >
+            <ArrowsClockwise size={14} weight="bold" />
+            <span className="hidden sm:inline">Đồng bộ</span>
+          </button>
+        </div>
       </div>
 
       {/* ========================================================================= */}
@@ -5158,214 +5076,119 @@ export default function ErpAttendanceView({
               </div>
             )}
 
-            {/* 2. DẢI TAB CON (SUB-TABS BAR: Giờ nguồn, Giờ chia hai cột, Chi tiết 2 cột, Chi tiết 4 cột) */}
-            <div className="flex items-center justify-between bg-gradient-to-b from-[#e3edf7] to-[#cbe0f4] dark:from-slate-800 dark:to-slate-850 border-b border-[#a3c2e3] dark:border-slate-700 px-2 pt-1 select-none">
-              <div className="flex items-end gap-1 overflow-x-auto scrollbar-none">
-                {/* Tab 1: Giờ nguồn */}
-                <button
-                  type="button"
-                  onClick={() => setReportSubTab("gio-nguon")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-xs border-t border-l border-r rounded-t transition-all ${
-                    reportSubTab === "gio-nguon"
-                      ? "bg-white dark:bg-slate-900 border-[#8faecf] dark:border-slate-600 font-bold text-slate-800 dark:text-slate-100 -mb-[1px] pb-1.5 shadow-xs"
-                      : "bg-[#d8e6f5]/70 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60"
-                  }`}
-                >
-                  <Clock size={13} className="text-blue-600" />
-                  <span>Giờ nguồn</span>
-                  <span className="text-[10px] text-slate-400 hover:text-slate-700 ml-1">✕</span>
-                </button>
+            {/* 2. THANH THAO TÁC & BỘ CHỌN CHẾ ĐỘ XEM (ViewModeSelector - Giữ màu cũ) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f4f7fb] dark:bg-slate-850 px-3 py-1.5 border-b border-[#c2d5e8] dark:border-slate-700 select-none">
+              {/* Bên trái: DROPDOWN CHỌN CHẾ ĐỘ XEM (ViewModeSelector) */}
+              <div className="flex items-center gap-2">
+                <label htmlFor="ViewModeSelector" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                  <Eye size={15} className="text-blue-600 dark:text-blue-400" />
+                  <span>Chế độ xem:</span>
+                </label>
+                <div className="relative">
+                  <select
+                    id="ViewModeSelector"
+                    value={
+                      reportFilterAction === "summary"
+                        ? "bc-tong-hop"
+                        : reportFilterAction === "shift_error"
+                        ? "shift-error"
+                        : reportSubTab === "gio-nguon"
+                        ? "gio-nguon"
+                        : reportSubTab === "chi-tiet-4-cot"
+                        ? "chi-tiet-4-cot"
+                        : reportFilterAction === "in_out"
+                        ? "in-out"
+                        : reportFilterAction === "late_early"
+                        ? "late-early"
+                        : reportFilterAction === "absent"
+                        ? "absent"
+                        : reportFilterAction === "ot"
+                        ? "ot"
+                        : reportFilterAction === "detail"
+                        ? "bc-chi-tiet"
+                        : "chi-tiet-2-cot"
+                    }
+                    onChange={(e) => {
+                      const mode = e.target.value;
+                      if (mode === "chi-tiet-2-cot") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("all");
+                      } else if (mode === "chi-tiet-4-cot") {
+                        setReportSubTab("chi-tiet-4-cot");
+                        setReportFilterAction("all");
+                      } else if (mode === "bc-chi-tiet") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("detail");
+                      } else if (mode === "bc-tong-hop") {
+                        setReportFilterAction("summary");
+                      } else if (mode === "shift-error") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("shift_error");
+                      } else if (mode === "gio-nguon") {
+                        setReportSubTab("gio-nguon");
+                        setReportFilterAction("all");
+                      } else if (mode === "in-out") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("in_out");
+                      } else if (mode === "late-early") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("late_early");
+                      } else if (mode === "absent") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("absent");
+                      } else if (mode === "ot") {
+                        setReportSubTab("chi-tiet-2-cot");
+                        setReportFilterAction("ot");
+                      }
+                    }}
+                    className="pl-3 pr-8 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 shadow-2xs focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer appearance-none"
+                  >
+                    <option value="chi-tiet-2-cot">Chi tiết 2 cột (Chuẩn)</option>
+                    <option value="chi-tiet-4-cot">Chi tiết 4 cột (4 mốc Vào/Ra)</option>
+                    <option value="bc-chi-tiet">BC Chi tiết</option>
+                    <option value="bc-tong-hop">BC Tổng hợp (Công tháng)</option>
+                    <option value="shift-error">
+                      Báo lỗi giờ ca {shiftErrorStats.totalErrors > 0 ? `(${shiftErrorStats.totalErrors} lỗi)` : ""}
+                    </option>
+                    <option value="gio-nguon">Dữ liệu Giờ nguồn thô (Raw Logs)</option>
+                    <option value="in-out">Lọc: 2. Vào / Ra</option>
+                    <option value="late-early">Lọc: 3. Đi muộn / Về sớm</option>
+                    <option value="absent">Lọc: 4. Vắng mặt</option>
+                    <option value="ot">Lọc: 5. Làm thêm (OT)</option>
+                  </select>
+                  <CaretDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                </div>
 
-                {/* Tab 2: Giờ chia hai cột */}
-                <button
-                  type="button"
-                  onClick={() => setReportSubTab("gio-chia-2-cot")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-xs border-t border-l border-r rounded-t transition-all ${
-                    reportSubTab === "gio-chia-2-cot"
-                      ? "bg-white dark:bg-slate-900 border-[#8faecf] dark:border-slate-600 font-bold text-slate-800 dark:text-slate-100 -mb-[1px] pb-1.5 shadow-xs"
-                      : "bg-[#d8e6f5]/70 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60"
-                  }`}
-                >
-                  <FileText size={13} className="text-slate-500" />
-                  <span>Giờ chia hai cột</span>
-                  <span className="text-[10px] text-slate-400 hover:text-slate-700 ml-1">✕</span>
-                </button>
-
-                {/* Tab 3: Chi tiết 2 cột (Active mặc định) */}
-                <button
-                  type="button"
-                  onClick={() => setReportSubTab("chi-tiet-2-cot")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-xs border-t border-l border-r rounded-t transition-all ${
-                    reportSubTab === "chi-tiet-2-cot"
-                      ? "bg-white dark:bg-slate-900 border-[#8faecf] dark:border-slate-600 font-bold text-slate-800 dark:text-slate-100 -mb-[1px] pb-1.5 shadow-xs"
-                      : "bg-[#d8e6f5]/70 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60"
-                  }`}
-                >
-                  <FileText size={13} weight="fill" className="text-blue-600" />
-                  <span>Chi tiết 2 cột</span>
-                  <span className="text-[10px] text-slate-400 hover:text-slate-700 ml-1">✕</span>
-                </button>
-
-                {/* Tab 4: Chi tiết 4 cột */}
-                <button
-                  type="button"
-                  onClick={() => setReportSubTab("chi-tiet-4-cot")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-xs border-t border-l border-r rounded-t transition-all ${
-                    reportSubTab === "chi-tiet-4-cot"
-                      ? "bg-white dark:bg-slate-900 border-[#8faecf] dark:border-slate-600 font-bold text-slate-800 dark:text-slate-100 -mb-[1px] pb-1.5 shadow-xs"
-                      : "bg-[#d8e6f5]/70 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/60"
-                  }`}
-                >
-                  <FileText size={13} className="text-slate-500" />
-                  <span>Chi tiết 4 cột</span>
-                  <span className="text-[10px] text-slate-400 hover:text-slate-700 ml-1">✕</span>
-                </button>
+                {/* Badge cảnh báo nhanh nếu có lỗi ca */}
+                {shiftErrorStats.totalErrors > 0 && reportFilterAction !== "shift_error" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportSubTab("chi-tiet-2-cot");
+                      setReportFilterAction("shift_error");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 transition-colors cursor-pointer"
+                    title="Bấm để xem các bản ghi lỗi ca"
+                  >
+                    <WarningCircle size={13} weight="fill" className="text-rose-500" />
+                    <span>{shiftErrorStats.totalErrors} lỗi ca</span>
+                  </button>
+                )}
               </div>
 
-              <button type="button" className="p-1 text-slate-400 hover:text-slate-700 text-xs">✕</button>
-            </div>
-
-            {/* 3. THANH CÔNG CỤ CON (ACTION SUB-TOOLBAR) */}
-            <div className="flex items-center gap-1 bg-[#f4f7fb] dark:bg-slate-850 px-2 py-1 border-b border-[#c2d5e8] dark:border-slate-700 overflow-x-auto text-[11px] select-none">
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("detail")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "detail"
-                    ? "bg-white dark:bg-slate-800 border-blue-400 font-bold text-blue-700 dark:text-blue-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <FileText size={13} className="text-blue-600" />
-                <span>Chi tiết hàng ngày</span>
-                <CaretDown size={10} />
-              </button>
-
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
-
-              {/* Nút Đồng bộ / Tính toán lại công */}
-              <button
-                type="button"
-                onClick={handleCalculateMonthlyAttendance}
-                disabled={isCalculating}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold shadow-xs transition-all cursor-pointer text-[11px] shrink-0"
-                title="Quét tự động toàn bộ Nhật ký quẹt thẻ thô (Màn hình 1) và Chấm công vắng (Màn hình 2) để tính lại bảng tổng hợp công"
-              >
-                <ArrowsClockwise size={13} weight="bold" className={isCalculating ? "animate-spin" : ""} />
-                <span>{isCalculating ? "Đang tính..." : "Đồng bộ / Tính toán lại công"}</span>
-              </button>
-
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5" />
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("all")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "all"
-                    ? "bg-white dark:bg-slate-800 border-emerald-400 font-bold text-emerald-700 dark:text-emerald-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <Plus size={13} weight="bold" className="text-emerald-600" />
-                <span>1. BC Chi tiết</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("in_out")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "in_out"
-                    ? "bg-white dark:bg-slate-800 border-blue-400 font-bold text-blue-700 dark:text-blue-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <UserCheck size={13} className="text-blue-600" />
-                <span>2. Vào/Ra</span>
-                <CaretDown size={10} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("late_early")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "late_early"
-                    ? "bg-white dark:bg-slate-800 border-amber-400 font-bold text-amber-700 dark:text-amber-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <Warning size={13} weight="fill" className="text-amber-500" />
-                <span>3. Đi muộn/ về sớm</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("absent")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "absent"
-                    ? "bg-white dark:bg-slate-800 border-rose-400 font-bold text-rose-700 dark:text-rose-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <XCircle size={13} weight="fill" className="text-rose-500" />
-                <span>4. Vắng mặt</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("ot")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "ot"
-                    ? "bg-white dark:bg-slate-800 border-purple-400 font-bold text-purple-700 dark:text-purple-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <Briefcase size={13} className="text-indigo-600" />
-                <span>5. Làm thêm</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("summary")}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "summary"
-                    ? "bg-white dark:bg-slate-800 border-sky-400 font-bold text-sky-700 dark:text-sky-400 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                <Calculator size={13} className="text-sky-600" />
-                <span>6. BC Tổng hợp</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterAction("detail")}
-                className="flex items-center gap-1 px-2 py-1 rounded border border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300 transition-colors"
-              >
-                <FileText size={13} className="text-slate-600" />
-                <span>7. Chi tiết -</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setReportFilterAction(reportFilterAction === "shift_error" ? "all" : "shift_error");
-                  if (reportSubTab !== "chi-tiet-2-cot") setReportSubTab("chi-tiet-2-cot");
-                }}
-                className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
-                  reportFilterAction === "shift_error"
-                    ? "bg-rose-50 dark:bg-rose-950/70 border-rose-500 font-bold text-rose-700 dark:text-rose-300 shadow-2xs"
-                    : "bg-transparent border-transparent hover:bg-white/80 hover:border-slate-300 text-slate-700 dark:text-slate-300"
-                }`}
-                title="Lọc các bản ghi chấm công có giờ vào ra không phù hợp với ca làm việc"
-              >
-                <WarningCircle size={13} weight="fill" className={shiftErrorStats.totalErrors > 0 ? "text-rose-500" : "text-slate-400"} />
-                <span>8. Báo lỗi giờ ca</span>
-                {shiftErrorStats.totalErrors > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-600 text-white ml-0.5">
-                    {shiftErrorStats.totalErrors}
-                  </span>
-                )}
-              </button>
+              {/* Bên phải: NÚT TÍNH LẠI CÔNG */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCalculateMonthlyAttendance}
+                  disabled={isCalculating}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  title="Quét tự động toàn bộ Nhật ký quẹt thẻ thô và Chấm công vắng để tính lại bảng tổng hợp công"
+                >
+                  <ArrowsClockwise size={14} weight="bold" className={isCalculating ? "animate-spin" : ""} />
+                  <span>{isCalculating ? "Đang tính..." : "Tính lại công"}</span>
+                </button>
+              </div>
             </div>
 
             {/* 4. BẢNG DỮ LIỆU CHÍNH */}

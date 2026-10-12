@@ -122,6 +122,28 @@ export default function BatchPayrollPage() {
   const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
   const [treeSelectedEmp, setTreeSelectedEmp] = useState<CompanyEmployee | null>(null);
 
+  // Dropdown Thao tác Excel (Tải mẫu, Tải file khác, Xuất file báo cáo)
+  const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState(false);
+  const excelDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Đóng dropdown khi click bên ngoài
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        excelDropdownRef.current &&
+        !excelDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsExcelDropdownOpen(false);
+      }
+    };
+    if (isExcelDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isExcelDropdownOpen]);
+
   const fetchCompanyEmployees = useCallback(async () => {
     try {
       const res = await fetch("/api/employees");
@@ -610,8 +632,8 @@ export default function BatchPayrollPage() {
         </div>
       </div>
 
-      {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+      {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP & THAO TÁC EXCEL */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Tên Doanh nghiệp / Tổ chức
@@ -659,45 +681,135 @@ export default function BatchPayrollPage() {
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Tháng chốt công ERP
           </label>
-          <div className="flex items-center gap-2">
-            <MonthCalendarPicker
-              value={selectedMonth}
-              onChange={(val) => setSelectedMonth(val)}
-              label=""
-              className="w-32 sm:w-36 shrink-0"
-            />
-            <button
-              type="button"
-              onClick={handleDownloadTemplate}
-              title="Tải file mẫu Excel bảng lương trống để điền dữ liệu"
-              className="flex-1 h-[38px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-700/80 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
-            >
-              <FileSpreadsheet size={16} />
-              <span>Tải mẫu</span>
-            </button>
-          </div>
+          <MonthCalendarPicker
+            value={selectedMonth}
+            onChange={(val) => setSelectedMonth(val)}
+            label=""
+            className="w-full"
+          />
         </div>
 
         <div className="flex flex-col justify-end">
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Đồng bộ dữ liệu
+          </label>
           <button
             type="button"
             onClick={handleExtractFromAttendanceAndAdvances}
             disabled={isSyncingERP}
             title="Tự động quét công, làm thêm giờ và tiền tạm ứng của toàn bộ nhân viên để tính bảng lương"
-            className="w-full h-[38px] flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50"
+            className="w-full h-[38px] flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-50/60 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700/80 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
           >
             {isSyncingERP ? (
               <>
-                <RefreshCw size={15} className="animate-spin" />
-                <span>Đang đồng bộ ERP...</span>
+                <RefreshCw size={15} className="animate-spin shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">Đang đồng bộ ERP...</span>
               </>
             ) : (
               <>
-                <CalendarCheck size={16} />
-                <span>Đồng bộ Chấm công &amp; Tạm ứng</span>
+                <CalendarCheck size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">Đồng bộ Chấm công &amp; Tạm ứng</span>
               </>
             )}
           </button>
+        </div>
+
+        {/* CỘT 5: THAO TÁC EXCEL DROPDOWN (GOM NHÓM: TẢI MẪU, TẢI FILE KHÁC, XUẤT FILE BÁO CÁO) */}
+        <div className="relative flex flex-col justify-end" ref={excelDropdownRef}>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Thao tác tệp bảng lương
+          </label>
+          <button
+            type="button"
+            onClick={() => setIsExcelDropdownOpen((prev) => !prev)}
+            className="w-full h-[38px] flex items-center justify-between gap-1.5 py-2 px-3 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/80 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
+            aria-expanded={isExcelDropdownOpen}
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <FileSpreadsheet size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">Thao tác Excel</span>
+            </div>
+            <CaretDown
+              size={13}
+              className={`shrink-0 transition-transform duration-200 text-emerald-600 dark:text-emerald-400 ${
+                isExcelDropdownOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {/* Menu thả xuống */}
+          {isExcelDropdownOpen && (
+            <div className="absolute right-0 top-full mt-1.5 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150">
+              {/* 1. Tải mẫu */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleDownloadTemplate();
+                  setIsExcelDropdownOpen(false);
+                }}
+                className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
+              >
+                <div className="p-2 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 group-hover:bg-emerald-200/70 shrink-0 mt-0.5">
+                  <FileSpreadsheet size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                    Tải mẫu Excel trống
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    File mẫu chuẩn để điền dữ liệu
+                  </div>
+                </div>
+              </button>
+
+              {/* 2. Tải file khác */}
+              <button
+                type="button"
+                onClick={() => {
+                  fileInputRef.current?.click();
+                  setIsExcelDropdownOpen(false);
+                }}
+                className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
+              >
+                <div className="p-2 rounded-lg bg-blue-100/70 dark:bg-blue-950/70 text-blue-700 dark:text-blue-400 group-hover:bg-blue-200/70 shrink-0 mt-0.5">
+                  <Upload size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                    Tải file Excel khác
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    Nhập dữ liệu ngoài (.xlsx, .xls, .csv)
+                  </div>
+                </div>
+              </button>
+
+              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+              {/* 3. Xuất file báo cáo */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleExportExcel();
+                  setIsExcelDropdownOpen(false);
+                }}
+                disabled={calculatedList.length === 0}
+                className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <div className="p-2 rounded-lg bg-emerald-600 text-white group-hover:bg-emerald-700 shrink-0 mt-0.5 shadow-xs">
+                  <FileDown size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                    Xuất file báo cáo (.xlsx)
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    Bảng lương đầy đủ Gross - Net &amp; Thuế
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -767,15 +879,6 @@ export default function BatchPayrollPage() {
                   onChange={handleFileUpload}
                   className="hidden"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition-all cursor-pointer"
-                  title="Nhập dữ liệu từ file Excel ngoài (Hỗ trợ .xlsx, .xls)"
-                >
-                  <Upload size={14} className="text-emerald-600 dark:text-emerald-400" />
-                  <span>Tải file Excel khác</span>
-                </button>
 
                 {dataSource === "custom_file" ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -905,37 +1008,27 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* Nút hành động */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {!isElevated && myPayslip && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEmployeeForPayslip(myPayslip)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-                  >
-                    <Receipt size={18} />
-                    <span>Xem Phiếu Lương Chi Tiết</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="flex items-center gap-1.5 px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
-                  >
-                    <Printer size={16} />
-                    <span>In Phiếu</span>
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                disabled={calculatedList.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white active:scale-[0.98] text-white dark:text-slate-900 rounded-xl text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
-              >
-                <FileDown size={18} />
-                <span>Xuất Excel (.xlsx)</span>
-              </button>
-            </div>
+            {/* Nút hành động xem phiếu cá nhân (cho nhân viên) */}
+            {!isElevated && myPayslip && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmployeeForPayslip(myPayslip)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+                >
+                  <Receipt size={18} />
+                  <span>Xem Phiếu Lương Chi Tiết</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
+                >
+                  <Printer size={16} />
+                  <span>In Phiếu</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* CARD PHIẾU LƯƠNG CÁ NHÂN NỔI BẬT DÀNH CHO NHÂN VIÊN */}
@@ -1108,35 +1201,36 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-              <table className="w-full text-left text-xs whitespace-nowrap border-collapse">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-700">
+            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth">
+              <table className="w-full min-w-[1360px] text-left text-xs whitespace-nowrap border-separate border-spacing-0">
+                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold">
                   <tr>
-                    <th className="px-2.5 py-2.5 w-[70px] min-w-[70px] sticky left-0 bg-slate-50 dark:bg-slate-800 z-20 font-bold">Mã NV</th>
-                    <th className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] sticky left-[70px] bg-slate-50 dark:bg-slate-800 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-bold">Họ và Tên</th>
-                    <th className="px-2.5 py-2.5 min-w-[110px] max-w-[140px]">Bộ Phận</th>
-                    <th className="px-2.5 py-2.5 text-right min-w-[90px]">Lương CB</th>
-                    <th className="px-2.5 py-2.5 text-right min-w-[75px]">Tiền OT</th>
-                    <th className="px-2.5 py-2.5 text-right font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/70 min-w-[100px]">
+                    <th className="px-1.5 py-2.5 w-16 min-w-16 text-center sticky left-0 bg-slate-50 dark:bg-slate-800 z-30 font-bold border-b border-slate-200 dark:border-slate-700">Mã NV</th>
+                    <th className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] sticky left-16 bg-slate-50 dark:bg-slate-800 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-bold border-b border-slate-200 dark:border-slate-700">Họ và Tên</th>
+                    <th className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] border-b border-slate-200 dark:border-slate-700">Bộ Phận</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Lương CB</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Tiền OT</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/70 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
                       Tổng Gross
                     </th>
-                    <th className="px-2.5 py-2.5 text-right text-amber-600 dark:text-amber-400 min-w-[95px]">BH NLĐ (10.5%)</th>
-                    <th className="px-1.5 py-2.5 text-center w-[40px] min-w-[40px]">NPT</th>
-                    <th className="px-2.5 py-2.5 text-right text-purple-600 dark:text-purple-400 font-bold min-w-[90px]">Thuế TNCN</th>
-                    <th className="px-2.5 py-2.5 text-right font-bold text-blue-700 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/30 min-w-[105px]">
+                    <th className="px-2.5 py-2.5 text-right pr-3 text-amber-600 dark:text-amber-400 min-w-[125px] border-b border-slate-200 dark:border-slate-700">BH NLĐ (10.5%)</th>
+                    <th className="px-1.5 py-2.5 text-center w-16 min-w-16 border-b border-slate-200 dark:border-slate-700">NPT</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 text-purple-600 dark:text-purple-400 font-bold min-w-[125px] border-b border-slate-200 dark:border-slate-700">Thuế TNCN</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-blue-700 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
                       Lương NET
                     </th>
-                    <th className="px-2.5 py-2.5 text-right text-red-500 dark:text-red-400 min-w-[80px]">Tạm Ứng</th>
-                    <th className="px-3 py-2.5 text-right font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/50 min-w-[125px] whitespace-nowrap">
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-red-600 dark:text-red-400 bg-red-100/70 dark:bg-red-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
+                      Tạm Ứng
+                    </th>
+                    <th className="px-3 py-2.5 text-right pr-3 font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950 sticky right-0 z-30 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[145px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700">
                       Thực Lĩnh
                     </th>
-                    <th className="px-2 py-2.5 text-center w-[48px] min-w-[48px]">Chi tiết</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody>
                   {filteredCalculated.length === 0 ? (
                     <tr>
-                      <td colSpan={13} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
+                      <td colSpan={12} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm border-b border-slate-100 dark:border-slate-800">
                         Không tìm thấy nhân sự phù hợp với điều kiện tìm kiếm.
                       </td>
                     </tr>
@@ -1147,19 +1241,19 @@ export default function BatchPayrollPage() {
                         onClick={() => setSelectedEmployeeForPayslip(emp)}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                       >
-                        <td className="px-2.5 py-2.5 w-[70px] min-w-[70px] font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10">
+                        <td className="px-1.5 py-2.5 w-16 min-w-16 text-center font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.employeeCode}
                         </td>
-                        <td className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-[70px] bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                        <td className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-16 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-b border-slate-100 dark:border-slate-800/80">
                           {emp.fullName}
                         </td>
-                        <td className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] truncate text-slate-500 dark:text-slate-400" title={emp.department}>
+                        <td className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] truncate text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80" title={emp.department}>
                           {emp.department}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.baseSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.totalOTAmount > 0 ? (
                             <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
                               {formatVND(emp.totalOTAmount)}
@@ -1168,39 +1262,39 @@ export default function BatchPayrollPage() {
                             <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.grossSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-amber-600 dark:text-amber-400 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.totalInsuranceEmployee > 0 ? formatVND(emp.totalInsuranceEmployee) : <span className="text-slate-300 dark:text-slate-600">-</span>}
                         </td>
-                        <td className="px-1.5 py-2.5 text-center text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+                        <td className="px-1.5 py-2.5 text-center w-16 min-w-16 text-slate-700 dark:text-slate-300 font-mono tabular-nums border-b border-slate-100 dark:border-slate-800/80">
                           {emp.dependentsCount}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.netSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-mono tabular-nums text-red-500 dark:text-red-400">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-red-600 dark:text-red-400 bg-red-50/40 dark:bg-red-950/20 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/30 whitespace-nowrap">
-                          {formatVND(emp.finalTakeHome)}
-                        </td>
-                        <td className="px-2 py-2.5 text-center w-[48px] min-w-[48px]">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedEmployeeForPayslip(emp);
-                            }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                            title="Xem chi tiết phiếu lương Gross - Net"
-                          >
-                            <Eye size={16} />
-                          </button>
+                        <td className="px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] bg-emerald-50 dark:bg-slate-900 group-hover:bg-emerald-100/80 dark:group-hover:bg-emerald-950/80 whitespace-nowrap min-w-[145px] border-b border-slate-100 dark:border-slate-800/80">
+                          <div className="flex items-center justify-end gap-1.5 font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400">
+                            <span>{formatVND(emp.finalTakeHome)}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedEmployeeForPayslip(emp);
+                              }}
+                              className="p-1 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-200/50 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                              title="Xem chi tiết phiếu lương Gross - Net"
+                            >
+                              <Eye size={15} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
