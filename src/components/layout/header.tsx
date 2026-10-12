@@ -30,6 +30,7 @@ import {
   Megaphone,
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
+import { QrCode } from "lucide-react";
 import GuestModeToggle from "../shared/guest-mode-toggle";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -517,8 +518,19 @@ export default function Header() {
             )}
           </nav>
 
-          {/* 3. Desktop Actions (Guest Mode) */}
-          <div className="hidden md:flex items-center space-x-2.5">
+          {/* 3. Desktop Actions */}
+          <div className="hidden md:flex items-center space-x-2">
+            {canAccessManagement && (
+              <Link
+                href="/admin/qr-kiosk"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Màn hình Dynamic QR Chấm công (Kiosk phát mã)"
+                className="p-2 rounded-xl text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/60 border border-slate-200/70 dark:border-slate-700/70 transition-colors cursor-pointer"
+              >
+                <QrCode size={18} />
+              </Link>
+            )}
             <GuestModeToggle />
           </div>
 
