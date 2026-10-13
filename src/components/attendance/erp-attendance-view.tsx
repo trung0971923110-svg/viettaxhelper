@@ -5489,7 +5489,7 @@ export default function ErpAttendanceView({
                         onChange={(e) => setPickerDays({ ...pickerDays, sun: e.target.checked })}
                         className="size-3.5 text-purple-600 rounded cursor-pointer accent-purple-600"
                       />
-                      <span className="font-semibold text-purple-700 dark:text-purple-400">Chủ Nhật</span>
+                      <span className="font-semibold text-purple-600 dark:text-purple-400">Chủ Nhật</span>
                     </label>
                     <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
@@ -5553,16 +5553,17 @@ export default function ErpAttendanceView({
                 <button
                   type="button"
                   onClick={() => setShowShiftPickerModal(false)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmAddShift}
-                  className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
                 >
-                  Thêm Ca Vào Lịch Trình
+                  <Plus size={13} weight="bold" />
+                  <span>Thêm Ca Vào Lịch Trình</span>
                 </button>
               </div>
             </div>
