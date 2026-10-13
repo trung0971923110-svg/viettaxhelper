@@ -4234,12 +4234,7 @@ export default function ErpAttendanceView({
                     return parts[0] * 60 + parts[1];
                   };
 
-                  const detectStartPct = toPercent(formDetectStart);
-                  const detectEndPct = toPercent(formDetectEnd);
-                  const firstStartPct = toPercent(formFirstHalfStart);
                   const firstEndPct = toPercent(formFirstHalfEnd);
-                  const secondStartPct = toPercent(formSecondHalfStart);
-                  const secondEndPct = toPercent(formSecondHalfEnd);
                   const otStartPct = toPercent(formOtStartTime);
 
                   const detectStartMins = toMins(formDetectStart);
@@ -4247,23 +4242,96 @@ export default function ErpAttendanceView({
                   const shiftEndMins = toMins(formSecondHalfEnd);
                   const shiftStartMins = toMins(formFirstHalfStart);
 
-                  const isOvernight = shiftEndMins < shiftStartMins || detectEndMins < detectStartMins;
-                  const hasEndMismatch = !isOvernight && detectEndMins > 0 && shiftEndMins > detectEndMins;
-                  const hasStartMismatch = !isOvernight && detectStartMins > 0 && shiftStartMins < detectStartMins;
+                  const isShiftOvernight = shiftEndMins < shiftStartMins;
+                  const isDetectOvernight = detectEndMins < detectStartMins;
+                  const isOvernight = isShiftOvernight || isDetectOvernight;
 
-                  // Tính toán độ rộng dải
-                  const detectLeft = isOvernight ? 0 : detectStartPct;
-                  const detectWidth = isOvernight ? 100 : Math.max(detectEndPct - detectStartPct, 1);
+                  let hasEndMismatch = false;
+                  let hasStartMismatch = false;
 
-                  const firstLeft = firstStartPct;
-                  const firstWidth = Math.max(firstEndPct - firstStartPct, 0);
+                  if (!isOvernight) {
+                    hasEndMismatch = detectEndMins > 0 && shiftEndMins > detectEndMins;
+                    hasStartMismatch = detectStartMins > 0 && shiftStartMins < detectStartMins;
+                  } else {
+                    if (isShiftOvernight && !isDetectOvernight) {
+                      hasEndMismatch = true;
+                    } else if (isShiftOvernight && isDetectOvernight) {
+                      hasEndMismatch = shiftEndMins > detectEndMins;
+                      hasStartMismatch = shiftStartMins < detectStartMins;
+                    }
+                  }
 
-                  const hasBreak = secondStartPct > firstEndPct;
-                  const breakLeft = firstEndPct;
-                  const breakWidth = hasBreak ? Math.max(secondStartPct - firstEndPct, 0) : 0;
+                  // Hàm tách các phân đoạn thời gian vượt qua nửa đêm (24:00 / 00:00) thành 2 đoạn liên tục
+                  interface TimelineSegment {
+                    leftPct: number;
+                    widthPct: number;
+                    period: "today" | "next_day" | "normal";
+                    startStr: string;
+                    endStr: string;
+                  }
 
-                  const secondLeft = secondStartPct;
-                  const secondWidth = Math.max(secondEndPct - secondStartPct, 0);
+                  const getTimelineSegments = (startStr?: string, endStr?: string): TimelineSegment[] => {
+                    if (!startStr || !endStr) return [];
+                    const startM = toMins(startStr);
+                    const endM = toMins(endStr);
+                    if (isNaN(startM) || isNaN(endM) || (startM === 0 && endM === 0 && startStr === endStr)) return [];
+                    if (startM === endM) return [];
+
+                    if (endM < startM) {
+                      // Vượt qua nửa đêm (Crosses midnight): tách thành 2 phân đoạn liên tục
+                      const todayLeft = (startM / 1440) * 100;
+                      const todayWidth = ((1440 - startM) / 1440) * 100;
+
+                      const nextLeft = 0;
+                      const nextWidth = (endM / 1440) * 100;
+
+                      const segments: TimelineSegment[] = [];
+                      if (todayWidth > 0.01) {
+                        segments.push({
+                          leftPct: todayLeft,
+                          widthPct: todayWidth,
+                          period: "today",
+                          startStr: startStr.slice(0, 5),
+                          endStr: "24:00",
+                        });
+                      }
+                      if (nextWidth > 0.01) {
+                        segments.push({
+                          leftPct: nextLeft,
+                          widthPct: nextWidth,
+                          period: "next_day",
+                          startStr: "00:00",
+                          endStr: endStr.slice(0, 5),
+                        });
+                      }
+                      return segments;
+                    } else {
+                      // Phân đoạn bình thường trong ngày
+                      const left = (startM / 1440) * 100;
+                      const width = Math.max(((endM - startM) / 1440) * 100, 0);
+                      if (width <= 0.01) return [];
+                      return [
+                        {
+                          leftPct: left,
+                          widthPct: width,
+                          period: "normal",
+                          startStr: startStr.slice(0, 5),
+                          endStr: endStr.slice(0, 5),
+                        },
+                      ];
+                    }
+                  };
+
+                  const hasBreak = Boolean(
+                    formFirstHalfEnd &&
+                    formSecondHalfStart &&
+                    toMins(formFirstHalfEnd) !== toMins(formSecondHalfStart)
+                  );
+
+                  const detectSegments = getTimelineSegments(formDetectStart, formDetectEnd);
+                  const firstHalfSegments = getTimelineSegments(formFirstHalfStart, formFirstHalfEnd);
+                  const breakSegments = hasBreak ? getTimelineSegments(formFirstHalfEnd, formSecondHalfStart) : [];
+                  const secondHalfSegments = getTimelineSegments(formSecondHalfStart, formSecondHalfEnd);
 
                   return (
                     <div className="bg-slate-50/80 dark:bg-slate-800/50 rounded-xl p-3 sm:p-3.5 border border-slate-200 dark:border-slate-700/80 shadow-2xs space-y-2.5">
@@ -4285,19 +4353,27 @@ export default function ErpAttendanceView({
                         <div className="flex items-center gap-3 text-[11px] select-none flex-wrap">
                           <div className="flex items-center gap-1.5">
                             <span className="size-2.5 rounded-xs bg-slate-300 dark:bg-slate-600 border border-slate-400"></span>
-                            <span className="text-slate-600 dark:text-slate-300">Khung quẹt thẻ ({formDetectStart?.slice(0, 5)} - {formDetectEnd?.slice(0, 5)})</span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              Khung quẹt thẻ ({formDetectStart?.slice(0, 5)} - {formDetectEnd?.slice(0, 5)}{detectEndMins < detectStartMins ? " +1" : ""})
+                            </span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="size-2.5 rounded-xs bg-emerald-500 shadow-2xs"></span>
-                            <span className="text-slate-600 dark:text-slate-300 font-semibold">Giờ làm chính ({formFirstHalfStart?.slice(0, 5)} - {formSecondHalfEnd?.slice(0, 5)})</span>
+                            <span className="text-slate-600 dark:text-slate-300 font-semibold">
+                              Giờ làm chính ({formFirstHalfStart?.slice(0, 5)} - {formSecondHalfEnd?.slice(0, 5)}{isOvernight ? " +1" : ""})
+                            </span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="size-2.5 rounded-xs bg-amber-400"></span>
-                            <span className="text-slate-600 dark:text-slate-300">Nghỉ ({formFirstHalfEnd?.slice(0, 5)}{hasBreak ? ` - ${formSecondHalfStart?.slice(0, 5)}` : ""})</span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              Nghỉ ({formFirstHalfEnd?.slice(0, 5)}{hasBreak ? ` - ${formSecondHalfStart?.slice(0, 5)}` : ""})
+                            </span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="size-2.5 rounded-xs bg-purple-500"></span>
-                            <span className="text-slate-600 dark:text-slate-300">OT sau ca ({formOtStartTime?.slice(0, 5)})</span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              OT sau ca ({formOtStartTime?.slice(0, 5)}{toMins(formOtStartTime) < shiftStartMins && isOvernight ? " +1" : ""})
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -4347,50 +4423,107 @@ export default function ErpAttendanceView({
                             />
                           ))}
 
-                          {/* 1. DẢI XÁM MỜ: KHUNG CHO PHÉP QUẸT THẺ (MỐC XÁC ĐỊNH CA) */}
-                          <div
-                            className="absolute top-1 bottom-1 bg-slate-200/90 dark:bg-slate-750/90 border border-slate-400/80 dark:border-slate-600 rounded-lg flex items-center justify-between px-2 text-[10px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs transition-all duration-300"
-                            style={{
-                              left: `${detectLeft}%`,
-                              width: `${detectWidth}%`,
-                            }}
-                            title={`Khung giờ quẹt thẻ hợp lệ: ${formDetectStart} -> ${formDetectEnd}`}
-                          >
-                            <span className="opacity-75 font-semibold hidden md:inline">Quẹt: {formDetectStart?.slice(0, 5)}</span>
-                            <span className="opacity-75 font-semibold hidden md:inline">Đến: {formDetectEnd?.slice(0, 5)}</span>
-                          </div>
+                          {/* 1. DẢI XÁM MỜ: KHUNG CHO PHÉP QUẸT THẺ (MỐC XÁC ĐỊNH CA - TÁCH 2 PHÂN ĐOẠN NẾU QUA ĐÊM) */}
+                          {detectSegments.map((seg, idx) => (
+                            <div
+                              key={`detect-${seg.period}-${idx}`}
+                              className={`absolute top-1 bottom-1 bg-slate-200/90 dark:bg-slate-750/90 border border-slate-400/80 dark:border-slate-600 flex items-center justify-between px-2 text-[10px] font-mono text-slate-600 dark:text-slate-300 shadow-2xs transition-all duration-300 overflow-hidden ${
+                                seg.period === "today"
+                                  ? "rounded-l-lg rounded-r-none border-r-dashed border-r-slate-400/60"
+                                  : seg.period === "next_day"
+                                  ? "rounded-r-lg rounded-l-none border-l-dashed border-l-slate-400/60"
+                                  : "rounded-lg"
+                              }`}
+                              style={{
+                                left: `${seg.leftPct}%`,
+                                width: `${seg.widthPct}%`,
+                              }}
+                              title={
+                                seg.period === "today"
+                                  ? `Khung quẹt thẻ hôm nay: ${seg.startStr} ➔ 24:00`
+                                  : seg.period === "next_day"
+                                  ? `Khung quẹt thẻ hôm sau: 00:00 ➔ ${seg.endStr}`
+                                  : `Khung giờ quẹt thẻ hợp lệ: ${formDetectStart} -> ${formDetectEnd}`
+                              }
+                            >
+                              {seg.period === "today" ? (
+                                <>
+                                  <span className="opacity-80 font-semibold truncate text-[9px] md:text-[10px]">
+                                    Quẹt vào: {seg.startStr}
+                                  </span>
+                                  <span className="opacity-80 font-semibold truncate text-[9px] md:text-[10px]">
+                                    ➔ 24:00
+                                  </span>
+                                </>
+                              ) : seg.period === "next_day" ? (
+                                <>
+                                  <span className="opacity-80 font-semibold truncate text-[9px] md:text-[10px]">
+                                    00:00 ➔
+                                  </span>
+                                  <span className="opacity-80 font-semibold truncate text-[9px] md:text-[10px]">
+                                    Quẹt ra: {seg.endStr}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="opacity-75 font-semibold hidden md:inline">
+                                    Quẹt: {formDetectStart?.slice(0, 5)}
+                                  </span>
+                                  <span className="opacity-75 font-semibold hidden md:inline">
+                                    Đến: {formDetectEnd?.slice(0, 5)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          ))}
 
                           {/* 2. DẢI XANH LÁ: NỬA CA ĐẦU */}
-                          {firstWidth > 0 && (
+                          {firstHalfSegments.map((seg, idx) => (
                             <div
-                              className="absolute top-1.5 bottom-1.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-l-md flex items-center justify-center font-bold text-[10px] shadow-xs transition-all duration-300 overflow-hidden z-10 px-1"
+                              key={`first-${seg.period}-${idx}`}
+                              className={`absolute top-1.5 bottom-1.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white flex items-center justify-center font-bold text-[10px] shadow-xs transition-all duration-300 overflow-hidden z-10 px-1 ${
+                                seg.period === "today"
+                                  ? "rounded-l-md rounded-r-none border-r border-dashed border-white/50"
+                                  : seg.period === "next_day"
+                                  ? "rounded-r-md rounded-l-none border-l border-dashed border-white/50"
+                                  : "rounded-l-md"
+                              }`}
                               style={{
-                                left: `${firstLeft}%`,
-                                width: `${firstWidth}%`,
+                                left: `${seg.leftPct}%`,
+                                width: `${seg.widthPct}%`,
                               }}
                               title={`Nửa ca đầu: ${formFirstHalfStart} - ${formFirstHalfEnd} (${formFirstHalfMinutes} phút)`}
                             >
                               <span className="truncate whitespace-nowrap">
-                                {formFirstHalfStart?.slice(0, 5)} - {formFirstHalfEnd?.slice(0, 5)}
+                                {seg.startStr} - {seg.endStr}
                               </span>
                             </div>
-                          )}
+                          ))}
 
                           {/* 3. VẠCH / DẢI VÀNG: NGHỈ GIỮA CA */}
                           {hasBreak ? (
-                            <div
-                              className="absolute top-1.5 bottom-1.5 bg-amber-400 dark:bg-amber-500 text-amber-950 flex items-center justify-center font-bold text-[9px] shadow-xs transition-all duration-300 z-10 overflow-hidden px-0.5"
-                              style={{
-                                left: `${breakLeft}%`,
-                                width: `${breakWidth}%`,
-                              }}
-                              title={`Nghỉ giữa ca: ${formFirstHalfEnd} - ${formSecondHalfStart}`}
-                            >
-                              <span className="truncate">Nghỉ</span>
-                            </div>
+                            breakSegments.map((seg, idx) => (
+                              <div
+                                key={`break-${seg.period}-${idx}`}
+                                className={`absolute top-1.5 bottom-1.5 bg-amber-400 dark:bg-amber-500 text-amber-950 flex items-center justify-center font-bold text-[9px] shadow-xs transition-all duration-300 z-10 overflow-hidden px-0.5 ${
+                                  seg.period === "today"
+                                    ? "rounded-none border-r border-dashed border-amber-700/50"
+                                    : seg.period === "next_day"
+                                    ? "rounded-none border-l border-dashed border-amber-700/50"
+                                    : "rounded-none"
+                                }`}
+                                style={{
+                                  left: `${seg.leftPct}%`,
+                                  width: `${seg.widthPct}%`,
+                                }}
+                                title={`Nghỉ giữa ca: ${formFirstHalfEnd} - ${formSecondHalfStart}`}
+                              >
+                                <span className="truncate">Nghỉ</span>
+                              </div>
+                            ))
                           ) : (
                             /* Nếu không có khoảng trống, vẽ vạch phân chia nửa ca */
-                            firstEndPct > 0 && (
+                            firstEndPct > 0 && !isOvernight && (
                               <div
                                 className="absolute top-1 bottom-1 w-1 bg-amber-400 dark:bg-amber-300 z-20 shadow-xs"
                                 style={{ left: `${firstEndPct}%` }}
@@ -4399,30 +4532,47 @@ export default function ErpAttendanceView({
                             )
                           )}
 
-                          {/* 4. DẢI XANH LÁ / TEAL: NỬA CA SAU */}
-                          {secondWidth > 0 && (
+                          {/* 4. DẢI XANH LÁ / TEAL: NỬA CA SAU (TỰ ĐỘNG NỐI TIẾP QUA NỬA ĐÊM) */}
+                          {secondHalfSegments.map((seg, idx) => (
                             <div
-                              className="absolute top-1.5 bottom-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-r-md flex items-center justify-center font-bold text-[10px] shadow-xs transition-all duration-300 overflow-hidden z-10 px-1"
+                              key={`second-${seg.period}-${idx}`}
+                              className={`absolute top-1.5 bottom-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-center font-bold text-[10px] shadow-xs transition-all duration-300 overflow-hidden z-10 px-1 ${
+                                seg.period === "today"
+                                  ? "rounded-none border-r border-dashed border-white/60"
+                                  : seg.period === "next_day"
+                                  ? "rounded-r-md border-l border-dashed border-white/60"
+                                  : "rounded-r-md"
+                              }`}
                               style={{
-                                left: `${secondLeft}%`,
-                                width: `${secondWidth}%`,
+                                left: `${seg.leftPct}%`,
+                                width: `${seg.widthPct}%`,
                               }}
-                              title={`Nửa ca sau: ${formSecondHalfStart} - ${formSecondHalfEnd} (${formSecondHalfMinutes} phút)`}
+                              title={
+                                seg.period === "today"
+                                  ? `Nửa ca sau (tối hôm nay): ${seg.startStr} ➔ 24:00`
+                                  : seg.period === "next_day"
+                                  ? `Nửa ca sau (sáng hôm sau): 00:00 ➔ ${seg.endStr}`
+                                  : `Nửa ca sau: ${formSecondHalfStart} - ${formSecondHalfEnd} (${formSecondHalfMinutes} phút)`
+                              }
                             >
                               <span className="truncate whitespace-nowrap">
-                                {formSecondHalfStart?.slice(0, 5)} - {formSecondHalfEnd?.slice(0, 5)}
+                                {seg.period === "today"
+                                  ? `${seg.startStr} ➔ 24:00`
+                                  : seg.period === "next_day"
+                                  ? `00:00 ➔ ${seg.endStr}`
+                                  : `${seg.startStr} - ${seg.endStr}`}
                               </span>
                             </div>
-                          )}
+                          ))}
 
                           {/* 5. VẠCH CHỈ THỊ OT BẮT ĐẦU TÍNH SAU CA */}
                           {otStartPct > 0 && (
                             <div
                               className="absolute top-0 bottom-0 w-0.5 bg-purple-500 z-20"
                               style={{ left: `${otStartPct}%` }}
-                              title={`Mốc bắt đầu tính làm thêm sau ca: ${formOtStartTime}`}
+                              title={`Mốc bắt đầu tính làm thêm sau ca: ${formOtStartTime}${toMins(formOtStartTime) < shiftStartMins && isOvernight ? " (+1)" : ""}`}
                             >
-                              <div className="absolute -top-1 -left-1 size-2.5 rounded-full bg-purple-500 ring-2 ring-white dark:ring-slate-900"></div>
+                              <div className="absolute -top-1 -left-1 size-2.5 rounded-full bg-purple-500 ring-2 ring-white dark:ring-slate-900 shadow-xs"></div>
                             </div>
                           )}
                         </div>
@@ -4438,7 +4588,7 @@ export default function ErpAttendanceView({
                               {/* Dòng tóm tắt thông số */}
                               <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 flex-wrap gap-2">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span>🕒 Giờ ca: <strong className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">{formFirstHalfStart?.slice(0, 5)} ➔ {formSecondHalfEnd?.slice(0, 5)}</strong></span>
+                                  <span>🕒 Giờ ca: <strong className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">{formFirstHalfStart?.slice(0, 5)} ➔ {formSecondHalfEnd?.slice(0, 5)}{isOvernight ? " (+1)" : ""}</strong></span>
                                   <span>•</span>
                                   <span>Tổng giờ làm chuẩn: <strong className="font-mono text-blue-700 dark:text-blue-400 font-bold">{totalShiftHours} giờ</strong> ({totalShiftMinutes} phút)</span>
                                   {isStandard8Hours ? (
@@ -4454,9 +4604,9 @@ export default function ErpAttendanceView({
                                   )}
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span>🎯 Khung nhận diện: <strong className="font-mono text-slate-700 dark:text-slate-200 font-bold">{formDetectStart?.slice(0, 5)} ~ {formDetectEnd?.slice(0, 5)}</strong></span>
+                                  <span>🎯 Khung nhận diện: <strong className="font-mono text-slate-700 dark:text-slate-200 font-bold">{formDetectStart?.slice(0, 5)} ~ {formDetectEnd?.slice(0, 5)}{detectEndMins < detectStartMins ? " (+1)" : ""}</strong></span>
                                   <span>•</span>
-                                  <span>⚡ Bắt đầu OT: <strong className="font-mono text-purple-700 dark:text-purple-400 font-bold">{formOtStartTime?.slice(0, 5)}</strong></span>
+                                  <span>⚡ Bắt đầu OT: <strong className="font-mono text-purple-700 dark:text-purple-400 font-bold">{formOtStartTime?.slice(0, 5)}{toMins(formOtStartTime) < shiftStartMins && isOvernight ? " (+1)" : ""}</strong></span>
                                 </div>
                               </div>
 
