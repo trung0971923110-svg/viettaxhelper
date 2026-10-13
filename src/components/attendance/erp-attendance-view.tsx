@@ -852,7 +852,6 @@ export default function ErpAttendanceView({
 
   // Trạng thái cho Tab Sắp xếp lịch trình (Cây nhân sự & gán lịch nhanh)
   const [bulkScheduleId, setBulkScheduleId] = useState<string>("sched-lt1");
-  const [bulkEffectiveDate, setBulkEffectiveDate] = useState<string>("2026-10-01");
   const [assignTableSearch, setAssignTableSearch] = useState<string>("");
   const [selectedAssignEmpIds, setSelectedAssignEmpIds] = useState<string[]>([]);
   const [assignPage, setAssignPage] = useState<number>(1);
@@ -7277,7 +7276,7 @@ export default function ErpAttendanceView({
                   ...item,
                   scheduleId: targetSched.id,
                   scheduleName: targetSched.name,
-                  effectiveDate: bulkEffectiveDate || item.effectiveDate || "2026-10-01",
+                  effectiveDate: item.effectiveDate || "2026-10-01",
                 };
               }
               return item;
@@ -7312,23 +7311,6 @@ export default function ErpAttendanceView({
 
             const emp = validEmployees.find((e) => e.id === empId);
             showToast(`Đã gán lịch trình [${targetSched?.name || schedId}] cho ${emp?.full_name || "nhân viên"}!`);
-          };
-
-          const handleIndividualDateChange = (empId: string, newDate: string) => {
-            const nextAssignments = synchronizedAssignments.map((item) => {
-              if (item.employeeId === empId) {
-                return {
-                  ...item,
-                  effectiveDate: newDate,
-                };
-              }
-              return item;
-            });
-
-            setAssignments(nextAssignments);
-            try {
-              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
-            } catch {}
           };
 
           return (
@@ -7456,16 +7438,6 @@ export default function ErpAttendanceView({
                         })}
                       </select>
 
-                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs shadow-2xs">
-                        <span className="text-slate-500 text-[11px] font-medium shrink-0">Áp dụng từ:</span>
-                        <input
-                          type="date"
-                          value={bulkEffectiveDate}
-                          onChange={(e) => setBulkEffectiveDate(e.target.value)}
-                          className="bg-transparent font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-                        />
-                      </div>
-
                       <button
                         type="button"
                         onClick={handleBulkAssign}
@@ -7576,16 +7548,8 @@ export default function ErpAttendanceView({
                                       ))}
                                     </select>
                                   </td>
-                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center">
-                                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs focus-within:ring-1 focus-within:ring-indigo-500">
-                                      <Calendar size={13} className="text-slate-400 shrink-0" />
-                                      <input
-                                        type="date"
-                                        value={as.effectiveDate || "2026-10-01"}
-                                        onChange={(e) => handleIndividualDateChange(as.employeeId, e.target.value)}
-                                        className="bg-transparent font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
-                                      />
-                                    </div>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center font-mono font-medium text-slate-700 dark:text-slate-300 text-[11px]">
+                                    {as.effectiveDate ? as.effectiveDate.split("-").reverse().join("/") : "01/10/2026"}
                                   </td>
                                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                     {isAssigned ? (
