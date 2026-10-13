@@ -738,7 +738,7 @@ function AdminOrganizationContent() {
         ))}
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="w-full mx-auto px-2 sm:px-4 lg:px-6 pt-4">
         {/* Top Header & Breadcrumb Style */}
         <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>

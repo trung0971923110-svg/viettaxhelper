@@ -208,7 +208,7 @@ export default function AttendanceEmployeeTree({
       </div>
 
       {/* Cây danh mục (Tree View) */}
-      <div className="flex-1 p-2.5 overflow-y-auto text-xs space-y-1 select-none font-sans scrollbar-thin max-h-[680px]">
+      <div className="flex-1 p-2.5 overflow-y-auto text-xs space-y-1 select-none font-sans scrollbar-thin max-h-[680px] 2xl:max-h-[780px] 3xl:max-h-[880px]">
         {/* Gốc: Toàn bộ nhân sự */}
         <div>
           <div

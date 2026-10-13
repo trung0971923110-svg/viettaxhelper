@@ -272,7 +272,7 @@ export default function AnnouncementsPage() {
   ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 font-sans space-y-8">
+    <div className="w-full mx-auto px-2 sm:px-4 lg:px-6 py-6 font-sans space-y-8">
       {/* 1. HEADER SECTION (Clean, chuyên nghiệp, không viền loè loẹt) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-start sm:items-center gap-3.5">

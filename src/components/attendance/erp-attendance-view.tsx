@@ -6237,7 +6237,7 @@ export default function ErpAttendanceView({
 
             {/* 4. BẢNG DỮ LIỆU VÀO/RA THÔ (RAW PUNCH LOGS) */}
             <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-              <div className="overflow-x-auto min-h-[380px] max-h-[620px] overflow-y-auto">
+              <div className="overflow-x-auto min-h-[380px] max-h-[620px] 2xl:max-h-[740px] 3xl:max-h-[860px] overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-xs">
                     <tr>
@@ -6733,7 +6733,7 @@ export default function ErpAttendanceView({
             )}
 
             {/* 4. BẢNG DỮ LIỆU CHÍNH */}
-            <div className="bg-white dark:bg-slate-900 overflow-x-auto min-h-[420px] max-h-[600px] overflow-y-auto">
+            <div className="bg-white dark:bg-slate-900 overflow-x-auto min-h-[420px] max-h-[600px] 2xl:max-h-[740px] 3xl:max-h-[860px] overflow-y-auto">
               
               {/* CHẾ ĐỘ 1: BÁO CÁO TỔNG HỢP CÔNG THÁNG (KHI CHỌN NÚT '6. BC Tổng hợp') */}
               {reportFilterAction === "summary" ? (
@@ -7813,7 +7813,7 @@ export default function ErpAttendanceView({
 
                   {/* 4. Bảng danh sách phân công lịch trình */}
                   <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-                    <div className="overflow-x-auto min-h-[380px] max-h-[580px] overflow-y-auto">
+                    <div className="overflow-x-auto min-h-[380px] max-h-[580px] 2xl:max-h-[740px] 3xl:max-h-[860px] overflow-y-auto">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-xs">
                           <tr>

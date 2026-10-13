@@ -519,9 +519,9 @@ export default function BatchPayrollPage() {
   }
 
   return (
-    <div className="w-full max-w-[1680px] mx-auto px-4 md:px-6 lg:px-8 py-4 space-y-6">
-      {/* HEADER SECTION (ĐỒNG BỘ MAX-W-[1680PX] THẲNG HÀNG DỌC TUYỆT ĐỐI) */}
-      <div className="w-full max-w-[1680px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+    <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5">
+      {/* HEADER SECTION (FULL WIDTH MÀN HÌNH 22" ĐẾN 32") */}
+      <div className="w-full mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">

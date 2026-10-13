@@ -627,7 +627,7 @@ export default function SalaryAdvanceManagementPage() {
   };
 
   return (
-    <div className="w-full max-w-[1680px] mx-auto px-4 md:px-6 lg:px-8 py-4 space-y-6">
+    <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5">
       {/* 1. HEADER SECTION (TIÊU ĐỀ & NÚT THAO TÁC CỐT LÕI) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>

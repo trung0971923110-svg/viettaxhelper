@@ -3,12 +3,14 @@
 /* 1. Khóa cố định chế độ sáng toàn hệ thống (Chỉ giữ chế độ sáng - Light Mode Only) */
 @custom-variant dark (&:where(.dark-mode-disabled));
 
-/* 2. Theme tokens chuẩn hóa */
+/* 2. Theme tokens chuẩn hóa & Breakpoints màn hình Desktop lớn (22" - 32" Full Screen) */
 @theme {
   --color-primary: #059669;
   --color-primary-hover: #047857;
   --color-primary-light: #d1fae5;
   --color-primary-dark: #065f46;
+  --breakpoint-3xl: 1920px;
+  --breakpoint-4xl: 2560px;
 }
 
 :root, .dark {

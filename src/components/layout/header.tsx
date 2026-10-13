@@ -224,7 +224,7 @@ export default function Header() {
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
       <header className="sticky top-0 z-50 w-full backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 transition-all duration-200 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)]">
-      <div className="max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1760px] 3xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 3xl:px-10">
         <div className="flex justify-between h-16 sm:h-[4.25rem] items-center gap-3">
           
           {/* 1. Logo & Brand Identity */}
