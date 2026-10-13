@@ -6666,7 +6666,7 @@ export default function ErpAttendanceView({
                     title="Tạo thêm một kịch bản lịch trình làm việc mới"
                   >
                     <Plus size={14} weight="bold" />
-                    <span>+ Tạo lịch trình</span>
+                    <span>Tạo lịch trình</span>
                   </button>
 
                   <button
@@ -6963,7 +6963,7 @@ export default function ErpAttendanceView({
                       className="w-full py-1.5 px-3 rounded-lg border border-dashed border-blue-300 dark:border-blue-700 hover:border-blue-500 hover:bg-blue-50/60 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
                     >
                       <Plus size={13} weight="bold" />
-                      <span>+ Gán thêm ca</span>
+                      <span>Gán thêm ca</span>
                     </button>
                   </div>
 
@@ -7044,7 +7044,7 @@ export default function ErpAttendanceView({
                       className="w-full py-1.5 px-3 rounded-lg border border-dashed border-amber-300 dark:border-amber-700 hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
                     >
                       <Plus size={13} weight="bold" />
-                      <span>+ Gán thêm ca</span>
+                      <span>Gán thêm ca</span>
                     </button>
                   </div>
 
@@ -7142,7 +7142,7 @@ export default function ErpAttendanceView({
                       className="w-full py-1.5 px-3 rounded-lg border border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 hover:bg-purple-50/60 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
                     >
                       <Plus size={13} weight="bold" />
-                      <span>+ Gán ca</span>
+                      <span>Gán thêm ca</span>
                     </button>
                   </div>
                 </div>
