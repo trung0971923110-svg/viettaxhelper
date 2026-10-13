@@ -5039,8 +5039,8 @@ export default function ErpAttendanceView({
                 </div>
 
                 {/* PHẦN 4: HÀNG DƯỚI CÙNG - GIẢI THÍCH QUY TẮC CẤU HÌNH */}
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-700/80 flex items-center justify-between flex-wrap gap-3">
-                  {/* Bên trái: Link Giải thích */}
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-700/80 flex items-center justify-start flex-wrap gap-3">
+                  {/* Link Giải thích */}
                   <button
                     type="button"
                     onClick={() => setShowExplanationModal(true)}
@@ -5049,10 +5049,6 @@ export default function ErpAttendanceView({
                     <Info size={15} weight="bold" />
                     <span>Giải thích các quy tắc cấu hình Ca Chấm Công</span>
                   </button>
-
-                  <div className="text-[11px] text-slate-400 dark:text-slate-500 italic">
-                    💡 Các thao tác Lưu / Hủy / Tạo mới được neo cố định trên thanh Header phía trên.
-                  </div>
                 </div>
 
               </div>
