@@ -8420,7 +8420,7 @@ export default function ErpAttendanceView({
             <div className="flex flex-col xl:flex-row gap-4 items-start">
               {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) - CHỈ CHO ADMIN */}
               {isAdmin && (
-                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0 xl:sticky xl:top-3.5 xl:self-start">
                   <AttendanceEmployeeTree
                     employees={validEmployees}
                     departments={apiDepartments}
@@ -8484,7 +8484,7 @@ export default function ErpAttendanceView({
 
                 {/* GRID BỐ CỤC DANH SÁCH & FORM (Khi ẩn form thì danh sách full 100%, khi mở thì sổ ra y như hình) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                  <div className={`${isLeaveDrawerOpen ? "lg:col-span-7 2xl:col-span-7" : "col-span-12"} bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs transition-all duration-300`}>
+                  <div className={`${isLeaveDrawerOpen ? "lg:col-span-7 2xl:col-span-7" : "col-span-12"} bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs transition-all duration-300 flex flex-col`}>
                     {/* Header danh sách */}
                     <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -8738,8 +8738,8 @@ export default function ErpAttendanceView({
                       </div>
                     )}
 
-                    {/* Danh sách bản ghi */}
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {/* Danh sách bản ghi: Vùng cuộn độc lập, khi cuộn chuột chỉ có danh sách lướt xuống */}
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 overflow-y-auto max-h-[calc(100vh-270px)] min-h-[460px] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overscroll-contain">
                       {/* 1. HIỂN THỊ CÁC NGÀY VẮNG KHÔNG CHẤM CÔNG (Dành cho Quản lý phê duyệt) */}
                       {isAdmin &&
                         (absenceTabFilter === "all" || absenceTabFilter === "pending" || absenceTabFilter === "unpunched") &&
@@ -9011,11 +9011,11 @@ export default function ErpAttendanceView({
                     </div>
                   </div>
 
-                  {/* CỘT PHẢI: FORM ĐĂNG KÝ CHẤM CÔNG VẮNG (SỔ RA NGAY TẠI CHỖ Y NHƯ HÌNH media_1791903921548.png) */}
+                  {/* CỘT PHẢI: FORM ĐĂNG KÝ CHẤM CÔNG VẮNG (CỐ ĐỊNH KHI CUỘN CHUỘT) */}
                   {isLeaveDrawerOpen && (
-                    <div className="lg:col-span-5 2xl:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs animate-in fade-in slide-in-from-right-3 duration-300 sticky top-3.5">
+                    <div className="lg:col-span-5 2xl:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs animate-in fade-in slide-in-from-right-3 duration-300 lg:sticky lg:top-3.5 self-start max-h-[calc(100vh-140px)] flex flex-col">
                       {/* Header Card Form - Y hệt hình ảnh */}
-                      <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2">
+                      <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2 shrink-0">
                         <div>
                           <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
                             {isAdmin ? "Đăng ký Chấm công vắng" : "Tạo Đơn Xin Nghỉ Phép"}
@@ -9038,7 +9038,7 @@ export default function ErpAttendanceView({
                       </div>
 
                       {/* Nội dung form */}
-                      <div className="p-4 sm:p-5 space-y-3.5 text-xs">
+                      <div className="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
                         <div>
                           <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
                             {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
