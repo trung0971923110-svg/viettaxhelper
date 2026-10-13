@@ -851,6 +851,7 @@ export default function ErpAttendanceView({
 
   // Trạng thái cho Tab Sắp xếp lịch trình (Cây nhân sự & gán lịch nhanh)
   const [bulkScheduleId, setBulkScheduleId] = useState<string>("sched-lt1");
+  const [bulkEffectiveDate, setBulkEffectiveDate] = useState<string>("2026-10-01");
   const [assignTableSearch, setAssignTableSearch] = useState<string>("");
   const [selectedAssignEmpIds, setSelectedAssignEmpIds] = useState<string[]>([]);
 
@@ -7178,7 +7179,7 @@ export default function ErpAttendanceView({
               department: emp.department || "Phòng Kỹ Thuật",
               scheduleId: existing?.scheduleId || sched?.id || "sched-lt1",
               scheduleName: sched?.name || existing?.scheduleName || "Lịch trình 1",
-              effectiveDate: existing?.effectiveDate || "2026-01-01",
+              effectiveDate: existing?.effectiveDate || "2026-10-01",
             };
           });
 
@@ -7260,6 +7261,7 @@ export default function ErpAttendanceView({
                   ...item,
                   scheduleId: targetSched.id,
                   scheduleName: targetSched.name,
+                  effectiveDate: bulkEffectiveDate || item.effectiveDate || "2026-10-01",
                 };
               }
               return item;
@@ -7294,6 +7296,23 @@ export default function ErpAttendanceView({
 
             const emp = validEmployees.find((e) => e.id === empId);
             showToast(`Đã gán lịch trình [${targetSched?.name || schedId}] cho ${emp?.full_name || "nhân viên"}!`);
+          };
+
+          const handleIndividualDateChange = (empId: string, newDate: string) => {
+            const nextAssignments = synchronizedAssignments.map((item) => {
+              if (item.employeeId === empId) {
+                return {
+                  ...item,
+                  effectiveDate: newDate,
+                };
+              }
+              return item;
+            });
+
+            setAssignments(nextAssignments);
+            try {
+              localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+            } catch {}
           };
 
           return (
@@ -7421,6 +7440,16 @@ export default function ErpAttendanceView({
                         })}
                       </select>
 
+                      <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs shadow-2xs">
+                        <span className="text-slate-500 text-[11px] font-medium shrink-0">Áp dụng từ:</span>
+                        <input
+                          type="date"
+                          value={bulkEffectiveDate}
+                          onChange={(e) => setBulkEffectiveDate(e.target.value)}
+                          className="bg-transparent font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
+                        />
+                      </div>
+
                       <button
                         type="button"
                         onClick={handleBulkAssign}
@@ -7471,7 +7500,7 @@ export default function ErpAttendanceView({
                             <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
                             <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
                             <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Lịch Trình Đang Áp Dụng</th>
-                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">Chế Độ Ca</th>
+                            <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">Ngày Bắt Đầu Áp Dụng</th>
                             <th className="py-2.5 px-3 whitespace-nowrap text-center">Trạng Thái</th>
                           </tr>
                         </thead>
@@ -7486,8 +7515,6 @@ export default function ErpAttendanceView({
                           ) : (
                             filteredAssignments.map((as, idx) => {
                               const isChecked = selectedAssignEmpIds.includes(as.employeeId);
-                              const schedObj = schedules.find((s) => s.id === as.scheduleId);
-                              const isFixed = schedObj?.inOutMode?.toLowerCase().includes("cố định") || (schedObj?.code || "").startsWith("CD-");
 
                               return (
                                 <tr
@@ -7532,15 +7559,15 @@ export default function ErpAttendanceView({
                                     </select>
                                   </td>
                                   <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center">
-                                    <span
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                        isFixed
-                                          ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
-                                          : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                                      }`}
-                                    >
-                                      {isFixed ? "Ca Cố Định" : "Tự Động Nhận Diện"}
-                                    </span>
+                                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs focus-within:ring-1 focus-within:ring-indigo-500">
+                                      <Calendar size={13} className="text-slate-400 shrink-0" />
+                                      <input
+                                        type="date"
+                                        value={as.effectiveDate || "2026-10-01"}
+                                        onChange={(e) => handleIndividualDateChange(as.employeeId, e.target.value)}
+                                        className="bg-transparent font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
+                                      />
+                                    </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                     <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
