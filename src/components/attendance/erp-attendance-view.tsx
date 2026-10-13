@@ -6859,6 +6859,7 @@ export default function ErpAttendanceView({
                       <div className="space-y-1.5 min-h-[140px]">
                         {candidateShifts.map((code) => {
                           const sInfo =
+                            shifts.find((s) => s.code === code) ||
                             workShifts.find((s) => s.code === code) ||
                             DEFAULT_SHIFTS.find((s) => s.code === code);
                           const isWeekdayActive = (selectedSchedule?.shifts || []).some(
@@ -6944,11 +6945,18 @@ export default function ErpAttendanceView({
                       <div className="space-y-1.5 min-h-[140px]">
                         {candidateShifts.map((code) => {
                           const sInfo =
+                            shifts.find((s) => s.code === code) ||
                             workShifts.find((s) => s.code === code) ||
                             DEFAULT_SHIFTS.find((s) => s.code === code);
                           const isSatActive = (selectedSchedule?.shifts || []).some(
                             (r) => r.sat === code
                           );
+                          const startH = sInfo?.firstHalfStart?.slice(0, 5);
+                          const endH = sInfo?.secondHalfEnd?.slice(0, 5);
+                          const timeRange =
+                            startH && endH
+                              ? `${startH.replace(":", "h")} – ${endH.replace(":", "h")}`
+                              : "";
                           const shiftDisplayName = sInfo?.name || code;
 
                           return (
@@ -6972,7 +6980,8 @@ export default function ErpAttendanceView({
                                     {code}
                                   </strong>
                                   {" "}
-                                  ({shiftDisplayName})
+                                  ({shiftDisplayName}
+                                  {timeRange ? `: ${timeRange}` : ""})
                                 </span>
                               </label>
 
@@ -7040,6 +7049,7 @@ export default function ErpAttendanceView({
                             )
                             .map((code) => {
                               const sInfo =
+                                shifts.find((s) => s.code === code) ||
                                 workShifts.find((s) => s.code === code) ||
                                 DEFAULT_SHIFTS.find((s) => s.code === code);
                               const shiftDisplayName = sInfo?.name || code;
