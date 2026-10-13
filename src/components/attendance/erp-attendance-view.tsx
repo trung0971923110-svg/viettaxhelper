@@ -8705,6 +8705,7 @@ export default function ErpAttendanceView({
                                   setLeaveFromDate(u.date);
                                   setLeaveToDate(u.date);
                                   setLeaveReason(`Xin nghỉ ngày ${u.dateDisplay}`);
+                                  setIsLeaveDrawerOpen(true);
                                   showToast(`Đã chọn ngày ${u.dateDisplay} vào form!`);
                                 }}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 font-mono text-[11px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer shadow-2xs active:scale-95 transition-transform"
@@ -8716,7 +8717,7 @@ export default function ErpAttendanceView({
                             ))}
                           </div>
                           <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1.5">
-                            Bấm vào ngày ở trên để tự động nạp vào biểu mẫu bên phải và gửi đơn xin nghỉ cho Quản lý phê duyệt.
+                            Bấm vào ngày ở trên để tự động nạp vào biểu mẫu và gửi đơn xin nghỉ cho Quản lý phê duyệt.
                           </p>
                         </div>
                       </div>
@@ -9007,36 +9008,33 @@ export default function ErpAttendanceView({
                     />
                   )}
 
-                  {/* Panel trượt từ bên phải */}
+                  {/* Panel trượt từ bên phải - Ẩn hoàn toàn khi đóng */}
                   <div
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="leave-drawer-title"
-                    className={`fixed inset-y-0 right-0 z-50 w-full sm:w-[480px] md:w-[520px] bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-in-out transform ${
-                      isLeaveDrawerOpen ? "translate-x-0" : "translate-x-full"
+                    className={`fixed inset-y-0 right-0 z-50 w-full sm:w-[480px] md:w-[520px] bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300 ease-in-out transform ${
+                      isLeaveDrawerOpen
+                        ? "translate-x-0 opacity-100 visible pointer-events-auto"
+                        : "translate-x-full opacity-0 invisible pointer-events-none"
                     }`}
                   >
-                    {/* Header Drawer */}
-                    <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 shrink-0">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`p-2 rounded-xl text-white shadow-xs ${isAdmin ? "bg-rose-600" : "bg-teal-600"}`}>
-                          {isAdmin ? <UserMinus size={18} weight="bold" /> : <FileText size={18} weight="bold" />}
-                        </div>
-                        <div>
-                          <h4 id="leave-drawer-title" className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                            {isAdmin ? "Đăng Ký Chấm Công Vắng" : "Tạo Đơn Xin Nghỉ Phép"}
-                          </h4>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {isAdmin
-                              ? "Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng."
-                              : "Điền thông tin xin nghỉ phép để gửi Quản lý / Ban Giám Đốc phê duyệt."}
-                          </p>
-                        </div>
+                    {/* Header Drawer - Khớp chuẩn với giao diện gốc */}
+                    <div className="flex items-start justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+                      <div>
+                        <h4 id="leave-drawer-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                          {isAdmin ? "Đăng ký Chấm công vắng" : "Tạo Đơn Xin Nghỉ Phép"}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          {isAdmin
+                            ? "Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng tổng hợp."
+                            : "Điền thông tin xin nghỉ phép để gửi Quản lý / Ban Giám Đốc phê duyệt."}
+                        </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsLeaveDrawerOpen(false)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        className="p-1.5 -mr-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
                         title="Đóng bảng trượt (Esc)"
                         aria-label="Đóng bảng trượt"
                       >
@@ -9045,7 +9043,7 @@ export default function ErpAttendanceView({
                     </div>
 
                     {/* Nội dung form cuộn dọc mượt mà */}
-                    <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+                    <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
                       <div>
                         <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">
                           {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
@@ -9141,7 +9139,7 @@ export default function ErpAttendanceView({
                           value={leaveReason}
                           onChange={(e) => setLeaveReason(e.target.value)}
                           placeholder="Lý do cá nhân, công tác..."
-                          className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                          className="w-full px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                         />
                         {/* Gợi ý lý do nhân viên gửi nếu có */}
                         {(() => {
@@ -9159,7 +9157,7 @@ export default function ErpAttendanceView({
                               <button
                                 type="button"
                                 onClick={() => setLeaveReason(activeAbs.reason)}
-                                className="mt-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2 rounded-lg flex items-center gap-1.5 cursor-pointer w-full text-left hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                                className="mt-2 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2 rounded-lg flex items-center gap-1.5 cursor-pointer w-full text-left hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
                                 title="Bấm để điền lại lý do nhân viên đã gửi"
                               >
                                 <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
@@ -9170,34 +9168,34 @@ export default function ErpAttendanceView({
                           return null;
                         })()}
                       </div>
-                    </div>
 
-                    {/* Footer Drawer */}
-                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 flex items-center justify-end gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setIsLeaveDrawerOpen(false)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
-                      >
-                        Đóng
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCreateAbsenceRecord}
-                        className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-                      >
-                        {isAdmin ? (
-                          <>
-                            <CheckCircle size={15} weight="bold" />
-                            <span>Duyệt & Chấm Công Vắng</span>
-                          </>
-                        ) : (
-                          <>
-                            <PaperPlaneTilt size={15} weight="bold" />
-                            <span>Gửi Đơn Xin Nghỉ</span>
-                          </>
-                        )}
-                      </button>
+                      {/* Nút submit to full-width chuẩn như trong ảnh chụp của người dùng */}
+                      <div className="pt-2 space-y-2">
+                        <button
+                          type="button"
+                          onClick={handleCreateAbsenceRecord}
+                          className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2 active:scale-[0.98]"
+                        >
+                          {isAdmin ? (
+                            <>
+                              <CheckCircle size={16} weight="bold" />
+                              <span>Duyệt & Chấm Công Vắng</span>
+                            </>
+                          ) : (
+                            <>
+                              <PaperPlaneTilt size={16} weight="bold" />
+                              <span>Gửi Đơn Xin Nghỉ</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsLeaveDrawerOpen(false)}
+                          className="w-full py-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          Đóng lại (Esc)
+                        </button>
+                      </div>
                     </div>
                   </div>
               </div>
