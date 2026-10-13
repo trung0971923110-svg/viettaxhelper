@@ -35,6 +35,11 @@
 - **Design System Preservation:** Giữ nguyên 100% typography, màu sắc, responsive classes và phong cách thiết kế hiện tại.
 - **Minimal Diff:** Chỉnh sửa tối thiểu số dòng code cần thiết, xác nhận chính xác phần tử đích trước khi can thiệp.
 
+### 1.5. Trải nghiệm Tab 7 Chấm Công Vắng: Slide-Over Drawer Chuẩn SaaS
+- **Mở rộng 100% không gian:** Danh sách duyệt chấm công vắng mở rộng chiếm trọn chiều ngang (`w-full`), loại bỏ form cố định 35% gây bóp nghẹt hiển thị.
+- **Drawer trượt bên phải:** Form đăng ký / điều chỉnh vắng trượt mượt mà từ bên phải qua (`translate-x-full` -> `translate-x-0` 300ms) khi Admin/Nhân viên bấm vào đơn, bấm icon bút sửa, hoặc bấm nút `+ Đăng ký vắng / Tạo đơn xin nghỉ`.
+- **Thoát an toàn đa kênh:** Hỗ trợ đóng drawer qua nút 'X', nút 'Đóng', click ra ngoài backdrop mờ, phím `Escape`, hoặc tự động đóng khi phê duyệt / lưu thành công.
+
 ---
 
 ## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH
