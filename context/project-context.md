@@ -40,6 +40,11 @@
 - **Drawer trượt bên phải:** Form đăng ký / điều chỉnh vắng trượt mượt mà từ bên phải qua (`translate-x-full` -> `translate-x-0` 300ms) khi Admin/Nhân viên bấm vào đơn, bấm icon bút sửa, hoặc bấm nút `+ Đăng ký vắng / Tạo đơn xin nghỉ`.
 - **Thoát an toàn đa kênh:** Hỗ trợ đóng drawer qua nút 'X', nút 'Đóng', click ra ngoài backdrop mờ, phím `Escape`, hoặc tự động đóng khi phê duyệt / lưu thành công.
 
+### 1.6. Kiến trúc Full Màn Hình 100% Cho Màn Hình 22" Đến 32"
+- **Loại bỏ giới hạn cứng `max-w-7xl` / `max-w-[1680px]`:** Cấu hình `<main>`, `Header`, `Footer` và toàn bộ các trang nghiệp vụ lớn (`/cham-cong`, `/bang-luong-hang-loat`, `/tam-ung-luong`, `/quan-ly-nhan-su`) dạng fluid `w-full`, mở rộng 100% chiều ngang hiển thị trên các màn hình Full HD (1920px), 2K QHD (2560px), Ultrawide (3440px) và 4K UHD (3840px).
+- **Breakpoints chuẩn hóa `@theme` Tailwind v4:** Bổ sung `--breakpoint-3xl: 1920px;` (22"-24" FHD) và `--breakpoint-4xl: 2560px;` (27"-32" 2K/4K).
+- **Tối ưu chiều cao bảng biểu (`max-h-[740px] 3xl:max-h-[860px]`):** Tận dụng tối đa không gian trục dọc của màn hình 27"-32" để hiển thị 25-35 dòng công mà không cần phân trang hay cuộn quá nhiều.
+
 ---
 
 ## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH
