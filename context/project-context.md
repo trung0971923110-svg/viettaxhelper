@@ -30,6 +30,11 @@
 - **Nhân viên (`EMPLOYEE`):** Mobile-First ưu tiên tuyệt đối, Bottom Navigation Bar cố định 4 tab (Chấm công, Bảng lương, Tạm ứng, Thông báo), ẩn sidebar, touch target tối thiểu 44x44px.
 - **Quản trị (`ADMIN / ACCOUNTANT / MANAGER`):** Desktop Dashboard, cây cơ cấu nhân sự `AttendanceEmployeeTree`, bảng biểu cuộn mượt mà.
 
+### 1.4. Quy tắc Sửa đổi Giao diện & Mã nguồn Nghiêm ngặt (`antigravityrules`)
+- **Scope Constraint:** Chỉ sửa đúng component, khối giao diện hoặc phần tử logic được yêu cầu cụ thể. Cấm tự ý tái cấu trúc hoặc sửa lan sang code xung quanh.
+- **Design System Preservation:** Giữ nguyên 100% typography, màu sắc, responsive classes và phong cách thiết kế hiện tại.
+- **Minimal Diff:** Chỉnh sửa tối thiểu số dòng code cần thiết, xác nhận chính xác phần tử đích trước khi can thiệp.
+
 ---
 
 ## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH

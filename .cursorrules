@@ -31,6 +31,11 @@ This file establishes the core architectural, coding, security, and UI/UX standa
 - Use `unknown` with runtime guards/Zod, discriminated unions, or generic parameters.
 - Explicit interfaces for all data structures and API payloads.
 
+### 1.4. Strict UI & Code Modification Rules (antigravityrules)
+- **Scope Constraint**: Chỉ sửa đúng component, khối giao diện hoặc phần tử logic được người dùng yêu cầu cụ thể. Tuyệt đối KHÔNG tự ý refactor code hoặc cấu trúc xung quanh.
+- **Design System Preservation**: Giữ nguyên 100% typography (font size, weight), màu sắc (`text-...`, `bg-...`), style và responsive classes hiện tại.
+- **Minimal Diff**: Chỉnh sửa tối thiểu số dòng code cần thiết. Luôn xác nhận chính xác phần tử đích trước khi can thiệp.
+
 ---
 
 ## 2. TYPESCRIPT & DOMAIN MODELING (Matt Pocock Skills)

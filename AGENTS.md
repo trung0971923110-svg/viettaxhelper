@@ -53,6 +53,17 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
     - `Red`: Tạm ứng khấu trừ, Lỗi/Cảnh báo đỏ.
   - Khi người dùng yêu cầu chỉnh sửa giao diện: CHỈ thay đổi layout, bố cục, kích thước, gom nhóm nút hoặc trải nghiệm UX, TUYỆT ĐỐI KHÔNG tự ý thay đổi màu sắc, không tự tiện đổi mã màu hex/token sang gam màu khác.
 
+### 1.5. Quy tắc Sửa đổi Giao diện & Mã nguồn Nghiêm ngặt (`antigravityrules`)
+- **Phạm vi tác vụ (Scope Constraint)**:
+  - Chỉ sửa đúng component, khối giao diện hoặc phần tử logic được người dùng yêu cầu cụ thể.
+  - Tuyệt đối KHÔNG tự ý tái cấu trúc (refactor), viết lại hoặc sửa đổi bất kỳ hàm, logic, thẻ HTML hoặc CSS/Tailwind class nào khác xung quanh.
+- **Bảo toàn giao diện (Design System Preservation)**:
+  - GIỮ NGUYÊN 100% typography (font chữ, cỡ chữ `text-xs`, `text-sm`, `text-base`, `text-lg`...), màu sắc chữ (`text-...`), màu nền (`bg-...`) và phong cách thiết kế hiện tại trừ khi có yêu cầu đổi cụ thể.
+  - Giữ nguyên các class tiện ích, responsive (`sm:`, `md:`, `lg:`) và logic state đang chạy ổn định.
+- **Nguyên tắc trả kết quả (Minimal Diff)**:
+  - Chỉ chỉnh sửa tối thiểu số dòng code cần thiết (Minimal diff).
+  - Trước khi sửa, bắt buộc định vị và xác nhận chính xác phần tử đích sẽ can thiệp để tránh tác động lan sang các khối khác.
+
 ---
 
 ## 2. QUY CHUẨN TYPESCRIPT & THIẾT KẾ DOMAIN (`mattpocock-skills`)
@@ -145,4 +156,5 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
   3. **Khi thiết kế luồng giải quyết bài toán phức tạp**: Áp dụng quy trình kỷ luật 5 bước của `cursor-memory-riper` (Research -> Innovate -> Plan -> Execute -> Review), không tự ý sửa đổi ngoài phạm vi kế hoạch.
   4. **Khi thao tác Cơ sở dữ liệu, API & Supabase**: Áp dụng `prisma` và `supabase-agent-kit` (Index khóa ngoại, ACID transactions, server-side RBAC auth, chống IDOR).
   5. **Khi hoàn thành tính năng mới**: Tự động lưu và cập nhật tri thức dự án thông qua `saving-workspace-context` và `context/project-context.md`.
+  6. **Khi sửa đổi giao diện hoặc logic bất kỳ**: Tuân thủ nghiêm ngặt `antigravityrules` (Chỉ sửa đúng phần tử được yêu cầu, giữ nguyên 100% typography/màu sắc/layout xung quanh, tối thiểu số dòng sửa đổi minimal diff).
 
