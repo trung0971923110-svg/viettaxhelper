@@ -285,17 +285,18 @@ export interface ErpScheduleAssignment {
   effectiveDate: string;
 }
 
-// 4. Loại nghỉ vắng (Khai báo loại nghỉ vắng - media_1790769974204.png)
+// 4. Loại nghỉ vắng (Danh mục loại nghỉ & Chế độ công)
 export interface ErpAbsenceType {
   id: string;
   stt?: number;
-  code: string; // K, CO, CT, P, R0, R, TS, OM
+  code: string; // P, CT, CO, OM, TS, R, RO, K...
   name: string;
-  addToTotalWork?: boolean;
+  addToTotalWork?: boolean; // Hưởng 100% lương doanh nghiệp (cộng vào công)
+  hasSocialInsurance?: boolean; // Chế độ Bảo hiểm Xã hội (BHXH) chi trả
   salaryRate: number; // % hưởng lương: 100, 75, 0...
   symbol: string; // Ký hiệu chấm công
   description: string;
-  color: string;
+  color?: string;
 }
 
 // 5. Chấm công vắng (Đơn / Bản ghi nghỉ vắng)
@@ -580,62 +581,67 @@ const DEFAULT_SCHEDULES: ErpSchedule[] = [
   },
 ];
 
-// Danh mục loại nghỉ vắng (Chuẩn 100% media_1790769974204.png)
+// Danh mục loại nghỉ vắng (Chuẩn Luật Lao Động & Chế độ BHXH)
 const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
   {
-    id: "abs-k",
+    id: "abs-p",
     stt: 1,
-    code: "K",
-    name: "Nghỉ khác",
+    code: "P",
+    name: "Nghỉ phép năm",
     addToTotalWork: true,
-    salaryRate: 0,
-    symbol: "K",
-    description: "Nghỉ khác theo quy chế",
-    color: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
-  },
-  {
-    id: "abs-co",
-    stt: 2,
-    code: "CO",
-    name: "Nghỉ con ốm",
-    addToTotalWork: true,
-    salaryRate: 75,
-    symbol: "CO",
-    description: "Nghỉ con ốm hưởng BHXH",
-    color: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    hasSocialInsurance: false,
+    salaryRate: 100,
+    symbol: "P",
+    description: "Nghỉ phép năm hưởng 100% lương theo Luật Lao Động",
+    color: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
   },
   {
     id: "abs-ct",
-    stt: 3,
+    stt: 2,
     code: "CT",
     name: "Nghỉ công tác",
     addToTotalWork: true,
+    hasSocialInsurance: false,
     salaryRate: 100,
     symbol: "CT",
-    description: "Nghỉ công tác bên ngoài",
-    color: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+    description: "Nghỉ công tác bên ngoài theo điều động hưởng 100% lương",
+    color: "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800",
   },
   {
-    id: "abs-p",
-    stt: 4,
-    code: "P",
-    name: "Nghỉ phép",
-    addToTotalWork: true,
-    salaryRate: 100,
-    symbol: "P",
-    description: "Nghỉ phép năm hưởng 100% lương",
-    color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  },
-  {
-    id: "abs-r0",
-    stt: 5,
-    code: "R0",
-    name: "Việc riêng không lương",
-    addToTotalWork: true,
+    id: "abs-co",
+    stt: 3,
+    code: "CO",
+    name: "Nghỉ con ốm",
+    addToTotalWork: false,
+    hasSocialInsurance: true,
     salaryRate: 0,
-    symbol: "R0",
-    description: "Việc riêng không hưởng lương",
-    color: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+    symbol: "CO",
+    description: "Nghỉ chăm sóc con ốm do cơ quan BHXH chi trả trợ cấp",
+    color: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+  },
+  {
+    id: "abs-om",
+    stt: 4,
+    code: "OM",
+    name: "Nghỉ ốm đau",
+    addToTotalWork: false,
+    hasSocialInsurance: true,
+    salaryRate: 0,
+    symbol: "OM",
+    description: "Nghỉ ốm đau có xác nhận y tế, BHXH chi trả chế độ ốm đau (75%)",
+    color: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
+  },
+  {
+    id: "abs-ts",
+    stt: 5,
+    code: "TS",
+    name: "Nghỉ thai sản",
+    addToTotalWork: false,
+    hasSocialInsurance: true,
+    salaryRate: 0,
+    symbol: "TS",
+    description: "Nghỉ chế độ thai sản theo quy định BHXH chi trả",
+    color: "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800",
   },
   {
     id: "abs-r",
@@ -643,32 +649,35 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     code: "R",
     name: "Việc riêng có lương",
     addToTotalWork: true,
+    hasSocialInsurance: false,
     salaryRate: 100,
     symbol: "R",
-    description: "Việc riêng có lương (Hiếu, Hỉ)",
-    color: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+    description: "Việc riêng có lương (Hiếu, Hỉ theo Điều 115 BLLĐ)",
+    color: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800",
   },
   {
-    id: "abs-ts",
+    id: "abs-ro",
     stt: 7,
-    code: "TS",
-    name: "Nghỉ thai sản",
+    code: "RO",
+    name: "Việc riêng không lương",
     addToTotalWork: false,
-    salaryRate: 100,
-    symbol: "TS",
-    description: "Nghỉ thai sản theo chế độ",
-    color: "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-300",
+    hasSocialInsurance: false,
+    salaryRate: 0,
+    symbol: "RO",
+    description: "Việc riêng không hưởng lương theo thỏa thuận",
+    color: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
   },
   {
-    id: "abs-om",
+    id: "abs-k",
     stt: 8,
-    code: "OM",
-    name: "Nghỉ ốm",
+    code: "K",
+    name: "Nghỉ khác / Nghỉ bù",
     addToTotalWork: true,
-    salaryRate: 75,
-    symbol: "OM",
-    description: "Nghỉ ốm đau có xác nhận y tế",
-    color: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+    hasSocialInsurance: false,
+    salaryRate: 100,
+    symbol: "K",
+    description: "Nghỉ khác / Nghỉ bù được lãnh đạo phê duyệt hưởng lương",
+    color: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   },
 ];
 
@@ -1003,7 +1012,29 @@ export default function ErpAttendanceView({
       const savedAbsenceTypes = localStorage.getItem(STORAGE_KEY_ABSENCE_TYPES);
       if (savedAbsenceTypes) {
         const parsed = JSON.parse(savedAbsenceTypes);
-        if (Array.isArray(parsed) && parsed.length > 0) setAbsenceTypes(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const normalized = parsed.map((item: ErpAbsenceType) => {
+            let code = (item.code || "").toUpperCase();
+            if (code === "R0") code = "RO";
+            const isStandardCompanyPaid = code === "P" || code === "CT" || code === "R" || code === "K";
+            const isStandardBhxh = code === "CO" || code === "OM" || code === "TS";
+            const isUnpaid = code === "RO";
+            return {
+              ...item,
+              code,
+              symbol: code,
+              addToTotalWork: isUnpaid || isStandardBhxh
+                ? false
+                : item.addToTotalWork !== undefined
+                ? item.addToTotalWork
+                : isStandardCompanyPaid,
+              hasSocialInsurance: item.hasSocialInsurance !== undefined
+                ? item.hasSocialInsurance
+                : isStandardBhxh,
+            };
+          });
+          setAbsenceTypes(normalized);
+        }
       }
 
             const isLegacyEmp = (name?: string) => {
@@ -1751,25 +1782,20 @@ export default function ErpAttendanceView({
   }, [selectedSchedule]);
 
   // =========================================================================
-  // STATE CHO TAB "KHAI BÁO LOẠI NGHỈ VẮNG" (media_1790769974204.png)
+  // STATE CHO TAB "KHAI BÁO LOẠI NGHỈ VẮNG" (Danh mục loại nghỉ & Chế độ công)
   // =========================================================================
-  const [selectedAbsenceTypeId, setSelectedAbsenceTypeId] = useState<string>("abs-k");
-  const selectedAbsenceType = useMemo(() => {
-    return absenceTypes.find((a) => a.id === selectedAbsenceTypeId) || absenceTypes[0];
-  }, [absenceTypes, selectedAbsenceTypeId]);
+  const [isAbsModalOpen, setIsAbsModalOpen] = useState<boolean>(false);
+  const [absModalMode, setAbsModalMode] = useState<"create" | "edit">("create");
+  const [editingAbsenceType, setEditingAbsenceType] = useState<ErpAbsenceType | null>(null);
+  const [absModalCode, setAbsModalCode] = useState<string>("");
+  const [absModalName, setAbsModalName] = useState<string>("");
+  const [absModalDesc, setAbsModalDesc] = useState<string>("");
+  const [absModalAddToTotal, setAbsModalAddToTotal] = useState<boolean>(true);
+  const [absModalHasBhxh, setAbsModalHasBhxh] = useState<boolean>(false);
 
-  const [absFormCode, setAbsFormCode] = useState(selectedAbsenceType?.code || "K");
-  const [absFormName, setAbsFormName] = useState(selectedAbsenceType?.name || "Nghỉ khác");
-  const [absFormAddToTotal, setAbsFormAddToTotal] = useState(selectedAbsenceType?.addToTotalWork ?? true);
-
-  // Đồng bộ form loại nghỉ vắng khi chọn dòng khác
-  useEffect(() => {
-    if (selectedAbsenceType) {
-      setAbsFormCode(selectedAbsenceType.code);
-      setAbsFormName(selectedAbsenceType.name);
-      setAbsFormAddToTotal(selectedAbsenceType.addToTotalWork ?? true);
-    }
-  }, [selectedAbsenceType]);
+  // Modal xác nhận xóa loại nghỉ
+  const [isAbsDeleteModalOpen, setIsAbsDeleteModalOpen] = useState<boolean>(false);
+  const [absenceToDelete, setAbsenceToDelete] = useState<ErpAbsenceType | null>(null);
 
   // =========================================================================
   // STATE CHO TAB "CHẤM CÔNG VẮNG" (Tab 7)
@@ -1785,7 +1811,9 @@ export default function ErpAttendanceView({
   const handleAbsCodeChange = (code: string) => {
     setLeaveAbsCode(code);
     const abs = absenceTypes.find((a) => a.code === code);
-    if (code === "R0" || code === "KL" || (abs && abs.addToTotalWork === false)) {
+    if (abs) {
+      setLeaveIsPaid(abs.addToTotalWork ?? false);
+    } else if (code === "RO" || code === "R0" || code === "KL" || code === "OM" || code === "CO" || code === "TS") {
       setLeaveIsPaid(false);
     } else {
       setLeaveIsPaid(true);
@@ -2013,7 +2041,7 @@ export default function ErpAttendanceView({
       employeeReason?: string;
       reason?: string;
     },
-    absenceCode: "P" | "Ro" | "CT" | "OM",
+    absenceCode: "P" | "RO" | "Ro" | "CT" | "OM",
     isPaid: boolean
   ) => {
     const targetAbs = absenceTypes.find((a) => a.code === absenceCode) || absenceTypes[0];
@@ -2799,7 +2827,7 @@ export default function ErpAttendanceView({
           const absType = absenceTypes.find((t) => t.code === absFound.absenceTypeCode) || absenceTypes.find((t) => t.name === absFound.absenceTypeName);
           const isPaid = absFound.isPaidLeave !== undefined
             ? Boolean(absFound.isPaidLeave)
-            : absType ? (absType.addToTotalWork ?? true) : (absFound.absenceTypeCode === "P" || absFound.absenceTypeCode === "CT" || absFound.absenceTypeCode === "OM");
+            : absType ? (absType.addToTotalWork ?? false) : (absFound.absenceTypeCode === "P" || absFound.absenceTypeCode === "CT" || absFound.absenceTypeCode === "R" || absFound.absenceTypeCode === "K");
 
           shiftCode = plannedCode !== "OFF" ? plannedCode : "HC";
           if (isPaid) {
@@ -3758,52 +3786,168 @@ export default function ErpAttendanceView({
   };
 
   // =========================================================================
-  // CÁC THAO TÁC TAB KHAI BÁO LOẠI NGHỈ VẮNG (Lưu, Thoát)
+  // CÁC THAO TÁC TAB KHAI BÁO LOẠI NGHỈ VẮNG (Hiện đại: Thêm, Sửa, Xóa, Lưu tất cả)
   // =========================================================================
-  const handleAbsenceSave = () => {
-    if (!selectedAbsenceType) return;
-    const trimmedCode = absFormCode.trim().toUpperCase();
-    const trimmedName = absFormName.trim();
+  const handleToggleAddToTotalWork = (id: string) => {
+    const next = absenceTypes.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            addToTotalWork: !item.addToTotalWork,
+            salaryRate: !item.addToTotalWork ? 100 : 0,
+          }
+        : item
+    );
+    setAbsenceTypes(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
+    } catch {}
+    const changed = next.find((item) => item.id === id);
+    showToast(`Đã ${changed?.addToTotalWork ? "bật" : "tắt"} chế độ Hưởng lương DN cho [${changed?.code}]`);
+  };
+
+  const handleToggleSocialInsurance = (id: string) => {
+    const next = absenceTypes.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            hasSocialInsurance: !item.hasSocialInsurance,
+          }
+        : item
+    );
+    setAbsenceTypes(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
+    } catch {}
+    const changed = next.find((item) => item.id === id);
+    showToast(`Đã ${changed?.hasSocialInsurance ? "bật" : "tắt"} chế độ BHXH cho [${changed?.code}]`);
+  };
+
+  const handleOpenCreateAbsModal = () => {
+    setEditingAbsenceType(null);
+    setAbsModalMode("create");
+    setAbsModalCode("");
+    setAbsModalName("");
+    setAbsModalDesc("");
+    setAbsModalAddToTotal(true);
+    setAbsModalHasBhxh(false);
+    setIsAbsModalOpen(true);
+  };
+
+  const handleOpenEditAbsModal = (t: ErpAbsenceType) => {
+    setEditingAbsenceType(t);
+    setAbsModalMode("edit");
+    setAbsModalCode(t.code);
+    setAbsModalName(t.name);
+    setAbsModalDesc(t.description || "");
+    setAbsModalAddToTotal(t.addToTotalWork ?? true);
+    setAbsModalHasBhxh(t.hasSocialInsurance ?? false);
+    setIsAbsModalOpen(true);
+  };
+
+  const handleOpenDeleteAbsModal = (t: ErpAbsenceType) => {
+    setAbsenceToDelete(t);
+    setIsAbsDeleteModalOpen(true);
+  };
+
+  const handleConfirmDeleteAbsence = () => {
+    if (!absenceToDelete) return;
+    const next = absenceTypes.filter((item) => item.id !== absenceToDelete.id);
+    setAbsenceTypes(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
+    } catch {}
+    showToast(`Đã xóa loại nghỉ [${absenceToDelete.code}] khỏi danh mục`);
+    setIsAbsDeleteModalOpen(false);
+    setAbsenceToDelete(null);
+  };
+
+  const handleSaveAllAbsenceTypes = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(absenceTypes));
+      showToast("Đã lưu danh mục loại nghỉ vắng và quy tắc hưởng lương thành công!");
+    } catch {
+      showToast("Có lỗi khi lưu dữ liệu vào trình duyệt!", "error");
+    }
+  };
+
+  const handleSaveAbsModal = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmedCode = absModalCode.trim().toUpperCase();
+    const trimmedName = absModalName.trim();
     if (!trimmedCode || !trimmedName) {
-      showToast("Vui lòng nhập Ký hiệu và Mô tả loại nghỉ!", "error");
+      showToast("Vui lòng nhập đầy đủ Mã/Ký hiệu và Tên loại nghỉ!", "error");
       return;
     }
 
-    const oldCode = selectedAbsenceType.code;
-    const oldName = selectedAbsenceType.name;
-    const nextAbsenceTypes = absenceTypes.map((t) =>
-      t.id === selectedAbsenceType.id
-        ? {
-            ...t,
-            code: trimmedCode,
-            name: trimmedName,
-            symbol: trimmedCode,
-            addToTotalWork: absFormAddToTotal,
-          }
-        : t
-    );
-    setAbsenceTypes(nextAbsenceTypes);
-    try {
-      localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(nextAbsenceTypes));
-    } catch {}
+    if (absModalMode === "create") {
+      if (absenceTypes.some((a) => a.code.toUpperCase() === trimmedCode)) {
+        showToast(`Mã ký hiệu [${trimmedCode}] đã tồn tại trong danh mục!`, "error");
+        return;
+      }
 
-    // Đồng bộ ngay sang danh sách chấm công vắng
-    if (oldCode !== trimmedCode || oldName !== trimmedName) {
-      setAbsenceRecords((prevRecords) => {
-        const next = prevRecords.map((ar) =>
-          ar.absenceTypeCode === oldCode
-            ? { ...ar, absenceTypeCode: trimmedCode, absenceTypeName: trimmedName }
-            : ar
-        );
-        try {
-          localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(next));
-        } catch {}
-        return next;
-      });
+      const newType: ErpAbsenceType = {
+        id: `abs-${Date.now()}`,
+        stt: absenceTypes.length + 1,
+        code: trimmedCode,
+        name: trimmedName,
+        symbol: trimmedCode,
+        description: absModalDesc.trim() || trimmedName,
+        addToTotalWork: absModalAddToTotal,
+        hasSocialInsurance: absModalHasBhxh,
+        salaryRate: absModalAddToTotal ? 100 : 0,
+        color: absModalAddToTotal
+          ? "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800"
+          : absModalHasBhxh
+          ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
+          : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
+      };
+      const next = [...absenceTypes, newType];
+      setAbsenceTypes(next);
+      try {
+        localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
+      } catch {}
+      showToast(`Đã thêm mới loại nghỉ [${trimmedCode}] - ${trimmedName}`);
+    } else if (editingAbsenceType) {
+      const oldCode = editingAbsenceType.code;
+      const next = absenceTypes.map((item) =>
+        item.id === editingAbsenceType.id
+          ? {
+              ...item,
+              code: trimmedCode,
+              name: trimmedName,
+              symbol: trimmedCode,
+              description: absModalDesc.trim(),
+              addToTotalWork: absModalAddToTotal,
+              hasSocialInsurance: absModalHasBhxh,
+              salaryRate: absModalAddToTotal ? 100 : 0,
+            }
+          : item
+      );
+      setAbsenceTypes(next);
+      try {
+        localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
+      } catch {}
+
+      if (oldCode !== trimmedCode) {
+        setAbsenceRecords((prev) => {
+          const updated = prev.map((ar) =>
+            ar.absenceTypeCode === oldCode
+              ? { ...ar, absenceTypeCode: trimmedCode, absenceTypeName: trimmedName }
+              : ar
+          );
+          try {
+            localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+      }
+      showToast(`Đã cập nhật loại nghỉ [${trimmedCode}] - ${trimmedName}`);
     }
-    showToast(`Đã lưu loại nghỉ vắng [${trimmedCode}] - ${trimmedName}`);
+    setIsAbsModalOpen(false);
   };
 
+  const handleAbsenceSave = handleSaveAllAbsenceTypes;
   const handleAbsenceExit = () => {
     handleCloseTab("khai-bao-nghi-vang");
   };
@@ -7640,153 +7784,375 @@ export default function ErpAttendanceView({
         })()}
 
         {/* ===================================================================== */}
-        {/* TAB 6: KHAI BÁO LOẠI NGHỈ VẮNG (Chuẩn 100% media_1790769974204.png)  */}
+        {/* TAB 4: DANH MỤC LOẠI NGHỈ VẮNG & CHẾ ĐỘ CÔNG (Modern SaaS Centralized Table) */}
         {/* ===================================================================== */}
         {isAdmin && activeTab === "khai-bao-nghi-vang" && (
-          <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded-xl bg-slate-200 dark:bg-slate-900 overflow-hidden shadow-md">
-            <div className="flex flex-col lg:flex-row min-h-[480px]">
-              
-              {/* CỘT TRÁI: BẢNG DANH MỤC NGHỈ VẮNG (w-full lg:w-[480px]) */}
-              <div className="w-full lg:w-[480px] shrink-0 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-300 dark:border-slate-700 flex flex-col">
-                <div className="flex-1 overflow-x-auto overflow-y-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-300 dark:border-slate-700 select-none">
-                        <th className="w-7 py-1 px-1 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 border-r border-slate-300 dark:border-slate-700 text-center font-bold text-slate-800">
-                          <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[5px] border-l-slate-700 ml-0.5"></span>
-                        </th>
-                        <th className="w-10 py-1 px-1.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700 text-center">
-                          STT
-                        </th>
-                        <th className="w-20 py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
-                          Ký hiệu
-                        </th>
-                        <th className="py-1 px-2.5 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold border-r border-slate-300 dark:border-slate-700">
-                          Mô tả
-                        </th>
-                        <th className="w-36 py-1 px-2 bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0] dark:from-slate-800 dark:to-slate-750 text-slate-800 dark:text-slate-200 font-bold text-center">
-                          Cộng vào tổng công
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {absenceTypes.map((t, idx) => {
-                        const isSelected = t.id === selectedAbsenceType?.id;
-                        return (
-                          <tr
-                            key={t.id}
-                            onClick={() => setSelectedAbsenceTypeId(t.id)}
-                            className={`cursor-pointer transition-colors border-b border-slate-200/80 dark:border-slate-800 select-none ${
-                              isSelected
-                                ? "bg-[#fed7aa] dark:bg-amber-950/60 font-bold text-slate-950 dark:text-white"
-                                : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
-                            }`}
-                          >
-                            <td className="w-7 text-center py-1 px-0.5 border-r border-slate-200 dark:border-slate-800">
-                              {isSelected && (
-                                <span className="inline-block w-0 h-0 border-y-[4px] border-y-transparent border-l-[6px] border-l-slate-800 dark:border-l-white ml-1"></span>
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+              {/* Header của bảng cấu hình trung tâm */}
+              <div className="bg-slate-50/80 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 border border-teal-200/80 dark:border-teal-800">
+                    <FileText size={20} weight="duotone" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      Danh mục Loại Nghỉ Vắng &amp; Chế Độ Công
+                      <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-mono">
+                        {absenceTypes.length} loại
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Cấu hình ký hiệu chấm công và quy tắc hưởng lương theo Luật Lao Động
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateAbsModal}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Plus size={15} weight="bold" />
+                    <span>Thêm loại nghỉ</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveAllAbsenceTypes}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  >
+                    <FloppyDisk size={15} weight="bold" />
+                    <span>Lưu tất cả</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Bảng dữ liệu trung tâm */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700/80 text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider select-none">
+                      <th className="w-28 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
+                        MÃ / KÝ HIỆU
+                      </th>
+                      <th className="py-2.5 px-4 border-r border-slate-200/80 dark:border-slate-800">
+                        TÊN LOẠI NGHỈ VẮNG
+                      </th>
+                      <th className="w-48 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
+                        HƯỞNG LƯƠNG DN
+                      </th>
+                      <th className="w-44 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
+                        CHẾ ĐỘ BHXH
+                      </th>
+                      <th className="w-28 py-2.5 px-4 text-center">
+                        THAO TÁC
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {absenceTypes.map((t) => {
+                      const isCompanyPaid = Boolean(t.addToTotalWork);
+                      const isBhxh = Boolean(t.hasSocialInsurance);
+
+                      return (
+                        <tr
+                          key={t.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-850/50 transition-colors"
+                        >
+                          {/* MÃ / KÝ HIỆU */}
+                          <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center justify-center font-mono font-bold text-xs px-2.5 py-1 rounded-lg border shadow-2xs ${
+                                t.color ||
+                                (isCompanyPaid
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                                  : isBhxh
+                                  ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
+                                  : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800")
+                              }`}
+                            >
+                              [ {t.code} ]
+                            </span>
+                          </td>
+
+                          {/* TÊN LOẠI NGHỈ VẮNG */}
+                          <td className="py-3 px-4 border-r border-slate-100 dark:border-slate-800/80">
+                            <div>
+                              <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                                {t.name}
+                              </div>
+                              {t.description && (
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                  {t.description}
+                                </div>
                               )}
-                            </td>
-                            <td className="py-1 px-1.5 border-r border-slate-200 dark:border-slate-800 text-center font-mono">
-                              {t.stt ?? idx + 1}
-                            </td>
-                            <td className="py-1 px-2.5 border-r border-slate-200 dark:border-slate-800 font-mono font-bold">
-                              {t.code}
-                            </td>
-                            <td className="py-1 px-2.5 border-r border-slate-200 dark:border-slate-800">
-                              {t.name}
-                            </td>
-                            <td className="py-1 px-2 text-center">
+                            </div>
+                          </td>
+
+                          {/* HƯỞNG LƯƠNG DN */}
+                          <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
+                            <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none">
                               <input
                                 type="checkbox"
-                                checked={t.addToTotalWork ?? true}
-                                readOnly
-                                className="size-3.5 text-blue-600 rounded border-[#94a3b8]"
+                                checked={isCompanyPaid}
+                                onChange={() => handleToggleAddToTotalWork(t.id)}
+                                className="size-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 accent-emerald-600 cursor-pointer"
                               />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {/* Hàng trống theo phong cách ERP */}
-                      {Array.from({ length: Math.max(0, 10 - absenceTypes.length) }).map((_, idx) => (
-                        <tr key={`abs-empty-${idx}`} className="border-b border-slate-100 dark:border-slate-800/40">
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2 border-r border-slate-100 dark:border-slate-800/40"></td>
-                          <td className="py-2"></td>
+                              <span
+                                className={`text-xs ${
+                                  isCompanyPaid
+                                    ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                                    : "font-normal text-slate-400 dark:text-slate-500"
+                                }`}
+                              >
+                                {isCompanyPaid ? "Hưởng 100%" : "Không hưởng"}
+                              </span>
+                            </label>
+                          </td>
+
+                          {/* CHẾ ĐỘ BHXH */}
+                          <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
+                            <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isBhxh}
+                                onChange={() => handleToggleSocialInsurance(t.id)}
+                                className="size-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 accent-blue-600 cursor-pointer"
+                              />
+                              <span
+                                className={`text-xs ${
+                                  isBhxh
+                                    ? "font-semibold text-blue-700 dark:text-blue-400"
+                                    : "font-normal text-slate-400 dark:text-slate-500"
+                                }`}
+                              >
+                                {isBhxh ? "Hưởng BHXH" : "Không"}
+                              </span>
+                            </label>
+                          </td>
+
+                          {/* THAO TÁC */}
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                title="Chỉnh sửa loại nghỉ"
+                                onClick={() => handleOpenEditAbsModal(t)}
+                                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors cursor-pointer active:scale-95"
+                              >
+                                <PencilSimple size={15} weight="bold" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Xóa loại nghỉ"
+                                onClick={() => handleOpenDeleteAbsModal(t)}
+                                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer active:scale-95"
+                              >
+                                <Trash size={15} weight="bold" />
+                              </button>
+                            </div>
+                          </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
 
-              {/* CỘT PHẢI: FORM CHỈNH SỬA & 2 NÚT THAO TÁC (LƯU, THOÁT - media_1790769974204.png) */}
-              <div className="flex-1 bg-[#dbe8f5] dark:bg-slate-850 p-4 flex flex-col gap-4 text-xs text-slate-850 dark:text-slate-200">
-                
-                {/* THANH NÚT: LƯU & THOÁT */}
-                <div className="flex items-center gap-2 pb-3 border-b border-[#a3c2e3]/70 dark:border-slate-700">
-                  {/* Nút Lưu */}
-                  <button
-                    type="button"
-                    onClick={handleAbsenceSave}
-                    className="inline-flex flex-col items-center justify-center w-14 h-12 rounded bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <FloppyDisk size={18} weight="fill" className="text-emerald-600" />
-                    <span className="text-[10px] font-bold mt-0.5">Lưu</span>
-                  </button>
-
-                  {/* Nút Thoát */}
-                  <button
-                    type="button"
-                    onClick={handleAbsenceExit}
-                    className="inline-flex flex-col items-center justify-center w-14 h-12 rounded bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs active:scale-95 cursor-pointer"
-                  >
-                    <DoorOpen size={18} weight="duotone" className="text-red-500" />
-                    <span className="text-[10px] font-bold mt-0.5">Thoát</span>
-                  </button>
+              {/* Footer tóm tắt */}
+              <div className="px-5 py-3 bg-slate-50/60 dark:bg-slate-850/60 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span>Tổng số: <strong className="text-slate-800 dark:text-slate-200 font-mono">{absenceTypes.length}</strong> loại nghỉ</span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span>Hưởng lương DN: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{absenceTypes.filter((a) => a.addToTotalWork).length}</strong></span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span>Hưởng chế độ BHXH: <strong className="text-blue-600 dark:text-blue-400 font-mono">{absenceTypes.filter((a) => a.hasSocialInsurance).length}</strong></span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span>Không lương: <strong className="text-rose-600 dark:text-rose-400 font-mono">{absenceTypes.filter((a) => !a.addToTotalWork && !a.hasSocialInsurance).length}</strong></span>
                 </div>
-
-                {/* CÁC TRƯỜNG NHẬP LIỆU */}
-                <div className="space-y-3 max-w-xl">
-                  <div className="flex items-center gap-3">
-                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Ký hiệu</label>
-                    <input
-                      type="text"
-                      value={absFormCode}
-                      onChange={(e) => setAbsFormCode(e.target.value)}
-                      className="flex-1 max-w-md h-7 px-2.5 text-xs font-mono font-bold bg-white dark:bg-slate-900 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <label className="w-24 text-slate-700 dark:text-slate-300 font-medium">Mô tả</label>
-                    <input
-                      type="text"
-                      value={absFormName}
-                      onChange={(e) => setAbsFormName(e.target.value)}
-                      className="flex-1 max-w-md h-7 px-2.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-[#94a3b8] dark:border-slate-700 rounded-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-1">
-                    <div className="w-24"></div>
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={absFormAddToTotal}
-                        onChange={(e) => setAbsFormAddToTotal(e.target.checked)}
-                        className="size-4 text-blue-600 rounded border-[#94a3b8]"
-                      />
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Cộng vào tổng công</span>
-                    </label>
-                  </div>
+                <div className="text-[11px] text-slate-400 dark:text-slate-500 italic">
+                  Chuẩn hóa theo Bộ luật Lao động 2019 &amp; Luật Bảo hiểm Xã hội
                 </div>
-
               </div>
-
             </div>
+
+            {/* MODAL THÊM / SỬA LOẠI NGHỈ VẮNG */}
+            {isAbsModalOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+                  {/* Modal Header */}
+                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 border border-teal-200/80 dark:border-teal-800">
+                        {absModalMode === "create" ? <Plus size={18} weight="bold" /> : <PencilSimple size={18} weight="bold" />}
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {absModalMode === "create" ? "Thêm Loại Nghỉ Vắng Mới" : `Chỉnh Sửa Loại Nghỉ [${editingAbsenceType?.code}]`}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {absModalMode === "create"
+                            ? "Khai báo mã ký hiệu và cơ chế hưởng lương theo quy định"
+                            : `Cập nhật thông tin cho loại nghỉ ${editingAbsenceType?.name}`}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAbsModalOpen(false)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <X size={16} weight="bold" />
+                    </button>
+                  </div>
+
+                  {/* Modal Form Body */}
+                  <form onSubmit={handleSaveAbsModal} className="p-5 space-y-4">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="col-span-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                          Mã / Ký hiệu <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={6}
+                          placeholder="VD: KH, P"
+                          value={absModalCode}
+                          onChange={(e) => setAbsModalCode(e.target.value.toUpperCase())}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 shadow-2xs"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                          Tên loại nghỉ vắng <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="VD: Nghỉ kết hôn"
+                          value={absModalName}
+                          onChange={(e) => setAbsModalName(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 shadow-2xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Mô tả quy chế / Pháp lý
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="VD: Nghỉ 3 ngày kết hôn hưởng 100% lương theo Điều 115 Bộ luật Lao động"
+                        value={absModalDesc}
+                        onChange={(e) => setAbsModalDesc(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 shadow-2xs resize-none"
+                      />
+                    </div>
+
+                    <div className="space-y-2.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={absModalAddToTotal}
+                          onChange={(e) => setAbsModalAddToTotal(e.target.checked)}
+                          className="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 accent-emerald-600 cursor-pointer shrink-0"
+                        />
+                        <div className="text-xs">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                            Hưởng 100% lương doanh nghiệp (Cộng vào tổng công)
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
+                            Khi duyệt đơn, hệ thống tự động cộng công làm việc tính lương (áp dụng cho Phép năm, Công tác, Việc riêng có lương...).
+                          </span>
+                        </div>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={absModalHasBhxh}
+                          onChange={(e) => setAbsModalHasBhxh(e.target.checked)}
+                          className="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 accent-blue-600 cursor-pointer shrink-0"
+                        />
+                        <div className="text-xs">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                            Chế độ Bảo hiểm Xã hội (BHXH) chi trả
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
+                            Do quỹ BHXH chi trả trợ cấp (Ốm đau 75%, Con ốm, Thai sản). Doanh nghiệp không cộng vào công làm việc để tránh trả lương trùng lặp.
+                          </span>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Modal Footer */}
+                    <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setIsAbsModalOpen(false)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white shadow-2xs cursor-pointer active:scale-95"
+                      >
+                        {absModalMode === "create" ? "Thêm loại nghỉ" : "Cập nhật thay đổi"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* MODAL XÁC NHẬN XÓA LOẠI NGHỈ */}
+            {isAbsDeleteModalOpen && absenceToDelete && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl w-full max-w-md overflow-hidden p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 shrink-0">
+                      <Trash size={22} weight="bold" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Xác nhận xóa loại nghỉ [{absenceToDelete.code}]?
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        Bạn có chắc chắn muốn xóa loại nghỉ <strong className="text-slate-900 dark:text-slate-200">{absenceToDelete.name}</strong>?
+                      </p>
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-900">
+                        Lưu ý: Các đơn nghỉ đã đăng ký trước đó sẽ giữ nguyên mã lịch sử tham chiếu.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAbsDeleteModalOpen(false);
+                        setAbsenceToDelete(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmDeleteAbsence}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white shadow-2xs cursor-pointer active:scale-95"
+                    >
+                      Xác nhận xóa
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -8038,20 +8404,20 @@ export default function ErpAttendanceView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleApproveUnpunchedDay(item, "OM", true)}
+                                onClick={() => handleApproveUnpunchedDay(item, "OM", false)}
                                 className="px-2 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
-                                title="Duyệt nghỉ ốm theo chế độ BHXH"
+                                title="Duyệt nghỉ ốm theo chế độ BHXH (Doanh nghiệp không trả lương)"
                               >
                                 <span>Ốm (OM)</span>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleApproveUnpunchedDay(item, "Ro", false)}
+                                onClick={() => handleApproveUnpunchedDay(item, "RO", false)}
                                 className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-transform"
-                                title="Duyệt nghỉ không lương (0 công)"
+                                title="Duyệt việc riêng không lương (0 công)"
                               >
                                 <X size={12} weight="bold" />
-                                <span>Không lương (Ro)</span>
+                                <span>Không lương (RO)</span>
                               </button>
                               <button
                                 type="button"
@@ -8279,7 +8645,7 @@ export default function ErpAttendanceView({
                         >
                           {absenceTypes.map((t) => (
                             <option key={t.code} value={t.code}>
-                              [{t.code}] {t.name} ({t.salaryRate}% lương)
+                              [{t.code}] {t.name} {t.addToTotalWork ? "(Hưởng 100% lương DN)" : t.hasSocialInsurance ? "(Hưởng chế độ BHXH)" : "(Không hưởng lương)"}
                             </option>
                           ))}
                         </select>
@@ -8292,8 +8658,8 @@ export default function ErpAttendanceView({
                           onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
                           className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                         >
-                          <option value="true">Hưởng lương (Ghi nhận 1 công - P, CT, OM...)</option>
-                          <option value="false">Không lương (Ghi nhận 0 công - R0, việc riêng)</option>
+                          <option value="true">Hưởng 100% lương DN (Ghi nhận 1 công - P, CT, R, K...)</option>
+                          <option value="false">Không hưởng lương DN (Ghi nhận 0 công - RO, OM, CO, TS...)</option>
                         </select>
                       </div>
 
