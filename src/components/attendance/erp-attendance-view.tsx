@@ -117,6 +117,146 @@ export interface ErpScheduleShiftRow {
   sat: string;
 }
 
+export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export const DAYS_OF_WEEK: {
+  key: DayKey;
+  label: string;
+  headerBg: string;
+  headerBorder: string;
+  headerText: string;
+  badgeBg: string;
+  badgeText: string;
+  borderActive: string;
+  textCode: string;
+  checkboxAccent: string;
+  ringActive: string;
+  btnBorder: string;
+  btnHoverBorder: string;
+  btnHoverBg: string;
+  btnText: string;
+}[] = [
+  {
+    key: "mon",
+    label: "Thứ 2",
+    headerBg: "bg-blue-50/80 dark:bg-blue-950/40",
+    headerBorder: "border-blue-200 dark:border-blue-900",
+    headerText: "text-blue-900 dark:text-blue-200",
+    badgeBg: "bg-blue-200/80 dark:bg-blue-900",
+    badgeText: "text-blue-800 dark:text-blue-200",
+    borderActive: "border-blue-300 dark:border-blue-700/80",
+    textCode: "text-blue-700 dark:text-blue-400",
+    checkboxAccent: "text-blue-600 accent-blue-600",
+    ringActive: "ring-1 ring-blue-400/20",
+    btnBorder: "border-blue-300 dark:border-blue-700",
+    btnHoverBorder: "hover:border-blue-500",
+    btnHoverBg: "hover:bg-blue-50/60 dark:hover:bg-blue-950/40",
+    btnText: "text-blue-700 dark:text-blue-300",
+  },
+  {
+    key: "tue",
+    label: "Thứ 3",
+    headerBg: "bg-blue-50/80 dark:bg-blue-950/40",
+    headerBorder: "border-blue-200 dark:border-blue-900",
+    headerText: "text-blue-900 dark:text-blue-200",
+    badgeBg: "bg-blue-200/80 dark:bg-blue-900",
+    badgeText: "text-blue-800 dark:text-blue-200",
+    borderActive: "border-blue-300 dark:border-blue-700/80",
+    textCode: "text-blue-700 dark:text-blue-400",
+    checkboxAccent: "text-blue-600 accent-blue-600",
+    ringActive: "ring-1 ring-blue-400/20",
+    btnBorder: "border-blue-300 dark:border-blue-700",
+    btnHoverBorder: "hover:border-blue-500",
+    btnHoverBg: "hover:bg-blue-50/60 dark:hover:bg-blue-950/40",
+    btnText: "text-blue-700 dark:text-blue-300",
+  },
+  {
+    key: "wed",
+    label: "Thứ 4",
+    headerBg: "bg-blue-50/80 dark:bg-blue-950/40",
+    headerBorder: "border-blue-200 dark:border-blue-900",
+    headerText: "text-blue-900 dark:text-blue-200",
+    badgeBg: "bg-blue-200/80 dark:bg-blue-900",
+    badgeText: "text-blue-800 dark:text-blue-200",
+    borderActive: "border-blue-300 dark:border-blue-700/80",
+    textCode: "text-blue-700 dark:text-blue-400",
+    checkboxAccent: "text-blue-600 accent-blue-600",
+    ringActive: "ring-1 ring-blue-400/20",
+    btnBorder: "border-blue-300 dark:border-blue-700",
+    btnHoverBorder: "hover:border-blue-500",
+    btnHoverBg: "hover:bg-blue-50/60 dark:hover:bg-blue-950/40",
+    btnText: "text-blue-700 dark:text-blue-300",
+  },
+  {
+    key: "thu",
+    label: "Thứ 5",
+    headerBg: "bg-blue-50/80 dark:bg-blue-950/40",
+    headerBorder: "border-blue-200 dark:border-blue-900",
+    headerText: "text-blue-900 dark:text-blue-200",
+    badgeBg: "bg-blue-200/80 dark:bg-blue-900",
+    badgeText: "text-blue-800 dark:text-blue-200",
+    borderActive: "border-blue-300 dark:border-blue-700/80",
+    textCode: "text-blue-700 dark:text-blue-400",
+    checkboxAccent: "text-blue-600 accent-blue-600",
+    ringActive: "ring-1 ring-blue-400/20",
+    btnBorder: "border-blue-300 dark:border-blue-700",
+    btnHoverBorder: "hover:border-blue-500",
+    btnHoverBg: "hover:bg-blue-50/60 dark:hover:bg-blue-950/40",
+    btnText: "text-blue-700 dark:text-blue-300",
+  },
+  {
+    key: "fri",
+    label: "Thứ 6",
+    headerBg: "bg-blue-50/80 dark:bg-blue-950/40",
+    headerBorder: "border-blue-200 dark:border-blue-900",
+    headerText: "text-blue-900 dark:text-blue-200",
+    badgeBg: "bg-blue-200/80 dark:bg-blue-900",
+    badgeText: "text-blue-800 dark:text-blue-200",
+    borderActive: "border-blue-300 dark:border-blue-700/80",
+    textCode: "text-blue-700 dark:text-blue-400",
+    checkboxAccent: "text-blue-600 accent-blue-600",
+    ringActive: "ring-1 ring-blue-400/20",
+    btnBorder: "border-blue-300 dark:border-blue-700",
+    btnHoverBorder: "hover:border-blue-500",
+    btnHoverBg: "hover:bg-blue-50/60 dark:hover:bg-blue-950/40",
+    btnText: "text-blue-700 dark:text-blue-300",
+  },
+  {
+    key: "sat",
+    label: "Thứ 7",
+    headerBg: "bg-amber-50/80 dark:bg-amber-950/40",
+    headerBorder: "border-amber-200 dark:border-amber-900",
+    headerText: "text-amber-900 dark:text-amber-200",
+    badgeBg: "bg-amber-200/80 dark:bg-amber-950 text-amber-800 dark:text-amber-200",
+    badgeText: "text-amber-800 dark:text-amber-200",
+    borderActive: "border-amber-300 dark:border-amber-700/80",
+    textCode: "text-amber-700 dark:text-amber-400",
+    checkboxAccent: "text-amber-600 accent-amber-600",
+    ringActive: "ring-1 ring-amber-400/20",
+    btnBorder: "border-amber-300 dark:border-amber-700",
+    btnHoverBorder: "hover:border-amber-500",
+    btnHoverBg: "hover:bg-amber-50/60 dark:hover:bg-amber-950/40",
+    btnText: "text-amber-700 dark:text-amber-300",
+  },
+  {
+    key: "sun",
+    label: "Chủ Nhật",
+    headerBg: "bg-purple-50/80 dark:bg-purple-950/40",
+    headerBorder: "border-purple-200 dark:border-purple-900",
+    headerText: "text-purple-900 dark:text-purple-200",
+    badgeBg: "bg-purple-200/80 dark:bg-purple-900",
+    badgeText: "text-purple-800 dark:text-purple-200",
+    borderActive: "border-purple-300 dark:border-purple-700/80",
+    textCode: "text-purple-600 dark:text-purple-400",
+    checkboxAccent: "text-purple-600 accent-purple-600",
+    ringActive: "ring-1 ring-purple-400/20",
+    btnBorder: "border-purple-300 dark:border-purple-700",
+    btnHoverBorder: "hover:border-purple-500",
+    btnHoverBg: "hover:bg-purple-50/60 dark:hover:bg-purple-950/40",
+    btnText: "text-purple-700 dark:text-purple-300",
+  },
+];
+
 export interface ErpSchedule {
   id: string;
   code: string;
@@ -1577,7 +1717,7 @@ export default function ErpAttendanceView({
   // Modal Chọn Ca cho Lịch trình
   const [showShiftPickerModal, setShowShiftPickerModal] = useState(false);
   const [pickerShiftCode, setPickerShiftCode] = useState("C1");
-  const [pickerTargetCol, setPickerTargetCol] = useState<"weekday" | "sat" | "sun">("sun");
+  const [pickerTargetCol, setPickerTargetCol] = useState<DayKey>("sun");
   const [pickerDays, setPickerDays] = useState({
     sun: true,
     mon: true,
@@ -3446,56 +3586,24 @@ export default function ErpAttendanceView({
     handleCloseTab("khai-bao-lich-trinh");
   };
 
-  const handleOpenShiftPicker = (col: "weekday" | "sat" | "sun") => {
+  const handleOpenShiftPicker = (col: DayKey) => {
     setPickerTargetCol(col);
 
     // 1. Tự động tick sẵn (Pre-checked) chính xác ngày tương ứng với cột mở modal
-    if (col === "weekday") {
-      setPickerDays({
-        sun: false,
-        mon: true,
-        tue: true,
-        wed: true,
-        thu: true,
-        fri: true,
-        sat: false,
-      });
-    } else if (col === "sat") {
-      setPickerDays({
-        sun: false,
-        mon: false,
-        tue: false,
-        wed: false,
-        thu: false,
-        fri: false,
-        sat: true,
-      });
-    } else {
-      setPickerDays({
-        sun: true,
-        mon: false,
-        tue: false,
-        wed: false,
-        thu: false,
-        fri: false,
-        sat: false,
-      });
-    }
+    setPickerDays({
+      sun: col === "sun",
+      mon: col === "mon",
+      tue: col === "tue",
+      wed: col === "wed",
+      thu: col === "thu",
+      fri: col === "fri",
+      sat: col === "sat",
+    });
 
-    // 2. Tự động gợi ý ca làm việc chưa có trong cột đó (Smart Shift Pre-select)
+    // 2. Tự động gợi ý ca làm việc chưa có trong ngày đó (Smart Shift Pre-select)
     const workList = shifts.filter((s) => s.category === "WORK");
     const currentScheduleShifts = selectedSchedule?.shifts || [];
-    let activeCodesInCol: string[] = [];
-
-    if (col === "weekday") {
-      activeCodesInCol = currentScheduleShifts
-        .map((r) => r.mon || r.tue || r.wed || r.thu || r.fri || "")
-        .filter(Boolean);
-    } else if (col === "sat") {
-      activeCodesInCol = currentScheduleShifts.map((r) => r.sat || "").filter(Boolean);
-    } else {
-      activeCodesInCol = currentScheduleShifts.map((r) => r.sun || "").filter(Boolean);
-    }
+    const activeCodesInCol = currentScheduleShifts.map((r) => r[col] || "").filter(Boolean);
 
     const availableShift = workList.find((s) => !activeCodesInCol.includes(s.code)) || workList[0];
     if (availableShift) {
@@ -3505,87 +3613,37 @@ export default function ErpAttendanceView({
     setShowShiftPickerModal(true);
   };
 
-  const handleToggleWeekday = (shiftCode: string) => {
+  const handleToggleDayShift = (dayKey: DayKey, shiftCode: string) => {
     if (!selectedSchedule) return;
     const currentShifts = [...(selectedSchedule.shifts || [])];
-    const rowIdx = currentShifts.findIndex(
-      (r) => r.mon === shiftCode || r.tue === shiftCode || r.wed === shiftCode || r.thu === shiftCode || r.fri === shiftCode
-    );
+    const rowIdx = currentShifts.findIndex((r) => r[dayKey] === shiftCode);
 
     let nextShifts: ErpScheduleShiftRow[];
     let isNowActive = false;
 
     if (rowIdx >= 0) {
+      // Đang bật -> Tắt cho ngày này
       const row = currentShifts[rowIdx];
-      const updatedRow = {
-        ...row,
-        mon: "",
-        tue: "",
-        wed: "",
-        thu: "",
-        fri: "",
-      };
+      const updatedRow = { ...row, [dayKey]: "" };
       nextShifts = currentShifts.map((r, i) => (i === rowIdx ? updatedRow : r));
       isNowActive = false;
     } else {
+      // Đang tắt -> Bật cho ngày này
       const existingOtherDayIdx = currentShifts.findIndex(
-        (r) => r.sat === shiftCode || r.sun === shiftCode
+        (r) =>
+          r.mon === shiftCode ||
+          r.tue === shiftCode ||
+          r.wed === shiftCode ||
+          r.thu === shiftCode ||
+          r.fri === shiftCode ||
+          r.sat === shiftCode ||
+          r.sun === shiftCode ||
+          r.id?.toLowerCase().includes(`-${shiftCode.toLowerCase()}-`)
       );
+
       if (existingOtherDayIdx >= 0) {
         const row = currentShifts[existingOtherDayIdx];
-        const updatedRow = {
-          ...row,
-          mon: shiftCode,
-          tue: shiftCode,
-          wed: shiftCode,
-          thu: shiftCode,
-          fri: shiftCode,
-        };
-        nextShifts = currentShifts.map((r, i) => (i === existingOtherDayIdx ? updatedRow : r));
-      } else {
-        const newRow: ErpScheduleShiftRow = {
-          id: `s-${shiftCode.toLowerCase()}-${Date.now()}`,
-          sun: "",
-          mon: shiftCode,
-          tue: shiftCode,
-          wed: shiftCode,
-          thu: shiftCode,
-          fri: shiftCode,
-          sat: "",
-        };
-        nextShifts = [...currentShifts, newRow];
-      }
-      isNowActive = true;
-    }
-
-    const nextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
-    setSchedules(nextSchedules);
-    try {
-      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
-    } catch {}
-    showToast(`${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho Thứ 2 – 6`);
-  };
-
-  const handleToggleSaturday = (shiftCode: string) => {
-    if (!selectedSchedule) return;
-    const currentShifts = [...(selectedSchedule.shifts || [])];
-    const rowIdx = currentShifts.findIndex((r) => r.sat === shiftCode);
-
-    let nextShifts: ErpScheduleShiftRow[];
-    let isNowActive = false;
-
-    if (rowIdx >= 0) {
-      const row = currentShifts[rowIdx];
-      const updatedRow = { ...row, sat: "" };
-      nextShifts = currentShifts.map((r, i) => (i === rowIdx ? updatedRow : r));
-      isNowActive = false;
-    } else {
-      const existingOtherDayIdx = currentShifts.findIndex(
-        (r) => r.mon === shiftCode || r.sun === shiftCode
-      );
-      if (existingOtherDayIdx >= 0) {
-        const row = currentShifts[existingOtherDayIdx];
-        const updatedRow = { ...row, sat: shiftCode };
+        const updatedRow = { ...row, [dayKey]: shiftCode };
         nextShifts = currentShifts.map((r, i) => (i === existingOtherDayIdx ? updatedRow : r));
       } else {
         const newRow: ErpScheduleShiftRow = {
@@ -3596,52 +3654,8 @@ export default function ErpAttendanceView({
           wed: "",
           thu: "",
           fri: "",
-          sat: shiftCode,
-        };
-        nextShifts = [...currentShifts, newRow];
-      }
-      isNowActive = true;
-    }
-
-    const nextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
-    setSchedules(nextSchedules);
-    try {
-      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
-    } catch {}
-    showToast(`${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho Thứ 7`);
-  };
-
-  const handleToggleSunday = (shiftCode: string) => {
-    if (!selectedSchedule) return;
-    const currentShifts = [...(selectedSchedule.shifts || [])];
-    const rowIdx = currentShifts.findIndex((r) => r.sun === shiftCode);
-
-    let nextShifts: ErpScheduleShiftRow[];
-    let isNowActive = false;
-
-    if (rowIdx >= 0) {
-      const row = currentShifts[rowIdx];
-      const updatedRow = { ...row, sun: "" };
-      nextShifts = currentShifts.map((r, i) => (i === rowIdx ? updatedRow : r));
-      isNowActive = false;
-    } else {
-      const existingOtherDayIdx = currentShifts.findIndex(
-        (r) => r.mon === shiftCode || r.sat === shiftCode
-      );
-      if (existingOtherDayIdx >= 0) {
-        const row = currentShifts[existingOtherDayIdx];
-        const updatedRow = { ...row, sun: shiftCode };
-        nextShifts = currentShifts.map((r, i) => (i === existingOtherDayIdx ? updatedRow : r));
-      } else {
-        const newRow: ErpScheduleShiftRow = {
-          id: `s-${shiftCode.toLowerCase()}-${Date.now()}`,
-          sun: shiftCode,
-          mon: "",
-          tue: "",
-          wed: "",
-          thu: "",
-          fri: "",
           sat: "",
+          [dayKey]: shiftCode,
         };
         nextShifts = [...currentShifts, newRow];
       }
@@ -3653,8 +3667,14 @@ export default function ErpAttendanceView({
     try {
       localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
     } catch {}
-    showToast(`${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho Chủ Nhật`);
+
+    const dayLabel = DAYS_OF_WEEK.find((d) => d.key === dayKey)?.label || dayKey;
+    showToast(`${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho ${dayLabel}`);
   };
+
+  const handleToggleWeekday = (shiftCode: string) => handleToggleDayShift("mon", shiftCode);
+  const handleToggleSaturday = (shiftCode: string) => handleToggleDayShift("sat", shiftCode);
+  const handleToggleSunday = (shiftCode: string) => handleToggleDayShift("sun", shiftCode);
 
   const handleRemoveShiftFromSchedule = (shiftCode: string) => {
     if (!selectedSchedule) return;
@@ -5414,21 +5434,15 @@ export default function ErpAttendanceView({
                     <CalendarPlus size={16} weight="duotone" className="text-blue-600" />
                     <span>Chọn ca làm việc cho lịch trình</span>
                   </h4>
-                  {pickerTargetCol === "sun" && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                      Chủ Nhật
-                    </span>
-                  )}
-                  {pickerTargetCol === "sat" && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                      Thứ 7
-                    </span>
-                  )}
-                  {pickerTargetCol === "weekday" && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                      Thứ 2 – 6
-                    </span>
-                  )}
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    pickerTargetCol === "sun"
+                      ? "bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+                      : pickerTargetCol === "sat"
+                      ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                      : "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                  }`}>
+                    {DAYS_OF_WEEK.find((d) => d.key === pickerTargetCol)?.label || "Ngày trong tuần"}
+                  </span>
                 </div>
                 <button
                   onClick={() => setShowShiftPickerModal(false)}
@@ -5482,16 +5496,7 @@ export default function ErpAttendanceView({
                   </div>
 
                   <div className="grid grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-850 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "sun" ? "bg-purple-100/70 dark:bg-purple-950/50 ring-1 ring-purple-300 dark:ring-purple-700 font-bold" : ""}`}>
-                      <input
-                        type="checkbox"
-                        checked={pickerDays.sun}
-                        onChange={(e) => setPickerDays({ ...pickerDays, sun: e.target.checked })}
-                        className="size-3.5 text-purple-600 rounded cursor-pointer accent-purple-600"
-                      />
-                      <span className="font-semibold text-purple-600 dark:text-purple-400">Chủ Nhật</span>
-                    </label>
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "mon" ? "bg-blue-100/70 dark:bg-blue-950/50 ring-1 ring-blue-300 dark:ring-blue-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.mon}
@@ -5500,7 +5505,7 @@ export default function ErpAttendanceView({
                       />
                       <span>Thứ 2</span>
                     </label>
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "tue" ? "bg-blue-100/70 dark:bg-blue-950/50 ring-1 ring-blue-300 dark:ring-blue-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.tue}
@@ -5509,7 +5514,7 @@ export default function ErpAttendanceView({
                       />
                       <span>Thứ 3</span>
                     </label>
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "wed" ? "bg-blue-100/70 dark:bg-blue-950/50 ring-1 ring-blue-300 dark:ring-blue-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.wed}
@@ -5518,7 +5523,7 @@ export default function ErpAttendanceView({
                       />
                       <span>Thứ 4</span>
                     </label>
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "thu" ? "bg-blue-100/70 dark:bg-blue-950/50 ring-1 ring-blue-300 dark:ring-blue-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.thu}
@@ -5527,7 +5532,7 @@ export default function ErpAttendanceView({
                       />
                       <span>Thứ 5</span>
                     </label>
-                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "fri" ? "bg-blue-100/70 dark:bg-blue-950/50 ring-1 ring-blue-300 dark:ring-blue-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.fri}
@@ -5544,6 +5549,15 @@ export default function ErpAttendanceView({
                         className="size-3.5 text-amber-600 rounded cursor-pointer accent-amber-600"
                       />
                       <span className="font-semibold text-amber-700 dark:text-amber-400">Thứ 7</span>
+                    </label>
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "sun" ? "bg-purple-100/70 dark:bg-purple-950/50 ring-1 ring-purple-300 dark:ring-purple-700 font-bold" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={pickerDays.sun}
+                        onChange={(e) => setPickerDays({ ...pickerDays, sun: e.target.checked })}
+                        className="size-3.5 text-purple-600 rounded cursor-pointer accent-purple-600"
+                      />
+                      <span className="font-semibold text-purple-600 dark:text-purple-400">Chủ Nhật</span>
                     </label>
                   </div>
                 </div>
@@ -6771,6 +6785,15 @@ export default function ErpAttendanceView({
                 rosterCodes.add(val.trim());
               }
             });
+            if (row.id) {
+              const match = row.id.match(/^s-([a-zA-Z0-9]+)-/);
+              if (match && match[1]) {
+                const codeUpper = match[1].toUpperCase();
+                if (shifts.some((s) => s.code === codeUpper)) {
+                  rosterCodes.add(codeUpper);
+                }
+              }
+            }
           });
 
           // Nếu là lịch trình tự động LT1 hoặc chưa có ca nào, thêm sẵn 4 ca chuẩn C1, C2, C3, HC theo như mockup
@@ -6783,21 +6806,6 @@ export default function ErpAttendanceView({
           }
 
           const candidateShifts = Array.from(rosterCodes);
-
-          // Đếm số ca đang kích hoạt trên từng cột
-          const activeWeekdayCount = candidateShifts.filter((c) =>
-            (selectedSchedule?.shifts || []).some(
-              (r) => r.mon === c || r.tue === c || r.wed === c || r.thu === c || r.fri === c
-            )
-          ).length;
-
-          const activeSatCount = candidateShifts.filter((c) =>
-            (selectedSchedule?.shifts || []).some((r) => r.sat === c)
-          ).length;
-
-          const activeSunCount = candidateShifts.filter((c) =>
-            (selectedSchedule?.shifts || []).some((r) => r.sun === c)
-          ).length;
 
           return (
             <div className="flex flex-col bg-slate-50/70 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5 shadow-xs font-sans text-xs space-y-4">
@@ -7039,276 +7047,116 @@ export default function ErpAttendanceView({
                     </h4>
                   </div>
                   <span className="text-[11px] text-slate-400 dark:text-slate-500 italic hidden sm:inline">
-                    Bật/tắt các ca áp dụng cho từng nhóm ngày trong tuần
+                    Bật/tắt các ca áp dụng cho từng ngày từ Thứ 2 đến Chủ Nhật
                   </span>
                 </div>
 
-                {/* 3 Cột: Thứ 2 - 6 | Thứ 7 | Chủ Nhật */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                  {/* CỘT 1: THỨ 2 - 6 (NGÀY THƯỜNG) */}
-                  <div className="bg-slate-50/70 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3 flex flex-col justify-between gap-3 shadow-2xs">
-                    <div className="space-y-2">
-                      <div className="bg-blue-50/80 dark:bg-blue-950/40 p-2 rounded-lg border border-blue-200 dark:border-blue-900 flex items-center justify-between">
-                        <span className="font-bold text-xs text-blue-900 dark:text-blue-200">
-                          Thứ 2 – 6 (Ngày thường)
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-200/80 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
-                          {activeWeekdayCount} ca
-                        </span>
-                      </div>
+                {/* Lưới 7 Cột: Thứ 2 đến Chủ Nhật */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3">
+                  {DAYS_OF_WEEK.map((day) => {
+                    const activeCount = candidateShifts.filter((c) =>
+                      (selectedSchedule?.shifts || []).some((r) => r[day.key] === c)
+                    ).length;
 
-                      {/* Danh sách các ca trong cột Thứ 2 - 6 */}
-                      <div className="space-y-1.5 min-h-[140px]">
-                        {candidateShifts.map((code) => {
-                          const sInfo =
-                            shifts.find((s) => s.code === code) ||
-                            workShifts.find((s) => s.code === code) ||
-                            DEFAULT_SHIFTS.find((s) => s.code === code);
-                          const isWeekdayActive = (selectedSchedule?.shifts || []).some(
-                            (r) =>
-                              r.mon === code ||
-                              r.tue === code ||
-                              r.wed === code ||
-                              r.thu === code ||
-                              r.fri === code
-                          );
-                          const startH = sInfo?.firstHalfStart?.slice(0, 5);
-                          const endH = sInfo?.secondHalfEnd?.slice(0, 5);
-                          const timeRange =
-                            startH && endH
-                              ? `${startH.replace(":", "h")} – ${endH.replace(":", "h")}`
-                              : "";
-                          const shiftDisplayName = sInfo?.name || code;
-
-                          return (
-                            <div
-                              key={`weekday-${code}`}
-                              className={`group p-2 rounded-lg border transition-all flex items-center justify-between gap-2 shadow-2xs ${
-                                isWeekdayActive
-                                  ? "bg-white dark:bg-slate-800 border-blue-300 dark:border-blue-700/80 text-slate-900 dark:text-slate-100 ring-1 ring-blue-400/20"
-                                  : "bg-slate-100/60 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-60 hover:opacity-100"
+                    return (
+                      <div
+                        key={`col-${day.key}`}
+                        className="bg-slate-50/70 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700/80 p-2.5 sm:p-3 flex flex-col justify-between gap-2.5 shadow-2xs min-w-0"
+                      >
+                        <div className="space-y-2">
+                          {/* Header cột ngày */}
+                          <div className={`${day.headerBg} p-2 rounded-lg border ${day.headerBorder} flex items-center justify-between`}>
+                            <span className={`font-bold text-xs ${day.headerText}`}>
+                              {day.label}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                activeCount > 0
+                                  ? `${day.badgeBg} ${day.badgeText}`
+                                  : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                               }`}
                             >
-                              <label className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
-                                <input
-                                  type="checkbox"
-                                  checked={isWeekdayActive}
-                                  onChange={() => handleToggleWeekday(code)}
-                                  className="size-4 rounded text-blue-600 border-slate-300 dark:border-slate-600 accent-blue-600 cursor-pointer shrink-0"
-                                />
-                                <span className="font-semibold text-xs truncate">
-                                  <strong className="font-mono text-blue-700 dark:text-blue-400">
-                                    {code}
-                                  </strong>
-                                  {" "}
-                                  ({shiftDisplayName}
-                                  {timeRange ? `: ${timeRange}` : ""})
-                                </span>
-                              </label>
-
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveShiftFromSchedule(code)}
-                                className="opacity-0 group-hover:opacity-100 hover:opacity-100 text-slate-300 hover:text-rose-500 p-0.5 rounded transition-all cursor-pointer shrink-0"
-                                title={`Gỡ ca ${code} khỏi lịch trình`}
-                              >
-                                <X size={12} weight="bold" />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Nút [+ Gán thêm ca] */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenShiftPicker("weekday")}
-                      className="w-full py-1.5 px-3 rounded-lg border border-dashed border-blue-300 dark:border-blue-700 hover:border-blue-500 hover:bg-blue-50/60 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
-                    >
-                      <Plus size={13} weight="bold" />
-                      <span>Gán thêm ca</span>
-                    </button>
-                  </div>
-
-                  {/* CỘT 2: THỨ 7 */}
-                  <div className="bg-slate-50/70 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3 flex flex-col justify-between gap-3 shadow-2xs">
-                    <div className="space-y-2">
-                      <div className="bg-amber-50/80 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-900 flex items-center justify-between">
-                        <span className="font-bold text-xs text-amber-900 dark:text-amber-200">
-                          Thứ 7
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
-                          {activeSatCount} ca
-                        </span>
-                      </div>
-
-                      {/* Danh sách các ca trong cột Thứ 7 */}
-                      <div className="space-y-1.5 min-h-[140px]">
-                        {candidateShifts.map((code) => {
-                          const sInfo =
-                            shifts.find((s) => s.code === code) ||
-                            workShifts.find((s) => s.code === code) ||
-                            DEFAULT_SHIFTS.find((s) => s.code === code);
-                          const isSatActive = (selectedSchedule?.shifts || []).some(
-                            (r) => r.sat === code
-                          );
-                          const startH = sInfo?.firstHalfStart?.slice(0, 5);
-                          const endH = sInfo?.secondHalfEnd?.slice(0, 5);
-                          const timeRange =
-                            startH && endH
-                              ? `${startH.replace(":", "h")} – ${endH.replace(":", "h")}`
-                              : "";
-                          const shiftDisplayName = sInfo?.name || code;
-
-                          return (
-                            <div
-                              key={`sat-${code}`}
-                              className={`group p-2 rounded-lg border transition-all flex items-center justify-between gap-2 shadow-2xs ${
-                                isSatActive
-                                  ? "bg-white dark:bg-slate-800 border-amber-300 dark:border-amber-700/80 text-slate-900 dark:text-slate-100 ring-1 ring-amber-400/20"
-                                  : "bg-slate-100/60 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-60 hover:opacity-100"
-                              }`}
-                            >
-                              <label className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
-                                <input
-                                  type="checkbox"
-                                  checked={isSatActive}
-                                  onChange={() => handleToggleSaturday(code)}
-                                  className="size-4 rounded text-amber-600 border-slate-300 dark:border-slate-600 accent-amber-600 cursor-pointer shrink-0"
-                                />
-                                <span className="font-semibold text-xs truncate">
-                                  <strong className="font-mono text-amber-700 dark:text-amber-400">
-                                    {code}
-                                  </strong>
-                                  {" "}
-                                  ({shiftDisplayName}
-                                  {timeRange ? `: ${timeRange}` : ""})
-                                </span>
-                              </label>
-
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveShiftFromSchedule(code)}
-                                className="opacity-0 group-hover:opacity-100 hover:opacity-100 text-slate-300 hover:text-rose-500 p-0.5 rounded transition-all cursor-pointer shrink-0"
-                                title={`Gỡ ca ${code} khỏi lịch trình`}
-                              >
-                                <X size={12} weight="bold" />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Nút [+ Gán thêm ca] */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenShiftPicker("sat")}
-                      className="w-full py-1.5 px-3 rounded-lg border border-dashed border-amber-300 dark:border-amber-700 hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
-                    >
-                      <Plus size={13} weight="bold" />
-                      <span>Gán thêm ca</span>
-                    </button>
-                  </div>
-
-                  {/* CỘT 3: CHỦ NHẬT */}
-                  <div className="bg-slate-50/70 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3 flex flex-col justify-between gap-3 shadow-2xs">
-                    <div className="space-y-2">
-                      <div className="bg-purple-50/80 dark:bg-purple-950/40 p-2 rounded-lg border border-purple-200 dark:border-purple-900 flex items-center justify-between">
-                        <span className="font-bold text-xs text-purple-900 dark:text-purple-200">
-                          Chủ Nhật
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            activeSunCount > 0
-                              ? "bg-purple-200/80 dark:bg-purple-900 text-purple-800 dark:text-purple-200"
-                              : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-                          }`}
-                        >
-                          {activeSunCount > 0 ? `${activeSunCount} ca trực` : "Nghỉ"}
-                        </span>
-                      </div>
-
-                      {/* Danh sách các ca trong cột Chủ Nhật */}
-                      <div className="space-y-1.5 min-h-[140px]">
-                        {activeSunCount === 0 ? (
-                          <div className="p-3 rounded-lg bg-slate-100/60 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 flex items-center gap-2 select-none">
-                            <span className="size-4 rounded border border-slate-400 dark:border-slate-500 flex items-center justify-center bg-white dark:bg-slate-900 shrink-0"></span>
-                            <div className="min-w-0">
-                              <div className="font-semibold text-xs text-slate-600 dark:text-slate-300">
-                                Không ca (Nghỉ Chủ Nhật)
-                              </div>
-                              <div className="text-[10px] text-slate-400">
-                                Mặc định không tính công ngày Chủ Nhật
-                              </div>
-                            </div>
+                              {activeCount > 0 ? `${activeCount} ca` : "Nghỉ"}
+                            </span>
                           </div>
-                        ) : (
-                          candidateShifts
-                            .filter((code) =>
-                              (selectedSchedule?.shifts || []).some((r) => r.sun === code)
-                            )
-                            .map((code) => {
+
+                          {/* Danh sách các ca trong ngày này */}
+                          <div className="space-y-1.5 min-h-[140px]">
+                            {candidateShifts.map((code) => {
                               const sInfo =
                                 shifts.find((s) => s.code === code) ||
                                 workShifts.find((s) => s.code === code) ||
                                 DEFAULT_SHIFTS.find((s) => s.code === code);
-                              const shiftDisplayName = sInfo?.name || code;
+                              const isDayActive = (selectedSchedule?.shifts || []).some(
+                                (r) => r[day.key] === code
+                              );
                               const startH = sInfo?.firstHalfStart?.slice(0, 5);
                               const endH = sInfo?.secondHalfEnd?.slice(0, 5);
                               const timeRange =
                                 startH && endH
                                   ? `${startH.replace(":", "h")} – ${endH.replace(":", "h")}`
                                   : "";
+                              const shiftDisplayName = sInfo?.name || code;
 
                               return (
                                 <div
-                                  key={`sun-${code}`}
-                                  className="group p-2 rounded-lg border transition-all flex items-center justify-between gap-2 shadow-2xs bg-white dark:bg-slate-800 border-purple-300 dark:border-purple-700/80 text-slate-900 dark:text-slate-100 ring-1 ring-purple-400/20"
+                                  key={`${day.key}-${code}`}
+                                  className={`group p-2 rounded-lg border transition-all flex items-center justify-between gap-1.5 shadow-2xs ${
+                                    isDayActive
+                                      ? `bg-white dark:bg-slate-800 ${day.borderActive} text-slate-900 dark:text-slate-100 ${day.ringActive}`
+                                      : "bg-slate-100/60 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 opacity-60 hover:opacity-100"
+                                  }`}
                                 >
                                   <label className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
                                     <input
                                       type="checkbox"
-                                      checked={true}
-                                      onChange={() => handleToggleSunday(code)}
-                                      className="size-4 rounded text-purple-600 border-slate-300 dark:border-slate-600 accent-purple-600 cursor-pointer shrink-0"
+                                      checked={isDayActive}
+                                      onChange={() => handleToggleDayShift(day.key, code)}
+                                      className={`size-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer shrink-0 ${day.checkboxAccent}`}
                                     />
-                                    <span className="font-semibold text-xs truncate">
-                                      <strong className="font-mono text-purple-700 dark:text-purple-400">
-                                        {code}
-                                      </strong>
-                                      {" "}
-                                      ({shiftDisplayName}
-                                      {timeRange ? `: ${timeRange}` : ""})
-                                    </span>
+                                    <div className="min-w-0 flex-1 leading-snug">
+                                      <div className="flex items-center gap-1">
+                                        <strong className={`font-mono text-xs shrink-0 ${day.textCode}`}>
+                                          {code}
+                                        </strong>
+                                        <span className="font-semibold text-xs truncate text-slate-800 dark:text-slate-200">
+                                          ({shiftDisplayName})
+                                        </span>
+                                      </div>
+                                      {timeRange && (
+                                        <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5">
+                                          {timeRange}
+                                        </div>
+                                      )}
+                                    </div>
                                   </label>
 
                                   <button
                                     type="button"
-                                    onClick={() => handleToggleSunday(code)}
+                                    onClick={() => handleRemoveShiftFromSchedule(code)}
                                     className="opacity-0 group-hover:opacity-100 hover:opacity-100 text-slate-300 hover:text-rose-500 p-0.5 rounded transition-all cursor-pointer shrink-0"
-                                    title={`Tắt ca ${code} ngày Chủ Nhật`}
+                                    title={`Gỡ ca ${code} khỏi lịch trình`}
                                   >
                                     <X size={12} weight="bold" />
                                   </button>
                                 </div>
                               );
-                            })
-                        )}
-                      </div>
-                    </div>
+                            })}
+                          </div>
+                        </div>
 
-                    {/* Nút [+ Gán ca] */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenShiftPicker("sun")}
-                      className="w-full py-1.5 px-3 rounded-lg border border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 hover:bg-purple-50/60 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
-                    >
-                      <Plus size={13} weight="bold" />
-                      <span>Gán thêm ca</span>
-                    </button>
-                  </div>
+                        {/* Nút [+ Gán thêm ca] cho ngày này */}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenShiftPicker(day.key)}
+                          className={`w-full py-1.5 px-2.5 rounded-lg border border-dashed ${day.btnBorder} ${day.btnHoverBorder} ${day.btnHoverBg} ${day.btnText} font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98`}
+                        >
+                          <Plus size={13} weight="bold" />
+                          <span>Gán thêm ca</span>
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
