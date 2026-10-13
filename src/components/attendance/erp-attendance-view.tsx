@@ -1588,7 +1588,11 @@ export default function ErpAttendanceView({
     sat: true,
   });
 
+  // Modal Xóa Lịch trình (Cảnh báo an toàn)
+  const [showDeleteSchedModal, setShowDeleteSchedModal] = useState(false);
+
   // Đồng bộ form lịch trình khi chọn lịch trình khác
+
   useEffect(() => {
     if (selectedSchedule) {
       setSchedFormCode(selectedSchedule.code);
@@ -3394,7 +3398,13 @@ export default function ErpAttendanceView({
       showToast("Vui lòng chọn lịch trình cần xóa!", "error");
       return;
     }
-    if (!confirm(`Bạn có chắc chắn muốn xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}?`)) {
+    setShowDeleteSchedModal(true);
+  };
+
+  const handleConfirmDeleteSchedule = () => {
+    if (!selectedSchedule) {
+      showToast("Vui lòng chọn lịch trình cần xóa!", "error");
+      setShowDeleteSchedModal(false);
       return;
     }
     const nextSchedules = schedules.filter((s) => s.id !== selectedSchedule.id);
@@ -3408,6 +3418,7 @@ export default function ErpAttendanceView({
 
     // Tự động chuyển nhân viên đang gán lịch trình bị xóa sang lịch trình còn lại đầu tiên
     const fallbackSched = nextSchedules[0];
+    const affectedCount = assignments.filter((as) => as.scheduleId === selectedSchedule.id).length;
     setAssignments((prevAssignments) => {
       const next = prevAssignments.map((as) =>
         as.scheduleId === selectedSchedule.id
@@ -3423,7 +3434,12 @@ export default function ErpAttendanceView({
       } catch {}
       return next;
     });
-    showToast(`Đã xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}`);
+    setShowDeleteSchedModal(false);
+    showToast(
+      affectedCount > 0
+        ? `Đã xóa lịch trình [${selectedSchedule.code}] và chuyển ${affectedCount} nhân sự sang [${fallbackSched?.name || "mặc định"}]`
+        : `Đã xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}`
+    );
   };
 
   const handleSchedExit = () => {
@@ -5553,6 +5569,110 @@ export default function ErpAttendanceView({
           </div>
         )}
 
+        {/* MODAL XÁC NHẬN XÓA LỊCH TRÌNH */}
+        {showDeleteSchedModal && selectedSchedule && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs font-sans">
+              <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-9 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold border border-rose-200 dark:border-rose-900 shrink-0">
+                    <Warning size={20} weight="fill" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Xác nhận xóa lịch trình
+                    </h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Thao tác này sẽ gỡ bỏ lịch trình khỏi hệ thống
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteSchedModal(false)}
+                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <span>Lịch trình được chọn:</span>
+                    <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">
+                      [{selectedSchedule.code}]
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    {selectedSchedule.name}
+                  </div>
+                </div>
+
+                {(() => {
+                  const affectedCount = assignments.filter((as) => as.scheduleId === selectedSchedule.id).length;
+                  const fallbackSched = schedules.find((s) => s.id !== selectedSchedule.id);
+
+                  return (
+                    <div
+                      className={`p-3.5 rounded-xl border ${
+                        affectedCount > 0
+                          ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200"
+                          : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <WarningCircle
+                          size={18}
+                          weight="fill"
+                          className={`shrink-0 mt-0.5 ${
+                            affectedCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-400"
+                          }`}
+                        />
+                        <div className="space-y-1.5 flex-1">
+                          <div className="font-bold text-xs leading-snug">
+                            {affectedCount > 0
+                              ? `Lịch trình này đang áp dụng cho ${affectedCount} nhân sự, bạn có chắc chắn muốn xóa?`
+                              : "Lịch trình này hiện chưa có nhân sự nào áp dụng."}
+                          </div>
+                          {affectedCount > 0 && fallbackSched && (
+                            <p className="text-[11px] leading-relaxed opacity-90 text-slate-600 dark:text-slate-300">
+                              Để tránh gián đoạn dữ liệu chấm công, toàn bộ <strong>{affectedCount} nhân sự</strong> sẽ được tự động chuyển sang lịch trình thay thế:{" "}
+                              <strong className="font-semibold text-emerald-700 dark:text-emerald-300">
+                                [{fallbackSched.code}] {fallbackSched.name}
+                              </strong>
+                              .
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteSchedModal(false)}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteSchedule}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs active:scale-95 cursor-pointer transition-all"
+                >
+                  <Trash size={14} weight="bold" />
+                  <span>Xác nhận xóa</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+
         {/* ===================================================================== */}
         {/* TAB 2: DỮ LIỆU VÀO / RA (Raw Logs - Nhật ký chấm công QR Động & Web thô ban đầu) */}
         {/* ===================================================================== */}
@@ -6724,11 +6844,12 @@ export default function ErpAttendanceView({
                   {selectedSchedule && schedules.length > 1 && (
                     <button
                       type="button"
-                      onClick={handleSchedDelete}
-                      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-all cursor-pointer"
+                      onClick={() => setShowDeleteSchedModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
                       title={`Xóa lịch trình [${selectedSchedule.code}]`}
                     >
-                      <Trash size={16} weight="bold" />
+                      <Trash size={14} weight="bold" />
+                      <span>Xóa lịch trình</span>
                     </button>
                   )}
                 </div>
