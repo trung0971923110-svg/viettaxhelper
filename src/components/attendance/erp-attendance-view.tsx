@@ -1565,7 +1565,7 @@ export default function ErpAttendanceView({
   // =========================================================================
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>("sched-lt1");
   const selectedSchedule = useMemo(() => {
-    return schedules.find((s) => s.id === selectedScheduleId) || schedules[0];
+    return schedules.find((s) => s.id === selectedScheduleId || s.code === selectedScheduleId) || schedules[0];
   }, [schedules, selectedScheduleId]);
 
   const [schedFormCode, setSchedFormCode] = useState(selectedSchedule?.code || "LT1");
@@ -3284,15 +3284,53 @@ export default function ErpAttendanceView({
   // CÁC THAO TÁC TAB KHAI BÁO LỊCH TRÌNH (Tạo mới, Lưu, Xóa, Thoát, Thêm ca, Xóa ca)
   // =========================================================================
   const handleSchedNew = () => {
-    const nextIdx = schedules.length + 1;
+    const existingNums = schedules
+      .map((s) => {
+        const match = s.code.match(/^LT(\d+)$/i);
+        return match ? parseInt(match[1], 10) : 0;
+      })
+      .filter((n) => !isNaN(n) && n > 0);
+    const nextIdx = (existingNums.length > 0 ? Math.max(...existingNums) : schedules.length) + 1;
     const newCode = `LT${nextIdx}`;
-    setSelectedScheduleId("");
+    const newName = `Lịch trình ${nextIdx}`;
+    const newId = `sched-lt${nextIdx}-${Date.now()}`;
+    const now = Date.now();
+
+    const newSchedule: ErpSchedule = {
+      id: newId,
+      code: newCode,
+      name: newName,
+      inOutMode: "Chọn giờ tự động - Đi qua đêm",
+      allDays: true,
+      shifts: [
+        { id: `s-1-${now}`, sun: "", mon: "C1", tue: "C1", wed: "C1", thu: "C1", fri: "C1", sat: "C1" },
+        { id: `s-2-${now}`, sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+        { id: `s-3-${now}`, sun: "", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "" },
+        { id: `s-4-${now}`, sun: "", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "" },
+      ],
+      mondayShift: "HC",
+      tuesdayShift: "HC",
+      wednesdayShift: "HC",
+      thursdayShift: "HC",
+      fridayShift: "HC",
+      saturdayShift: "HC",
+      sundayShift: "OFF",
+    };
+
+    const nextSchedules = [...schedules, newSchedule];
+    setSchedules(nextSchedules);
+    setSelectedScheduleId(newId);
     setSchedFormCode(newCode);
-    setSchedFormName(`Lịch trình ${nextIdx}`);
-    setSchedFormInOutMode("Chọn giờ tự động - Đi qua đêm");
+    setSchedFormName(newName);
+    setSchedFormInOutMode(newSchedule.inOutMode || "Chọn giờ tự động - Đi qua đêm");
     setSchedFormAllDays(true);
-    setSelectedShiftRowId("");
-    showToast("Đã tạo mới lịch trình trống. Hãy thêm ca và bấm Lưu.");
+    setSelectedShiftRowId(newSchedule.shifts?.[0]?.id || "");
+
+    try {
+      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
+    } catch {}
+
+    showToast(`Đã thêm mới [${newCode}] - ${newName}. Bạn có thể thay đổi các ca và bấm Lưu thay đổi.`);
   };
 
   const handleSchedSave = () => {
