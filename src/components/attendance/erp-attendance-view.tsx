@@ -1837,6 +1837,55 @@ export default function ErpAttendanceView({
   const [leaveToDate, setLeaveToDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [leaveSession, setLeaveSession] = useState<"Cả ngày" | "Buổi sáng" | "Buổi chiều">("Cả ngày");
   const [leaveReason, setLeaveReason] = useState<string>("");
+  // Trạng thái trượt Drawer Slide-Over từ bên phải qua
+  const [isLeaveDrawerOpen, setIsLeaveDrawerOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isLeaveDrawerOpen) {
+        setIsLeaveDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isLeaveDrawerOpen]);
+
+  const handleOpenLeaveDrawerForUnpunched = (item: {
+    employeeId: string;
+    employeeCode: string;
+    employeeName: string;
+    department: string;
+    date: string;
+    dateDisplay?: string;
+    reason?: string;
+    employeeReason?: string;
+    absenceTypeCode?: string;
+    isPaidLeave?: boolean;
+  }) => {
+    setLeaveEmpId(item.employeeId);
+    setLeaveFromDate(item.date);
+    setLeaveToDate(item.date);
+    if (item.absenceTypeCode) setLeaveAbsCode(item.absenceTypeCode);
+    if (item.isPaidLeave !== undefined) setLeaveIsPaid(item.isPaidLeave);
+    const resolvedReason =
+      item.employeeReason ||
+      (item.reason && !item.reason.includes("Hệ thống phát hiện tự động")
+        ? item.reason
+        : `Xử lý vắng ngày ${item.dateDisplay || item.date}`);
+    setLeaveReason(resolvedReason);
+    setIsLeaveDrawerOpen(true);
+  };
+
+  const handleOpenLeaveDrawerForRecord = (ar: ErpAbsenceRecord) => {
+    setLeaveEmpId(ar.employeeId);
+    setLeaveFromDate(ar.fromDate);
+    setLeaveToDate(ar.toDate);
+    if (ar.absenceTypeCode) setLeaveAbsCode(ar.absenceTypeCode);
+    if (ar.isPaidLeave !== undefined) setLeaveIsPaid(ar.isPaidLeave !== false);
+    setLeaveSession((ar.session as "Cả ngày" | "Buổi sáng" | "Buổi chiều") || "Cả ngày");
+    setLeaveReason(ar.reason);
+    setIsLeaveDrawerOpen(true);
+  };
 
   const handleAbsCodeChange = (code: string) => {
     setLeaveAbsCode(code);
@@ -1981,6 +2030,7 @@ export default function ErpAttendanceView({
     }
 
     setLeaveReason("");
+    setIsLeaveDrawerOpen(false);
     if (isSubmittedByEmployee) {
       showToast(`Đã gửi đơn xin nghỉ (${leaveFromDate} đến ${leaveToDate}) thành công! Đơn đang ở trạng thái Chờ duyệt.`);
     } else {
@@ -8432,30 +8482,50 @@ export default function ErpAttendanceView({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-7 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-                    {/* Header danh sách */}
-                    <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          {isAdmin ? (
-                            <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
-                          ) : (
-                            <FileText size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />
-                          )}
-                          <span className="text-xs font-bold text-slate-900 dark:text-white">
-                            {isAdmin ? "Danh Sách Chấm Công Vắng & Phê Duyệt Nghỉ" : "Danh Sách Đơn Xin Nghỉ Của Tôi"}
+                <div className="w-full bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
+                  {/* Header danh sách */}
+                  <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        {isAdmin ? (
+                          <UserMinus size={18} weight="duotone" className="text-rose-600 dark:text-rose-400" />
+                        ) : (
+                          <FileText size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />
+                        )}
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          {isAdmin ? "Danh Sách Chấm Công Vắng & Phê Duyệt Nghỉ" : "Danh Sách Đơn Xin Nghỉ Của Tôi"}
+                        </span>
+                        {isAdmin && totalActionRequiredCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
+                            {totalActionRequiredCount} cần duyệt
                           </span>
-                          {isAdmin && totalActionRequiredCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
-                              {totalActionRequiredCount} cần duyệt
-                            </span>
-                          )}
-                        </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                           {filteredAbsenceRecords.length + (isAdmin ? unpunchedAbsenceDays.length : 0)} mục
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const firstEmp = validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
+                            setLeaveEmpId(firstEmp?.id || "");
+                            setLeaveFromDate(todayStr);
+                            setLeaveToDate(todayStr);
+                            setLeaveAbsCode("P");
+                            setLeaveIsPaid(true);
+                            setLeaveSession("Cả ngày");
+                            setLeaveReason("");
+                            setIsLeaveDrawerOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0"
+                          title={isAdmin ? "Mở form trượt đăng ký chấm công vắng mới" : "Mở form trượt tạo đơn xin nghỉ phép mới"}
+                        >
+                          <Plus size={14} weight="bold" />
+                          <span>{isAdmin ? "Đăng ký vắng" : "Tạo đơn xin nghỉ"}</span>
+                        </button>
                       </div>
+                    </div>
 
                       {/* Filter Tabs dành cho Quản lý / Admin */}
                       {isAdmin && (
@@ -8662,10 +8732,15 @@ export default function ErpAttendanceView({
                           return (
                             <div
                               key={item.id}
-                              className={`group p-3.5 flex items-center justify-between gap-3 transition-colors border-l-4 ${
+                              onClick={(e) => {
+                                const target = e.target as HTMLElement;
+                                if (target.closest("button") || target.closest("input")) return;
+                                handleOpenLeaveDrawerForUnpunched(item);
+                              }}
+                              className={`group p-3.5 flex items-center justify-between gap-3 transition-colors border-l-4 cursor-pointer ${
                                 isSelected
                                   ? "bg-emerald-50/50 dark:bg-emerald-950/25 border-l-emerald-600"
-                                  : "bg-rose-50/15 dark:bg-rose-950/10 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 border-l-rose-500"
+                                  : "bg-rose-50/15 dark:bg-rose-950/10 hover:bg-rose-50/50 dark:hover:bg-rose-950/30 border-l-rose-500"
                               }`}
                             >
                               <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -8756,18 +8831,9 @@ export default function ErpAttendanceView({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setLeaveEmpId(item.employeeId);
-                                    setLeaveFromDate(item.date);
-                                    setLeaveToDate(item.date);
-                                    if (item.absenceTypeCode) setLeaveAbsCode(item.absenceTypeCode);
-                                    if (item.isPaidLeave !== undefined) setLeaveIsPaid(item.isPaidLeave);
-                                    const resolvedReason = item.employeeReason || (item.reason && !item.reason.includes("Hệ thống phát hiện tự động") ? item.reason : `Xử lý vắng ngày ${item.dateDisplay}`);
-                                    setLeaveReason(resolvedReason);
-                                    showToast(`Đã nạp [${item.employeeCode}] ${item.employeeName} kèm lý do vào form bên phải!`);
-                                  }}
+                                  onClick={() => handleOpenLeaveDrawerForUnpunched(item)}
                                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-                                  title="Nạp vào form để xem & xử lý chi tiết"
+                                  title="Mở bảng trượt bên phải để xem & xử lý chi tiết"
                                 >
                                   <PencilSimple size={13} />
                                 </button>
@@ -8794,7 +8860,12 @@ export default function ErpAttendanceView({
                           return (
                           <div
                             key={ar.id}
-                            className={`p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
+                            onClick={(e) => {
+                              const target = e.target as HTMLElement;
+                              if (target.closest("button") || target.closest("input")) return;
+                              handleOpenLeaveDrawerForRecord(ar);
+                            }}
+                            className={`group p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer ${
                               isPending
                                 ? "border-l-4 border-l-amber-500 bg-amber-50/20 dark:bg-amber-950/10"
                                 : isRejected
@@ -8883,18 +8954,9 @@ export default function ErpAttendanceView({
                               {isAdmin && (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setLeaveEmpId(ar.employeeId);
-                                    setLeaveFromDate(ar.fromDate);
-                                    setLeaveToDate(ar.toDate);
-                                    setLeaveAbsCode(ar.absenceTypeCode);
-                                    setLeaveIsPaid(ar.isPaidLeave !== false);
-                                    setLeaveSession(ar.session as "Cả ngày" | "Buổi sáng" | "Buổi chiều");
-                                    setLeaveReason(ar.reason);
-                                    showToast(`Đã nạp đơn nghỉ của [${ar.employeeCode}] ${ar.employeeName} vào form bên phải!`);
-                                  }}
+                                  onClick={() => handleOpenLeaveDrawerForRecord(ar)}
                                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-                                  title="Nạp vào form để xem & xử lý chi tiết"
+                                  title="Mở bảng trượt bên phải để xem & xử lý chi tiết"
                                 >
                                   <PencilSimple size={13} />
                                 </button>
@@ -8923,32 +8985,69 @@ export default function ErpAttendanceView({
                           ) : (
                             <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
                           )}
-                          <p>
-                            {isAdmin
-                              ? "Chưa có đợt chấm công vắng hay ngày vắng nào cần xử lý."
-                              : "Bạn chưa có đơn xin nghỉ nào. Bạn có thể tạo đơn xin nghỉ ở biểu mẫu bên phải."}
-                          </p>
+                            <p>
+                              {isAdmin
+                                ? "Chưa có đợt chấm công vắng hay ngày vắng nào cần xử lý."
+                                : "Bạn chưa có đơn xin nghỉ nào. Bạn có thể bấm nút '+ Tạo đơn xin nghỉ' ở trên để nộp đơn."}
+                            </p>
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* CỘT PHẢI: FORM TẠO ĐƠN / ĐĂNG KÝ NGHỈ */}
-                  <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs space-y-3.5">
-                    <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                        {isAdmin ? "Đăng ký Chấm công vắng" : "Tạo Đơn Xin Nghỉ Phép"}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {isAdmin
-                          ? "Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng tổng hợp."
-                          : "Điền thông tin xin nghỉ phép để gửi Quản lý / Ban Giám Đốc phê duyệt."}
-                      </p>
+                  {/* ===================================================================== */}
+                  {/* SLIDE-OVER DRAWER: FORM TẠO ĐƠN / ĐĂNG KÝ CHẤM CÔNG VẮNG (Bên phải qua) */}
+                  {/* ===================================================================== */}
+                  {/* Backdrop mờ khi mở Drawer */}
+                  {isLeaveDrawerOpen && (
+                    <div
+                      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300 animate-in fade-in cursor-pointer"
+                      onClick={() => setIsLeaveDrawerOpen(false)}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Panel trượt từ bên phải */}
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="leave-drawer-title"
+                    className={`fixed inset-y-0 right-0 z-50 w-full sm:w-[480px] md:w-[520px] bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-in-out transform ${
+                      isLeaveDrawerOpen ? "translate-x-0" : "translate-x-full"
+                    }`}
+                  >
+                    {/* Header Drawer */}
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 shrink-0">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`p-2 rounded-xl text-white shadow-xs ${isAdmin ? "bg-rose-600" : "bg-teal-600"}`}>
+                          {isAdmin ? <UserMinus size={18} weight="bold" /> : <FileText size={18} weight="bold" />}
+                        </div>
+                        <div>
+                          <h4 id="leave-drawer-title" className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                            {isAdmin ? "Đăng Ký Chấm Công Vắng" : "Tạo Đơn Xin Nghỉ Phép"}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {isAdmin
+                              ? "Ghi nhận nghỉ phép, công tác, việc riêng để tự động bù công vào bảng."
+                              : "Điền thông tin xin nghỉ phép để gửi Quản lý / Ban Giám Đốc phê duyệt."}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsLeaveDrawerOpen(false)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        title="Đóng bảng trượt (Esc)"
+                        aria-label="Đóng bảng trượt"
+                      >
+                        <X size={18} weight="bold" />
+                      </button>
                     </div>
 
-                    <div className="space-y-3 text-xs">
+                    {/* Nội dung form cuộn dọc mượt mà */}
+                    <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
                       <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">
+                        <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">
                           {isAdmin ? "Chọn nhân viên:" : "Nhân viên đăng ký:"}
                         </label>
                         {isAdmin ? (
@@ -8973,7 +9072,7 @@ export default function ErpAttendanceView({
                       </div>
 
                       <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
+                        <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">Loại nghỉ vắng:</label>
                         <select
                           value={leaveAbsCode}
                           onChange={(e) => handleAbsCodeChange(e.target.value)}
@@ -8988,7 +9087,7 @@ export default function ErpAttendanceView({
                       </div>
 
                       <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
+                        <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
                         <select
                           value={leaveIsPaid ? "true" : "false"}
                           onChange={(e) => setLeaveIsPaid(e.target.value === "true")}
@@ -9001,7 +9100,7 @@ export default function ErpAttendanceView({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Từ ngày:</label>
+                          <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">Từ ngày:</label>
                           <input
                             type="date"
                             value={leaveFromDate}
@@ -9010,7 +9109,7 @@ export default function ErpAttendanceView({
                           />
                         </div>
                         <div>
-                          <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Đến ngày:</label>
+                          <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">Đến ngày:</label>
                           <input
                             type="date"
                             value={leaveToDate}
@@ -9021,7 +9120,7 @@ export default function ErpAttendanceView({
                       </div>
 
                       <div>
-                        <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
+                        <label className="font-semibold block mb-1.5 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
                         <select
                           value={leaveSession}
                           onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
@@ -9034,7 +9133,7 @@ export default function ErpAttendanceView({
                       </div>
 
                       <div>
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center justify-between mb-1.5">
                           <label className="font-semibold block text-slate-700 dark:text-slate-200">Lý do nghỉ vắng:</label>
                         </div>
                         <input
@@ -9060,7 +9159,7 @@ export default function ErpAttendanceView({
                               <button
                                 type="button"
                                 onClick={() => setLeaveReason(activeAbs.reason)}
-                                className="mt-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer w-full text-left hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                                className="mt-1.5 text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2 rounded-lg flex items-center gap-1.5 cursor-pointer w-full text-left hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
                                 title="Bấm để điền lại lý do nhân viên đã gửi"
                               >
                                 <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
@@ -9073,25 +9172,34 @@ export default function ErpAttendanceView({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleCreateAbsenceRecord}
-                      className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      {isAdmin ? (
-                        <>
-                          <CheckCircle size={15} weight="bold" />
-                          <span>Duyệt & Chấm Công Vắng</span>
-                        </>
-                      ) : (
-                        <>
-                          <PaperPlaneTilt size={15} weight="bold" />
-                          <span>Gửi Đơn Xin Nghỉ</span>
-                        </>
-                      )}
-                    </button>
+                    {/* Footer Drawer */}
+                    <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 flex items-center justify-end gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setIsLeaveDrawerOpen(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                      >
+                        Đóng
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCreateAbsenceRecord}
+                        className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        {isAdmin ? (
+                          <>
+                            <CheckCircle size={15} weight="bold" />
+                            <span>Duyệt & Chấm Công Vắng</span>
+                          </>
+                        ) : (
+                          <>
+                            <PaperPlaneTilt size={15} weight="bold" />
+                            <span>Gửi Đơn Xin Nghỉ</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
               </div>
             </div>
           </div>
