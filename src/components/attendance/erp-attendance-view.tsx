@@ -1577,6 +1577,7 @@ export default function ErpAttendanceView({
   // Modal Chọn Ca cho Lịch trình
   const [showShiftPickerModal, setShowShiftPickerModal] = useState(false);
   const [pickerShiftCode, setPickerShiftCode] = useState("C1");
+  const [pickerTargetCol, setPickerTargetCol] = useState<"weekday" | "sat" | "sun">("sun");
   const [pickerDays, setPickerDays] = useState({
     sun: true,
     mon: true,
@@ -3430,6 +3431,9 @@ export default function ErpAttendanceView({
   };
 
   const handleOpenShiftPicker = (col: "weekday" | "sat" | "sun") => {
+    setPickerTargetCol(col);
+
+    // 1. Tự động tick sẵn (Pre-checked) chính xác ngày tương ứng với cột mở modal
     if (col === "weekday") {
       setPickerDays({
         sun: false,
@@ -3461,6 +3465,27 @@ export default function ErpAttendanceView({
         sat: false,
       });
     }
+
+    // 2. Tự động gợi ý ca làm việc chưa có trong cột đó (Smart Shift Pre-select)
+    const workList = shifts.filter((s) => s.category === "WORK");
+    const currentScheduleShifts = selectedSchedule?.shifts || [];
+    let activeCodesInCol: string[] = [];
+
+    if (col === "weekday") {
+      activeCodesInCol = currentScheduleShifts
+        .map((r) => r.mon || r.tue || r.wed || r.thu || r.fri || "")
+        .filter(Boolean);
+    } else if (col === "sat") {
+      activeCodesInCol = currentScheduleShifts.map((r) => r.sat || "").filter(Boolean);
+    } else {
+      activeCodesInCol = currentScheduleShifts.map((r) => r.sun || "").filter(Boolean);
+    }
+
+    const availableShift = workList.find((s) => !activeCodesInCol.includes(s.code)) || workList[0];
+    if (availableShift) {
+      setPickerShiftCode(availableShift.code);
+    }
+
     setShowShiftPickerModal(true);
   };
 
@@ -5368,13 +5393,30 @@ export default function ErpAttendanceView({
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
             <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-4 flex flex-col gap-3.5 text-xs font-sans">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <CalendarPlus size={16} weight="duotone" className="text-blue-600" />
-                  <span>Chọn ca làm việc cho lịch trình</span>
-                </h4>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <CalendarPlus size={16} weight="duotone" className="text-blue-600" />
+                    <span>Chọn ca làm việc cho lịch trình</span>
+                  </h4>
+                  {pickerTargetCol === "sun" && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                      Chủ Nhật
+                    </span>
+                  )}
+                  {pickerTargetCol === "sat" && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      Thứ 7
+                    </span>
+                  )}
+                  {pickerTargetCol === "weekday" && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      Thứ 2 – 6
+                    </span>
+                  )}
+                </div>
                 <button
                   onClick={() => setShowShiftPickerModal(false)}
-                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400"
+                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 cursor-pointer"
                 >
                   <X size={15} />
                 </button>
@@ -5424,68 +5466,68 @@ export default function ErpAttendanceView({
                   </div>
 
                   <div className="grid grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-850 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "sun" ? "bg-purple-100/70 dark:bg-purple-950/50 ring-1 ring-purple-300 dark:ring-purple-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.sun}
                         onChange={(e) => setPickerDays({ ...pickerDays, sun: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-purple-600 rounded cursor-pointer accent-purple-600"
                       />
-                      <span className="font-medium text-amber-600">Chủ Nhật</span>
+                      <span className="font-semibold text-purple-700 dark:text-purple-400">Chủ Nhật</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.mon}
                         onChange={(e) => setPickerDays({ ...pickerDays, mon: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-blue-600 rounded cursor-pointer accent-blue-600"
                       />
                       <span>Thứ 2</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.tue}
                         onChange={(e) => setPickerDays({ ...pickerDays, tue: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-blue-600 rounded cursor-pointer accent-blue-600"
                       />
                       <span>Thứ 3</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.wed}
                         onChange={(e) => setPickerDays({ ...pickerDays, wed: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-blue-600 rounded cursor-pointer accent-blue-600"
                       />
                       <span>Thứ 4</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.thu}
                         onChange={(e) => setPickerDays({ ...pickerDays, thu: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-blue-600 rounded cursor-pointer accent-blue-600"
                       />
                       <span>Thứ 5</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "weekday" ? "bg-blue-100/50 dark:bg-blue-950/30" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.fri}
                         onChange={(e) => setPickerDays({ ...pickerDays, fri: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-blue-600 rounded cursor-pointer accent-blue-600"
                       />
                       <span>Thứ 6</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
+                    <label className={`flex items-center gap-1.5 cursor-pointer p-1 rounded-md transition-colors ${pickerTargetCol === "sat" ? "bg-amber-100/70 dark:bg-amber-950/50 ring-1 ring-amber-300 dark:ring-amber-700 font-bold" : ""}`}>
                       <input
                         type="checkbox"
                         checked={pickerDays.sat}
                         onChange={(e) => setPickerDays({ ...pickerDays, sat: e.target.checked })}
-                        className="size-3.5 text-blue-600 rounded"
+                        className="size-3.5 text-amber-600 rounded cursor-pointer accent-amber-600"
                       />
-                      <span>Thứ 7</span>
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">Thứ 7</span>
                     </label>
                   </div>
                 </div>
