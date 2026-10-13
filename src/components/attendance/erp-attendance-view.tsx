@@ -7835,19 +7835,22 @@ export default function ErpAttendanceView({
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-auto">
+                  {/* Nút Khởi tạo (Create Action) - Primary Button màu đen thương hiệu */}
                   <button
                     type="button"
                     onClick={handleOpenCreateAbsModal}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 font-semibold text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
                   >
                     <Plus size={15} weight="bold" />
                     <span>Thêm loại nghỉ</span>
                   </button>
 
+                  {/* Nút Chốt trạng thái - Outline viền xanh thanh lịch (Auto-save đã hỗ trợ) */}
                   <button
                     type="button"
                     onClick={handleSaveAllAbsenceTypes}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
+                    title="Hệ thống đã tự động lưu khi chỉnh sửa. Bấm để lưu thủ công toàn bộ danh mục."
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/60 hover:bg-emerald-100/80 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold text-xs shadow-2xs transition-all active:scale-95 cursor-pointer"
                   >
                     <FloppyDisk size={15} weight="bold" />
                     <span>Lưu tất cả</span>
