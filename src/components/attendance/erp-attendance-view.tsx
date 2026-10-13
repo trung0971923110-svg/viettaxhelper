@@ -28,6 +28,7 @@ import {
   Hourglass,
   Calendar,
   CaretRight,
+  CaretLeft,
   CaretDown,
   CaretUp,
   FilePlus,
@@ -854,6 +855,8 @@ export default function ErpAttendanceView({
   const [bulkEffectiveDate, setBulkEffectiveDate] = useState<string>("2026-10-01");
   const [assignTableSearch, setAssignTableSearch] = useState<string>("");
   const [selectedAssignEmpIds, setSelectedAssignEmpIds] = useState<string[]>([]);
+  const [assignPage, setAssignPage] = useState<number>(1);
+  const [assignPageSize, setAssignPageSize] = useState<number>(20);
 
   // Tải danh sách phòng ban từ API
   useEffect(() => {
@@ -7207,6 +7210,19 @@ export default function ErpAttendanceView({
             filteredAssignments.length > 0 &&
             filteredAssignments.every((a) => selectedAssignEmpIds.includes(a.employeeId));
 
+          const totalEmployees = synchronizedAssignments.length;
+          const totalFiltered = filteredAssignments.length;
+          const totalPages = Math.max(1, Math.ceil(totalFiltered / assignPageSize));
+          const paginatedAssignments = filteredAssignments.slice(
+            (assignPage - 1) * assignPageSize,
+            assignPage * assignPageSize
+          );
+
+          const assignedCount = filteredAssignments.filter(
+            (a) => a.scheduleId && schedules.some((s) => s.id === a.scheduleId)
+          ).length;
+          const unassignedCount = totalFiltered - assignedCount;
+
           const handleToggleSelectAll = () => {
             if (isAllFilteredSelected) {
               const filteredIds = new Set(filteredAssignments.map((a) => a.employeeId));
@@ -7513,8 +7529,10 @@ export default function ErpAttendanceView({
                               </td>
                             </tr>
                           ) : (
-                            filteredAssignments.map((as, idx) => {
+                            paginatedAssignments.map((as, idx) => {
                               const isChecked = selectedAssignEmpIds.includes(as.employeeId);
+                              const isAssigned = !!as.scheduleId && schedules.some((s) => s.id === as.scheduleId);
+                              const rowIndex = (assignPage - 1) * assignPageSize + idx + 1;
 
                               return (
                                 <tr
@@ -7532,7 +7550,7 @@ export default function ErpAttendanceView({
                                     />
                                   </td>
                                   <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
-                                    {idx + 1}
+                                    {rowIndex}
                                   </td>
                                   <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
                                     {as.employeeCode}
@@ -7570,10 +7588,17 @@ export default function ErpAttendanceView({
                                     </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
-                                      <CheckCircle size={13} weight="fill" />
-                                      <span>Đang áp dụng</span>
-                                    </span>
+                                    {isAssigned ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+                                        <CheckCircle size={13} weight="fill" />
+                                        <span>Đang áp dụng</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400 font-bold">
+                                        <WarningCircle size={13} weight="fill" />
+                                        <span>Chưa xếp lịch</span>
+                                      </span>
+                                    )}
                                   </td>
                                 </tr>
                               );
@@ -7581,6 +7606,67 @@ export default function ErpAttendanceView({
                           )}
                         </tbody>
                       </table>
+                    </div>
+
+                    {/* Footer tóm tắt & Phân trang đáy bảng */}
+                    <div className="p-3 bg-slate-50/90 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs select-none">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          Hiển thị <strong className="font-bold text-slate-900 dark:text-white font-mono">{totalFiltered}</strong> / <strong className="font-bold text-slate-900 dark:text-white font-mono">{totalEmployees}</strong> nhân sự
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700">|</span>
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                          <CheckCircle size={12} weight="fill" className="text-emerald-600 dark:text-emerald-400" />
+                          Đã phân công: <strong className="font-mono">{assignedCount}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+                          <WarningCircle size={12} weight="fill" className="text-amber-600 dark:text-amber-400" />
+                          Chưa phân công: <strong className="font-mono">{unassignedCount}</strong>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                          <span>Số dòng:</span>
+                          <select
+                            value={assignPageSize}
+                            onChange={(e) => {
+                              setAssignPageSize(Number(e.target.value));
+                              setAssignPage(1);
+                            }}
+                            className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
+                          >
+                            <option value={10}>10</option>
+                            <option value={20}>20</option>
+                            <option value={50}>50</option>
+                            <option value={100}>100</option>
+                          </select>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setAssignPage((p) => Math.max(1, p - 1))}
+                            disabled={assignPage <= 1}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            title="Trang trước"
+                          >
+                            <CaretLeft size={13} weight="bold" />
+                          </button>
+                          <span className="px-1.5 text-slate-600 dark:text-slate-400 font-medium">
+                            Trang <strong className="text-slate-900 dark:text-white font-mono">{assignPage}</strong> / <strong className="font-mono">{totalPages}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAssignPage((p) => Math.min(totalPages, p + 1))}
+                            disabled={assignPage >= totalPages}
+                            className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            title="Trang sau"
+                          >
+                            <CaretRight size={13} weight="bold" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
