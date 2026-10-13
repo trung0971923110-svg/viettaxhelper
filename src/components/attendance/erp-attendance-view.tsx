@@ -918,7 +918,7 @@ export default function ErpAttendanceView({
   // Khóa lưu trữ dữ liệu vĩnh viễn (LocalStorage Keys)
   const STORAGE_KEY_SHIFTS = "viettax_erp_shifts_v2";
   const STORAGE_KEY_SCHEDULES = "viettax_erp_schedules_v2";
-  const STORAGE_KEY_ABSENCE_TYPES = "viettax_erp_absence_types_v2";
+  const STORAGE_KEY_ABSENCE_TYPES = "viettax_erp_absence_types_v4";
   const STORAGE_KEY_ABSENCE_RECORDS = "viettax_erp_absence_records_v2";
   const STORAGE_KEY_RAW_PUNCH_LOGS = "viettax_erp_raw_punch_logs_v2";
   const STORAGE_KEY_ASSIGNMENTS = "viettax_erp_assignments_v2";
@@ -1009,10 +1009,22 @@ export default function ErpAttendanceView({
         }
       }
 
-      const savedAbsenceTypes = localStorage.getItem(STORAGE_KEY_ABSENCE_TYPES);
+      const savedAbsenceTypes =
+        localStorage.getItem(STORAGE_KEY_ABSENCE_TYPES) ||
+        localStorage.getItem("viettax_erp_absence_types_v2");
       if (savedAbsenceTypes) {
         const parsed = JSON.parse(savedAbsenceTypes);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          const codeOrder: Record<string, number> = {
+            P: 1,
+            CT: 2,
+            CO: 3,
+            OM: 4,
+            TS: 5,
+            R: 6,
+            RO: 7,
+            K: 8,
+          };
           const normalized = parsed.map((item: ErpAbsenceType) => {
             let code = (item.code || "").toUpperCase();
             if (code === "R0") code = "RO";
@@ -1025,15 +1037,29 @@ export default function ErpAttendanceView({
               symbol: code,
               addToTotalWork: isUnpaid || isStandardBhxh
                 ? false
+                : isStandardCompanyPaid
+                ? true
                 : item.addToTotalWork !== undefined
                 ? item.addToTotalWork
-                : isStandardCompanyPaid,
-              hasSocialInsurance: item.hasSocialInsurance !== undefined
+                : false,
+              hasSocialInsurance: isStandardBhxh
+                ? true
+                : isStandardCompanyPaid || isUnpaid
+                ? false
+                : item.hasSocialInsurance !== undefined
                 ? item.hasSocialInsurance
-                : isStandardBhxh,
+                : false,
             };
           });
+          normalized.sort((a, b) => {
+            const orderA = codeOrder[a.code] || a.stt || 99;
+            const orderB = codeOrder[b.code] || b.stt || 99;
+            return orderA - orderB;
+          });
           setAbsenceTypes(normalized);
+          try {
+            localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(normalized));
+          } catch {}
         }
       }
 
@@ -7893,44 +7919,66 @@ export default function ErpAttendanceView({
 
                           {/* HƯỞNG LƯƠNG DN */}
                           <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
-                            <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={isCompanyPaid}
-                                onChange={() => handleToggleAddToTotalWork(t.id)}
-                                className="size-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 accent-emerald-600 cursor-pointer"
-                              />
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isCompanyPaid}
+                              onClick={() => handleToggleAddToTotalWork(t.id)}
+                              className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group select-none"
+                            >
                               <span
-                                className={`text-xs ${
-                                  isCompanyPaid
-                                    ? "font-semibold text-emerald-700 dark:text-emerald-400"
-                                    : "font-normal text-slate-400 dark:text-slate-500"
+                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                  isCompanyPaid ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700"
                                 }`}
                               >
-                                {isCompanyPaid ? "Hưởng 100%" : "Không hưởng"}
+                                <span
+                                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                                    isCompanyPaid ? "translate-x-4" : "translate-x-0"
+                                  }`}
+                                />
                               </span>
-                            </label>
+                              {isCompanyPaid ? (
+                                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 min-w-[72px] text-left">
+                                  Hưởng 100%
+                                </span>
+                              ) : (
+                                <span className="text-xs font-mono font-medium text-slate-300 dark:text-slate-600 min-w-[72px] text-left group-hover:text-slate-400">
+                                  —
+                                </span>
+                              )}
+                            </button>
                           </td>
 
                           {/* CHẾ ĐỘ BHXH */}
                           <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
-                            <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={isBhxh}
-                                onChange={() => handleToggleSocialInsurance(t.id)}
-                                className="size-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 accent-blue-600 cursor-pointer"
-                              />
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isBhxh}
+                              onClick={() => handleToggleSocialInsurance(t.id)}
+                              className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group select-none"
+                            >
                               <span
-                                className={`text-xs ${
-                                  isBhxh
-                                    ? "font-semibold text-blue-700 dark:text-blue-400"
-                                    : "font-normal text-slate-400 dark:text-slate-500"
+                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                  isBhxh ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
                                 }`}
                               >
-                                {isBhxh ? "Hưởng BHXH" : "Không"}
+                                <span
+                                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                                    isBhxh ? "translate-x-4" : "translate-x-0"
+                                  }`}
+                                />
                               </span>
-                            </label>
+                              {isBhxh ? (
+                                <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 min-w-[72px] text-left">
+                                  Hưởng BHXH
+                                </span>
+                              ) : (
+                                <span className="text-xs font-mono font-medium text-slate-300 dark:text-slate-600 min-w-[72px] text-left group-hover:text-slate-400">
+                                  —
+                                </span>
+                              )}
+                            </button>
                           </td>
 
                           {/* THAO TÁC */}
@@ -8054,14 +8102,24 @@ export default function ErpAttendanceView({
                     </div>
 
                     <div className="space-y-2.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={absModalAddToTotal}
-                          onChange={(e) => setAbsModalAddToTotal(e.target.checked)}
-                          className="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 accent-emerald-600 cursor-pointer shrink-0"
-                        />
-                        <div className="text-xs">
+                      <div
+                        role="switch"
+                        aria-checked={absModalAddToTotal}
+                        onClick={() => setAbsModalAddToTotal(!absModalAddToTotal)}
+                        className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors"
+                      >
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out mt-0.5 ${
+                            absModalAddToTotal ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                              absModalAddToTotal ? "translate-x-4" : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                        <div className="text-xs flex-1 min-w-0">
                           <span className="font-semibold text-slate-900 dark:text-slate-100 block">
                             Hưởng 100% lương doanh nghiệp (Cộng vào tổng công)
                           </span>
@@ -8069,16 +8127,26 @@ export default function ErpAttendanceView({
                             Khi duyệt đơn, hệ thống tự động cộng công làm việc tính lương (áp dụng cho Phép năm, Công tác, Việc riêng có lương...).
                           </span>
                         </div>
-                      </label>
+                      </div>
 
-                      <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={absModalHasBhxh}
-                          onChange={(e) => setAbsModalHasBhxh(e.target.checked)}
-                          className="mt-0.5 size-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 accent-blue-600 cursor-pointer shrink-0"
-                        />
-                        <div className="text-xs">
+                      <div
+                        role="switch"
+                        aria-checked={absModalHasBhxh}
+                        onClick={() => setAbsModalHasBhxh(!absModalHasBhxh)}
+                        className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors"
+                      >
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out mt-0.5 ${
+                            absModalHasBhxh ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                              absModalHasBhxh ? "translate-x-4" : "translate-x-0"
+                            }`}
+                          />
+                        </span>
+                        <div className="text-xs flex-1 min-w-0">
                           <span className="font-semibold text-slate-900 dark:text-slate-100 block">
                             Chế độ Bảo hiểm Xã hội (BHXH) chi trả
                           </span>
@@ -8086,7 +8154,7 @@ export default function ErpAttendanceView({
                             Do quỹ BHXH chi trả trợ cấp (Ốm đau 75%, Con ốm, Thai sản). Doanh nghiệp không cộng vào công làm việc để tránh trả lương trùng lặp.
                           </span>
                         </div>
-                      </label>
+                      </div>
                     </div>
 
                     {/* Modal Footer */}
