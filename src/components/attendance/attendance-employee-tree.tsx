@@ -34,6 +34,7 @@ export interface AttendanceEmployeeTreeProps {
   className?: string;
   title?: string;
   isAdmin?: boolean;
+  searchPlaceholder?: string;
 }
 
 // 4 phòng ban tiêu chuẩn doanh nghiệp
@@ -57,6 +58,7 @@ export default function AttendanceEmployeeTree({
   className = "",
   title = "Cơ Cấu Nhân Sự",
   isAdmin = true,
+  searchPlaceholder = "Lọc phòng ban...",
 }: AttendanceEmployeeTreeProps) {
   const [treeSearch, setTreeSearch] = useState("");
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
@@ -125,27 +127,22 @@ export default function AttendanceEmployeeTree({
     return list;
   }, [departments, validEmployees, isAdmin]);
 
-  // Tự động mở các nhánh phòng ban khi tìm kiếm
+  // Tự động mở các nhánh phòng ban khi lọc phòng ban
   useEffect(() => {
     if (treeSearch.trim()) {
-      const q = treeSearch.toLowerCase();
+      const q = treeSearch.toLowerCase().trim();
       const newExpanded: Record<string, boolean> = { root: true };
       allDepartments.forEach((dept) => {
-        const deptMatches = dept.name.toLowerCase().includes(q);
-        const hasMatchingEmp = validEmployees.some(
-          (e) =>
-            (e.department || "").trim().toLowerCase() === dept.name.trim().toLowerCase() &&
-            ((e.full_name || "").toLowerCase().includes(q) ||
-              (e.employee_code || "").toLowerCase().includes(q) ||
-              (e.position || "").toLowerCase().includes(q))
-        );
-        if (deptMatches || hasMatchingEmp) {
+        const deptMatches =
+          dept.name.toLowerCase().includes(q) ||
+          (dept.code || "").toLowerCase().includes(q);
+        if (deptMatches) {
           newExpanded[dept.id] = true;
         }
       });
       setExpandedNodes((prev) => ({ ...prev, ...newExpanded }));
     }
-  }, [treeSearch, allDepartments, validEmployees]);
+  }, [treeSearch, allDepartments]);
 
   // Nhánh Chưa phân bổ (nhân viên không có phòng ban)
   const unassignedEmps = useMemo(() => {
@@ -176,7 +173,7 @@ export default function AttendanceEmployeeTree({
           />
           <input
             type="text"
-            placeholder="Tìm nhân viên, bộ phận..."
+            placeholder={searchPlaceholder}
             value={treeSearch}
             onChange={(e) => setTreeSearch(e.target.value)}
             className="w-full text-xs pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
@@ -253,20 +250,15 @@ export default function AttendanceEmployeeTree({
                   (e) => (e.department || "").trim().toLowerCase() === dept.name.trim().toLowerCase()
                 );
 
-                // Lọc theo từ khóa tìm kiếm
-                const searchQ = treeSearch.toLowerCase();
-                const filteredEmps = deptEmps.filter((emp) => {
-                  if (!searchQ) return true;
-                  return (
-                    (emp.full_name || "").toLowerCase().includes(searchQ) ||
-                    (emp.employee_code || "").toLowerCase().includes(searchQ) ||
-                    (emp.position || "").toLowerCase().includes(searchQ) ||
-                    dept.name.toLowerCase().includes(searchQ)
-                  );
-                });
+                // Lọc theo từ khóa phòng ban
+                const searchQ = treeSearch.toLowerCase().trim();
+                const deptMatches =
+                  !searchQ ||
+                  dept.name.toLowerCase().includes(searchQ) ||
+                  (dept.code || "").toLowerCase().includes(searchQ);
 
-                // Nếu có tìm kiếm mà cả phòng và nhân viên đều không khớp thì ẩn
-                if (searchQ && filteredEmps.length === 0 && !dept.name.toLowerCase().includes(searchQ)) {
+                // Nếu có tìm kiếm mà phòng ban không khớp thì ẩn
+                if (!deptMatches) {
                   return null;
                 }
 
@@ -318,7 +310,7 @@ export default function AttendanceEmployeeTree({
                         {deptEmps.length === 0 ? (
                           <p className="text-[10px] text-slate-400 italic py-1 px-2">Chưa có nhân viên</p>
                         ) : (
-                          filteredEmps.map((emp) => {
+                          deptEmps.map((emp) => {
                             const isEmpActive =
                               selectedEmployeeId === emp.id ||
                               (emp.employee_code &&
@@ -355,7 +347,10 @@ export default function AttendanceEmployeeTree({
               })}
 
               {/* Nhân sự chưa phân bổ phòng ban (nếu có) */}
-              {unassignedEmps.length > 0 && (
+              {unassignedEmps.length > 0 &&
+                (!treeSearch.trim() ||
+                  "chưa phân bổ".includes(treeSearch.toLowerCase().trim()) ||
+                  "khác".includes(treeSearch.toLowerCase().trim())) && (
                 <div>
                   <div
                     onClick={() => {

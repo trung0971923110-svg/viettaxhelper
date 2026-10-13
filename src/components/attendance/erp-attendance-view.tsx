@@ -7336,14 +7336,6 @@ export default function ErpAttendanceView({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={handleSynchronizeAllData}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
-                      >
-                        <ArrowsClockwise size={14} weight="bold" />
-                        <span>Đồng Bộ Dữ Liệu</span>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => {
                           try {
                             localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(synchronizedAssignments));
