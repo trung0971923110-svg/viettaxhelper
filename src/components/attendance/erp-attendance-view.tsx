@@ -4672,95 +4672,94 @@ export default function ErpAttendanceView({
         {isAdmin && activeTab === "khai-bao-ca" && (
           <div className="bg-slate-100/80 dark:bg-slate-900/90 rounded-2xl border border-slate-300 dark:border-slate-700/80 shadow-lg p-3 sm:p-4 text-xs font-sans">
             
-            {/* STICKY HEADER FORM KHAI BÁO CA VỚI CÁC NÚT HÀNH ĐỘNG CHÍNH ĐƯỢC NEO CỐ ĐỊNH */}
-            <div className="sticky top-0 z-20 -mx-3 sm:-mx-4 -mt-3 sm:-mt-4 p-3 sm:p-4 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-300 dark:border-slate-700/80 rounded-t-2xl shadow-xs flex items-center justify-between gap-3 flex-wrap select-none mb-3.5">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5 shrink-0">
-                  <div className="bg-amber-500 rounded-2xs"></div>
-                  <div className="bg-red-500 rounded-2xs"></div>
-                  <div className="bg-blue-500 rounded-2xs"></div>
-                  <div className="bg-emerald-500 rounded-2xs"></div>
+            {/* STICKY HEADER CỐ ĐỊNH: TIÊU ĐỀ + BỘ NÚT HÀNH ĐỘNG + DẢI CHỌN CA LÀM VIỆC (CỐ ĐỊNH TRÊN CÙNG) */}
+            <div className="sticky top-0 z-20 -mx-3 sm:-mx-4 -mt-3 sm:-mt-4 p-3 sm:p-4 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-300 dark:border-slate-700/80 rounded-t-2xl shadow-xs select-none space-y-2.5 mb-3.5">
+              {/* DÒNG 1: TIÊU ĐỀ CA & BỘ NÚT HÀNH ĐỘNG CỐ ĐỊNH */}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5 shrink-0">
+                    <div className="bg-amber-500 rounded-2xs"></div>
+                    <div className="bg-red-500 rounded-2xs"></div>
+                    <div className="bg-blue-500 rounded-2xs"></div>
+                    <div className="bg-emerald-500 rounded-2xs"></div>
+                  </div>
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    Khai báo ca làm việc
+                  </h3>
+                  <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 pl-2.5 border-l border-slate-300 dark:border-slate-700">
+                    <span>Đang cấu hình:</span>
+                    <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold font-mono text-xs border border-amber-300 dark:border-amber-800">
+                      [{formCode}] {formName}
+                    </span>
+                  </div>
                 </div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                  Khai báo ca làm việc
-                </h3>
-                <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 pl-2.5 border-l border-slate-300 dark:border-slate-700">
-                  <span>Đang cấu hình:</span>
-                  <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold font-mono text-xs border border-amber-300 dark:border-amber-800">
-                    [{formCode}] {formName}
-                  </span>
+
+                {/* BỘ NÚT HÀNH ĐỘNG CHÍNH ĐƯỢC NEO CỐ ĐỊNH TRÊN HEADER */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* 1. Tạo ca mới */}
+                  <button
+                    type="button"
+                    onClick={handleShiftNew}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="Thêm một ca làm việc mới vào hệ thống"
+                  >
+                    <FilePlus size={15} weight="bold" />
+                    <span>Tạo ca mới</span>
+                  </button>
+
+                  {/* 2. Xóa ca */}
+                  {selectedShiftId && (
+                    <button
+                      type="button"
+                      onClick={handleShiftDelete}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Xóa ca làm việc này"
+                    >
+                      <XCircle size={15} weight="bold" />
+                      <span>Xóa ca</span>
+                    </button>
+                  )}
+
+                  {/* 3. Đặt lại (Reset) */}
+                  {selectedShiftId && (
+                    <button
+                      type="button"
+                      onClick={handleShiftResetToSaved}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Hủy các thay đổi vừa gõ và đặt lại về dữ liệu ban đầu của ca làm việc"
+                    >
+                      <ArrowsClockwise size={15} weight="bold" />
+                      <span>Đặt lại (Reset)</span>
+                    </button>
+                  )}
+
+                  {/* 4. Hủy */}
+                  <button
+                    type="button"
+                    onClick={handleShiftExit}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="Hủy thao tác và quay về"
+                  >
+                    <DoorOpen size={15} weight="duotone" className="text-red-500" />
+                    <span>Hủy</span>
+                  </button>
+
+                  {/* 5. Lưu thay đổi */}
+                  <button
+                    type="button"
+                    onClick={handleShiftSave}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer ring-2 ring-emerald-500/20"
+                    title="Lưu tất cả các thay đổi vừa chỉnh sửa của ca làm việc"
+                  >
+                    <FloppyDisk size={15} weight="bold" />
+                    <span>Lưu thay đổi</span>
+                  </button>
                 </div>
               </div>
 
-              {/* BỘ NÚT HÀNH ĐỘNG CHÍNH ĐƯỢC NEO CỐ ĐỊNH TRÊN HEADER */}
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* 1. Tạo ca mới */}
-                <button
-                  type="button"
-                  onClick={handleShiftNew}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                  title="Thêm một ca làm việc mới vào hệ thống"
-                >
-                  <FilePlus size={15} weight="bold" />
-                  <span>Tạo ca mới</span>
-                </button>
-
-                {/* 2. Xóa ca */}
-                {selectedShiftId && (
-                  <button
-                    type="button"
-                    onClick={handleShiftDelete}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                    title="Xóa ca làm việc này"
-                  >
-                    <XCircle size={15} weight="bold" />
-                    <span>Xóa ca</span>
-                  </button>
-                )}
-
-                {/* 3. Đặt lại (Reset) */}
-                {selectedShiftId && (
-                  <button
-                    type="button"
-                    onClick={handleShiftResetToSaved}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                    title="Hủy các thay đổi vừa gõ và đặt lại về dữ liệu ban đầu của ca làm việc"
-                  >
-                    <ArrowsClockwise size={15} weight="bold" />
-                    <span>Đặt lại (Reset)</span>
-                  </button>
-                )}
-
-                {/* 4. Hủy */}
-                <button
-                  type="button"
-                  onClick={handleShiftExit}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                  title="Hủy thao tác và quay về"
-                >
-                  <DoorOpen size={15} weight="duotone" className="text-red-500" />
-                  <span>Hủy</span>
-                </button>
-
-                {/* 5. Lưu thay đổi */}
-                <button
-                  type="button"
-                  onClick={handleShiftSave}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer ring-2 ring-emerald-500/20"
-                  title="Lưu tất cả các thay đổi vừa chỉnh sửa của ca làm việc"
-                >
-                  <FloppyDisk size={15} weight="bold" />
-                  <span>Lưu thay đổi</span>
-                </button>
-              </div>
-            </div>
-
-            {/* BỐ CỤC MỚI TỐI ƯU 100% SCREEN REAL ESTATE: THANH CHỌN CA CARD NGANG & FORM FULL-WIDTH */}
-            <div className="space-y-3.5">
-              
-              {/* THANH CHỌN CA LÀM VIỆC DẠNG CARD NGANG */}
-              <div className="bg-white dark:bg-slate-850 rounded-xl border border-slate-300 dark:border-slate-700 p-2.5 sm:p-3 shadow-2xs">
-                <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+              {/* DÒNG 2: THANH CHỌN CA LÀM VIỆC DẠNG CARD NGANG (CỐ ĐỊNH TRÊN HEADER ĐỂ CHUYỂN CA TỨC THÌ) */}
+              <div className="bg-white dark:bg-slate-850 rounded-xl border border-slate-300 dark:border-slate-700 p-2 sm:p-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 mb-1.5 pb-1 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Clock size={15} weight="duotone" className="text-amber-600 dark:text-amber-400" />
                     <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
@@ -4773,7 +4772,7 @@ export default function ErpAttendanceView({
                 </div>
 
                 {/* Dải danh sách ca dạng Card ngang (ĐỒNG BỘ 2-WAY DATA BINDING THỜI GIAN THỰC) */}
-                <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pt-0.5 select-none scrollbar-thin">
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5 pt-0.5 select-none scrollbar-thin">
                   {workShifts.map((s) => {
                     const isSelected = selectedShiftId === s.id;
                     // Khi ca đang được chọn -> Đọc dữ liệu trực tiếp từ state form đang chỉnh sửa
@@ -4824,7 +4823,10 @@ export default function ErpAttendanceView({
                   })}
                 </div>
               </div>
+            </div>
 
+            {/* VÙNG DỮ LIỆU CUỘN LÊN XUỐNG ĐỘC LẬP: Chỉ có form chi tiết bên dưới cuộn, header và dải ca luôn cố định ở trên */}
+            <div className="overflow-y-auto max-h-[calc(100vh-270px)] min-h-[460px] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overscroll-contain pr-1 scrollbar-thin">
               {/* FORM CẤU HÌNH CHI TIẾT TOÀN DIỆN (FULL-WIDTH 100%) */}
               <div className="bg-white dark:bg-slate-850 rounded-xl border border-slate-300 dark:border-slate-700 p-4 shadow-2xs flex flex-col justify-between space-y-4">
                 
