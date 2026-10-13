@@ -7416,9 +7416,14 @@ export default function ErpAttendanceView({
                       >
                         {schedules.map((sch) => {
                           const isFixed = sch.inOutMode?.toLowerCase().includes("cố định") || sch.code.startsWith("CD-");
+                          const suffix = isFixed ? "(Ca cố định)" : "(Tự động nhận diện ca)";
+                          const cleanName = sch.name
+                            .replace(/\s*\((?:Tự động nhận diện ca|Ca cố định)\)\s*/gi, " ")
+                            .trim();
+                          const labelName = cleanName || sch.name;
                           return (
                             <option key={sch.id} value={sch.id}>
-                              [{sch.code}] {sch.name} {isFixed ? "(Ca cố định)" : "(Tự động nhận diện ca)"}
+                              [{sch.code}] {labelName} {suffix}
                             </option>
                           );
                         })}
