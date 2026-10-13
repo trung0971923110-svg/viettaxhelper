@@ -298,57 +298,23 @@ export async function processQrAttendanceScan({
     )
     .sort((a, b) => a.time.localeCompare(b.time));
 
-  // 4.1. Cơ chế Chống quét lặp lại & Chống nhảy nhầm Vào/Ra trong khoảng thời gian ngắn
+  // 4.1. Cơ chế Chống quét trùng cùng 1 thời điểm & Quy tắc Vào đầu - Ra cuối
   function parseTimeToSeconds(timeStr: string): number {
     const [h = 0, m = 0, s = 0] = timeStr.split(":").map(Number);
     return h * 3600 + m * 60 + s;
   }
 
-  if (empTodayLogs.length > 0) {
-    const lastPunch = empTodayLogs[empTodayLogs.length - 1];
-    
-    // Tính khoảng cách chính xác theo giây (seconds) giữa 2 lần quét trong ngày
+  const firstInLog = empTodayLogs.find((l) => l.machine_status === "Vào") || (empTodayLogs.length > 0 ? empTodayLogs[0] : null);
+  const existingOutLog = empTodayLogs.slice().reverse().find((l) => l.machine_status === "Ra");
+
+  if (firstInLog) {
     const currentSec = parseTimeToSeconds(vnTimeStr);
-    const lastSec = parseTimeToSeconds(lastPunch.time);
-    let diffSeconds = Math.abs(currentSec - lastSec);
-    if (lastPunch.created_at) {
-      const lastCreatedMs = new Date(lastPunch.created_at).getTime();
-      if (!isNaN(lastCreatedMs)) {
-        const createdDiffSec = Math.round(Math.abs(Date.now() - lastCreatedMs) / 1000);
-        diffSeconds = Math.min(diffSeconds, createdDiffSec);
-      }
-    }
+    const firstInSec = parseTimeToSeconds(firstInLog.time);
+    const diffFromInSec = Math.abs(currentSec - firstInSec);
 
-    const isLastCheckIn = lastPunch.machine_status === "Vào";
-
-    // QUY TẮC 1: Khóa chống quét đúp trong vòng 5 phút (300 giây)
-    // Nếu nhân viên vừa quẹt xong chưa kịp thu điện thoại xuống hoặc quẹt nhiều lần liên tiếp:
-    // Hệ thống chỉ giữ kết quả của lần quét đầu tiên, TUYỆT ĐỐI KHÔNG ghi nhận lần 2 và KHÔNG đảo Vào -> Ra!
-    if (diffSeconds < 300) {
-      return {
-        success: true,
-        alreadyProcessed: true,
-        scanType: isLastCheckIn ? "CHECK_IN" : "CHECK_OUT",
-        scanTypeLabel: isLastCheckIn ? "VÀO CA" : "RA CA",
-        employee: {
-          id: employee.id,
-          code: employee.employee_code || "NV",
-          name: employee.full_name,
-          department: employee.department || "Phòng Kỹ Thuật",
-          position: employee.position || "",
-        },
-        time: lastPunch.time,
-        date: todayStr,
-        statusText: `Đã ghi nhận ${isLastCheckIn ? "Vào ca" : "Ra ca"} trước đó`,
-        statusType: "on_time",
-        message: `Bạn vừa chấm công ${isLastCheckIn ? "VÀO CA" : "RA CA"} lúc ${lastPunch.time}! Hệ thống đã tự động khóa chống quét trùng (khoảng cách tối thiểu 5 phút). Không cần quét lại!`,
-      };
-    }
-
-    // QUY TẮC 2: Bảo vệ ca sáng - Chống vô tình Ra ca trong vòng 45 phút đầu ca
-    // Nếu nhân viên mới chỉ có 1 lần Vào ca và thời gian trôi qua chưa tới 45 phút:
-    // Nhân viên không thể vừa vào 15-30 phút đã ra về, nên coi đây là quét xác nhận lại Vào ca.
-    if (empTodayLogs.length === 1 && isLastCheckIn && diffSeconds < 45 * 60) {
+    // QUY TẮC 1: Nếu vô tình quét 2 hoặc 3 lần cùng 1 thời điểm khi vào ca (< 30 phút):
+    // Hệ thống CHỈ ghi nhận lần quét đầu tiên là giờ Vào, TUYỆT ĐỐI KHÔNG sinh thêm bản ghi rác và KHÔNG đảo sang Ra ca!
+    if (diffFromInSec < 30 * 60) {
       return {
         success: true,
         alreadyProcessed: true,
@@ -361,18 +327,18 @@ export async function processQrAttendanceScan({
           department: employee.department || "Phòng Kỹ Thuật",
           position: employee.position || "",
         },
-        time: lastPunch.time,
+        time: firstInLog.time,
         date: todayStr,
-        statusText: "Đã ghi nhận Vào ca",
+        statusText: `Đã ghi nhận Vào ca (${firstInLog.time})`,
         statusType: "on_time",
-        message: `Bạn đã chấm công Vào ca lúc ${lastPunch.time}. Giờ vào ca hợp lệ trong ngày đã được lưu an toàn!`,
+        message: `Bạn đã chấm công Vào ca lúc ${firstInLog.time}. Hệ thống tự động ghi nhận lần quét đầu tiên làm giờ Vào và không ghi nhận các lần quét trùng cùng thời điểm!`,
       };
     }
   }
 
   // 5. Logic thông minh tự động nhận diện ca làm việc và trạng thái Vào ca / Ra ca:
   const isFirstPunch = empTodayLogs.length === 0;
-  const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : empTodayLogs[0].time.slice(0, 5);
+  const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : (firstInLog ? firstInLog.time.slice(0, 5) : empTodayLogs[0].time.slice(0, 5));
   const punchTimeOut = isFirstPunch ? null : vnTimeStr.slice(0, 5);
 
   const { shiftCode, shiftObj, isPreScheduled } = resolveEmployeeShift({
@@ -411,7 +377,7 @@ export async function processQrAttendanceScan({
       statusType = "on_time";
     }
   } else {
-    // ĐÃ CÓ LẦN QUÉT TRƯỚC ĐÓ -> RA CA (CHECK_OUT)
+    // ĐÃ CÓ LẦN QUÉT TRƯỚC ĐÓ (VÀ ĐÃ CÁCH LẦN VÀO TRÊN 30 PHÚT) -> RA CA (CHECK_OUT)
     scanType = "CHECK_OUT";
     machineStatus = "Ra";
 
@@ -435,14 +401,18 @@ export async function processQrAttendanceScan({
   const deviceName = "QR Chấm Công";
   const verifyTypeName = "Mã QR Động";
   const note =
-    empTodayLogs.length === 0
+    isFirstPunch
       ? `Chấm công Vào qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
-      : empTodayLogs.length === 1
-      ? `Chấm công Ra qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
-      : `Cập nhật giờ Ra mới nhất qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`;
+      : existingOutLog
+      ? `Cập nhật giờ Ra mới nhất qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
+      : `Chấm công Ra qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`;
 
-  // 6. Lưu bản ghi quẹt thẻ thô (Raw log)
+  // 6. Lưu bản ghi quẹt thẻ thô (Raw log):
+  // QUY TẮC CỐT LÕI: Nếu đã có lượt Ra trước đó, cập nhật đè (update in-place) vào ID cũ để luôn giữ lần quét cuối cùng là Ra!
+  const targetLogId = existingOutLog ? existingOutLog.id : undefined;
+
   const newLog = await saveRawPunchLog({
+    id: targetLogId,
     employee_id: employee.id,
     employee_code: employee.employee_code || "NV",
     employee_name: employee.full_name,
@@ -498,9 +468,11 @@ export async function processQrAttendanceScan({
     earlyMinutes,
     otHours,
     logId: newLog.id,
-    message: `Chấm công ${scanType === "CHECK_IN" ? "VÀO" : "RA"} thành công: ${
-      employee.full_name
-    } lúc ${vnTimeStr} - ${statusText}`,
+    message: existingOutLog
+      ? `Đã cập nhật giờ Ra mới nhất: ${employee.full_name} lúc ${vnTimeStr} - ${statusText}`
+      : `Chấm công ${scanType === "CHECK_IN" ? "VÀO" : "RA"} thành công: ${
+          employee.full_name
+        } lúc ${vnTimeStr} - ${statusText}`,
   };
 
   recentScansLockMap.set(lockKey, { timestamp: nowMs, result: scanResult });

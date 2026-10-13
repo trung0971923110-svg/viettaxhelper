@@ -2299,7 +2299,7 @@ export default function ErpAttendanceView({
 
   // Danh sách dòng quẹt thẻ thô (Raw Logs) được lọc theo khoảng ngày, phòng ban, máy, trạng thái, từ khóa
   const filteredRawLogs = useMemo(() => {
-    return rawPunchLogs
+    const baseFiltered = rawPunchLogs
       .map((log) => {
         const emp = validEmployees.find(
           (ve) =>
@@ -2371,12 +2371,59 @@ export default function ErpAttendanceView({
         }
 
         return true;
-      })
-      .sort((a, b) => {
-        const dateCmp = b.date.localeCompare(a.date);
-        if (dateCmp !== 0) return dateCmp;
-        return b.time.localeCompare(a.time);
       });
+
+    // TỐI ƯU UX: Khử quét trùng lặp cùng 1 thời điểm & Chỉ hiển thị "Vào đầu - Ra cuối"
+    const groups = new Map<string, ErpRawPunchLog[]>();
+    for (const log of baseFiltered) {
+      const empKey = (log.employeeId || log.employeeCode || "").trim().toLowerCase();
+      const groupKey = `${empKey}_${log.date}`;
+      const list = groups.get(groupKey) || [];
+      list.push(log);
+      groups.set(groupKey, list);
+    }
+
+    const deduped: ErpRawPunchLog[] = [];
+    for (const group of groups.values()) {
+      if (group.length <= 1) {
+        deduped.push(...group);
+        continue;
+      }
+      const sorted = [...group].sort((a, b) => a.time.localeCompare(b.time));
+      const inLogs = sorted.filter((l) => l.machineStatus === "Vào");
+      const firstIn = inLogs.length > 0 ? inLogs[0] : sorted[0];
+
+      const outLogs = sorted.filter((l) => l.machineStatus === "Ra");
+      let lastOut: ErpRawPunchLog | undefined = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
+      if (!lastOut && sorted.length > 1) {
+        const candidate = sorted[sorted.length - 1];
+        if (candidate.id !== firstIn.id) lastOut = candidate;
+      }
+
+      if (!lastOut || lastOut.id === firstIn.id) {
+        deduped.push(firstIn);
+        continue;
+      }
+
+      const validLastOut: ErpRawPunchLog = lastOut;
+      const [hIn = 0, mIn = 0, sIn = 0] = firstIn.time.split(":").map(Number);
+      const [hOut = 0, mOut = 0, sOut = 0] = validLastOut.time.split(":").map(Number);
+      const secIn = hIn * 3600 + mIn * 60 + sIn;
+      const secOut = hOut * 3600 + mOut * 60 + sOut;
+      if (Math.abs(secOut - secIn) < 900) {
+        deduped.push(firstIn);
+        continue;
+      }
+
+      deduped.push(firstIn);
+      deduped.push(validLastOut);
+    }
+
+    return deduped.sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      if (dateCmp !== 0) return dateCmp;
+      return b.time.localeCompare(a.time);
+    });
   }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept, isAdmin, user]);
 
   // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)

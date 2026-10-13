@@ -119,6 +119,10 @@ export async function getRawPunchLogs(filter?: {
     logs = logs.filter((l) => l.department === filter.department);
   }
 
+  // TỐI ƯU UX & DATA INTEGRITY: Khử trùng lặp theo quy chuẩn "Vào đầu - Ra cuối"
+  // Mỗi nhân viên trong mỗi ngày: Chỉ giữ 1 lần Vào (đầu tiên) và 1 lần Ra (cuối cùng), loại bỏ các lần quét trùng cùng thời điểm
+  const cleanLogs = deduplicateFirstInLastOut(logs);
+
   const empMap = new Map((store.employees || []).map((e) => [e.id, e]));
   const empCodeMap = new Map(
     (store.employees || [])
@@ -126,7 +130,7 @@ export async function getRawPunchLogs(filter?: {
       .map((e) => [e.employee_code!.toLowerCase(), e])
   );
 
-  const enrichedLogs = logs.map((l) => {
+  const enrichedLogs = cleanLogs.map((l) => {
     const emp = empMap.get(l.employee_id) || (l.employee_code ? empCodeMap.get(l.employee_code.toLowerCase()) : undefined);
     if (emp) {
       return {
@@ -145,6 +149,70 @@ export async function getRawPunchLogs(filter?: {
   });
 }
 
+/**
+ * Hàm khử trùng lặp an toàn theo nguyên tắc:
+ * - Lần quét đầu tiên trong ngày là lần VÀO (First-In)
+ * - Lần quét cuối cùng trong ngày là lần RA (Last-Out)
+ * - Không ghi nhận các lần quét trùng cùng 1 thời điểm (dưới 15 phút)
+ */
+function deduplicateFirstInLastOut(inputLogs: RawPunchLog[]): RawPunchLog[] {
+  const groups = new Map<string, RawPunchLog[]>();
+
+  for (const log of inputLogs) {
+    const empKey = (log.employee_id || log.employee_code || "").trim().toLowerCase();
+    const groupKey = `${empKey}_${log.date}`;
+    const list = groups.get(groupKey) || [];
+    list.push(log);
+    groups.set(groupKey, list);
+  }
+
+  const result: RawPunchLog[] = [];
+
+  for (const group of groups.values()) {
+    if (group.length <= 1) {
+      result.push(...group);
+      continue;
+    }
+
+    // Sắp xếp thời gian tăng dần trong ngày
+    const sorted = [...group].sort((a, b) => a.time.localeCompare(b.time));
+
+    // Lần Vào đầu tiên: ưu tiên log máy Vào có thời gian sớm nhất, hoặc log sớm nhất
+    const inLogs = sorted.filter((l) => l.machine_status === "Vào");
+    const firstIn = inLogs.length > 0 ? inLogs[0] : sorted[0];
+
+    // Lần Ra cuối cùng: ưu tiên log máy Ra có thời gian muộn nhất, hoặc log muộn nhất
+    const outLogs = sorted.filter((l) => l.machine_status === "Ra");
+    let lastOut = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
+
+    if (!lastOut && sorted.length > 1) {
+      const candidate = sorted[sorted.length - 1];
+      if (candidate.id !== firstIn.id) {
+        lastOut = candidate;
+      }
+    }
+
+    if (!lastOut || lastOut.id === firstIn.id) {
+      result.push(firstIn);
+      continue;
+    }
+
+    // Kiểm tra khoảng cách: nếu lần Ra chỉ cách lần Vào dưới 15 phút (900 giây)
+    // Coi là quét trùng cùng 1 thời điểm lúc vào ca -> bỏ qua log Ra giả này
+    const sIn = timeStringToSeconds(firstIn.time) ?? ((timeStringToMinutes(firstIn.time) ?? 0) * 60);
+    const sOut = timeStringToSeconds(lastOut.time) ?? ((timeStringToMinutes(lastOut.time) ?? 0) * 60);
+    if (Math.abs(sOut - sIn) < 900) {
+      result.push(firstIn);
+      continue;
+    }
+
+    result.push(firstIn);
+    result.push(lastOut);
+  }
+
+  return result;
+}
+
 // Lưu thêm lượt quẹt thẻ thô - LOCAL-FIRST: Ghi vào dự án trước, đồng bộ Supabase sau
 export async function saveRawPunchLog(
   punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string }
@@ -152,27 +220,83 @@ export async function saveRawPunchLog(
   const store = ensureDataFile();
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
 
-  // Kiểm tra chống lưu bản ghi quét trùng lặp trong vòng 5 phút (300 giây) cho cùng nhân viên
-  const dupLog = (store.raw_punch_logs || []).find((l) => {
-    if (punch.id && l.id === punch.id) return false;
-    const sameEmp =
-      l.employee_id === punch.employee_id ||
-      (l.employee_code && punch.employee_code && l.employee_code.toLowerCase() === punch.employee_code.toLowerCase());
-    if (!sameEmp || l.date !== punch.date) return false;
+  const isSameEmp = (l: RawPunchLog) =>
+    l.employee_id === punch.employee_id ||
+    (l.employee_code && punch.employee_code && l.employee_code.toLowerCase() === punch.employee_code.toLowerCase());
 
-    // So sánh khoảng cách tính theo giây
-    const s1 = timeStringToSeconds(l.time) ?? ((timeStringToMinutes(l.time) ?? 0) * 60);
-    const s2 = timeStringToSeconds(punch.time) ?? ((timeStringToMinutes(punch.time) ?? 0) * 60);
-    return Math.abs(s1 - s2) < 300;
-  });
+  // 1. NẾU CÓ TRUYỀN ID CỤ THỂ (Cập nhật in-place đè lên bản ghi Ra hiện có)
+  if (punch.id) {
+    const existingIdx = store.raw_punch_logs.findIndex((l) => l.id === punch.id);
+    if (existingIdx !== -1) {
+      const updatedLog: RawPunchLog = {
+        ...store.raw_punch_logs[existingIdx],
+        ...punch,
+        id: punch.id,
+        timestamp: punch.timestamp || `${punch.date}T${punch.time}.000Z`,
+        created_at: store.raw_punch_logs[existingIdx].created_at || new Date().toISOString(),
+      };
+      store.raw_punch_logs[existingIdx] = updatedLog;
 
-  if (dupLog) {
-    console.log(
-      `[Deduplication] Bỏ qua lượt quét trùng lặp cho ${punch.employee_code} (${punch.time} cách ${dupLog.time} dưới 5 phút)`
-    );
-    return dupLog;
+      // Xóa dọn sạch các bản ghi Ra thừa khác của nhân viên trong ngày nếu có
+      store.raw_punch_logs = store.raw_punch_logs.filter((l) => {
+        if (l.id === punch.id) return true;
+        if (isSameEmp(l) && l.date === punch.date && l.machine_status === "Ra") {
+          return false;
+        }
+        return true;
+      });
+
+      saveDataFile(store);
+
+      if (isSupabaseConfigured) {
+        Promise.resolve(supabase.from("raw_punch_logs").upsert(updatedLog)).catch(() => {});
+      }
+      return updatedLog;
+    }
   }
 
+  // 2. TỰ ĐỘNG CHỐNG TRÙNG LẶP & ÁP DỤNG QUY TẮC "VÀO ĐẦU - RA CUỐI":
+  const empDayLogs = store.raw_punch_logs.filter((l) => isSameEmp(l) && l.date === punch.date);
+
+  // Nếu là lượt quét VÀO:
+  if (punch.machine_status === "Vào") {
+    const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
+    if (existingIn) {
+      // Đã có lượt Vào trong ngày -> giữ nguyên lượt Vào đầu tiên, không sinh dòng trùng
+      console.log(`[Anti-dup] Giữ lượt Vào đầu tiên ${existingIn.time} cho ${punch.employee_code}`);
+      return existingIn;
+    }
+  }
+
+  // Nếu là lượt quét RA:
+  if (punch.machine_status === "Ra") {
+    const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
+    if (existingIn) {
+      const sIn = timeStringToSeconds(existingIn.time) ?? ((timeStringToMinutes(existingIn.time) ?? 0) * 60);
+      const sPunch = timeStringToSeconds(punch.time) ?? ((timeStringToMinutes(punch.time) ?? 0) * 60);
+      // Nếu quét Ra chỉ cách lượt Vào dưới 15 phút -> quét trùng cùng 1 thời điểm lúc vào ca
+      if (Math.abs(sPunch - sIn) < 900) {
+        console.log(`[Anti-dup] Bỏ qua quét Ra trùng thời điểm với lượt Vào (${punch.time} cách ${existingIn.time} < 15p)`);
+        return existingIn;
+      }
+    }
+
+    const existingOut = empDayLogs.find((l) => l.machine_status === "Ra");
+    if (existingOut) {
+      // Đã có lượt Ra trước đó trong ngày -> Cập nhật đè lên lượt Ra cũ (Last-Out)
+      existingOut.time = punch.time;
+      existingOut.timestamp = punch.timestamp || `${punch.date}T${punch.time}.000Z`;
+      if (punch.note) existingOut.note = punch.note;
+
+      saveDataFile(store);
+      if (isSupabaseConfigured) {
+        Promise.resolve(supabase.from("raw_punch_logs").upsert(existingOut)).catch(() => {});
+      }
+      return existingOut;
+    }
+  }
+
+  // 3. TẠO BẢN GHI MỚI HỢP LỆ
   const id = punch.id || `raw-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
   const newLog: RawPunchLog = {
@@ -182,16 +306,9 @@ export async function saveRawPunchLog(
     created_at: punch.created_at || now,
   };
 
-  // 1. LƯU VÀO DỰ ÁN TRƯỚC (local cache - nguồn sự thật chính)
-  const existingIdx = store.raw_punch_logs.findIndex((l) => l.id === id);
-  if (existingIdx !== -1) {
-    store.raw_punch_logs[existingIdx] = newLog;
-  } else {
-    store.raw_punch_logs.unshift(newLog);
-  }
+  store.raw_punch_logs.unshift(newLog);
   saveDataFile(store);
 
-  // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
   if (isSupabaseConfigured) {
     Promise.resolve(
       supabase.from("raw_punch_logs").upsert(newLog)
