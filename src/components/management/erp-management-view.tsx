@@ -390,10 +390,11 @@ export default function ErpManagementView({
   const [isCreatingNewPosition, setIsCreatingNewPosition] = useState<boolean>(false);
   const [isSavingPosition, setIsSavingPosition] = useState<boolean>(false);
 
-  // 2. Nhân viên đang được chọn (mặc định NV004)
+  // 2. Nhân viên đang được chọn (mặc định NV004) và trạng thái Slide-over Drawer
   const [selectedId, setSelectedId] = useState<string>(
     employeeList.find((e) => e.code === "NV004")?.id || employeeList[0]?.id || "6134cc45-f819-4926-b44e-4c64434c0c5c"
   );
+  const [isEmployeeDrawerOpen, setIsEmployeeDrawerOpen] = useState<boolean>(false);
 
   // 3. Bộ lọc Tree view phòng ban bên trái
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string | null>(null);
@@ -481,6 +482,17 @@ export default function ErpManagementView({
     }
   }, [selectedEmp]);
 
+  // Đóng Slide-over Sheet (Drawer) khi người dùng nhấn phím Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isEmployeeDrawerOpen) {
+        setIsEmployeeDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isEmployeeDrawerOpen]);
+
   // 5. Toast Thông báo
   const [toast, setToast] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
   const showToast = (msg: string, type: "success" | "error" | "info" = "success") => {
@@ -564,9 +576,10 @@ export default function ErpManagementView({
     setFormHometown("");
     setAvatarPreview(null);
 
-    // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới
+    // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở Slide-over Drawer
     setSelectedId("");
-    showToast("Đã chuẩn bị form thêm nhân viên mới. Vui lòng nhập thông tin và bấm Lưu.");
+    setIsEmployeeDrawerOpen(true);
+    showToast("Đã mở form thêm nhân viên mới. Vui lòng nhập thông tin và bấm Lưu.");
   };
 
   // B. Lưu thông tin (Lưu mới hoặc Cập nhật)
@@ -1467,6 +1480,9 @@ export default function ErpManagementView({
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setSelectedId(emp.id);
+                                      if (activeMainTab === "nhan-vien") {
+                                        setIsEmployeeDrawerOpen(true);
+                                      }
                                       if (activeMainTab === "khai-bao-chuc-vu" && emp.position) {
                                         handleSelectPosition(emp.position);
                                       }
@@ -1864,43 +1880,54 @@ export default function ErpManagementView({
           </div>
 
           {/* =================================================================== */}
-          {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN */}
           {/* =================================================================== */}
-          <div className="flex-1 min-h-[220px] overflow-auto bg-slate-50/50 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800 scrollbar-thin">
+          {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (100% DIỆN TÍCH MÀN HÌNH) */}
+          {/* =================================================================== */}
+          <div className="flex-1 overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin">
             <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
-                  <th className="w-8 px-2.5 py-2 border-r border-slate-200 dark:border-slate-800 text-center">
-                    <input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                  <th className="w-10 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center">
+                    <input
+                      type="checkbox"
+                      checked={filteredEmployees.length > 0 && filteredEmployees.every((e) => e.id === selectedId)}
+                      onChange={() => {}}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="w-28 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Mã NV
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="min-w-[180px] px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Họ và tên
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="min-w-[150px] px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Bộ phận
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="min-w-[150px] px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Chức vụ
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">
+                  <th className="w-24 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">
                     Giới tính
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">
+                  <th className="w-28 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap text-center">
                     Mã chấm công
                   </th>
-                  <th className="px-3 py-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="w-28 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Ngày vào
                   </th>
-                  <th className="px-3 py-2 whitespace-nowrap">Nơi ở</th>
+                  <th className="min-w-[200px] flex-1 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                    Nơi ở
+                  </th>
+                  <th className="w-28 px-3 py-2.5 whitespace-nowrap text-center">
+                    Hồ sơ chi tiết
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-8 text-slate-400 italic">
+                    <td colSpan={10} className="text-center py-16 text-slate-400 italic">
                       Không tìm thấy nhân viên nào phù hợp với bộ lọc
                     </td>
                   </tr>
@@ -1910,41 +1937,71 @@ export default function ErpManagementView({
                     return (
                       <tr
                         key={emp.id}
-                        onClick={() => setSelectedId(emp.id)}
-                        className={`cursor-pointer transition-colors ${
+                        onClick={() => {
+                          setSelectedId(emp.id);
+                          setIsEmployeeDrawerOpen(true);
+                        }}
+                        className={`group cursor-pointer transition-colors ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-900/30 font-medium text-slate-900 dark:text-blue-100 border-l-2 border-blue-600"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300"
+                            : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300"
                         }`}
                       >
-                        <td className="px-2.5 py-2 border-r border-slate-100 dark:border-slate-800 text-center">
-                          <input type="checkbox" checked={isSelected} readOnly className="rounded border-slate-300 text-blue-600" />
+                        <td
+                          className="px-3 py-2.5 border-r border-slate-100 dark:border-slate-800 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => {
+                              setSelectedId(emp.id);
+                            }}
+                            className="rounded border-slate-300 text-blue-600"
+                          />
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-mono font-bold text-blue-600 dark:text-blue-400">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-mono font-bold text-blue-600 dark:text-blue-400">
                           {emp.code}
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
-                          {emp.fullName}
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-medium text-slate-900 dark:text-slate-100">
+                          <div className="flex items-center gap-2">
+                            {emp.avatarUrl ? (
+                              <img src={emp.avatarUrl} alt={emp.fullName} className="w-6 h-6 rounded-full object-cover shrink-0" />
+                            ) : (
+                              <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+                                {emp.fullName.slice(0, 1).toUpperCase()}
+                              </div>
+                            )}
+                            <span className="group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                              {emp.fullName}
+                            </span>
+                          </div>
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                             {emp.dept}
                           </span>
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                           {emp.position}
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center">
                           {emp.gender}
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center font-mono font-semibold text-slate-600 dark:text-slate-300">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-center font-mono font-semibold text-slate-600 dark:text-slate-300">
                           {emp.biometricId}
                         </td>
-                        <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-500">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-500">
                           {emp.joinDate}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap truncate max-w-[200px] text-slate-500">
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 text-slate-500 truncate max-w-[280px]">
                           {emp.address}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-center">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-600 text-[11px] font-medium transition-all shadow-2xs">
+                            <IdentificationBadge size={13} weight="duotone" />
+                            <span>Hồ sơ</span>
+                          </span>
                         </td>
                       </tr>
                     );
@@ -1954,458 +2011,21 @@ export default function ErpManagementView({
             </table>
           </div>
 
-          {/* =================================================================== */}
-          {/* B2. MASTER-DETAIL FORM: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG (CỐ ĐỊNH Ở SÁT DƯỚI) */}
-          {/* =================================================================== */}
-          <div className="shrink-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto max-h-[380px] xl:max-h-none shadow-inner scrollbar-thin">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
-              
-              {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
-              <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                <div className="w-full h-36 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
-                  {avatarPreview ? (
-                    <img
-                      src={avatarPreview}
-                      alt="Ảnh nhân viên"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center text-slate-400 gap-1.5 p-2 text-center">
-                      <User size={36} weight="duotone" className="text-slate-400 dark:text-slate-500" />
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Ảnh nhân viên</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Đổi ảnh đại diện"
-                    className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium cursor-pointer"
-                  >
-                    <Camera size={20} weight="duotone" />
-                  </button>
-                </div>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleAvatarChange}
-                  accept="image/*"
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full mt-2.5 text-xs py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
-                >
-                  <Camera size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-                  <span>Chọn ảnh</span>
-                </button>
-              </div>
-
-              {/* Cột B & C: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG (Không áp dụng cho tài khoản Admin) */}
-              {isSuperAdminSelected ? (
-                <div className="md:col-span-10 flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-850 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 shadow-2xs text-center gap-3">
-                  <div className="size-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                    <ShieldCheck size={28} weight="duotone" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                      Tài khoản Quản trị viên (Super Admin)
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mt-1 leading-relaxed">
-                      Tài khoản này chỉ dùng để đăng nhập vào trang quản trị, cấu hình hệ thống và phân quyền. Tài khoản này không phải là người lao động: không thuộc phòng ban nào, không có mã chấm công, không chấm công và không áp dụng biểu mẫu Lý lịch nhân viên & Thông tin chấm công.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Cột B: LÝ LỊCH NHÂN VIÊN (5 cột) */}
-                  <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
-                {/* Header card */}
-                <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
-                  <IdentificationBadge size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
-                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    Lý lịch nhân viên
-                  </span>
-                </div>
-                
-                {/* Các trường nhập liệu lý lịch */}
-                <div className="p-3 space-y-2.5 text-xs">
-                  {/* Mã NV */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Mã NV:
-                    </label>
-                    <input
-                      type="text"
-                      value={formCode}
-                      onChange={(e) => setFormCode(e.target.value)}
-                      placeholder="NV001"
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Họ tên */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Họ tên:
-                    </label>
-                    <input
-                      type="text"
-                      value={formFullName}
-                      onChange={(e) => setFormFullName(e.target.value)}
-                      placeholder="Nhập họ và tên..."
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Bộ phận */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Bộ phận:
-                    </label>
-                    <select
-                      value={formDept}
-                      onChange={(e) => setFormDept(e.target.value)}
-                      className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
-                    >
-                      {departments.map((d) => (
-                        <option key={d.id} value={d.name}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Chức vụ */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Chức vụ:
-                    </label>
-                    <select
-                      value={formPosition}
-                      onChange={(e) => setFormPosition(e.target.value)}
-                      className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
-                    >
-                      {positions.map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Ngày sinh & Giới tính */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Ngày sinh:
-                    </label>
-                    <input
-                      type="date"
-                      value={formBirthDate}
-                      onChange={(e) => setFormBirthDate(e.target.value)}
-                      className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <div className="flex items-center gap-3 pl-2 text-xs">
-                      <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
-                        <input
-                          type="radio"
-                          name="gender"
-                          checked={formGender === "Nam"}
-                          onChange={() => setFormGender("Nam")}
-                          className="text-slate-900 dark:text-white focus:ring-slate-900"
-                        />
-                        <span>Nam</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
-                        <input
-                          type="radio"
-                          name="gender"
-                          checked={formGender === "Nữ"}
-                          onChange={() => setFormGender("Nữ")}
-                          className="text-slate-900 dark:text-white focus:ring-slate-900"
-                        />
-                        <span>Nữ</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Ngày vào & Ngày ra */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Ngày vào:
-                    </label>
-                    <input
-                      type="date"
-                      value={formJoinDate}
-                      onChange={(e) => setFormJoinDate(e.target.value)}
-                      className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <label className="text-xs font-medium text-slate-500 pl-1">
-                      Ngày ra:
-                    </label>
-                    <input
-                      type="text"
-                      value={formLeaveDate}
-                      onChange={(e) => setFormLeaveDate(e.target.value)}
-                      placeholder="31/12/9990"
-                      className="w-24 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-center font-mono focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Checkbox làm thêm */}
-                  <div className="pt-0.5">
-                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={formIsOvertimeEligible}
-                        onChange={(e) => setFormIsOvertimeEligible(e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-slate-900"
-                      />
-                      <span>Nhân viên được tính làm thêm giờ (Overtime)</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (5 cột) */}
-              <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
-                {/* Header card */}
-                <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CalendarCheck size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      Thông tin chấm công & Tài khoản
-                    </span>
-                  </div>
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                    Tài khoản đăng nhập
-                  </span>
-                </div>
-
-                {/* Các trường thông tin chấm công */}
-                <div className="p-3 space-y-2.5 text-xs">
-                  {/* Mã chấm công & CCCD */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Mã chấm công:
-                    </label>
-                    <input
-                      type="text"
-                      value={formBiometricId}
-                      onChange={(e) => setFormBiometricId(e.target.value)}
-                      className="w-20 h-8 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                      Số CCCD:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="001... (12 số CCCD)"
-                      value={formIdCardNumber}
-                      onChange={(e) => setFormIdCardNumber(e.target.value)}
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Tên chấm công & Ngày cấp */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Tên chấm công:
-                    </label>
-                    <input
-                      type="text"
-                      value={formBiometricName}
-                      onChange={(e) => setFormBiometricName(e.target.value)}
-                      placeholder="Nguyen Van B"
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                      Ngày cấp:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="dd/mm/yyyy"
-                      value={formIdCardDate}
-                      onChange={(e) => setFormIdCardDate(e.target.value)}
-                      className="w-28 h-8 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Nơi cấp CCCD */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Nơi cấp:
-                    </label>
-                    <input
-                      type="text"
-                      value={formIdCardPlace}
-                      onChange={(e) => setFormIdCardPlace(e.target.value)}
-                      placeholder="Cục CSQLHC về TTXH"
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Tên đăng nhập & Mật khẩu */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Tên đăng nhập:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="nv001"
-                      value={formUsername}
-                      onChange={(e) => setFormUsername(e.target.value)}
-                      className="flex-1 h-8 px-2.5 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                      Mật khẩu:
-                    </label>
-                    <div className="w-32 relative flex items-center">
-                      <input
-                        type={showFormPassword ? "text" : "password"}
-                        placeholder="123456"
-                        value={formPassword}
-                        onChange={(e) => setFormPassword(e.target.value)}
-                        className="w-full h-8 px-2.5 pr-7 text-xs font-mono rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowFormPassword(!showFormPassword)}
-                        className="absolute right-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
-                        title={showFormPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      >
-                        {showFormPassword ? <EyeSlash size={14} weight="duotone" /> : <Eye size={14} weight="duotone" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Điện thoại & Email */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Điện thoại:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="0912..."
-                      value={formPhone}
-                      onChange={(e) => setFormPhone(e.target.value)}
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                    <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                      Email:
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="example@gmail.com"
-                      value={formEmail}
-                      onChange={(e) => setFormEmail(e.target.value)}
-                      className="w-40 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Nơi ở */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Nơi ở:
-                    </label>
-                    <input
-                      type="text"
-                      value={formAddress}
-                      onChange={(e) => setFormAddress(e.target.value)}
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-
-                  {/* Nguyên quán */}
-                  <div className="flex items-center gap-2">
-                    <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      Nguyên quán:
-                    </label>
-                    <input
-                      type="text"
-                      value={formHometown}
-                      onChange={(e) => setFormHometown(e.target.value)}
-                      className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                    />
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-
-        </div>
-      </div>
-
-          {/* =================================================================== */}
-          {/* 4. CHÂN FORM: STATUS BAR & ACTION BUTTONS (CỐ ĐỊNH Ở ĐÁY) */}
-          {/* =================================================================== */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between px-4 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
-            {/* Tên nhân viên đang chọn ở góc trái dưới cùng */}
-            <div className="flex items-center gap-2.5 text-xs">
-              <span className={`w-2 h-2 rounded-full ${formCode ? "bg-emerald-500 animate-pulse" : "bg-slate-300 dark:bg-slate-600"}`}></span>
-              <span className="text-slate-900 dark:text-slate-100 font-semibold tracking-tight">
-                {formCode ? `${formCode} - ${formFullName || "Chưa đặt tên"}` : "Chưa chọn nhân viên"}
+          {/* Footer thông tin tóm tắt của Bảng danh sách */}
+          <div className="shrink-0 flex items-center justify-between px-4 py-2.5 bg-slate-50/80 dark:bg-slate-850/80 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>
+                Hiển thị <strong>{filteredEmployees.length}</strong> / <strong>{employeeList.length}</strong> nhân sự
               </span>
-              {formUsername && (
-                <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  User: {formUsername}
-                </span>
-              )}
-              {selectedEmp && (
-                <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                  {selectedEmp.dept} • {selectedEmp.position}
+              {selectedDeptFilter && (
+                <span className="text-[11px] text-slate-400">
+                  (đang lọc theo <em>{selectedDeptFilter}</em>)
                 </span>
               )}
             </div>
-
-            {/* Các nút hành động chính ở góc phải */}
-            <div className="flex items-center gap-2">
-              {/* Nút Tạo mới */}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleAddNew}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                >
-                  <FilePlus size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-                  <span>Tạo mới</span>
-                </button>
-              )}
-
-              {/* Nút Lưu */}
-              <button
-                type="button"
-                onClick={handleSave}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-              >
-                <FloppyDisk size={14} weight="duotone" />
-                <span>Lưu dữ liệu</span>
-              </button>
-
-              {/* Nút Xóa */}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                >
-                  <Trash size={14} weight="duotone" />
-                  <span>Xóa</span>
-                </button>
-              )}
-
-              {/* Nút Thoát */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedDeptFilter(null);
-                  showToast("Đã đóng chế độ chỉnh sửa chi tiết.");
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <DoorOpen size={14} weight="duotone" />
-                <span>Thoát</span>
-              </button>
+            <div className="text-[11px] text-slate-400 hidden sm:block">
+              💡 Bấm vào bất kỳ dòng nhân viên nào hoặc nút <strong className="text-slate-600 dark:text-slate-300">&quot;Thêm nhân viên&quot;</strong> để mở Slide-over Drawer hồ sơ chi tiết.
             </div>
           </div>
 
@@ -2413,6 +2033,515 @@ export default function ErpManagementView({
           )}
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* SLIDE-OVER SHEET (DRAWER): HỒ SƠ CHI TIẾT & TÀI KHOẢN NHÂN VIÊN          */}
+      {/* ========================================================================= */}
+      {isEmployeeDrawerOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          {/* Backdrop mờ phía sau */}
+          <div
+            onClick={() => setIsEmployeeDrawerOpen(false)}
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 cursor-pointer"
+          />
+
+          {/* Drawer trượt từ bên phải */}
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+            <div className="w-screen max-w-5xl 2xl:max-w-6xl bg-white dark:bg-slate-900 shadow-2xl flex flex-col border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 ease-in-out">
+              
+              {/* Header của Drawer */}
+              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 bg-slate-50/90 dark:bg-slate-850/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="size-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/80 dark:border-blue-800/80 shadow-2xs">
+                    <IdentificationBadge size={22} weight="duotone" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {formCode ? `Hồ sơ nhân viên: ${formCode} - ${formFullName || "Chưa đặt tên"}` : "Thêm mới nhân sự"}
+                      </h3>
+                      {selectedId ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          Đang hoạt động
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          Tạo mới
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {formDept} • {formPosition} {formUsername ? `• Tài khoản: ${formUsername}` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEmployeeDrawerOpen(false)}
+                  title="Đóng (Esc)"
+                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
+
+              {/* Thân Drawer (Cuộn độc lập): Toàn bộ Form nguyên mẫu */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/60 dark:bg-slate-900/60 scrollbar-thin">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+                  
+                  {/* Cột A: Khung Ảnh Nhân Viên (md:col-span-3 2xl:col-span-2) */}
+                  <div className="md:col-span-3 2xl:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
+                    <div className="w-full h-36 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
+                      {avatarPreview ? (
+                        <img
+                          src={avatarPreview}
+                          alt="Ảnh nhân viên"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center text-slate-400 gap-1.5 p-2 text-center">
+                          <User size={36} weight="duotone" className="text-slate-400 dark:text-slate-500" />
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Ảnh nhân viên</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Đổi ảnh đại diện"
+                        className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium cursor-pointer"
+                      >
+                        <Camera size={20} weight="duotone" />
+                      </button>
+                    </div>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleAvatarChange}
+                      accept="image/*"
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full mt-2.5 text-xs py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+                    >
+                      <Camera size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
+                      <span>Chọn ảnh</span>
+                    </button>
+                  </div>
+
+                  {/* Cột B & C: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG */}
+                  {isSuperAdminSelected ? (
+                    <div className="md:col-span-9 2xl:col-span-10 flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-850 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 shadow-2xs text-center gap-3">
+                      <div className="size-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <ShieldCheck size={28} weight="duotone" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          Tài khoản Quản trị viên (Super Admin)
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mt-1 leading-relaxed">
+                          Tài khoản này chỉ dùng để đăng nhập vào trang quản trị, cấu hình hệ thống và phân quyền. Tài khoản này không phải là người lao động: không thuộc phòng ban nào, không có mã chấm công, không chấm công và không áp dụng biểu mẫu Lý lịch nhân viên & Thông tin chấm công.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Cột B: LÝ LỊCH NHÂN VIÊN (md:col-span-9 2xl:col-span-5) */}
+                      <div className="md:col-span-9 2xl:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
+                        {/* Header card */}
+                        <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
+                          <IdentificationBadge size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                            Lý lịch nhân viên
+                          </span>
+                        </div>
+                        
+                        {/* Các trường nhập liệu lý lịch */}
+                        <div className="p-3 space-y-2.5 text-xs">
+                          {/* Mã NV */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Mã NV:
+                            </label>
+                            <input
+                              type="text"
+                              value={formCode}
+                              onChange={(e) => setFormCode(e.target.value)}
+                              placeholder="NV001"
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Họ tên */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Họ tên:
+                            </label>
+                            <input
+                              type="text"
+                              value={formFullName}
+                              onChange={(e) => setFormFullName(e.target.value)}
+                              placeholder="Nhập họ và tên..."
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Bộ phận */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Bộ phận:
+                            </label>
+                            <select
+                              value={formDept}
+                              onChange={(e) => setFormDept(e.target.value)}
+                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                            >
+                              {departments.map((d) => (
+                                <option key={d.id} value={d.name}>
+                                  {d.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {/* Chức vụ */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Chức vụ:
+                            </label>
+                            <select
+                              value={formPosition}
+                              onChange={(e) => setFormPosition(e.target.value)}
+                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                            >
+                              {positions.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {/* Ngày sinh & Giới tính */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Ngày sinh:
+                            </label>
+                            <input
+                              type="date"
+                              value={formBirthDate}
+                              onChange={(e) => setFormBirthDate(e.target.value)}
+                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <div className="flex items-center gap-3 pl-2 text-xs">
+                              <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+                                <input
+                                  type="radio"
+                                  name="gender"
+                                  checked={formGender === "Nam"}
+                                  onChange={() => setFormGender("Nam")}
+                                  className="text-slate-900 dark:text-white focus:ring-slate-900"
+                                />
+                                <span>Nam</span>
+                              </label>
+                              <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+                                <input
+                                  type="radio"
+                                  name="gender"
+                                  checked={formGender === "Nữ"}
+                                  onChange={() => setFormGender("Nữ")}
+                                  className="text-slate-900 dark:text-white focus:ring-slate-900"
+                                />
+                                <span>Nữ</span>
+                              </label>
+                            </div>
+                          </div>
+
+                          {/* Ngày vào & Ngày ra */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Ngày vào:
+                            </label>
+                            <input
+                              type="date"
+                              value={formJoinDate}
+                              onChange={(e) => setFormJoinDate(e.target.value)}
+                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-500 pl-1">
+                              Ngày ra:
+                            </label>
+                            <input
+                              type="text"
+                              value={formLeaveDate}
+                              onChange={(e) => setFormLeaveDate(e.target.value)}
+                              placeholder="31/12/9990"
+                              className="w-24 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-center font-mono focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Checkbox làm thêm */}
+                          <div className="pt-0.5">
+                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={formIsOvertimeEligible}
+                                onChange={(e) => setFormIsOvertimeEligible(e.target.checked)}
+                                className="rounded border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-slate-900"
+                              />
+                              <span>Nhân viên được tính làm thêm giờ (Overtime)</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (md:col-span-12 2xl:col-span-5) */}
+                      <div className="md:col-span-12 2xl:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
+                        {/* Header card */}
+                        <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <CalendarCheck size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              Thông tin chấm công & Tài khoản
+                            </span>
+                          </div>
+                          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                            Tài khoản đăng nhập
+                          </span>
+                        </div>
+
+                        {/* Các trường thông tin chấm công */}
+                        <div className="p-3 space-y-2.5 text-xs">
+                          {/* Mã chấm công & CCCD */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Mã chấm công:
+                            </label>
+                            <input
+                              type="text"
+                              value={formBiometricId}
+                              onChange={(e) => setFormBiometricId(e.target.value)}
+                              className="w-20 h-8 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Số CCCD:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="001... (12 số CCCD)"
+                              value={formIdCardNumber}
+                              onChange={(e) => setFormIdCardNumber(e.target.value)}
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Tên chấm công & Ngày cấp */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Tên chấm công:
+                            </label>
+                            <input
+                              type="text"
+                              value={formBiometricName}
+                              onChange={(e) => setFormBiometricName(e.target.value)}
+                              placeholder="Nguyen Van B"
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Ngày cấp:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="dd/mm/yyyy"
+                              value={formIdCardDate}
+                              onChange={(e) => setFormIdCardDate(e.target.value)}
+                              className="w-28 h-8 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Nơi cấp CCCD */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Nơi cấp:
+                            </label>
+                            <input
+                              type="text"
+                              value={formIdCardPlace}
+                              onChange={(e) => setFormIdCardPlace(e.target.value)}
+                              placeholder="Cục CSQLHC về TTXH"
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Tên đăng nhập & Mật khẩu */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Tên đăng nhập:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="nv001"
+                              value={formUsername}
+                              onChange={(e) => setFormUsername(e.target.value)}
+                              className="flex-1 h-8 px-2.5 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Mật khẩu:
+                            </label>
+                            <div className="w-32 relative flex items-center">
+                              <input
+                                type={showFormPassword ? "text" : "password"}
+                                placeholder="123456"
+                                value={formPassword}
+                                onChange={(e) => setFormPassword(e.target.value)}
+                                className="w-full h-8 px-2.5 pr-7 text-xs font-mono rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowFormPassword(!showFormPassword)}
+                                className="absolute right-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                                title={showFormPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                              >
+                                {showFormPassword ? <EyeSlash size={14} weight="duotone" /> : <Eye size={14} weight="duotone" />}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Điện thoại & Email */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Điện thoại:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="0912..."
+                              value={formPhone}
+                              onChange={(e) => setFormPhone(e.target.value)}
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Email:
+                            </label>
+                            <input
+                              type="email"
+                              placeholder="example@gmail.com"
+                              value={formEmail}
+                              onChange={(e) => setFormEmail(e.target.value)}
+                              className="w-40 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Nơi ở */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Nơi ở:
+                            </label>
+                            <input
+                              type="text"
+                              value={formAddress}
+                              onChange={(e) => setFormAddress(e.target.value)}
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Nguyên quán */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Nguyên quán:
+                            </label>
+                            <input
+                              type="text"
+                              value={formHometown}
+                              onChange={(e) => setFormHometown(e.target.value)}
+                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                </div>
+              </div>
+
+              {/* Chân Drawer: Status bar & Action Buttons */}
+              <div className="shrink-0 flex flex-wrap items-center justify-between px-5 py-3 bg-white dark:bg-slate-850 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
+                {/* Tên nhân viên đang chọn ở góc trái */}
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className={`w-2 h-2 rounded-full ${formCode ? "bg-emerald-500 animate-pulse" : "bg-slate-300 dark:bg-slate-600"}`}></span>
+                  <span className="text-slate-900 dark:text-slate-100 font-semibold tracking-tight">
+                    {formCode ? `${formCode} - ${formFullName || "Chưa đặt tên"}` : "Chưa chọn nhân viên"}
+                  </span>
+                  {formUsername && (
+                    <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      User: {formUsername}
+                    </span>
+                  )}
+                  {selectedEmp && (
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hidden sm:inline">
+                      {selectedEmp.dept} • {selectedEmp.position}
+                    </span>
+                  )}
+                </div>
+
+                {/* Các nút hành động chính ở góc phải */}
+                <div className="flex items-center gap-2">
+                  {/* Nút Tạo mới */}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={handleAddNew}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                    >
+                      <FilePlus size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
+                      <span>Tạo mới</span>
+                    </button>
+                  )}
+
+                  {/* Nút Lưu */}
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                  >
+                    <FloppyDisk size={14} weight="duotone" />
+                    <span>Lưu dữ liệu</span>
+                  </button>
+
+                  {/* Nút Xóa */}
+                  {isAdmin && selectedId && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleDelete();
+                        setIsEmployeeDrawerOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                    >
+                      <Trash size={14} weight="duotone" />
+                      <span>Xóa</span>
+                    </button>
+                  )}
+
+                  {/* Nút Đóng / Thoát */}
+                  <button
+                    type="button"
+                    onClick={() => setIsEmployeeDrawerOpen(false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    <DoorOpen size={14} weight="duotone" />
+                    <span>Đóng</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* ========================================================================= */}
       {/* 5. CÁC HỘP THOẠI DIALOG TƯƠNG TÁC TỪ RIBBON BAR */}

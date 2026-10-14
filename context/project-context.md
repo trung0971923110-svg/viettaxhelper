@@ -133,6 +133,12 @@
       1. *Tầng dữ liệu mẫu*: Cập nhật `DEFAULT_ADVANCES` (`employee-service.ts`) và `data/company-data.json` gán chuẩn `transaction_code: "EWA-20261004-NV005"` cho bản ghi `ewa-005`.
       2. *Tầng nghiệp vụ backend sinh mã*: Nâng cấp `generateTransactionCode()` trong `email-service.ts` và tích hợp vào `createSalaryAdvance`, `updateSalaryAdvanceFull` (`employee-service.ts`), tự động sinh mã định dạng `EWA-YYYYMMDD-MÃNV` (VD: `EWA-20261004-NV005`) cho mọi đơn mới hoặc cập nhật.
       3. *Tầng hiển thị frontend*: Bổ sung helper `formatAdvanceTxnCode(adv)` trong `/tam-ung-luong/page.tsx` chuẩn hóa tự động mọi mã hiển thị ngay cả với bản ghi cũ/fallback, đồng thời cập nhật bộ lọc tìm kiếm hỗ trợ tra cứu theo cấu trúc mã chuẩn này.
+  - **Chuẩn Hóa Giao Diện Danh Sách & Slide-Over Drawer Hồ Sơ Nhân Sự 100% Viewport (`/quan-ly-nhan-su`)**:
+    - *Vấn đề cũ*: Bị vi phạm nghiêm trọng Viewport Budget — Bảng danh sách bị ép lại chỉ hiển thị được 5 dòng ở nửa trên màn hình kèm khoảng trống trắng mênh mông bị bỏ hoang bên phải; nửa dưới bị chiếm trọn 50% bởi Form chi tiết cố định khiến việc tìm kiếm 20-50 nhân sự bị nghẽn.
+    - *Giải pháp Chuẩn SaaS Quốc Tế (Slide-over Drawer / Sheet)*:
+      1. *Bảng danh sách 100% diện tích*: Mở rộng trọn vẹn 100% chiều cao và chiều ngang khu vực làm việc, loại bỏ hoàn toàn khoảng trắng bên phải, dàn đều các cột (Mã NV, Họ tên kèm avatar nhỏ, Bộ phận, Chức vụ, Giới tính, Mã chấm công, Ngày vào, Nơi ở và Cột nút "Xem hồ sơ"). Bảng hiển thị mượt mà 20-50 nhân viên với thanh tóm tắt số lượng tinh gọn ở chân bảng.
+      2. *Slide-over Drawer Hồ sơ & Tài khoản*: Khi click vào bất kỳ dòng nhân viên nào (hoặc nút "Thêm nhân viên", hoặc click nhân viên từ Cây tổ chức bên trái), hệ thống mở Slide-over Sheet (Drawer) trượt mượt mà từ bên phải (backdrop mờ, thoát bằng click ngoài / phím Escape / nút '✕' / nút 'Đóng').
+      3. *Bảo toàn 100% Biểu mẫu nguyên mẫu*: Bên trong Drawer giữ trọn vẹn 3 khối chức năng ban đầu (Khung ảnh + nút Chọn ảnh, Lý lịch nhân viên, Thông tin chấm công & Tài khoản, thẻ cảnh báo Super Admin, thanh trạng thái và toàn bộ các nút hành động: Tạo mới, Lưu dữ liệu, Xóa, Đóng).
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
 
