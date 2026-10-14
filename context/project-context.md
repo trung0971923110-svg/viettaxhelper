@@ -116,5 +116,10 @@
     - *Vấn đề cũ*: Nhân viên nghỉ ngang, vắng không phép hoặc ngày nghỉ cuối tuần nhưng cột vẫn hiển thị chấm xanh lá `✓ Khớp ca`, gây mâu thuẫn nhận thức (Cognitive Dissonance) và đánh lừa mắt của Kế toán/HR khi quét lướt bảng công.
     - *Chuẩn UX mới*: Chỉ hiển thị `● Khớp ca` màu xanh lá (`text-emerald-600`) khi nhân viên **có đi làm thực tế** (`(row.timeIn || row.timeOut) && (row.workHours > 0 || row.workDay > 0)`) và thời gian quẹt khớp với ca xếp.
     - *Đối với ngày nghỉ / vắng mặt*: Hiển thị dấu gạch mờ trung tính `-` (`text-slate-300 dark:text-slate-600`) kèm tooltip *"Không phát sinh ca làm việc thực tế"*, giúp bảng công sạch sẽ, làm nổi bật các ngày có vấn đề cần xử lý.
+  - **Tinh Giản Khung Viền & Dàn Ngang Bộ Lọc Báo Cáo (Tab Tổng hợp Báo cáo)**:
+    - *Vấn đề cũ*: Khung viền hộp "Phần xử lý dữ liệu và in báo cáo" ở góc phải chỉ chứa 2 checkbox và bị thừa khoảng trống màu xám nhạt vô nghĩa; cụm "Chọn thời gian" bị bẻ làm 2 hàng chiếm tới ~95px chiều cao.
+    - *Giải pháp SaaS mới*: Loại bỏ hoàn toàn khung viền hộp to tướng và khoảng trống xám thừa. Dàn phẳng cụm thời gian (Tháng, Năm, Từ ngày, Đến ngày) và nút Lọc trên cùng một hàng ngang duy nhất (`h-10` / `py-2`), tiết kiệm hơn 50px chiều cao màn hình.
+    - *Tùy chọn dàn ngang & Nút Xuất Excel trực tiếp*: Đưa 2 checkbox `Nhóm báo cáo theo bộ phận` và `Xuất báo cáo ra Excel` dàn ngang ngay cạnh nút Lọc; đồng thời bổ sung nút hành động `[📥 Xuất Excel]` chuẩn SaaS ngay trên thanh công cụ của bảng cạnh nút `Tính toán lại công thức`, cho phép kết xuất Excel tức thì chỉ với 1 click.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+
 

@@ -6719,108 +6719,101 @@ export default function ErpAttendanceView({
                 )}
 
                 <div className="flex flex-col border border-slate-300 dark:border-slate-700 rounded bg-[#d9e5f3] dark:bg-slate-900 overflow-hidden shadow-sm font-sans select-none">
-                  {/* 1. HAI NHÓM ĐIỀU KHIỂN TRÊN CÙNG: CHỌN THỜI GIAN & PHẦN XỬ LÝ DỮ LIỆU */}
-                  <div className="p-2.5 bg-gradient-to-b from-[#eaf1f8] to-[#d6e3f2] dark:from-slate-900 dark:to-slate-850 border-b border-[#a8c3de] dark:border-slate-700 flex flex-col md:flex-row gap-3">
-              
-              {/* Group Box 1: Chọn thời gian */}
-              <fieldset className="border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 bg-white/70 dark:bg-slate-800/60 shadow-2xs flex-1">
-                <legend className="text-[11px] font-bold text-blue-700 dark:text-blue-300 px-1">
-                  Chọn thời gian
-                </legend>
-                <div className="flex items-center gap-3">
-                  {/* Grid 2x2: Tháng / Từ ngày, Năm / Đến ngày */}
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs flex-1">
-                    {/* Hàng 1 */}
-                    <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300 w-12 shrink-0 font-medium">Tháng</label>
-                      <select
-                        value={reportMonth}
-                        onChange={(e) => handleMonthChange(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shadow-2xs transition-all"
+                  {/* 1. THANH ĐIỀU KHIỂN TRÊN CÙNG: CHỌN THỜI GIAN & BỘ LỌC DÀN NGANG TINH GIẢN */}
+                  <div className="px-3.5 py-2 bg-gradient-to-b from-[#eaf1f8] to-[#d6e3f2] dark:from-slate-900 dark:to-slate-850 border-b border-[#a8c3de] dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs select-none">
+                    {/* Nhóm chọn thời gian (Tháng, Năm, Từ ngày, Đến ngày) + Nút Lọc */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {/* Tháng */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs whitespace-nowrap">Tháng</label>
+                        <select
+                          value={reportMonth}
+                          onChange={(e) => handleMonthChange(Number(e.target.value))}
+                          className="w-16 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shadow-2xs transition-all"
+                        >
+                          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Năm */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs whitespace-nowrap">Năm</label>
+                        <input
+                          type="number"
+                          value={reportYear}
+                          onChange={(e) => handleYearChange(Number(e.target.value))}
+                          className="w-20 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all"
+                        />
+                      </div>
+
+                      {/* Vạch phân cách */}
+                      <span className="text-slate-300 dark:text-slate-600 select-none">|</span>
+
+                      {/* Từ ngày */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs whitespace-nowrap">Từ ngày</label>
+                        <input
+                          type="date"
+                          value={reportFromDate}
+                          onChange={(e) => setReportFromDate(e.target.value)}
+                          className="w-32 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                        />
+                      </div>
+
+                      <span className="text-slate-400 dark:text-slate-500 text-xs select-none">→</span>
+
+                      {/* Đến ngày */}
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs whitespace-nowrap">Đến ngày</label>
+                        <input
+                          type="date"
+                          value={reportToDate}
+                          onChange={(e) => setReportToDate(e.target.value)}
+                          className="w-32 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg px-2 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Nút Lọc dữ liệu */}
+                      <button
+                        type="button"
+                        onClick={handleFilterReport}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-gradient-to-b from-[#f2f7fc] to-[#d6e3f2] hover:from-white hover:to-[#c8dbef] active:scale-95 border border-[#8faecf] hover:border-blue-500 rounded-lg text-slate-800 dark:text-slate-100 font-bold text-xs shadow-xs transition-all cursor-pointer select-none"
+                        title="Lọc dữ liệu báo cáo"
                       >
-                        {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
+                        <Binoculars size={15} weight="duotone" className="text-blue-700 dark:text-blue-400" />
+                        <span>Lọc</span>
+                      </button>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300 w-14 shrink-0 font-medium">Từ ngày</label>
-                      <input
-                        type="date"
-                        value={reportFromDate}
-                        onChange={(e) => setReportFromDate(e.target.value)}
-                        className="w-36 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                      />
-                    </div>
+                    {/* Dàn ngang 2 tùy chọn cạnh nút Lọc: Nhóm theo bộ phận & Xuất báo cáo ra Excel */}
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={reportGroupByDept}
+                          onChange={(e) => setReportGroupByDept(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 focus:ring-0 cursor-pointer"
+                        />
+                        <span>Nhóm báo cáo theo bộ phận</span>
+                      </label>
 
-                    {/* Hàng 2 */}
-                    <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300 w-12 shrink-0 font-medium">Năm</label>
-                      <input
-                        type="number"
-                        value={reportYear}
-                        onChange={(e) => handleYearChange(Number(e.target.value))}
-                        className="w-20 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all"
-                      />
-                    </div>
+                      <div className="h-4 w-px bg-[#a8c3de] dark:bg-slate-700"></div>
 
-                    <div className="flex items-center gap-2">
-                      <label className="text-slate-600 dark:text-slate-300 w-14 shrink-0 font-medium">Đến ngày</label>
-                      <input
-                        type="date"
-                        value={reportToDate}
-                        onChange={(e) => setReportToDate(e.target.value)}
-                        className="w-36 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
-                      />
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer select-none font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={reportExportExcel}
+                          onChange={(e) => setReportExportExcel(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 focus:ring-0 cursor-pointer"
+                        />
+                        <span>Xuất báo cáo ra Excel</span>
+                      </label>
                     </div>
                   </div>
-
-                  {/* Nút Lọc vuông to có biểu tượng ống nhòm */}
-                  <div className="shrink-0 pl-2">
-                    <button
-                      type="button"
-                      onClick={handleFilterReport}
-                      className="flex flex-col items-center justify-center w-14 h-12 bg-gradient-to-b from-[#f2f7fc] to-[#d6e3f2] hover:from-white hover:to-[#c8dbef] active:scale-95 border border-[#8faecf] hover:border-blue-500 rounded text-slate-800 dark:text-slate-100 shadow-xs transition-all cursor-pointer select-none"
-                      title="Lọc dữ liệu báo cáo"
-                    >
-                      <Binoculars size={18} weight="duotone" className="text-blue-700 dark:text-blue-400" />
-                      <span className="text-[11px] font-bold mt-0.5">Lọc</span>
-                    </button>
-                  </div>
-                </div>
-              </fieldset>
-
-              {/* Group Box 2: Phần xử lý dữ liệu và in báo cáo */}
-              <fieldset className="border border-[#9cbada] dark:border-slate-700 rounded px-3 py-1.5 bg-white/60 dark:bg-slate-800/60 shadow-2xs flex-1">
-                <legend className="text-[11px] font-bold text-blue-900 dark:text-blue-300 px-1">
-                  Phần xử lý dữ liệu và in báo cáo
-                </legend>
-                <div className="flex flex-col justify-center gap-2.5 h-full py-1 text-xs">
-                  <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={reportExportExcel}
-                      onChange={(e) => setReportExportExcel(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 focus:ring-0 cursor-pointer"
-                    />
-                    <span>Xuất báo cáo ra Excel</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={reportGroupByDept}
-                      onChange={(e) => setReportGroupByDept(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 focus:ring-0 cursor-pointer"
-                    />
-                    <span>Nhóm báo cáo theo bộ phận</span>
-                  </label>
-                </div>
-              </fieldset>
-            </div>
 
 
 
@@ -6946,8 +6939,18 @@ export default function ErpAttendanceView({
                 )}
               </div>
 
-              {/* Bên phải: NÚT TÍNH TOÁN LẠI CÔNG THỨC */}
+              {/* Bên phải: NÚT XUẤT EXCEL & NÚT TÍNH TOÁN LẠI CÔNG THỨC */}
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportReportExcel}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs shrink-0"
+                  title="Xuất bảng báo cáo chấm công hiện tại ra file Excel"
+                >
+                  <FileArrowDown size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Xuất Excel</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleCalculateMonthlyAttendance}
