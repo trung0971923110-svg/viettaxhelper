@@ -758,6 +758,165 @@ export interface ErpAttendanceReportRow {
   dayOfWeek?: string;
 }
 
+// Hàm hiển thị Badge Ghi chú chuẩn Enterprise (Tóm tắt nghiệp vụ + Tooltip chi tiết khi hover)
+function renderAttendanceNoteBadge(note?: string, rowDate?: string) {
+  if (!note || note.trim() === "" || note.trim() === "-") {
+    return <span className="text-slate-400 dark:text-slate-500 font-mono text-xs">-</span>;
+  }
+
+  const trimmed = note.trim();
+
+  // 1. DUYỆT BÙ CHẤM CÔNG VẮNG (Chuẩn Enterprise: Badge [Duyệt bù: DD/MM] + Tooltip)
+  if (trimmed.includes("Duyệt bù") || trimmed.includes("duyệt bù") || trimmed.includes("Duyet bu")) {
+    const dateMatch = trimmed.match(/(\d{4})-(\d{1,2})-(\d{1,2})/) || trimmed.match(/(\d{1,2})[\/\-](\d{1,2})/);
+    let dateShort = "";
+    if (dateMatch) {
+      if (dateMatch.length >= 4) {
+        const d = String(dateMatch[3]).padStart(2, "0");
+        const m = String(dateMatch[2]).padStart(2, "0");
+        dateShort = `${d}/${m}`;
+      } else if (dateMatch.length >= 3) {
+        const d = String(dateMatch[1]).padStart(2, "0");
+        const m = String(dateMatch[2]).padStart(2, "0");
+        dateShort = `${d}/${m}`;
+      }
+    }
+    if (!dateShort && rowDate) {
+      const parts = rowDate.split("-");
+      if (parts.length >= 3) {
+        dateShort = `${parts[2]}/${parts[1]}`;
+      }
+    }
+
+    const fullTooltip = `${trimmed} • Được duyệt bù bởi Quản trị viên (Admin)`;
+
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shadow-2xs hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors cursor-default select-none whitespace-nowrap"
+        title={fullTooltip}
+      >
+        <FileText size={12} weight="bold" className="shrink-0 text-blue-600 dark:text-blue-400" />
+        <span>Duyệt bù: {dateShort || "Hợp lệ"}</span>
+      </span>
+    );
+  }
+
+  // 2. QUÊN QUẸT RA
+  if (trimmed === "Quên quẹt ra" || trimmed.includes("Quên quẹt ra")) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs whitespace-nowrap cursor-default"
+        title="Nhân viên có quẹt vào nhưng quên quẹt ra cuối ca"
+      >
+        <Timer size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>Quên quẹt ra</span>
+      </span>
+    );
+  }
+
+  // 3. QUÊN QUẸT VÀO
+  if (trimmed === "Quên quẹt vào" || trimmed.includes("Quên quẹt vào")) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs whitespace-nowrap cursor-default"
+        title="Nhân viên có quẹt ra nhưng quên quẹt vào đầu ca"
+      >
+        <Timer size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>Quên quẹt vào</span>
+      </span>
+    );
+  }
+
+  // 4. VẮNG KHÔNG PHÉP
+  if (trimmed === "Vắng không phép" || trimmed.includes("Vắng không phép")) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 shadow-2xs whitespace-nowrap cursor-default"
+        title="Ngày làm việc không có dữ liệu quẹt thẻ và không có đơn xin nghỉ phép được phê duyệt"
+      >
+        <XCircle size={11} weight="bold" className="shrink-0 text-rose-600 dark:text-rose-400" />
+        <span>Vắng không phép</span>
+      </span>
+    );
+  }
+
+  // 5. NGHỈ CUỐI TUẦN (CN / Tuần)
+  if (trimmed === "Nghỉ CN" || trimmed === "Nghỉ tuần") {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 whitespace-nowrap cursor-default"
+        title="Ngày nghỉ theo lịch phân ca định kỳ"
+      >
+        <Coffee size={11} weight="bold" className="shrink-0 text-slate-400 dark:text-slate-500" />
+        <span>{trimmed}</span>
+      </span>
+    );
+  }
+
+  // 6. ĐI MUỘN / VỀ SỚM
+  if (trimmed.includes("Đi muộn") || trimmed.includes("Về sớm")) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs whitespace-nowrap cursor-default"
+        title={trimmed}
+      >
+        <WarningCircle size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>{trimmed}</span>
+      </span>
+    );
+  }
+
+  // 7. ĐÚNG GIỜ
+  if (trimmed === "Đúng giờ") {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap cursor-default"
+        title="Vào ca và tan ca đúng giờ quy định"
+      >
+        <Check size={11} weight="bold" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>Đúng giờ</span>
+      </span>
+    );
+  }
+
+  // 8. ĐƠN CHỜ DUYỆT
+  if (trimmed.includes("Chờ duyệt")) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/80 shadow-2xs whitespace-nowrap cursor-default"
+        title={trimmed}
+      >
+        <Hourglass size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>Chờ duyệt</span>
+      </span>
+    );
+  }
+
+  // 9. NGHỈ THEO CHẾ ĐỘ KHÁC (P, CT, OM, R0...)
+  if (trimmed.startsWith("Nghỉ ") || trimmed.startsWith("Đơn nghỉ")) {
+    const codeMatch = trimmed.match(/\((P|CT|OM|R0|AL|BT|SL|CO|K|TS)\)/i);
+    const code = codeMatch ? codeMatch[1].toUpperCase() : "";
+    const shortLabel = code ? `Nghỉ (${code})` : trimmed.length > 20 ? `${trimmed.slice(0, 18)}...` : trimmed;
+
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shadow-2xs whitespace-nowrap cursor-default"
+        title={trimmed}
+      >
+        <CalendarCheck size={11} weight="bold" className="shrink-0 text-purple-600 dark:text-purple-400" />
+        <span>{shortLabel}</span>
+      </span>
+    );
+  }
+
+  // 10. MẶC ĐỊNH
+  return (
+    <span className="text-slate-700 dark:text-slate-300 text-xs truncate block max-w-[200px]" title={trimmed}>
+      {trimmed}
+    </span>
+  );
+}
+
 interface ErpAttendanceViewProps {
   employees: CompanyEmployee[];
   attendanceRecords: AttendanceRecord[];
@@ -6991,7 +7150,7 @@ export default function ErpAttendanceView({
                               </span>
                             </td>
                             <td className="py-2 px-3 text-center border-r border-slate-100 dark:border-slate-800">{p.verifyType}</td>
-                            <td className="py-2 px-3 text-slate-500">{p.note || "-"}</td>
+                            <td className="py-2 px-3 whitespace-nowrap">{renderAttendanceNoteBadge(p.note, p.date)}</td>
                           </tr>
                         ))}
                     </tbody>
@@ -7021,7 +7180,7 @@ export default function ErpAttendanceView({
                       <th className="py-2 px-1 text-center w-12 whitespace-nowrap">V.Sớm</th>
                       <th className="py-2 px-1 text-center w-11 whitespace-nowrap">Giờ</th>
                       <th className="py-2 px-1 text-center w-10 whitespace-nowrap">Công</th>
-                      <th className={`py-2 px-2 text-left whitespace-nowrap ${singleSelectedEmployee ? "min-w-[180px] max-w-[280px]" : "min-w-[80px] max-w-[120px]"}`}>Ghi chú</th>
+                      <th className="py-2 px-2 text-left whitespace-nowrap min-w-[130px] max-w-[200px]">Ghi chú</th>
                       {/* CỘT ĐẶC BIỆT: KHÔNG CC VỚI BADGE NHỎ GỌN GÀNG, BO GÓC MỀM MẠI */}
                       <th className="py-1.5 px-2 text-center whitespace-nowrap bg-amber-50/60 dark:bg-amber-950/40 border-l border-slate-200 dark:border-slate-700">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60 shadow-2xs">
@@ -7108,8 +7267,8 @@ export default function ErpAttendanceView({
                             <td className="py-1.5 px-1 text-center font-mono font-bold">
                               {row.workDay > 0 ? row.workDay : <span className="text-slate-400 dark:text-slate-500">-</span>}
                             </td>
-                            <td className={`py-1.5 px-2 text-left text-slate-600 dark:text-slate-400 ${singleSelectedEmployee ? "max-w-[280px] truncate" : "truncate max-w-[120px]"}`}>
-                              {row.note || <span className="text-slate-400 dark:text-slate-500">-</span>}
+                            <td className="py-1.5 px-2 text-left whitespace-nowrap">
+                              {renderAttendanceNoteBadge(row.note, row.date)}
                             </td>
                             {/* CỘT KHÔNG CC VỚI BADGE NHỎ GỌN */}
                             <td className="py-1.5 px-2 text-center whitespace-nowrap">

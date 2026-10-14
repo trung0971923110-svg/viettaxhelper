@@ -107,6 +107,11 @@
   - **Bảo toàn Audit Trail Integrity ở Cột Thao tác**: Thay icon thùng rác đơn lẻ bằng nút menu `[ ⋮ ]`, tích hợp popup "Xem chi tiết kiểm toán" và "Xóa bản ghi thô...". Khi xóa bắt buộc nhập lý do kiểm toán lưu vào nhật ký hệ thống.
   - **Tái cấu trúc Hàng bộ lọc 3 cụm**: (1) Cụm thời gian [Từ ngày] → [Đến ngày] bên trái có icon Calendar; (2) Cụm bộ lọc thuộc tính (Phòng ban, Thiết bị, Trạng thái) ở giữa; (3) Cụm tìm kiếm mở rộng linh hoạt có nút xóa nhanh kèm nút Quét QR và nút Xuất Excel chuẩn SaaS.
   - **Thêm tính năng Ghi chú tương tác**: Bấm trực tiếp vào ô ở cột GHI CHÚ hoặc qua menu `[ ⋮ ]` để mở modal ghi chú nghiệp vụ (đi kèm Quick Tag Chips gợi ý nhanh, API PATCH lưu bền vững).
-  - **Loại bỏ Hoàn toàn Tính năng Ghi Chú & Thao tác Thêm/Sửa Ghi Chú khỏi Mục Dữ liệu vào/ra**: Gỡ bỏ nút "Thêm / Sửa ghi chú" trong menu `[ ⋮ ]`, loại bỏ modal nhập ghi chú (`noteModalLog`), dọn dẹp sạch sẽ code thừa. Menu thao tác của từng lượt quẹt thẻ giờ đây chỉ còn 2 tùy chọn trọng tâm: "Chi tiết kiểm toán" (xem thông tin log thô) và "Xóa bản ghi thô..." (dành cho Admin kèm lý do bắt buộc).
+  - **Nâng cấp Cột Ghi Chú Chuẩn Enterprise bằng Badge Nghiệp Vụ Nhỏ Gọn (Tab Tổng hợp Báo cáo)**: Thay thế hoàn toàn chuỗi văn bản dài dòng bị cắt cụt ba chấm (`Nghỉ Duyệt bù chấm công vắng ngày 2026-...`) bằng các Badge tóm tắt thông tin nghiệp vụ nhỏ gọn:
+    - *Duyệt bù*: Badge `[📄 Duyệt bù: DD/MM]` màu xanh dương bo tròn, hiển thị chính xác ngày nghỉ được duyệt bù, hover hiển thị tooltip toàn bộ chuỗi log phê duyệt của Admin.
+    - *Quên quẹt ra / Quên quẹt vào*: Badge `[⏱ Quên quẹt ra/vào]` màu hổ phách cảnh báo nhẹ.
+    - *Vắng không phép*: Badge `[❌ Vắng không phép]` màu đỏ nổi bật.
+    - *Nghỉ CN / Nghỉ tuần*: Badge `[☕ Nghỉ CN]` trung tính, nhẹ nhàng.
+    - *Đi muộn / Về sớm*: Badge `[⚠️ Đi muộn Xp, Về sớm Yp]` cảnh báo cụ thể thời lượng vi phạm.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
