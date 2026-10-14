@@ -106,4 +106,7 @@
   - **Làm sạch Cột Ghi chú**: Loại bỏ câu văn tự động dài dòng (`Chấm công Vào qua QR Chấm Công...`, `Cập nhật giờ Ra...`); hiển thị dấu `-` gọn gàng cho lượt quẹt máy thông thường, chỉ dùng cho các trường hợp đặc biệt (Admin sửa tay, quẹt ngoài vùng GPS, lỗi thiết bị...).
   - **Bảo toàn Audit Trail Integrity ở Cột Thao tác**: Thay icon thùng rác đơn lẻ bằng nút menu `[ ⋮ ]`, tích hợp popup "Xem chi tiết kiểm toán" và "Xóa bản ghi thô...". Khi xóa bắt buộc nhập lý do kiểm toán lưu vào nhật ký hệ thống.
   - **Tái cấu trúc Hàng bộ lọc 3 cụm**: (1) Cụm thời gian [Từ ngày] → [Đến ngày] bên trái có icon Calendar; (2) Cụm bộ lọc thuộc tính (Phòng ban, Thiết bị, Trạng thái) ở giữa; (3) Cụm tìm kiếm mở rộng linh hoạt có nút xóa nhanh kèm nút Quét QR và nút Xuất Excel chuẩn SaaS.
-  - **Commit & Deploy**: Commit `6b45fde`, kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+  - **Thêm tính năng Ghi chú tương tác**: Bấm trực tiếp vào ô ở cột GHI CHÚ hoặc qua menu `[ ⋮ ]` để mở modal ghi chú nghiệp vụ (đi kèm Quick Tag Chips gợi ý nhanh, API PATCH lưu bền vững).
+  - **Tinh giản Thanh điều hướng Chuẩn SaaS Quốc Tế**: Loại bỏ thanh đen `bg-slate-900` mang tính desktop window bar cũ; xóa bỏ dòng debug `Cơ sở dữ liệu: Supabase Cloud`; tích hợp các nút hành động (Đồng bộ máy chấm công, Kiosk QR, Live ERP) thẳng vào thanh Flat Tabs bên phải, giải phóng 44px chiều cao màn hình.
+  - **Commit & Deploy**: Commit `097502f`, kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+
