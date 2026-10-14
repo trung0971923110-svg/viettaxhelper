@@ -139,7 +139,7 @@
       1. *Bảng danh sách 100% diện tích*: Mở rộng trọn vẹn 100% chiều cao và chiều ngang khu vực làm việc, loại bỏ hoàn toàn khoảng trắng bên phải, dàn đều các cột (Mã NV, Họ tên kèm avatar nhỏ, Bộ phận, Chức vụ, Giới tính, Mã chấm công, Ngày vào, Nơi ở và Cột nút "Xem hồ sơ"). Bảng hiển thị mượt mà 20-50 nhân viên với thanh tóm tắt số lượng tinh gọn ở chân bảng.
       2. *Slide-over Drawer Hồ sơ & Tài khoản*: Khi click vào bất kỳ dòng nhân viên nào (hoặc nút "Thêm nhân viên", hoặc click nhân viên từ Cây tổ chức bên trái), hệ thống mở Slide-over Sheet (Drawer) trượt mượt mà từ bên phải (backdrop mờ, thoát bằng click ngoài / phím Escape / nút '✕' / nút 'Đóng').
       3. *Bảo toàn 100% Biểu mẫu nguyên mẫu*: Bên trong Drawer giữ trọn vẹn 3 khối chức năng ban đầu (Khung ảnh + nút Chọn ảnh, Lý lịch nhân viên, Thông tin chấm công & Tài khoản, thẻ cảnh báo Super Admin, thanh trạng thái và toàn bộ các nút hành động: Tạo mới, Lưu dữ liệu, Xóa, Đóng).
+  - **Loại Bỏ Hàng Sub-Tab Bar Phụ (Double Navigation MDI Tab Bar) Tại Màn Hình Nhân Sự (`/quan-ly-nhan-su`)**:
+    - *Vấn đề cũ*: Ngay dưới Header/Ribbon xuất hiện hàng tab con có dấu ✕ (`[👤 Danh sách Nhân viên] [👥 Khai báo bộ phận ✕] [📇 Khai báo chức vụ ✕]`), trong khi thanh Ribbon chính ngay bên trên đã có đầy đủ các nút tab ("Thông tin công ty", "Khai báo chức vụ", "Khai báo bộ phận", "Nhân viên"...). Điều này tạo sự dư thừa điều hướng (Double Navigation) và làm lãng phí 36px chiều cao hiển thị viewport.
+    - *Giải pháp*: Loại bỏ triệt để khối `2.5. MODERN MDI TAB BAR` trong `src/components/management/erp-management-view.tsx`. Màn hình kết nối trực tiếp từ Ribbon bar xuống bảng danh sách nhân sự, tiết kiệm 36px chiều cao, đồng bộ chuẩn giao diện tối giản đã áp dụng thành công ở màn hình Báo cáo và Chấm công. Toàn bộ logic chuyển tab trên Ribbon Bar và Cây cơ cấu phòng ban bên trái vẫn hoạt động 100% nguyên bản.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
-
-
-
