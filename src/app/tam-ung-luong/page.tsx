@@ -110,6 +110,7 @@ export default function SalaryAdvanceManagementPage() {
 
   // State cho Modal Xem mã VietQR Chuyển khoản nhanh
   const [qrModalAdvance, setQrModalAdvance] = useState<SalaryAdvanceRequest | null>(null);
+  const [isDisbursing, setIsDisbursing] = useState<boolean>(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   // State cho Modal "Tạo Yêu Cầu Tạm Ứng Mới" (Nhân viên hoặc Admin tạo hộ)
@@ -626,6 +627,56 @@ export default function SalaryAdvanceManagementPage() {
     return `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amt}&addInfo=${memo}&accountName=${name}`;
   };
 
+  // Xác nhận giải ngân thành công (Disbursed / Paid) qua VietQR
+  const handleConfirmDisbursement = async (adv: SalaryAdvanceRequest) => {
+    if (!isElevated) return;
+    try {
+      setIsDisbursing(true);
+      const amt = adv.approved_amount || adv.advance_amount || 0;
+      const payload = {
+        action: "update",
+        id: adv.id,
+        status: "disbursed",
+        payout_method: "bank_transfer",
+        reviewer: user?.full_name || user?.username || "Quản trị viên",
+        audit_note: `Admin giải ngân thành công qua VietQR 24/7 số tiền ${formatVND(amt)}`,
+      };
+
+      let res = await fetch(`/api/payroll/advances/${adv.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        res = await fetch("/api/payroll/advances", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const data = await res.json().catch(() => null);
+      if (res.ok && (data?.success || data?.advance)) {
+        const msg = `Đã xác nhận giải ngân thành công ${formatVND(amt)} cho ${adv.employee_name}!`;
+        setActionSuccessMessage(msg);
+        showToast("success", msg);
+        setQrModalAdvance(null);
+        await fetchAdvancesAndData();
+      } else {
+        const errMsg = data?.message || "Có lỗi xảy ra khi xác nhận giải ngân.";
+        setActionErrorMessage(errMsg);
+        showToast("error", errMsg);
+      }
+    } catch (err: unknown) {
+      const errMsg = (err instanceof Error ? err.message : String(err)) || "Lỗi kết nối máy chủ";
+      setActionErrorMessage(errMsg);
+      showToast("error", errMsg);
+    } finally {
+      setIsDisbursing(false);
+    }
+  };
+
   return (
     <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5">
       {/* 1. HEADER SECTION (TIÊU ĐỀ & NÚT THAO TÁC CỐT LÕI) */}
@@ -1059,29 +1110,89 @@ export default function SalaryAdvanceManagementPage() {
                         </span>
                       </td>
 
-                      {/* Nút thao tác */}
+                      {/* Nút thao tác theo ngữ cảnh trạng thái */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Nút Xem VietQR Chuyển khoản (Cho Kế toán & Nhân viên) */}
-                          <button
-                            type="button"
-                            onClick={() => setQrModalAdvance(adv)}
-                            title="Tạo mã VietQR chuyển khoản nhanh"
-                            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
-                          >
-                            <QrCode size={16} />
-                          </button>
+                          {/* TRƯỜNG HỢP 1: ĐÃ DUYỆT (Hành động cốt lõi là Chi trả VietQR) */}
+                          {isApproved && isElevated ? (
+                            <>
+                              {/* NÚT HÀNH ĐỘNG ƯU TIÊN SỐ 1: CHI TRẢ VIETQR NỔI BẬT */}
+                              <button
+                                type="button"
+                                onClick={() => setQrModalAdvance(adv)}
+                                title="Bắn tiền / Chi trả VietQR 3 giây cho nhân viên"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold text-xs shadow-xs shadow-emerald-600/25 transition-all cursor-pointer min-h-[34px] shrink-0"
+                              >
+                                <QrCode size={15} weight="bold" />
+                                <span>Chi trả VietQR</span>
+                              </button>
 
-                          {/* Nút Sửa / Chi tiết */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(adv)}
-                            title={isElevated || adv.status === "pending" ? "Chỉnh sửa đơn tạm ứng" : "Xem chi tiết đơn tạm ứng"}
-                            className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1 cursor-pointer min-h-[34px]"
-                          >
-                            <PencilSimple size={14} weight="bold" />
-                            <span>{isElevated || adv.status === "pending" ? "Sửa" : "Chi tiết"}</span>
-                          </button>
+                              {/* Nút Sửa phụ */}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(adv)}
+                                title="Chỉnh sửa đơn tạm ứng"
+                                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
+                              >
+                                <PencilSimple size={15} weight="bold" />
+                              </button>
+                            </>
+                          ) : isPending ? (
+                            /* TRƯỜNG HỢP 2: CHỜ DUYỆT (Admin cần xem xét và duyệt đơn) */
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setQrModalAdvance(adv)}
+                                title="Xem trước mã VietQR chuyển khoản"
+                                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
+                              >
+                                <QrCode size={16} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(adv)}
+                                title={isElevated ? "Duyệt đơn tạm ứng" : "Chỉnh sửa đơn tạm ứng"}
+                                className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1 cursor-pointer min-h-[34px]"
+                              >
+                                <PencilSimple size={14} weight="bold" />
+                                <span>{isElevated ? "Duyệt đơn" : "Sửa"}</span>
+                              </button>
+                            </>
+                          ) : isDisbursed ? (
+                            /* TRƯỜNG HỢP 3: ĐÃ GIẢI NGÂN (Xem lại QR / Chi tiết) */
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setQrModalAdvance(adv)}
+                                title="Xem lại mã VietQR / Hóa đơn đã giải ngân"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-all cursor-pointer min-h-[34px]"
+                              >
+                                <QrCode size={14} />
+                                <span>Xem QR</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(adv)}
+                                title="Xem chi tiết đơn tạm ứng"
+                                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
+                              >
+                                <PencilSimple size={15} weight="bold" />
+                              </button>
+                            </>
+                          ) : (
+                            /* TRƯỜNG HỢP 4: TỪ CHỐI HOẶC KHÁC */
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(adv)}
+                              title="Xem chi tiết đơn tạm ứng"
+                              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer min-h-[34px]"
+                            >
+                              <PencilSimple size={14} weight="bold" />
+                              <span>Chi tiết</span>
+                            </button>
+                          )}
 
                           {/* Nút Hủy / Xóa đơn tạm ứng */}
                           {(isElevated || adv.status === "pending" || adv.status === "rejected") && (
@@ -1685,13 +1796,43 @@ export default function SalaryAdvanceManagementPage() {
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => setQrModalAdvance(null)}
-              className="w-full py-2.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-xs font-bold transition-all cursor-pointer"
-            >
-              Đóng cửa sổ VietQR
-            </button>
+            {isElevated && qrModalAdvance.status !== "disbursed" ? (
+              <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setQrModalAdvance(null)}
+                  className="w-full sm:w-1/3 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={isDisbursing}
+                  onClick={() => handleConfirmDisbursement(qrModalAdvance)}
+                  className="w-full sm:w-2/3 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {isDisbursing ? (
+                    <>
+                      <RefreshCw size={15} className="animate-spin" />
+                      <span>Đang giải ngân...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={16} weight="fill" />
+                      <span>Xác nhận Đã giải ngân (Paid)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setQrModalAdvance(null)}
+                className="w-full py-2.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              >
+                Đóng cửa sổ VietQR
+              </button>
+            )}
           </div>
         </div>
       )}

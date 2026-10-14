@@ -120,6 +120,14 @@
     - *Vấn đề cũ*: Khung viền hộp "Phần xử lý dữ liệu và in báo cáo" ở góc phải chỉ chứa 2 checkbox và bị thừa khoảng trống màu xám nhạt vô nghĩa; cụm "Chọn thời gian" bị bẻ làm 2 hàng chiếm tới ~95px chiều cao.
     - *Giải pháp SaaS mới*: Loại bỏ hoàn toàn khung viền hộp to tướng và khoảng trống xám thừa. Dàn phẳng cụm thời gian (Tháng, Năm, Từ ngày, Đến ngày) và nút Lọc trên cùng một hàng ngang duy nhất (`h-10` / `py-2`), tiết kiệm hơn 50px chiều cao màn hình.
     - *Tùy chọn dàn ngang & Nút Xuất Excel trực tiếp*: Đưa 2 checkbox `Nhóm báo cáo theo bộ phận` và `Xuất báo cáo ra Excel` dàn ngang ngay cạnh nút Lọc; đồng thời bổ sung nút hành động `[📥 Xuất Excel]` chuẩn SaaS ngay trên thanh công cụ của bảng cạnh nút `Tính toán lại công thức`, cho phép kết xuất Excel tức thì chỉ với 1 click.
+  - **Tối Ưu Trải Nghiệm & Xóa Điểm Nghẽn Giải Ngân EWA 24/7 (`/tam-ung-luong`)**:
+    - *Vấn đề cũ*: Đơn ở trạng thái "Đã duyệt" (`approved`) nhưng nút thao tác chính vẫn là "Sửa" và icon QR nhỏ; trong modal VietQR không có nút xác nhận chuyển tiền khiến Admin phải mở form sửa đổi thủ công sang "Đã giải ngân" dẫn đến KPI "ĐÃ GIẢI NGÂN (PAID)" luôn là 0 đ.
+    - *Chuẩn Action Hierarchy mới*: 
+      - Đơn `approved`: Nút hành động ưu tiên số 1 là `[⚡ Chi trả VietQR]` nổi bật (gradient emerald-teal), nút `[✎ Sửa]` chuyển thành nút phụ tinh gọn.
+      - Đơn `pending`: Nút chính là `[✎ Duyệt đơn]`, nút phụ QR.
+      - Đơn `disbursed`: Nút chính là `[Xem QR]` và `[Chi tiết]`.
+    - *Luồng Giải Ngân 1-Click Trong Modal VietQR*: Bổ sung nút `[✓ Xác nhận Đã giải ngân (Paid)]` ngay chân modal VietQR. Sau khi quét app ngân hàng bắn tiền 3 giây, Admin bấm xác nhận là hệ thống tự động chuyển trạng thái `status: "disbursed"`, cập nhật số tiền vào thẻ KPI "ĐÃ GIẢI NGÂN (PAID)" và đổi badge dòng sang `✓ ĐÃ GIẢI NGÂN`.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+
 
 
