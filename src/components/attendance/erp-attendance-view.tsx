@@ -7331,10 +7331,14 @@ export default function ErpAttendanceView({
                                     <span>Sửa đổi</span>
                                   </button>
                                 </div>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                              ) : (row.timeIn || row.timeOut) && (row.workHours > 0 || row.workDay > 0) ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium select-none" title="Giờ quẹt thẻ thực tế hoàn toàn khớp với ca làm việc">
                                   <CheckCircle size={11} weight="fill" />
                                   <span>Khớp ca</span>
+                                </span>
+                              ) : (
+                                <span className="text-slate-300 dark:text-slate-600 font-mono text-xs select-none" title="Không phát sinh ca làm việc thực tế">
+                                  -
                                 </span>
                               )}
                             </td>

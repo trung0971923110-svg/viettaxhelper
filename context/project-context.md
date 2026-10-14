@@ -112,6 +112,9 @@
     - *Quên quẹt ra / Quên quẹt vào*: Badge `[⏱ Quên quẹt ra/vào]` màu hổ phách cảnh báo nhẹ.
     - *Vắng không phép*: Badge `[❌ Vắng không phép]` màu đỏ nổi bật.
     - *Nghỉ CN / Nghỉ tuần*: Badge `[☕ Nghỉ CN]` trung tính, nhẹ nhàng.
-    - *Đi muộn / Về sớm*: Badge `[⚠️ Đi muộn Xp, Về sớm Yp]` cảnh báo cụ thể thời lượng vi phạm.
+  - **Tối Ưu Trải Nghiệm Cột "Báo Lỗi Giờ Ca & Xử Lý" (Triệt tiêu False Positive "Khớp ca")**:
+    - *Vấn đề cũ*: Nhân viên nghỉ ngang, vắng không phép hoặc ngày nghỉ cuối tuần nhưng cột vẫn hiển thị chấm xanh lá `✓ Khớp ca`, gây mâu thuẫn nhận thức (Cognitive Dissonance) và đánh lừa mắt của Kế toán/HR khi quét lướt bảng công.
+    - *Chuẩn UX mới*: Chỉ hiển thị `● Khớp ca` màu xanh lá (`text-emerald-600`) khi nhân viên **có đi làm thực tế** (`(row.timeIn || row.timeOut) && (row.workHours > 0 || row.workDay > 0)`) và thời gian quẹt khớp với ca xếp.
+    - *Đối với ngày nghỉ / vắng mặt*: Hiển thị dấu gạch mờ trung tính `-` (`text-slate-300 dark:text-slate-600`) kèm tooltip *"Không phát sinh ca làm việc thực tế"*, giúp bảng công sạch sẽ, làm nổi bật các ngày có vấn đề cần xử lý.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
