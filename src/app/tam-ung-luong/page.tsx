@@ -48,6 +48,24 @@ const QUICK_REJECTION_REASONS = [
   "Chưa hoàn ứng kỳ lương tháng trước",
 ];
 
+/**
+ * Chuẩn hóa mã đơn / mã giao dịch tạm ứng:
+ * Định dạng thống nhất: EWA-YYYYMMDD-MÃNV (ví dụ: EWA-20261004-NV004)
+ */
+export function formatAdvanceTxnCode(adv: {
+  transaction_code?: string;
+  created_at?: string;
+  employee_code?: string;
+  id?: string;
+}): string {
+  if (adv.transaction_code && adv.transaction_code.toUpperCase().startsWith("EWA-")) {
+    return adv.transaction_code.toUpperCase();
+  }
+  const dateStr = (adv.created_at || new Date().toISOString()).slice(0, 10).replace(/-/g, "");
+  const emp = (adv.employee_code || "NV").trim().toUpperCase();
+  return `EWA-${dateStr}-${emp}`;
+}
+
 export default function SalaryAdvanceManagementPage() {
   const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
   const roleUpper = String(user?.role || "").toUpperCase();
@@ -225,7 +243,8 @@ export default function SalaryAdvanceManagementPage() {
         const matchName = item.employee_name.toLowerCase().includes(term);
         const matchCode = item.employee_code.toLowerCase().includes(term);
         const matchReason = (item.reason || "").toLowerCase().includes(term);
-        const matchTxn = (item.transaction_code || "").toLowerCase().includes(term);
+        const txnCode = (item.transaction_code || formatAdvanceTxnCode(item)).toLowerCase();
+        const matchTxn = txnCode.includes(term) || (item.id || "").toLowerCase().includes(term);
         if (!matchName && !matchCode && !matchReason && !matchTxn) return false;
       }
 
@@ -1010,7 +1029,7 @@ export default function SalaryAdvanceManagementPage() {
                       {/* Mã đơn & Ngày gửi */}
                       <td className="py-3.5 px-4">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200 block">
-                          {adv.transaction_code || adv.id}
+                          {formatAdvanceTxnCode(adv)}
                         </span>
                         <span className="text-[10px] text-slate-400">
                           {new Date(adv.created_at).toLocaleDateString("vi-VN")} {new Date(adv.created_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}

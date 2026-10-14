@@ -6851,6 +6851,7 @@
       "approved_amount": 2000000,
       "reason": "Đóng tiền học phí cho con",
       "status": "pending",
+      "transaction_code": "EWA-20261004-NV005",
       "created_at": "2026-10-04T08:30:00.000Z"
     }
   ],

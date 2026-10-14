@@ -243,6 +243,7 @@ export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
     approved_amount: 2000000,
     reason: "Đóng tiền học phí cho con",
     status: "pending",
+    transaction_code: "EWA-20261004-NV005",
     created_at: "2026-10-04T08:30:00.000Z",
   },
 ];
@@ -1383,7 +1384,9 @@ export async function updateSalaryAdvanceStatus(
 
   const adv = store.advances[idx];
   const now = new Date().toISOString();
-  const txnCode = adv.transaction_code || generateTransactionCode("EWA");
+  const dateStr = (adv.created_at || now).slice(0, 10).replace(/-/g, "");
+  const cleanEmpCode = (adv.employee_code || "NV").trim().toUpperCase();
+  const txnCode = adv.transaction_code || `EWA-${dateStr}-${cleanEmpCode}`;
 
   let emailResult: EmailSendResult | undefined;
 
@@ -1487,15 +1490,19 @@ export async function createSalaryAdvance(params: {
   }
 
   const now = new Date().toISOString();
+  const dateStr = now.slice(0, 10).replace(/-/g, "");
+  const cleanEmpCode = (params.employee_code || "NV").trim().toUpperCase();
+  const txnCode = `EWA-${dateStr}-${cleanEmpCode}`;
   const newId = `ewa-${Date.now()}`;
   const actorName = params.actor_name || params.employee_name;
   const actorRole = params.actor_role || "EMPLOYEE";
 
   const newAdvance: SalaryAdvanceRequest = {
     id: newId,
+    transaction_code: txnCode,
     employee_id: params.employee_id,
     employee_name: params.employee_name,
-    employee_code: params.employee_code,
+    employee_code: cleanEmpCode,
     department: params.department || "Văn phòng",
     month: params.month,
     accrued_days: params.accrued_days || 0,
@@ -1628,10 +1635,13 @@ export async function updateSalaryAdvanceFull(params: {
   }
 
   const newStatus = params.status || adv.status;
+  const dateStr = (adv.created_at || now).slice(0, 10).replace(/-/g, "");
+  const cleanEmpCode = (adv.employee_code || "NV").trim().toUpperCase();
+  const defaultTxnCode = `EWA-${dateStr}-${cleanEmpCode}`;
   const txnCode =
     adv.transaction_code ||
     (newStatus === "approved" || newStatus === "disbursed"
-      ? generateTransactionCode("EWA")
+      ? defaultTxnCode
       : undefined);
 
   let emailResult: EmailSendResult | undefined;

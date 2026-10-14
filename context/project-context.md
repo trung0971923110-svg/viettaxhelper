@@ -127,6 +127,12 @@
       - Đơn `pending`: Nút chính là `[✎ Duyệt đơn]`, nút phụ QR.
       - Đơn `disbursed`: Nút chính là `[Xem QR]` và `[Chi tiết]`.
     - *Luồng Giải Ngân 1-Click Trong Modal VietQR*: Bổ sung nút `[✓ Xác nhận Đã giải ngân (Paid)]` ngay chân modal VietQR. Sau khi quét app ngân hàng bắn tiền 3 giây, Admin bấm xác nhận là hệ thống tự động chuyển trạng thái `status: "disbursed"`, cập nhật số tiền vào thẻ KPI "ĐÃ GIẢI NGÂN (PAID)" và đổi badge dòng sang `✓ ĐÃ GIẢI NGÂN`.
+  - **Chuẩn Hóa Đồng Nhất Cấu Trúc Mã Đơn / Giao Dịch EWA (`EWA-YYYYMMDD-MÃNV`) (`/tam-ung-luong`)**:
+    - *Vấn đề cũ*: Cột MÃ ĐƠN / GD gặp lỗi không đồng nhất dữ liệu (Dòng 1: `EWA-20261004-NV004`, Dòng 2: `EWA-20261004-NV001`, nhưng Dòng 3 lại là `ewa-005` chữ thường, định dạng ngắn cụt, thiếu ngày tháng do dữ liệu mẫu và hàm tạo đơn cũ fallback về `id`).
+    - *Giải pháp triệt để 3 tầng*:
+      1. *Tầng dữ liệu mẫu*: Cập nhật `DEFAULT_ADVANCES` (`employee-service.ts`) và `data/company-data.json` gán chuẩn `transaction_code: "EWA-20261004-NV005"` cho bản ghi `ewa-005`.
+      2. *Tầng nghiệp vụ backend sinh mã*: Nâng cấp `generateTransactionCode()` trong `email-service.ts` và tích hợp vào `createSalaryAdvance`, `updateSalaryAdvanceFull` (`employee-service.ts`), tự động sinh mã định dạng `EWA-YYYYMMDD-MÃNV` (VD: `EWA-20261004-NV005`) cho mọi đơn mới hoặc cập nhật.
+      3. *Tầng hiển thị frontend*: Bổ sung helper `formatAdvanceTxnCode(adv)` trong `/tam-ung-luong/page.tsx` chuẩn hóa tự động mọi mã hiển thị ngay cả với bản ghi cũ/fallback, đồng thời cập nhật bộ lọc tìm kiếm hỗ trợ tra cứu theo cấu trúc mã chuẩn này.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
 

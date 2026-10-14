@@ -55,13 +55,17 @@ export function isValidEmail(email?: string | null): boolean {
 
 /**
  * Sinh mã giao dịch đối soát chuẩn hệ thống:
- * Ví dụ: TXN-EWA-20260929-847291 hoặc TXN-SAL-20260929-A8F2
+ * Cấu trúc chuẩn: EWA-YYYYMMDD-MÃNV (ví dụ: EWA-20261004-NV004)
  */
-export function generateTransactionCode(prefix: "EWA" | "SAL" | "PAYROLL" = "EWA"): string {
-  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const randomPart = Math.random().toString(36).substring(2, 6).toUpperCase();
-  const timePart = Date.now().toString().slice(-4);
-  return `TXN-${prefix}-${dateStr}-${timePart}${randomPart}`;
+export function generateTransactionCode(
+  prefix: "EWA" | "SAL" | "PAYROLL" = "EWA",
+  employeeCode?: string,
+  date?: Date | string
+): string {
+  const d = date ? new Date(date) : new Date();
+  const dateStr = d.toISOString().slice(0, 10).replace(/-/g, "");
+  const emp = (employeeCode || "NV").trim().toUpperCase();
+  return `${prefix}-${dateStr}-${emp}`;
 }
 
 /**
