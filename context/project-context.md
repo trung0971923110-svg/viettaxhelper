@@ -96,8 +96,14 @@
   - `ACCOUNTANT`: Duyệt tạm ứng, chốt bảng lương hàng loạt, tính thuế TNCN.
   - `DEPARTMENT_HEAD` (`MANAGER`): Quản lý công và nhân sự trong phòng ban phụ trách.
   - `EMPLOYEE`: Chỉ xem công, lương, làm đơn xin nghỉ và gửi yêu cầu tạm ứng EWA của chính mình (chống lỗi BOLA/IDOR).
-- **Tên miền & Vercel:**
-  - Vercel Deployment chính thức: `https://viettaxhelper.vercel.app` (Luôn hoạt động 100%).
-  - Tên miền tùy chỉnh: `viettaxhelper.website` (Quản lý qua Tenten & Cloudflare, DNS A record trỏ về IP `216.198.79.1` với chế độ DNS Only).
-- **Quy trình Git:**
-  - Mọi thay đổi sau khi kiểm thử tự động (`vitest run` & `npm run build`) bắt buộc phải commit và push lên `origin/main` để kích hoạt Vercel CI/CD tự động deploy.
+---
+
+## 5. CẬP NHẬT GẦN NHẤT (EPISODIC CONTEXT)
+
+- **Chuẩn hóa Giao diện & Trải nghiệm Tab "Dữ liệu vào/ra" (Raw Punch Logs):**
+  - **Cố định Header & Cuộn riêng Bảng dữ liệu**: Cột Cây nhân sự bên trái (`xl:sticky xl:top-3.5`), thanh banner lọc, thanh bộ lọc, thanh KPI thống kê và tiêu đề bảng `<thead>` (`sticky top-0 z-10 backdrop-blur-md`) cố định; chỉ có các dòng dữ liệu trong bảng (`<tbody>`) cuộn lên xuống độc lập (`max-h-[calc(100vh-270px)] overflow-y-auto`).
+  - **Phân biệt màu Giờ Vào / Giờ Ra trực quan**: Cột THỜI GIAN (HH:MM:SS) hiển thị màu xanh lá (`text-emerald-600`) cho giờ Vào và màu xanh dương (`text-blue-600`) cho giờ Ra, đồng bộ với badge trạng thái máy bên cạnh.
+  - **Làm sạch Cột Ghi chú**: Loại bỏ câu văn tự động dài dòng (`Chấm công Vào qua QR Chấm Công...`, `Cập nhật giờ Ra...`); hiển thị dấu `-` gọn gàng cho lượt quẹt máy thông thường, chỉ dùng cho các trường hợp đặc biệt (Admin sửa tay, quẹt ngoài vùng GPS, lỗi thiết bị...).
+  - **Bảo toàn Audit Trail Integrity ở Cột Thao tác**: Thay icon thùng rác đơn lẻ bằng nút menu `[ ⋮ ]`, tích hợp popup "Xem chi tiết kiểm toán" và "Xóa bản ghi thô...". Khi xóa bắt buộc nhập lý do kiểm toán lưu vào nhật ký hệ thống.
+  - **Tái cấu trúc Hàng bộ lọc 3 cụm**: (1) Cụm thời gian [Từ ngày] → [Đến ngày] bên trái có icon Calendar; (2) Cụm bộ lọc thuộc tính (Phòng ban, Thiết bị, Trạng thái) ở giữa; (3) Cụm tìm kiếm mở rộng linh hoạt có nút xóa nhanh kèm nút Quét QR và nút Xuất Excel chuẩn SaaS.
+  - **Commit & Deploy**: Commit `6b45fde`, kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
