@@ -4565,66 +4565,11 @@ export default function ErpAttendanceView({
       )}
 
       {/* ========================================================================= */}
-      {/* 1. TOP WINDOW BAR (Chuẩn Cửa Sổ Ứng Dụng Quản Trị)                         */}
+      {/* 1. FLAT NAVIGATION & ACTIONS HEADER (Chuẩn SaaS Quốc Tế - Tinh giản, loại bỏ thanh đen debug) */}
       {/* ========================================================================= */}
-      <div className="flex items-center justify-between px-4 py-2 bg-slate-900 text-white border-b border-slate-800 text-xs select-none">
-        <div className="flex items-center gap-2.5">
-          <div className="size-6 rounded-lg bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-            <Clock size={14} weight="duotone" />
-          </div>
-          <div>
-            <h2 className="font-bold text-slate-100 tracking-tight flex items-center gap-2 text-xs">
-              <span>Hệ thống Quản lý Chấm công Doanh nghiệp 2026</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/80">
-                Trực tuyến
-              </span>
-            </h2>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 text-slate-400 text-[11px]">
-          <span className="hidden sm:inline">Cơ sở dữ liệu: <strong className="text-slate-200">Supabase Cloud</strong></span>
-          <span className="hidden sm:inline size-1 rounded-full bg-slate-700"></span>
-          <span className="hidden md:inline">{shifts.length} ca làm việc</span>
-          <span className="hidden md:inline size-1 rounded-full bg-slate-700"></span>
-          <span className="hidden md:inline">{schedules.length} lịch trình</span>
-          <button
-            type="button"
-            onClick={handleSynchronizeAllData}
-            title="Tải toàn bộ dữ liệu máy chấm công từ thiết bị ngoại vi / đám mây (Pull Data)"
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-colors shadow-xs ml-1 cursor-pointer"
-          >
-            <ArrowsClockwise size={13} weight="bold" />
-            <span>Tải dữ liệu máy chấm công (Pull Data)</span>
-          </button>
-          {isAdmin ? (
-            <a
-              href="/admin/qr-kiosk"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Mở màn hình phát mã Dynamic QR chấm công (Kiosk)"
-              className="flex items-center justify-center size-7 rounded-md bg-slate-800 hover:bg-slate-700 text-purple-400 hover:text-purple-300 border border-slate-700 transition-colors shadow-xs ml-0.5 cursor-pointer"
-            >
-              <QrIcon className="w-4 h-4 text-purple-400" />
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsQrScannerOpen(true)}
-              title="Quét mã QR Chấm công"
-              className="flex items-center justify-center size-7 rounded-md bg-emerald-700 hover:bg-emerald-600 text-white transition-colors shadow-xs ml-0.5 cursor-pointer"
-            >
-              <CameraIcon className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 2. FLAT NAVIGATION TABS (Chuẩn Shadcn UI Flat Horizontal Bar - Giữ màu cũ) */}
-      {/* ========================================================================= */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 select-none">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 select-none">
         {/* Nhóm tab chính dạng Segmented Control / Flat Tabs */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-x-auto scrollbar-none max-w-full">
           {isAdmin ? (
             <>
               {/* Tab 1: Khai báo ca (Màu Xanh Dương Blue) */}
@@ -4753,6 +4698,51 @@ export default function ErpAttendanceView({
                 <span>Đơn xin nghỉ</span>
               </button>
             </>
+          )}
+        </div>
+
+        {/* Cụm hành động nhanh chuẩn SaaS bên phải: Tinh giản, loại bỏ thông số debug kỹ thuật */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Badge trạng thái Live ERP */}
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold select-none shadow-2xs">
+            <span className="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Live ERP</span>
+          </div>
+
+          {/* Nút Đồng bộ máy chấm công (Pull Data) */}
+          <button
+            type="button"
+            onClick={handleSynchronizeAllData}
+            title="Tải và đồng bộ toàn bộ dữ liệu máy chấm công từ thiết bị ngoại vi / đám mây (Pull Data)"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 font-semibold text-xs transition-all shadow-2xs active:scale-[0.98] cursor-pointer"
+          >
+            <ArrowsClockwise size={14} weight="bold" className="text-blue-600 dark:text-blue-400" />
+            <span className="hidden md:inline">Đồng bộ máy chấm công</span>
+            <span className="md:hidden">Đồng bộ</span>
+          </button>
+
+          {/* Kiosk QR / Quét QR */}
+          {isAdmin ? (
+            <a
+              href="/admin/qr-kiosk"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Mở màn hình phát mã Dynamic QR chấm công (Kiosk đặt tại quầy lễ tân / cửa ra vào)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 font-semibold text-xs transition-all shadow-2xs active:scale-[0.98] cursor-pointer"
+            >
+              <QrIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+              <span className="hidden lg:inline">Kiosk QR Lễ tân</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              title="Quét mã QR Chấm công cá nhân"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-xs active:scale-[0.98] cursor-pointer"
+            >
+              <CameraIcon className="w-3.5 h-3.5" />
+              <span>Quét QR Chấm công</span>
+            </button>
           )}
         </div>
       </div>
