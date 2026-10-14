@@ -34,6 +34,7 @@ import {
   SlidersHorizontal,
   Eye,
   EyeSlash,
+  Table as FileSpreadsheet,
 } from "@phosphor-icons/react";
 import { CompanyEmployee, Department } from "@/types/attendance";
 
@@ -400,7 +401,11 @@ export default function ErpManagementView({
   const [selectedId, setSelectedId] = useState<string>(
     employeeList.find((e) => e.code === "NV004")?.id || employeeList[0]?.id || "6134cc45-f819-4926-b44e-4c64434c0c5c"
   );
+  // Danh sách ID nhân sự được tick chọn trên bảng dữ liệu (Bulk Selection)
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEmployeeDrawerOpen, setIsEmployeeDrawerOpen] = useState<boolean>(false);
+  const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState<boolean>(false);
+  const excelDropdownRef = useRef<HTMLDivElement>(null);
 
   // 3. Bộ lọc Tree view phòng ban bên trái
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string | null>(null);
@@ -500,6 +505,17 @@ export default function ErpManagementView({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isEmployeeDrawerOpen]);
+
+  // Tự động đóng dropdown Thao tác Excel khi click ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (excelDropdownRef.current && !excelDropdownRef.current.contains(e.target as Node)) {
+        setIsExcelDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // 5. Toast Thông báo
   const [toast, setToast] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
@@ -714,24 +730,34 @@ export default function ErpManagementView({
     }
   };
 
-  // C. Xóa nhân viên
+  // C. Xóa nhân viên (hỗ trợ xóa hàng loạt theo selectedIds)
   const handleDelete = async () => {
-    if (!selectedEmp) {
-      showToast("Vui lòng chọn nhân viên cần xóa!", "error");
+    const targetIds = selectedIds.length > 0 ? selectedIds : (selectedEmp ? [selectedEmp.id] : []);
+    if (targetIds.length === 0) {
+      showToast("Vui lòng tick chọn ít nhất một nhân sự trên bảng để xóa!", "error");
       return;
     }
 
-    if (!confirm(`Bạn có chắc chắn muốn xóa nhân viên [${selectedEmp.code}] - ${selectedEmp.fullName}?`)) {
+    const confirmMsg = targetIds.length > 1
+      ? `Bạn có chắc chắn muốn xóa ${targetIds.length} nhân sự đã chọn? Hành động này sẽ xóa dữ liệu hồ sơ liên quan!`
+      : `Bạn có chắc chắn muốn xóa nhân viên [${selectedEmp?.code}] - ${selectedEmp?.fullName}?`;
+
+    if (!confirm(confirmMsg)) {
       return;
     }
 
-    const nextList = employeeList.filter((e) => e.id !== selectedEmp.id);
+    const nextList = employeeList.filter((e) => !targetIds.includes(e.id));
     setEmployeeList(nextList);
-    setSelectedId(nextList[0]?.id || "");
-    showToast(`Đã xóa thành công nhân viên [${selectedEmp.code}] - ${selectedEmp.fullName}`);
+    setSelectedIds([]);
+    if (targetIds.includes(selectedId)) {
+      setSelectedId(nextList[0]?.id || "");
+    }
+    showToast(`Đã xóa thành công ${targetIds.length} nhân sự!`);
 
     if (onDeleteEmployee) {
-      onDeleteEmployee(selectedEmp.id);
+      for (const id of targetIds) {
+        onDeleteEmployee(id);
+      }
     }
   };
 
@@ -1750,74 +1776,135 @@ export default function ErpManagementView({
           </div>
 
           {/* Action Sub-Toolbar trên bảng dữ liệu */}
-          <div className="shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-xs">
-            {/* Nút Thêm */}
-            <button
-              type="button"
-              onClick={handleAddNew}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <Plus size={14} weight="bold" />
-              <span>Thêm nhân viên</span>
-            </button>
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-xs">
+            {/* Nhóm trái: Thao tác nhân sự & Hàng loạt (Bulk Actions) */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Nút Thêm */}
+              <button
+                type="button"
+                onClick={handleAddNew}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Thêm nhân viên</span>
+              </button>
 
-            {/* Nút Xóa */}
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:border-rose-200 dark:hover:border-rose-900/60 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <Trash size={14} weight="duotone" />
-              <span>Xóa</span>
-            </button>
+              {/* Nút Xóa (Destructive Action - Đỏ cảnh báo, chỉ sáng khi có checkbox được chọn) */}
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={selectedIds.length === 0}
+                title={selectedIds.length === 0 ? "Tick chọn nhân sự trên bảng để xóa" : `Xóa ${selectedIds.length} nhân sự đã chọn`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium text-xs transition-all shadow-2xs ${
+                  selectedIds.length > 0
+                    ? "border-rose-300 dark:border-rose-800 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 active:scale-[0.98] cursor-pointer"
+                    : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed"
+                }`}
+              >
+                <Trash size={14} weight="duotone" className={selectedIds.length > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-400"} />
+                <span>Xóa{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}</span>
+              </button>
 
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block"></div>
+              <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block"></div>
 
-            {/* Nút Chuyển bộ phận */}
-            <button
-              type="button"
-              onClick={() => setActiveModal("transferDept")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <ArrowsClockwise size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-              <span>Chuyển bộ phận</span>
-            </button>
+              {/* Nút Chuyển bộ phận (Bulk Action - Chỉ sáng khi có checkbox được chọn) */}
+              <button
+                type="button"
+                onClick={() => setActiveModal("transferDept")}
+                disabled={selectedIds.length === 0}
+                title={selectedIds.length === 0 ? "Tick chọn nhân sự trên bảng để chuyển bộ phận" : `Chuyển bộ phận cho ${selectedIds.length} nhân sự`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium text-xs transition-all shadow-2xs ${
+                  selectedIds.length > 0
+                    ? "border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 active:scale-[0.98] cursor-pointer"
+                    : "border-slate-200/60 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed"
+                }`}
+              >
+                <ArrowsClockwise size={14} weight="duotone" className={selectedIds.length > 0 ? "text-blue-600 dark:text-blue-400" : "text-slate-400"} />
+                <span>Chuyển bộ phận{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}</span>
+              </button>
 
-            {/* Nút Sắp xếp chức vụ */}
-            <button
-              type="button"
-              onClick={() => {
-                const sorted = [...employeeList].sort((a, b) => a.position.localeCompare(b.position));
-                setEmployeeList(sorted);
-                showToast("Đã sắp xếp danh sách theo chức vụ");
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <SortAscending size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-              <span>Sắp xếp chức vụ</span>
-            </button>
+              {/* Nút Sắp xếp chức vụ (Bulk Action - Chỉ sáng khi có checkbox được chọn) */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedIds.length === 0) return;
+                  const sorted = [...employeeList].sort((a, b) => a.position.localeCompare(b.position));
+                  setEmployeeList(sorted);
+                  showToast("Đã sắp xếp danh sách theo chức vụ");
+                }}
+                disabled={selectedIds.length === 0}
+                title={selectedIds.length === 0 ? "Tick chọn nhân sự trên bảng để sắp xếp" : "Sắp xếp danh sách theo chức vụ"}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-medium text-xs transition-all shadow-2xs ${
+                  selectedIds.length > 0
+                    ? "border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 active:scale-[0.98] cursor-pointer"
+                    : "border-slate-200/60 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 text-slate-400 dark:text-slate-600 opacity-50 cursor-not-allowed"
+                }`}
+              >
+                <SortAscending size={14} weight="duotone" className={selectedIds.length > 0 ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"} />
+                <span>Sắp xếp chức vụ</span>
+              </button>
+            </div>
 
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block"></div>
+            {/* Nhóm phải: Dropdown Thao tác Excel ▾ (Gom Xuất Excel & Nhập Excel) */}
+            <div className="relative" ref={excelDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsExcelDropdownOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs transition-all cursor-pointer shadow-2xs"
+                aria-expanded={isExcelDropdownOpen}
+              >
+                <FileSpreadsheet size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+                <span>Thao tác Excel</span>
+                <CaretDown size={12} className={`transition-transform duration-200 text-slate-400 ${isExcelDropdownOpen ? "rotate-180" : ""}`} />
+              </button>
 
-            {/* Nút Xuất danh sách */}
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <FileArrowDown size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-              <span>Xuất Excel</span>
-            </button>
+              {/* Menu Thao tác Excel */}
+              {isExcelDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExportExcel();
+                      setIsExcelDropdownOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
+                  >
+                    <div className="p-1.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 group-hover:bg-emerald-200/70 shrink-0">
+                      <FileArrowDown size={15} weight="duotone" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                        Xuất Excel
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Tải danh sách ({filteredEmployees.length} nhân sự)
+                      </div>
+                    </div>
+                  </button>
 
-            {/* Nút Nhập nhân viên */}
-            <button
-              type="button"
-              onClick={() => setActiveModal("importExcel")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-            >
-              <FileArrowUp size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-              <span>Nhập Excel</span>
-            </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveModal("importExcel");
+                      setIsExcelDropdownOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
+                  >
+                    <div className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-400 group-hover:bg-blue-200/70 shrink-0">
+                      <FileArrowUp size={15} weight="duotone" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                        Nhập Excel
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Nạp danh sách nhân sự từ file
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* =================================================================== */}
@@ -1831,9 +1918,27 @@ export default function ErpManagementView({
                   <th className="w-10 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center">
                     <input
                       type="checkbox"
-                      checked={filteredEmployees.length > 0 && filteredEmployees.every((e) => e.id === selectedId)}
-                      onChange={() => {}}
-                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      checked={
+                        filteredEmployees.length > 0 &&
+                        filteredEmployees.every((e) => selectedIds.includes(e.id))
+                      }
+                      ref={(input) => {
+                        if (input) {
+                          const isAll = filteredEmployees.length > 0 && filteredEmployees.every((e) => selectedIds.includes(e.id));
+                          const isSome = filteredEmployees.some((e) => selectedIds.includes(e.id));
+                          input.indeterminate = isSome && !isAll;
+                        }
+                      }}
+                      onChange={() => {
+                        const isAll = filteredEmployees.length > 0 && filteredEmployees.every((e) => selectedIds.includes(e.id));
+                        if (isAll) {
+                          setSelectedIds((prev) => prev.filter((id) => !filteredEmployees.some((e) => e.id === id)));
+                        } else {
+                          const allFilteredIds = filteredEmployees.map((e) => e.id);
+                          setSelectedIds((prev) => Array.from(new Set([...prev, ...allFilteredIds])));
+                        }
+                      }}
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
                   </th>
                   <th className="w-28 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
@@ -1875,6 +1980,7 @@ export default function ErpManagementView({
                 ) : (
                   filteredEmployees.map((emp) => {
                     const isSelected = emp.id === selectedId;
+                    const isChecked = selectedIds.includes(emp.id);
                     return (
                       <tr
                         key={emp.id}
@@ -1885,6 +1991,8 @@ export default function ErpManagementView({
                         className={`group cursor-pointer transition-colors ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-900/30 font-medium text-slate-900 dark:text-blue-100 border-l-2 border-blue-600"
+                            : isChecked
+                            ? "bg-blue-50/40 dark:bg-blue-950/20 text-slate-900 dark:text-slate-100"
                             : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300"
                         }`}
                       >
@@ -1894,11 +2002,13 @@ export default function ErpManagementView({
                         >
                           <input
                             type="checkbox"
-                            checked={isSelected}
+                            checked={isChecked}
                             onChange={() => {
-                              setSelectedId(emp.id);
+                              setSelectedIds((prev) =>
+                                prev.includes(emp.id) ? prev.filter((id) => id !== emp.id) : [...prev, emp.id]
+                              );
                             }}
-                            className="rounded border-slate-300 text-blue-600"
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           />
                         </td>
                         <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap font-mono font-bold text-blue-600 dark:text-blue-400">
@@ -2870,8 +2980,21 @@ export default function ErpManagementView({
             </div>
             <div className="text-xs space-y-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-1">
-                <p className="text-slate-600 dark:text-slate-400">Nhân viên: <span className="font-bold text-slate-900 dark:text-slate-100">{formCode} - {formFullName}</span></p>
-                <p className="text-slate-600 dark:text-slate-400">Bộ phận hiện tại: <span className="font-semibold text-blue-600 dark:text-blue-400">{formDept}</span></p>
+                {selectedIds.length > 1 ? (
+                  <>
+                    <p className="text-slate-600 dark:text-slate-400">
+                      Đang chọn chuyển: <span className="font-bold text-blue-600 dark:text-blue-400">{selectedIds.length} nhân sự</span>
+                    </p>
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px]">
+                      Tất cả nhân sự được chọn sẽ được chuyển sang bộ phận mới.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-slate-600 dark:text-slate-400">Nhân viên: <span className="font-bold text-slate-900 dark:text-slate-100">{formCode} - {formFullName}</span></p>
+                    <p className="text-slate-600 dark:text-slate-400">Bộ phận hiện tại: <span className="font-semibold text-blue-600 dark:text-blue-400">{formDept}</span></p>
+                  </>
+                )}
               </div>
               <div>
                 <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn bộ phận mới chuyển tới:</label>
@@ -2901,12 +3024,13 @@ export default function ErpManagementView({
               <button
                 onClick={() => {
                   const sel = (document.getElementById("targetDeptSelect") as HTMLSelectElement).value;
-                  setFormDept(sel);
-                  if (selectedEmp) {
-                    setEmployeeList(employeeList.map((e) => (e.id === selectedEmp.id ? { ...e, dept: sel } : e)));
+                  const targetIds = selectedIds.length > 0 ? selectedIds : (selectedEmp ? [selectedEmp.id] : []);
+                  if (targetIds.includes(selectedId)) {
+                    setFormDept(sel);
                   }
+                  setEmployeeList(employeeList.map((e) => (targetIds.includes(e.id) ? { ...e, dept: sel } : e)));
                   setActiveModal(null);
-                  showToast(`Đã chuyển nhân viên sang ${sel}!`);
+                  showToast(targetIds.length > 1 ? `Đã chuyển ${targetIds.length} nhân sự sang ${sel}!` : `Đã chuyển nhân viên sang ${sel}!`);
                 }}
                 className="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs active:scale-[0.98] transition-all"
               >

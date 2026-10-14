@@ -154,5 +154,18 @@
          - Khi nhân viên đang công tác (`formIsCurrentlyWorking = true`): Ô "Ngày ra" chuyển sang chế độ readOnly, viền nét đứt tinh gọn, hiển thị `placeholder="Đang làm việc"` màu xanh ngọc nhẹ nhàng (`text-emerald-600`), không bao giờ render chuỗi `9990-12-31`.
          - Bổ sung Checkbox `☑ Đang làm việc` bên cạnh ô "Tính làm thêm giờ (OT)". Khi bỏ tick checkbox, ô "Ngày ra" lập tức chuyển thành datepicker hoạt động để Admin chọn ngày nghỉ việc thực tế.
       3. *Tương thích ngược dữ liệu*: Khi lưu, nếu nhân viên vẫn đang làm việc, hệ thống tự động gán giá trị sentinel `9990-12-31` ở tầng dữ liệu ngầm để đảm bảo toàn vẹn truy vấn cơ sở dữ liệu.
+  - **Nâng Cấp Thanh Công Cụ & Thao Tác Hàng Loạt (Bulk Actions & Excel Dropdown) Màn Hình Nhân Sự (`/quan-ly-nhan-su`)**:
+    - *Vấn đề cũ*:
+      1. Nút "Xóa" màu viền xám mờ bình thường nằm cạnh nút "Thêm", không mang màu đỏ cảnh báo của một hành động nguy hiểm (Destructive Action), và không bị vô hiệu hóa khi chưa tick chọn nhân sự nào.
+      2. Các nút "Chuyển bộ phận", "Sắp xếp chức vụ" vốn là các Thao tác hàng loạt (Bulk Actions) nhưng luôn sáng rực kể cả khi danh sách chưa được tick chọn, gây rối mắt cho Admin.
+      3. Hai nút "Xuất Excel" và "Nhập Excel" nằm rời rạc chiếm nhiều diện tích ngang trên thanh công cụ.
+    - *Giải pháp Chuẩn SaaS*:
+      1. *Nút Xóa (Destructive Action)*: Đổi sang sắc đỏ cảnh báo chuẩn (`text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40`), hiển thị số lượng chọn `Xóa (N)`, chỉ kích hoạt khi `selectedIds.length > 0`. Khi chưa tick chọn ai, nút ở trạng thái vô hiệu hóa an toàn (`opacity-50 cursor-not-allowed`). Hỗ trợ hộp thoại xác nhận số lượng nhân sự bị xóa.
+      2. *Thao tác hàng loạt (Bulk Actions)*: Các nút "Chuyển bộ phận (N)" và "Sắp xếp chức vụ" chỉ kích hoạt khi Admin tick chọn ít nhất 1 nhân sự trên bảng (`selectedIds.length > 0`). Khi chưa chọn ai, các nút này bị mờ và disabled. Modal Chuyển bộ phận hỗ trợ cập nhật đồng loạt toàn bộ các nhân sự đã tick chọn sang phòng ban đích.
+      3. *Dropdown Thao tác Excel ▾*: Gom gọn 2 nút "Xuất Excel" và "Nhập Excel" thành menu dropdown thả xuống `[ 📄 Thao tác Excel ▾ ]` tương tự chuẩn đã áp dụng tại trang Bảng Lương, tích hợp sự kiện click-outside tự động đóng menu khi nhấp chuột ra ngoài.
+      4. *Hệ thống Checkbox Đa tầng*:
+         - Checkbox tiêu đề bảng `<thead>`: Hỗ trợ Chọn tất cả / Bỏ chọn tất cả với trạng thái indeterminate khi chỉ chọn một phần nhân sự.
+         - Checkbox từng dòng `<tbody>`: Liên kết độc lập với `selectedIds: string[]`, làm nổi bật hàng nhẹ nhàng khi được chọn mà không xung đột với thao tác click mở Slide-over Drawer xem chi tiết hồ sơ.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+
 
