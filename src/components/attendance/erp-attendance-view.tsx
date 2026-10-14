@@ -56,7 +56,6 @@ import {
   Monitor as MonitorIcon,
   MoreVertical,
   ShieldAlert,
-  Cpu as CpuIcon,
   Calendar as CalendarIcon,
   Filter as FilterIcon,
 } from "lucide-react";
@@ -6289,19 +6288,6 @@ export default function ErpAttendanceView({
                         </select>
                       </div>
 
-                      {/* Thiết bị chấm công */}
-                      <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                        <CpuIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <select
-                          value={rawDeviceFilter}
-                          onChange={(e) => setRawDeviceFilter(e.target.value)}
-                          className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
-                        >
-                          <option value="all">Tất cả thiết bị</option>
-                          <option value="QR Chấm Công">QR Chấm Công</option>
-                        </select>
-                      </div>
-
                       {/* Trạng thái máy */}
                       <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
                         <FilterIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -6402,16 +6388,14 @@ export default function ErpAttendanceView({
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
                             Thời Gian (hh:mm:ss)
                           </th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Điểm Chấm Công</th>
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Kiểu Xác Thực</th>
                           <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
                         {filteredRawLogs.length === 0 ? (
                           <tr>
-                            <td colSpan={10} className="py-16 px-4 text-center">
+                            <td colSpan={8} className="py-16 px-4 text-center">
                               <div className="flex flex-col items-center justify-center max-w-md mx-auto">
                                 <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
                                   <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
@@ -6507,12 +6491,6 @@ export default function ErpAttendanceView({
                               }`}>
                                 {log.time}
                               </td>
-                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                                <span className="inline-flex items-center gap-1.5">
-                                  <span className="size-1.5 rounded-full bg-blue-500"></span>
-                                  <span>{log.device && (log.device.includes("QR") || log.device.includes("Kiosk")) ? "QR Chấm Công" : (log.device || "QR Chấm Công")}</span>
-                                </span>
-                              </td>
                               <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
                                 {log.machineStatus === "Vào" ? (
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
@@ -6527,11 +6505,6 @@ export default function ErpAttendanceView({
                                     {log.machineStatus}
                                   </span>
                                 )}
-                              </td>
-                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                                  {log.verifyType}
-                                </span>
                               </td>
 
                               {/* CỘT THAO TÁC: Đưa vào Menu [ ⋮ ] an toàn bảo toàn Audit Trail */}
