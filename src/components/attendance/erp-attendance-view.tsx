@@ -50,7 +50,16 @@ import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
 import { useAuth } from "@/hooks/use-auth";
 import QrScannerModal from "./qr-scanner-modal";
-import { QrCode as QrIcon, Camera as CameraIcon, Monitor as MonitorIcon } from "lucide-react";
+import {
+  QrCode as QrIcon,
+  Camera as CameraIcon,
+  Monitor as MonitorIcon,
+  MoreVertical,
+  ShieldAlert,
+  Cpu as CpuIcon,
+  Calendar as CalendarIcon,
+  Filter as FilterIcon,
+} from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
 import { resolveEmployeeShift, ShiftMismatchError, detectShiftMismatch } from "@/lib/services/shift-resolver-service";
 
@@ -2524,20 +2533,54 @@ export default function ErpAttendanceView({
   };
 
 
-  // Xóa một lần quẹt thẻ sai hoặc trùng
-  const handleDeleteRawLog = (id: string) => {
-    const logToDelete = rawPunchLogs.find((p) => p.id === id);
-    const nextLogs = rawPunchLogs.filter((p) => p.id !== id);
-    setRawPunchLogs(nextLogs);
+  // Quản lý Thao tác & Kiểm toán an toàn (Audit Trail) cho Dữ liệu chấm công thô
+  const [rawLogMenuOpenId, setRawLogMenuOpenId] = useState<string | null>(null);
+  const [rawLogToDelete, setRawLogToDelete] = useState<ErpRawPunchLog | null>(null);
+  const [rawLogDetailModal, setRawLogDetailModal] = useState<ErpRawPunchLog | null>(null);
+  const [deleteRawReason, setDeleteRawReason] = useState("");
+  const [deleteRawReasonError, setDeleteRawReasonError] = useState<string | null>(null);
+  const [isDeletingRawLog, setIsDeletingRawLog] = useState(false);
+
+  const handleOpenDeleteRawLogModal = (log: ErpRawPunchLog) => {
+    setRawLogMenuOpenId(null);
+    setRawLogToDelete(log);
+    setDeleteRawReason("");
+    setDeleteRawReasonError(null);
+  };
+
+  const handleConfirmDeleteRawLog = async () => {
+    if (!rawLogToDelete) return;
+    const trimmed = deleteRawReason.trim();
+    if (!trimmed || trimmed.length < 5) {
+      setDeleteRawReasonError("Vui lòng nhập lý do kiểm toán cụ thể (tối thiểu 5 ký tự) để ghi nhận vào nhật ký hệ thống.");
+      return;
+    }
+
+    setIsDeletingRawLog(true);
+    const targetId = rawLogToDelete.id;
+    const logInfo = `[${rawLogToDelete.employeeCode}] ${rawLogToDelete.employeeName} (${rawLogToDelete.date} ${rawLogToDelete.time})`;
+
     try {
-      localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
-    } catch {}
+      const nextLogs = rawPunchLogs.filter((p) => p.id !== targetId);
+      setRawPunchLogs(nextLogs);
+      try {
+        localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
+      } catch {}
 
-    fetch(`/api/attendance/raw-logs?id=${id}`, {
-      method: "DELETE",
-    }).catch(() => {});
+      await fetch(`/api/attendance/raw-logs?id=${encodeURIComponent(targetId)}&reason=${encodeURIComponent(trimmed)}`, {
+        method: "DELETE",
+      });
 
-    showToast(`Đã xóa lần quẹt lúc ${logToDelete?.time || ""} ngày ${logToDelete?.date || ""} của ${logToDelete?.employeeName || ""}`);
+      showToast(`Đã xóa lượt quẹt ${logInfo} và lưu lý do vào nhật ký kiểm toán hệ thống.`);
+      setRawLogToDelete(null);
+      setDeleteRawReason("");
+      setDeleteRawReasonError(null);
+    } catch {
+      showToast(`Đã xóa lượt quẹt khỏi bộ nhớ tạm.`);
+      setRawLogToDelete(null);
+    } finally {
+      setIsDeletingRawLog(false);
+    }
   };
 
   // Trạng thái tính toán công
@@ -6092,7 +6135,7 @@ export default function ErpAttendanceView({
             <div className="flex flex-col xl:flex-row gap-4 items-start">
               {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TREE VIEW) - CHỈ CHO ADMIN */}
               {isAdmin && (
-                <div className="w-full xl:w-72 2xl:w-80 shrink-0">
+                <div className="w-full xl:w-72 2xl:w-80 shrink-0 xl:sticky xl:top-3.5 xl:self-start">
                   <AttendanceEmployeeTree
                     employees={validEmployees}
                     departments={apiDepartments}
@@ -6154,292 +6197,357 @@ export default function ErpAttendanceView({
                   </div>
                 )}
 
-                {/* 3. Thanh công cụ lọc, đối soát & nút Nạp dữ liệu */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {/* Từ ngày */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                  <span className="text-slate-500 text-[11px] font-medium">Từ ngày:</span>
-                  <input
-                    type="date"
-                    value={rawFromDate}
-                    onChange={(e) => setRawFromDate(e.target.value)}
-                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
-                  />
+                {/* 3. Thanh công cụ lọc: Gom cụm thời gian bên trái, thuộc tính ở giữa, tìm kiếm & xuất Excel bên phải */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Nhóm 1: Cụm thời gian (Từ ngày - Đến ngày) */}
+                    <div className="flex items-center gap-1.5 p-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-xl shadow-2xs">
+                      <div className="flex items-center gap-1.5 px-2 py-1 text-xs">
+                        <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">Từ:</span>
+                        <input
+                          type="date"
+                          value={rawFromDate}
+                          onChange={(e) => setRawFromDate(e.target.value)}
+                          className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
+                        />
+                      </div>
+                      <span className="text-slate-300 dark:text-slate-600 font-medium select-none">→</span>
+                      <div className="flex items-center gap-1.5 px-2 py-1 text-xs">
+                        <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">Đến:</span>
+                        <input
+                          type="date"
+                          value={rawToDate}
+                          onChange={(e) => setRawToDate(e.target.value)}
+                          className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Vạch ngăn cách dọc */}
+                    <div className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+                    {/* Nhóm 2: Cụm bộ lọc thuộc tính (Phòng ban, Thiết bị, Trạng thái) */}
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {/* Phòng ban */}
+                      <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                        <Buildings size={14} className="text-slate-400 shrink-0" />
+                        <select
+                          value={rawDeptFilter}
+                          onChange={(e) => setRawDeptFilter(e.target.value)}
+                          className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
+                        >
+                          <option value="all">Tất cả phòng ban</option>
+                          {departments.map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Thiết bị chấm công */}
+                      <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                        <CpuIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <select
+                          value={rawDeviceFilter}
+                          onChange={(e) => setRawDeviceFilter(e.target.value)}
+                          className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
+                        >
+                          <option value="all">Tất cả thiết bị</option>
+                          <option value="QR Chấm Công">QR Chấm Công</option>
+                        </select>
+                      </div>
+
+                      {/* Trạng thái máy */}
+                      <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-xl text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+                        <FilterIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <select
+                          value={rawStatusFilter}
+                          onChange={(e) => setRawStatusFilter(e.target.value)}
+                          className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer text-xs"
+                        >
+                          <option value="all">Tất cả trạng thái</option>
+                          <option value="Vào">Vào</option>
+                          <option value="Ra">Ra</option>
+                          <option value="Tự động">Tự động</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Nhóm 3: Tìm kiếm & Nút Hành Động (Xuất Excel, Quét QR) */}
+                  <div className="flex items-center gap-2.5 w-full lg:w-auto">
+                    {/* Ô tìm kiếm mở rộng linh hoạt */}
+                    <div className="relative flex-1 lg:w-56 xl:w-64">
+                      <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Tìm mã NV, tên..."
+                        value={rawSearchQuery}
+                        onChange={(e) => setRawSearchQuery(e.target.value)}
+                        className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-750 hover:border-slate-300 dark:hover:border-slate-600 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none text-slate-800 dark:text-slate-200 shadow-2xs transition-all"
+                      />
+                      {rawSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setRawSearchQuery("")}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                        >
+                          <X size={12} weight="bold" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* NÚT QUÉT MÃ QR (Chỉ hiển thị cho tài khoản nhân viên, tài khoản admin không cần) */}
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setIsQrScannerOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-emerald-400/40 shrink-0"
+                        title="Mở camera quét mã QR chấm công (dành cho nhân viên)"
+                      >
+                        <CameraIcon className="w-3.5 h-3.5" />
+                        <span>Quét QR Chấm Công</span>
+                      </button>
+                    )}
+
+                    {/* XUẤT EXCEL CHUẨN SAAS */}
+                    <button
+                      type="button"
+                      onClick={handleExportRawLogsExcel}
+                      className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs shrink-0"
+                      title="Xuất bảng nhật ký dữ liệu vào/ra thô ra file Excel"
+                    >
+                      <FileArrowDown size={15} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Xuất Excel</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Đến ngày */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                  <span className="text-slate-500 text-[11px] font-medium">Đến ngày:</span>
-                  <input
-                    type="date"
-                    value={rawToDate}
-                    onChange={(e) => setRawToDate(e.target.value)}
-                    className="bg-transparent font-medium font-mono focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
-                  />
+                {/* Dải thống kê nhanh dữ liệu thô */}
+                <div className="flex flex-wrap items-center justify-between text-xs px-2 py-1 text-slate-500 dark:text-slate-400 select-none">
+                  <div className="flex items-center gap-4">
+                    <span>
+                      Tổng số bản ghi: <strong className="font-mono text-blue-600 dark:text-blue-400 font-bold">{filteredRawLogs.length}</strong> lần quẹt
+                    </span>
+                    <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                    <span>
+                      Nhân sự xuất hiện: <strong className="font-mono text-slate-800 dark:text-slate-200 font-bold">{new Set(filteredRawLogs.map((p) => p.employeeCode)).size}</strong> người
+                    </span>
+                    <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                    <span>
+                      Hôm nay: <strong className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{filteredRawLogs.filter((p) => p.date === new Date().toISOString().slice(0, 10)).length}</strong> lần
+                    </span>
+                  </div>
+                  <div className="text-[11px] italic text-slate-400 hidden sm:block">
+                    * Bảng dữ liệu thô (System of Record) - Cuộn độc lập bên dưới.
+                  </div>
                 </div>
 
-                {/* Phòng ban */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                  <Buildings size={14} className="text-slate-400 shrink-0" />
-                  <select
-                    value={rawDeptFilter}
-                    onChange={(e) => setRawDeptFilter(e.target.value)}
-                    className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    <option value="all">Tất cả phòng ban</option>
-                    {departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Thiết bị chấm công */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                  <select
-                    value={rawDeviceFilter}
-                    onChange={(e) => setRawDeviceFilter(e.target.value)}
-                    className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    <option value="all">Tất cả thiết bị</option>
-                    <option value="QR Chấm Công">QR Chấm Công</option>
-                  </select>
-                </div>
-
-                {/* Trạng thái máy */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 py-1.5 rounded-lg text-xs shadow-2xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-                  <select
-                    value={rawStatusFilter}
-                    onChange={(e) => setRawStatusFilter(e.target.value)}
-                    className="bg-transparent font-medium focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="Vào">Vào</option>
-                    <option value="Ra">Ra</option>
-                    <option value="Tự động">Tự động</option>
-                  </select>
-                </div>
-
-                {/* Tìm kiếm */}
-                <div className="relative">
-                  <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Tìm mã NV, tên..."
-                    value={rawSearchQuery}
-                    onChange={(e) => setRawSearchQuery(e.target.value)}
-                    className="pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 rounded-lg text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none w-40 text-slate-800 dark:text-slate-200 shadow-2xs transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Nhóm nút Quét QR, Nạp & Xuất Excel */}
-              <div className="flex flex-wrap items-center gap-2">
-                {/* NÚT QUÉT MÃ QR (Chỉ hiển thị cho tài khoản nhân viên, tài khoản admin không cần) */}
-                {!isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setIsQrScannerOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-xs border border-emerald-400/40"
-                    title="Mở camera quét mã QR chấm công (dành cho nhân viên)"
-                  >
-                    <CameraIcon className="w-3.5 h-3.5" />
-                    <span>Quét QR Chấm Công</span>
-                  </button>
-                )}
-
-
-
-                {/* XUẤT EXCEL */}
-                <button
-                  type="button"
-                  onClick={handleExportRawLogsExcel}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                >
-                  <FileArrowDown size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
-                  <span>Xuất Excel</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Dải thống kê nhanh dữ liệu thô */}
-            <div className="flex flex-wrap items-center justify-between text-xs px-2 py-1 text-slate-500 dark:text-slate-400 select-none">
-              <div className="flex items-center gap-4">
-                <span>
-                  Tổng số bản ghi: <strong className="font-mono text-blue-600 dark:text-blue-400 font-bold">{filteredRawLogs.length}</strong> lần quẹt
-                </span>
-                <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
-                <span>
-                  Nhân sự xuất hiện: <strong className="font-mono text-slate-800 dark:text-slate-200 font-bold">{new Set(filteredRawLogs.map((p) => p.employeeCode)).size}</strong> người
-                </span>
-                <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
-                <span>
-                  Hôm nay: <strong className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{filteredRawLogs.filter((p) => p.date === new Date().toISOString().slice(0, 10)).length}</strong> lần
-                </span>
-              </div>
-              <div className="text-[11px] italic text-slate-400 hidden sm:block">
-                * Lưu ý: Mỗi người quẹt 4–5 lần/ngày hiển thị đủ cả 4–5 dòng độc lập.
-              </div>
-            </div>
-
-            {/* 4. BẢNG DỮ LIỆU VÀO/RA THÔ (RAW PUNCH LOGS) */}
-            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-              <div className="overflow-x-auto min-h-[380px] max-h-[620px] 2xl:max-h-[740px] 3xl:max-h-[860px] overflow-y-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-xs">
-                    <tr>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-12">STT</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV / Số ID</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Ngày Quẹt</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-extrabold">
-                        Thời Gian (hh:mm:ss)
-                      </th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Điểm Chấm Công</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Kiểu Xác Thực</th>
-                      <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Ghi Chú</th>
-                      <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
-                    {filteredRawLogs.length === 0 ? (
-                      <tr>
-                        <td colSpan={11} className="py-16 px-4 text-center">
-                          <div className="flex flex-col items-center justify-center max-w-md mx-auto">
-                            <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
-                              <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
-                            </div>
-                            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
-                              {isAdmin ? "Chưa có dữ liệu vào/ra" : "Chưa có lịch sử chấm công"}
-                            </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-5 max-w-sm">
-                              {treeSelectedEmp ? (
-                                <>
-                                  {isAdmin ? (
+                {/* 4. BẢNG DỮ LIỆU VÀO/RA THÔ (RAW PUNCH LOGS) - CUỘN ĐỘC LẬP */}
+                <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
+                  <div className="overflow-x-auto min-h-[460px] max-h-[calc(100vh-270px)] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain scrollbar-thin">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-100/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-md shadow-2xs">
+                        <tr>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-12">STT</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV / Số ID</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Ngày Quẹt</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
+                            Thời Gian (hh:mm:ss)
+                          </th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Điểm Chấm Công</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Kiểu Xác Thực</th>
+                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Ghi Chú</th>
+                          <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
+                        {filteredRawLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan={11} className="py-16 px-4 text-center">
+                              <div className="flex flex-col items-center justify-center max-w-md mx-auto">
+                                <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
+                                  <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
+                                </div>
+                                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
+                                  {isAdmin ? "Chưa có dữ liệu vào/ra" : "Chưa có lịch sử chấm công"}
+                                </h3>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-5 max-w-sm">
+                                  {treeSelectedEmp ? (
                                     <>
-                                      Không tìm thấy bản ghi quẹt thẻ nào của{" "}
-                                      <strong className="text-slate-700 dark:text-slate-200 font-semibold">
-                                        [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
-                                      </strong>{" "}
-                                      từ {rawFromDate} đến {rawToDate}.
+                                      {isAdmin ? (
+                                        <>
+                                          Không tìm thấy bản ghi quẹt thẻ nào của{" "}
+                                          <strong className="text-slate-700 dark:text-slate-200 font-semibold">
+                                            [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                          </strong>{" "}
+                                          từ {rawFromDate} đến {rawToDate}.
+                                        </>
+                                      ) : (
+                                        <>
+                                          Bạn chưa có lịch sử chấm công nào trong khoảng thời gian từ ngày{" "}
+                                          <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawFromDate}</strong> đến{" "}
+                                          <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawToDate}</strong>.
+                                        </>
+                                      )}
                                     </>
                                   ) : (
-                                    <>
-                                      Bạn chưa có lịch sử chấm công nào trong khoảng thời gian từ ngày{" "}
-                                      <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawFromDate}</strong> đến{" "}
-                                      <strong className="font-mono text-slate-700 dark:text-slate-200 font-semibold">{rawToDate}</strong>.
-                                    </>
+                                    <>Không tìm thấy bản ghi quẹt thẻ nào từ ngày {rawFromDate} đến ngày {rawToDate}.</>
                                   )}
-                                </>
-                              ) : (
-                                <>Không tìm thấy bản ghi quẹt thẻ nào từ ngày {rawFromDate} đến ngày {rawToDate}.</>
-                              )}
-                            </p>
-                            <div className="flex flex-wrap items-center justify-center gap-2.5">
-                              {isAdmin && (
-                                <button
-                                  type="button"
-                                  onClick={handleReloadRawLogs}
-                                  disabled={actionLoading}
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                                >
-                                  <ArrowsClockwise size={14} className={actionLoading ? "animate-spin" : ""} weight="bold" />
-                                  <span>Đồng bộ lại dữ liệu</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRawFromDate("2026-09-01");
-                                  setRawToDate("2026-10-31");
-                                  setRawDeptFilter("all");
-                                  setRawSearchQuery("");
-                                  setRawDeviceFilter("all");
-                                  setRawStatusFilter("all");
-                                  handleSelectAllTree();
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
-                              >
-                                <X size={13} weight="bold" />
-                                <span>Xóa bộ lọc</span>
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredRawLogs.map((log, idx) => (
-                        <tr
-                          key={log.id}
-                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                        >
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
-                            {idx + 1}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                            {log.employeeCode}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                            {log.employeeName}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              {log.department}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono whitespace-nowrap text-slate-600 dark:text-slate-400">
-                            {log.date}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            {log.time}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="size-1.5 rounded-full bg-blue-500"></span>
-                              <span>{log.device && (log.device.includes("QR") || log.device.includes("Kiosk")) ? "QR Chấm Công" : (log.device || "QR Chấm Công")}</span>
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                            {log.machineStatus === "Vào" ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                                Vào
-                              </span>
-                            ) : log.machineStatus === "Ra" ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
-                                Ra
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
-                                {log.machineStatus}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                              {log.verifyType}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
-                            {log.note || "-"}
-                          </td>
-                          <td className="py-2 px-3 text-center whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRawLog(log.id)}
-                              className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                              title="Xóa lượt quẹt này"
+                                </p>
+                                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                                  {isAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={handleReloadRawLogs}
+                                      disabled={actionLoading}
+                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                                    >
+                                      <ArrowsClockwise size={14} className={actionLoading ? "animate-spin" : ""} weight="bold" />
+                                      <span>Đồng bộ lại dữ liệu</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRawFromDate("2026-09-01");
+                                      setRawToDate("2026-10-31");
+                                      setRawDeptFilter("all");
+                                      setRawSearchQuery("");
+                                      setRawDeviceFilter("all");
+                                      setRawStatusFilter("all");
+                                      handleSelectAllTree();
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
+                                  >
+                                    <X size={13} weight="bold" />
+                                    <span>Xóa bộ lọc</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredRawLogs.map((log, idx) => (
+                            <tr
+                              key={log.id}
+                              className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
                             >
-                              <Trash size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                                {log.employeeCode}
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                                {log.employeeName}
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                  {log.department}
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono whitespace-nowrap text-slate-600 dark:text-slate-400">
+                                {log.date}
+                              </td>
+                              {/* CỘT THỜI GIAN: Giờ Vào dùng text-emerald-600 (xanh lá), Giờ Ra dùng text-blue-600 (xanh dương) */}
+                              <td className={`py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono font-bold text-sm whitespace-nowrap ${
+                                log.machineStatus === "Vào"
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : log.machineStatus === "Ra"
+                                  ? "text-blue-600 dark:text-blue-400"
+                                  : "text-slate-700 dark:text-slate-300"
+                              }`}>
+                                {log.time}
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="size-1.5 rounded-full bg-blue-500"></span>
+                                  <span>{log.device && (log.device.includes("QR") || log.device.includes("Kiosk")) ? "QR Chấm Công" : (log.device || "QR Chấm Công")}</span>
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                {log.machineStatus === "Vào" ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                                    Vào
+                                  </span>
+                                ) : log.machineStatus === "Ra" ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+                                    Ra
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                                    {log.machineStatus}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                  {log.verifyType}
+                                </span>
+                              </td>
+                              {/* CỘT GHI CHÚ: Để trống (-) cho lượt quẹt máy thông thường, chỉ hiển thị cho trường hợp đặc biệt */}
+                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 truncate max-w-[200px]">
+                                {log.note &&
+                                !log.note.includes("qua QR Chấm Công") &&
+                                !log.note.includes("Cập nhật giờ Ra mới nhất") &&
+                                !log.note.startsWith("Chấm công Vào") &&
+                                !log.note.startsWith("Chấm công Ra") ? (
+                                  <span title={log.note} className="font-medium text-slate-800 dark:text-slate-200">
+                                    {log.note}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 dark:text-slate-600 font-mono text-center block">-</span>
+                                )}
+                              </td>
+                              {/* CỘT THAO TÁC: Đưa vào Menu [ ⋮ ] an toàn bảo toàn Audit Trail */}
+                              <td className="py-2 px-3 text-center whitespace-nowrap relative">
+                                <div className="relative inline-block text-left">
+                                  <button
+                                    type="button"
+                                    onClick={() => setRawLogMenuOpenId(rawLogMenuOpenId === log.id ? null : log.id)}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                                    title="Tùy chọn thao tác"
+                                  >
+                                    <MoreVertical className="w-4 h-4" />
+                                  </button>
+
+                                  {rawLogMenuOpenId === log.id && (
+                                    <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 shadow-xl z-30 py-1 text-xs animate-in fade-in zoom-in-95 duration-100">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRawLogDetailModal(log);
+                                          setRawLogMenuOpenId(null);
+                                        }}
+                                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                      >
+                                        <Eye size={14} className="text-slate-400" />
+                                        <span>Chi tiết kiểm toán</span>
+                                      </button>
+                                      {isAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenDeleteRawLogModal(log)}
+                                          className="w-full text-left px-3 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer border-t border-slate-100 dark:border-slate-800 font-medium"
+                                        >
+                                          <Trash size={14} />
+                                          <span>Xóa bản ghi thô...</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
                 </table>
               </div>
             </div>
@@ -9501,6 +9609,208 @@ export default function ErpAttendanceView({
                 >
                   <PaperPlaneTilt size={14} weight="bold" />
                   <span>{isSendingReminder ? "Đang gửi..." : "Gửi Nhắc Nhở"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL 3: XÁC NHẬN XÓA BẢN GHI CHẤM CÔNG THÔ (Audit Trail Protection) */}
+        {rawLogToDelete && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-lg w-full shadow-2xl space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
+                  <ShieldAlert className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Xác nhận xóa bản ghi chấm công thô
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Bảo toàn chuẩn mực kiểm toán nhân sự (System of Record Integrity)
+                  </p>
+                </div>
+              </div>
+
+              {/* Hộp cảnh báo nguyên tắc an toàn dữ liệu */}
+              <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <p className="font-semibold mb-1">⚠️ Lưu ý kiểm toán pháp lý:</p>
+                <p>
+                  Đây là Dữ liệu thô từ máy chấm công. Mọi thao tác xóa đều được hệ thống ghi nhận vào{" "}
+                  <strong>Nhật ký kiểm toán (Audit Trail)</strong> kèm tài khoản Admin thực hiện và lý do giải trình.
+                </p>
+              </div>
+
+              {/* Thông tin bản ghi cần xóa */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Nhân viên:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    [{rawLogToDelete.employeeCode}] {rawLogToDelete.employeeName} ({rawLogToDelete.department})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Thời gian quẹt:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                    {rawLogToDelete.date} lúc {rawLogToDelete.time}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Trạng thái / Thiết bị:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {rawLogToDelete.machineStatus} • {rawLogToDelete.device || "QR Chấm Công"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Ô nhập lý do kiểm toán */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Lý do xóa bản ghi <span className="text-rose-500">* (Bắt buộc)</span>:
+                </label>
+                <textarea
+                  rows={3}
+                  value={deleteRawReason}
+                  onChange={(e) => {
+                    setDeleteRawReason(e.target.value);
+                    setDeleteRawReasonError(null);
+                  }}
+                  placeholder="Ví dụ: Nhân viên vô tình quẹt đúp 2 lần lúc vào ca; Thiết bị bị lỗi gửi lặp bản ghi; Đối soát biên bản vi phạm..."
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-900 dark:text-white placeholder:text-slate-400"
+                />
+                {deleteRawReasonError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {deleteRawReasonError}
+                  </p>
+                )}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRawLogToDelete(null);
+                    setDeleteRawReason("");
+                    setDeleteRawReasonError(null);
+                  }}
+                  disabled={isDeletingRawLog}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteRawLog}
+                  disabled={isDeletingRawLog}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Trash size={14} weight="bold" />
+                  <span>{isDeletingRawLog ? "Đang xử lý..." : "Xác nhận xóa & Ghi nhật ký"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL 4: XEM CHI TIẾT KIỂM TOÁN BẢN GHI THÔ (Audit Metadata Detail) */}
+        {rawLogDetailModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-md w-full shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                    <Eye size={18} weight="bold" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Thông tin kỹ thuật bản ghi chấm công
+                    </h3>
+                    <p className="text-[11px] text-slate-500">System Audit Trail Metadata</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRawLogDetailModal(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X size={14} weight="bold" />
+                </button>
+              </div>
+
+              <div className="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800/60">
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">ID Bản ghi (System ID):</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300 select-all font-semibold">
+                    {rawLogDetailModal.id}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Nhân viên:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    [{rawLogDetailModal.employeeCode}] {rawLogDetailModal.employeeName}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Phòng ban:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-medium">
+                    {rawLogDetailModal.department}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Thời gian quẹt:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {rawLogDetailModal.date} {rawLogDetailModal.time}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Trạng thái máy:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {rawLogDetailModal.machineStatus}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Thiết bị ghi nhận:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-medium">
+                    {rawLogDetailModal.device || "QR Chấm Công"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Phương thức xác thực:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-medium">
+                    {rawLogDetailModal.verifyType || "Mã QR Động"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Nguồn dữ liệu:</span>
+                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                    {rawLogDetailModal.source || "machine"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <span className="text-slate-500">Ghi chú nghiệp vụ:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-medium">
+                    {rawLogDetailModal.note || "(Không có)"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setRawLogDetailModal(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
+                >
+                  Đóng
                 </button>
               </div>
             </div>

@@ -400,12 +400,9 @@ export async function processQrAttendanceScan({
 
   const deviceName = "QR Chấm Công";
   const verifyTypeName = "Mã QR Động";
-  const note =
-    isFirstPunch
-      ? `Chấm công Vào qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
-      : existingOutLog
-      ? `Cập nhật giờ Ra mới nhất qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`
-      : `Chấm công Ra qua QR Chấm Công - ${shiftObj.name} [${shiftCode}] (${statusText})`;
+  // Cột Ghi chú để trống (undefined) cho các lượt quẹt máy QR tự động;
+  // Dành riêng cho các trường hợp đặc biệt (Admin sửa tay, quẹt ngoài vùng GPS, lỗi thiết bị...)
+  const note = undefined;
 
   // 6. Lưu bản ghi quẹt thẻ thô (Raw log):
   // QUY TẮC CỐT LÕI: Nếu đã có lượt Ra trước đó, cập nhật đè (update in-place) vào ID cũ để luôn giữ lần quét cuối cùng là Ra!

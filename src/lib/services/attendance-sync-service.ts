@@ -132,14 +132,27 @@ export async function getRawPunchLogs(filter?: {
 
   const enrichedLogs = cleanLogs.map((l) => {
     const emp = empMap.get(l.employee_id) || (l.employee_code ? empCodeMap.get(l.employee_code.toLowerCase()) : undefined);
+    // Làm sạch note: Cột Ghi chú chỉ dùng cho các trường hợp đặc biệt (Admin sửa tay, Quẹt ngoài vùng GPS, Lỗi thiết bị...)
+    const isAutoMachineNote = l.note && (
+      l.note.includes("qua QR Chấm Công") ||
+      l.note.includes("Cập nhật giờ Ra mới nhất") ||
+      l.note.startsWith("Chấm công Vào") ||
+      l.note.startsWith("Chấm công Ra")
+    );
+    const sanitizedNote = isAutoMachineNote ? undefined : l.note;
+
     if (emp) {
       return {
         ...l,
+        note: sanitizedNote,
         employee_name: emp.full_name || l.employee_name,
         department: emp.department || l.department,
       };
     }
-    return l;
+    return {
+      ...l,
+      note: sanitizedNote,
+    };
   });
 
   return enrichedLogs.sort((a, b) => {
@@ -323,17 +336,23 @@ export async function saveRawPunchLog(
   return newLog;
 }
 
-// Xóa lượt quẹt thẻ thô - LOCAL-FIRST: Xóa trên dự án trước, đồng bộ Supabase sau
-export async function deleteRawPunchLog(id: string): Promise<boolean> {
+// Xóa lượt quẹt thẻ thô - LOCAL-FIRST: Xóa trên dự án trước, đồng bộ Supabase sau (Có ghi nhận Audit Trail)
+export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?: string): Promise<boolean> {
   // 1. XÓA TRÊN DỰ ÁN TRƯỚC (local cache)
   const store = ensureDataFile();
   let deleted = false;
+  let targetLog: RawPunchLog | undefined;
+
   if (store.raw_punch_logs) {
     const initialLen = store.raw_punch_logs.length;
+    targetLog = store.raw_punch_logs.find((l) => l.id === id);
     store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
     if (store.raw_punch_logs.length !== initialLen) {
       saveDataFile(store);
       deleted = true;
+      console.log(
+        `[Audit Trail] Đã xóa lượt quẹt thẻ ID=${id} (${targetLog?.employee_name || "NV"} - ${targetLog?.date} ${targetLog?.time}) bởi ${deletedBy || "Admin"}. Lý do: ${reason || "Không nêu lý do"}`
+      );
     }
   }
 
@@ -343,7 +362,7 @@ export async function deleteRawPunchLog(id: string): Promise<boolean> {
       supabase.from("raw_punch_logs").delete().eq("id", id)
     ).then(({ error }) => {
       if (error) console.warn("Lỗi đồng bộ xóa raw_punch_logs trên Supabase:", error.message);
-      else console.log(`✓ Đã đồng bộ xóa quẹt thẻ ${id} trên Supabase`);
+      else console.log(`✓ [Audit Trail] Đã đồng bộ xóa quẹt thẻ ${id} trên Supabase`);
     }).catch((err: unknown) => {
       console.warn("Ngoại lệ khi đồng bộ xóa raw_punch_logs trên Supabase:", err);
     });

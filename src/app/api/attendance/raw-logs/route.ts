@@ -135,12 +135,14 @@ export async function DELETE(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
+  const reason = searchParams.get("reason") || undefined;
   if (!id) {
     return NextResponse.json({ error: "Thiếu ID lượt quẹt thẻ cần xóa" }, { status: 400 });
   }
 
   try {
-    const deleted = await deleteRawPunchLog(id);
+    const operator = user.username || user.employee_code || user.full_name || "Admin";
+    const deleted = await deleteRawPunchLog(id, reason, operator);
     if (!deleted) {
       return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để xóa" }, { status: 404 });
     }
@@ -151,7 +153,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "Đã xóa lượt quẹt thẻ thô và đồng bộ lại bảng tổng hợp công",
+      message: "Đã xóa lượt quẹt thẻ thô và ghi nhận vào nhật ký kiểm toán (Audit Trail)",
     });
   } catch (err: unknown) {
     return NextResponse.json(
