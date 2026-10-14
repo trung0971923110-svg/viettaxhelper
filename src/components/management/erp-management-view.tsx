@@ -257,6 +257,13 @@ const resolveEmployeeGender = (emp: unknown, idx: number): "Nam" | "Nữ" => {
   return idx % 2 === 0 ? "Nam" : "Nữ";
 };
 
+// Kiểm tra giá trị ngày cực đại (Sentinel Value ví dụ: 9990-12-31) để hiển thị trạng thái "Đang làm việc"
+const isSentinelLeaveDate = (dateStr?: string | null): boolean => {
+  if (!dateStr) return true;
+  const s = String(dateStr).trim();
+  return s === "" || s.startsWith("9990") || s.startsWith("9999") || s.includes("9990") || s.includes("9999");
+};
+
 export default function ErpManagementView({
   initialEmployees,
   initialDepartments,
@@ -427,7 +434,8 @@ export default function ErpManagementView({
   const [formBirthDate, setFormBirthDate] = useState("1995-08-15");
   const [formGender, setFormGender] = useState<"Nam" | "Nữ">("Nam");
   const [formJoinDate, setFormJoinDate] = useState("2026-10-01");
-  const [formLeaveDate, setFormLeaveDate] = useState("9990-12-31");
+  const [formLeaveDate, setFormLeaveDate] = useState("");
+  const [formIsCurrentlyWorking, setFormIsCurrentlyWorking] = useState(true);
   const [formIsOvertimeEligible, setFormIsOvertimeEligible] = useState(true);
 
   const [formBiometricId, setFormBiometricId] = useState("4");
@@ -461,7 +469,9 @@ export default function ErpManagementView({
       setFormBirthDate(selectedEmp.birthDate);
       setFormGender(selectedEmp.gender);
       setFormJoinDate(selectedEmp.joinDate);
-      setFormLeaveDate(selectedEmp.leaveDate);
+      const isWorking = isSentinelLeaveDate(selectedEmp.leaveDate);
+      setFormIsCurrentlyWorking(isWorking);
+      setFormLeaveDate(isWorking ? "" : selectedEmp.leaveDate);
       setFormIsOvertimeEligible(selectedEmp.isOvertimeEligible);
 
       setFormBiometricId(selectedEmp.biometricId);
@@ -557,7 +567,8 @@ export default function ErpManagementView({
     setFormBirthDate("1998-01-01");
     setFormGender("Nam");
     setFormJoinDate(new Date().toISOString().slice(0, 10));
-    setFormLeaveDate("9990-12-31");
+    setFormLeaveDate("");
+    setFormIsCurrentlyWorking(true);
     setFormIsOvertimeEligible(true);
 
     setFormBiometricId(nextBioId);
@@ -594,6 +605,7 @@ export default function ErpManagementView({
     const isExisting = employeeList.some((e) => e.id === selectedId);
     const finalUsername = formUsername.trim().toLowerCase() || formCode.trim().toLowerCase();
     const finalPassword = formPassword.trim() || "123456";
+    const finalLeaveDate = formIsCurrentlyWorking ? "9990-12-31" : (formLeaveDate.trim() || "9990-12-31");
 
     if (isExisting) {
       // Cập nhật
@@ -610,7 +622,7 @@ export default function ErpManagementView({
             gender: formGender,
             birthDate: formBirthDate,
             joinDate: formJoinDate,
-            leaveDate: formLeaveDate,
+            leaveDate: finalLeaveDate,
             isOvertimeEligible: formIsOvertimeEligible,
             biometricId: formBiometricId.trim(),
             biometricName: formBiometricName.trim() || formFullName.trim(),
@@ -664,7 +676,7 @@ export default function ErpManagementView({
         gender: formGender,
         birthDate: formBirthDate,
         joinDate: formJoinDate,
-        leaveDate: formLeaveDate,
+        leaveDate: finalLeaveDate,
         isOvertimeEligible: formIsOvertimeEligible,
         biometricId: formBiometricId.trim() || String(employeeList.length + 1),
         biometricName: formBiometricName.trim() || formFullName.trim(),
@@ -2207,21 +2219,49 @@ export default function ErpManagementView({
                               onChange={(e) => setFormJoinDate(e.target.value)}
                               className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
-                            <label className="text-xs font-medium text-slate-500 pl-1">
+                            <label className="text-xs font-medium text-slate-500 pl-1 shrink-0">
                               Ngày ra:
                             </label>
-                            <input
-                              type="text"
-                              value={formLeaveDate}
-                              onChange={(e) => setFormLeaveDate(e.target.value)}
-                              placeholder="31/12/9990"
-                              className="w-24 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-center font-mono focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
+                            {formIsCurrentlyWorking ? (
+                              <input
+                                type="text"
+                                readOnly
+                                value=""
+                                placeholder="Đang làm việc"
+                                className="w-28 h-8 px-2 text-xs rounded-lg bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-emerald-300 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-center font-medium placeholder:text-emerald-600 dark:placeholder:text-emerald-400 select-none shadow-2xs cursor-default"
+                                title="Nhân viên đang làm việc (bỏ chọn 'Đang làm việc' bên dưới để nhập ngày nghỉ việc)"
+                              />
+                            ) : (
+                              <input
+                                type="date"
+                                value={formLeaveDate}
+                                onChange={(e) => setFormLeaveDate(e.target.value)}
+                                className="w-32 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-rose-300 dark:border-rose-800 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 shadow-2xs"
+                              />
+                            )}
                           </div>
 
-                          {/* Checkbox làm thêm */}
-                          <div className="pt-0.5">
-                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                          {/* Checkbox Đang làm việc & Làm thêm giờ */}
+                          <div className="pt-0.5 flex flex-wrap items-center gap-4">
+                            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={formIsCurrentlyWorking}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setFormIsCurrentlyWorking(checked);
+                                  if (checked) {
+                                    setFormLeaveDate("");
+                                  }
+                                }}
+                                className="rounded border-slate-300 dark:border-slate-700 text-emerald-600 focus:ring-emerald-500"
+                              />
+                              <span className={formIsCurrentlyWorking ? "text-emerald-600 dark:text-emerald-400 font-semibold" : ""}>
+                                Đang làm việc
+                              </span>
+                            </label>
+
+                            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={formIsOvertimeEligible}

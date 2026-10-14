@@ -146,6 +146,13 @@
     - *Giải pháp triệt để*:
       1. *Đồng bộ danh mục phòng ban chuẩn*: Cập nhật `SAMPLE_DEPARTMENTS` trong `erp-management-view.tsx` và khởi tạo state trong `page.tsx` khớp 100% với cơ sở dữ liệu doanh nghiệp VietTax (`Phòng Kỹ Thuật`, `Phòng Kinh Doanh`, `Phòng Kế Toán - Tài Chính`, `Phòng Hành Chính - Nhân Sự`).
       2. *Bổ sung chức danh chuẩn*: Thêm `"Kỹ sư phần mềm"` vào danh mục chức vụ để nhân sự NV001 không bị lệch dropdown Chức vụ.
-      3. *Phòng vệ giao diện (Defensive UI Hardening)*: Bổ sung cơ chế fallback tự động render option hiện tại của nhân sự (`formDept`, `formPosition`) vào thẻ `<select>` nếu vì bất kỳ lý do gì mà giá trị này chưa kịp tải trong danh mục, triệt tiêu 100% nguy cơ trình duyệt tự động nhảy sang option ngẫu nhiên khác.
+  - **Khắc Phục Lỗi Render Giá Trị Kỹ Thuật Thô (Sentinel Value 9990-12-31) Tại Ô "Ngày ra" (`/quan-ly-nhan-su`)**:
+    - *Vấn đề cũ*: Trong form chi tiết nhân sự, ô "Ngày ra" hiển thị chuỗi kỹ thuật `9990-12-31` (Sentinel Value đại diện cho nhân viên chưa nghỉ việc) gây xấu giao diện và khó hiểu cho người dùng.
+    - *Giải pháp UX chuẩn*:
+      1. *Hàm kiểm tra Sentinel Value (`isSentinelLeaveDate`)*: Tự động phát hiện các giá trị cực đại (`9990-12-31`, `9999-12-31`, rỗng) để kích hoạt trạng thái "Đang làm việc".
+      2. *Trải nghiệm 2 chế độ trực quan*:
+         - Khi nhân viên đang công tác (`formIsCurrentlyWorking = true`): Ô "Ngày ra" chuyển sang chế độ readOnly, viền nét đứt tinh gọn, hiển thị `placeholder="Đang làm việc"` màu xanh ngọc nhẹ nhàng (`text-emerald-600`), không bao giờ render chuỗi `9990-12-31`.
+         - Bổ sung Checkbox `☑ Đang làm việc` bên cạnh ô "Tính làm thêm giờ (OT)". Khi bỏ tick checkbox, ô "Ngày ra" lập tức chuyển thành datepicker hoạt động để Admin chọn ngày nghỉ việc thực tế.
+      3. *Tương thích ngược dữ liệu*: Khi lưu, nếu nhân viên vẫn đang làm việc, hệ thống tự động gán giá trị sentinel `9990-12-31` ở tầng dữ liệu ngầm để đảm bảo toàn vẹn truy vấn cơ sở dữ liệu.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
