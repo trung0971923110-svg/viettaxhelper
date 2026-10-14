@@ -6405,14 +6405,13 @@ export default function ErpAttendanceView({
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Điểm Chấm Công</th>
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Kiểu Xác Thực</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Ghi Chú</th>
                           <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
                         {filteredRawLogs.length === 0 ? (
                           <tr>
-                            <td colSpan={11} className="py-16 px-4 text-center">
+                            <td colSpan={10} className="py-16 px-4 text-center">
                               <div className="flex flex-col items-center justify-center max-w-md mx-auto">
                                 <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
                                   <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
@@ -6533,42 +6532,6 @@ export default function ErpAttendanceView({
                                 <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                                   {log.verifyType}
                                 </span>
-                              </td>
-                              {/* CỘT GHI CHÚ: Bấm trực tiếp để Thêm / Sửa ghi chú */}
-                              <td
-                                className={`py-2 px-3 border-r border-slate-100 dark:border-slate-800 max-w-[200px] group transition-colors ${
-                                  isAdmin ? "cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/80" : ""
-                                }`}
-                                onClick={() => {
-                                  if (isAdmin) handleOpenEditNote(log);
-                                }}
-                                title={isAdmin ? "Bấm để thêm hoặc chỉnh sửa ghi chú cho lượt quẹt này" : undefined}
-                              >
-                                <div className="flex items-center justify-between gap-1.5 min-h-[22px]">
-                                  <div className="truncate flex-1">
-                                    {log.note &&
-                                    !log.note.includes("qua QR Chấm Công") &&
-                                    !log.note.includes("Cập nhật giờ Ra mới nhất") &&
-                                    !log.note.startsWith("Chấm công Vào") &&
-                                    !log.note.startsWith("Chấm công Ra") ? (
-                                      <span title={log.note} className="font-medium text-slate-800 dark:text-slate-200 text-xs">
-                                        {log.note}
-                                      </span>
-                                    ) : (
-                                      <span className="text-slate-400 dark:text-slate-600 font-mono text-xs group-hover:text-blue-500 transition-colors">
-                                        {isAdmin ? "+ Ghi chú" : "-"}
-                                      </span>
-                                    )}
-                                  </div>
-                                  {isAdmin && (
-                                    <span
-                                      className="opacity-0 group-hover:opacity-100 text-blue-500 dark:text-blue-400 transition-opacity p-0.5 rounded hover:bg-blue-100 dark:hover:bg-slate-700 shrink-0"
-                                      title="Chỉnh sửa ghi chú"
-                                    >
-                                      <PencilSimple size={12} weight="bold" />
-                                    </span>
-                                  )}
-                                </div>
                               </td>
 
                               {/* CỘT THAO TÁC: Đưa vào Menu [ ⋮ ] an toàn bảo toàn Audit Trail */}
