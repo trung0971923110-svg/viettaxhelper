@@ -4,6 +4,7 @@ import {
   getRawPunchLogs,
   saveRawPunchLog,
   deleteRawPunchLog,
+  updateRawPunchLogNote,
   calculateMonthlyAttendance,
 } from "@/lib/services/attendance-sync-service";
 
@@ -162,3 +163,46 @@ export async function DELETE(request: Request) {
     );
   }
 }
+
+export async function PATCH(request: Request) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
+  if (!isAdmin) {
+    return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền cập nhật ghi chú lượt quẹt thẻ." }, { status: 403 });
+  }
+
+  try {
+    const body = await request.json();
+    const { id, note } = body;
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID lượt quẹt thẻ cần ghi chú" }, { status: 400 });
+    }
+
+    const updated = await updateRawPunchLogNote(id, String(note || ""));
+    if (!updated) {
+      return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để cập nhật" }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Đã cập nhật ghi chú thành công",
+      log: updated,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi cập nhật ghi chú" },
+      { status: 500 }
+    );
+  }
+}
+

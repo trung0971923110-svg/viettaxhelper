@@ -371,6 +371,32 @@ export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?:
   return deleted;
 }
 
+// Cập nhật ghi chú cho lượt quẹt thẻ thô (Admin ghi chú lý do công tác, sửa tay, xác nhận...)
+export async function updateRawPunchLogNote(id: string, note: string): Promise<RawPunchLog | null> {
+  const store = ensureDataFile();
+  if (!store.raw_punch_logs) store.raw_punch_logs = [];
+
+  const log = store.raw_punch_logs.find((l) => l.id === id);
+  if (!log) return null;
+
+  const trimmedNote = note.trim();
+  log.note = trimmedNote.length > 0 ? trimmedNote : undefined;
+  saveDataFile(store);
+
+  if (isSupabaseConfigured) {
+    Promise.resolve(
+      supabase.from("raw_punch_logs").update({ note: log.note }).eq("id", id)
+    ).then(({ error }) => {
+      if (error) console.warn("Lỗi đồng bộ cập nhật ghi chú raw_punch_logs trên Supabase:", error.message);
+      else console.log(`✓ Đã đồng bộ ghi chú cho lượt quẹt ${id} trên Supabase`);
+    }).catch((err: unknown) => {
+      console.warn("Ngoại lệ khi đồng bộ ghi chú trên Supabase:", err);
+    });
+  }
+
+  return log;
+}
+
 // Lấy danh sách đơn nghỉ / chấm công vắng - LOCAL-FIRST: Đọc từ dự án trước, đồng bộ Supabase nền
 export async function getLeaveRecords(filter?: {
   employeeId?: string;

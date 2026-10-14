@@ -2583,6 +2583,59 @@ export default function ErpAttendanceView({
     }
   };
 
+  // Quản lý Sửa / Thêm Ghi chú cho từng lượt quẹt thẻ thô
+  const [noteModalLog, setNoteModalLog] = useState<ErpRawPunchLog | null>(null);
+  const [noteModalText, setNoteModalText] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
+
+  const handleOpenEditNote = (log: ErpRawPunchLog) => {
+    setRawLogMenuOpenId(null);
+    setNoteModalLog(log);
+    const hasRealNote = Boolean(
+      log.note &&
+      !log.note.includes("qua QR Chấm Công") &&
+      !log.note.includes("Cập nhật giờ Ra mới nhất") &&
+      !log.note.startsWith("Chấm công Vào") &&
+      !log.note.startsWith("Chấm công Ra")
+    );
+    setNoteModalText(hasRealNote ? (log.note || "") : "");
+  };
+
+  const handleSaveNote = async () => {
+    if (!noteModalLog) return;
+    setIsSavingNote(true);
+    const targetId = noteModalLog.id;
+    const trimmed = noteModalText.trim();
+
+    try {
+      const nextLogs = rawPunchLogs.map((l) =>
+        l.id === targetId ? { ...l, note: trimmed || undefined } : l
+      );
+      setRawPunchLogs(nextLogs);
+      try {
+        localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
+      } catch {}
+
+      const res = await fetch("/api/attendance/raw-logs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: targetId, note: trimmed }),
+      });
+
+      if (res.ok) {
+        showToast(`Đã lưu ghi chú cho lượt quẹt của ${noteModalLog.employeeName}`);
+      } else {
+        showToast("Đã lưu ghi chú vào bộ nhớ tạm");
+      }
+      setNoteModalLog(null);
+    } catch {
+      showToast("Đã lưu ghi chú vào bộ nhớ tạm");
+      setNoteModalLog(null);
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
   // Trạng thái tính toán công
   const [isCalculating, setIsCalculating] = useState(false);
 
@@ -6491,20 +6544,43 @@ export default function ErpAttendanceView({
                                   {log.verifyType}
                                 </span>
                               </td>
-                              {/* CỘT GHI CHÚ: Để trống (-) cho lượt quẹt máy thông thường, chỉ hiển thị cho trường hợp đặc biệt */}
-                              <td className="py-2 px-3 border-r border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 truncate max-w-[200px]">
-                                {log.note &&
-                                !log.note.includes("qua QR Chấm Công") &&
-                                !log.note.includes("Cập nhật giờ Ra mới nhất") &&
-                                !log.note.startsWith("Chấm công Vào") &&
-                                !log.note.startsWith("Chấm công Ra") ? (
-                                  <span title={log.note} className="font-medium text-slate-800 dark:text-slate-200">
-                                    {log.note}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400 dark:text-slate-600 font-mono text-center block">-</span>
-                                )}
+                              {/* CỘT GHI CHÚ: Bấm trực tiếp để Thêm / Sửa ghi chú */}
+                              <td
+                                className={`py-2 px-3 border-r border-slate-100 dark:border-slate-800 max-w-[200px] group transition-colors ${
+                                  isAdmin ? "cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/80" : ""
+                                }`}
+                                onClick={() => {
+                                  if (isAdmin) handleOpenEditNote(log);
+                                }}
+                                title={isAdmin ? "Bấm để thêm hoặc chỉnh sửa ghi chú cho lượt quẹt này" : undefined}
+                              >
+                                <div className="flex items-center justify-between gap-1.5 min-h-[22px]">
+                                  <div className="truncate flex-1">
+                                    {log.note &&
+                                    !log.note.includes("qua QR Chấm Công") &&
+                                    !log.note.includes("Cập nhật giờ Ra mới nhất") &&
+                                    !log.note.startsWith("Chấm công Vào") &&
+                                    !log.note.startsWith("Chấm công Ra") ? (
+                                      <span title={log.note} className="font-medium text-slate-800 dark:text-slate-200 text-xs">
+                                        {log.note}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400 dark:text-slate-600 font-mono text-xs group-hover:text-blue-500 transition-colors">
+                                        {isAdmin ? "+ Ghi chú" : "-"}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {isAdmin && (
+                                    <span
+                                      className="opacity-0 group-hover:opacity-100 text-blue-500 dark:text-blue-400 transition-opacity p-0.5 rounded hover:bg-blue-100 dark:hover:bg-slate-700 shrink-0"
+                                      title="Chỉnh sửa ghi chú"
+                                    >
+                                      <PencilSimple size={12} weight="bold" />
+                                    </span>
+                                  )}
+                                </div>
                               </td>
+
                               {/* CỘT THAO TÁC: Đưa vào Menu [ ⋮ ] an toàn bảo toàn Audit Trail */}
                               <td className="py-2 px-3 text-center whitespace-nowrap relative">
                                 <div className="relative inline-block text-left">
@@ -6519,6 +6595,16 @@ export default function ErpAttendanceView({
 
                                   {rawLogMenuOpenId === log.id && (
                                     <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 shadow-xl z-30 py-1 text-xs animate-in fade-in zoom-in-95 duration-100">
+                                      {isAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenEditNote(log)}
+                                          className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer font-medium"
+                                        >
+                                          <PencilSimple size={14} className="text-blue-500" />
+                                          <span>Thêm / Sửa ghi chú</span>
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -9812,6 +9898,140 @@ export default function ErpAttendanceView({
                 >
                   Đóng
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL 5: THÊM / CẬP NHẬT GHI CHÚ LƯỢT CHẤM CÔNG (Admin Note Editor) */}
+        {noteModalLog && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-md w-full shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                    <ChatText size={18} weight="bold" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Cập nhật ghi chú chấm công
+                    </h3>
+                    <p className="text-[11px] text-slate-500">Ghi chú nghiệp vụ, đối soát hoặc giải trình công</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNoteModalLog(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X size={14} weight="bold" />
+                </button>
+              </div>
+
+              {/* Tóm tắt thông tin lần quẹt */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Nhân viên:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    [{noteModalLog.employeeCode}] {noteModalLog.employeeName}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Thời gian:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                    {noteModalLog.date} lúc {noteModalLog.time}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Trạng thái:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {noteModalLog.machineStatus} • {noteModalLog.device || "QR Chấm Công"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Ô nhập nội dung ghi chú */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Nội dung ghi chú:
+                </label>
+                <textarea
+                  rows={3}
+                  value={noteModalText}
+                  onChange={(e) => setNoteModalText(e.target.value)}
+                  placeholder="Nhập ghi chú (ví dụ: Nhân viên đi công tác về muộn, Chấm bổ sung theo đề nghị...)"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 dark:text-white placeholder:text-slate-400"
+                />
+
+                {/* Các mẫu gợi ý nhanh (Quick Tag Chips) */}
+                <div className="space-y-1">
+                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                    Gợi ý nhanh:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Đi công tác",
+                      "Gặp khách hàng",
+                      "Quên quét thẻ",
+                      "Chấm bổ sung",
+                      "Admin sửa tay",
+                      "Lỗi thiết bị",
+                    ].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          if (!noteModalText.trim()) {
+                            setNoteModalText(tag);
+                          } else if (!noteModalText.includes(tag)) {
+                            setNoteModalText(`${noteModalText.trim()}, ${tag}`);
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded-lg text-[10px] font-medium bg-slate-100 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-blue-950 text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                      >
+                        + {tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Nút hành động */}
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                {noteModalText ? (
+                  <button
+                    type="button"
+                    onClick={() => setNoteModalText("")}
+                    className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Xóa trắng ghi chú
+                  </button>
+                ) : (
+                  <div></div>
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNoteModalLog(null)}
+                    disabled={isSavingNote}
+                    className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveNote}
+                    disabled={isSavingNote}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs hover:shadow active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <FloppyDisk size={14} weight="bold" />
+                    <span>{isSavingNote ? "Đang lưu..." : "Lưu ghi chú"}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
