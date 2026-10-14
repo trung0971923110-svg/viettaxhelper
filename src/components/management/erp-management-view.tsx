@@ -53,21 +53,20 @@ interface ErpManagementViewProps {
   isAdmin?: boolean;
 }
 
-// Dữ liệu mẫu ban đầu khớp chuẩn 100% theo ảnh chụp thực tế TAS-ERP (media_1790720395979.png)
+// Dữ liệu phòng ban mặc định đồng bộ 100% với hệ thống doanh nghiệp VietTax
 const SAMPLE_DEPARTMENTS: ErpDepartment[] = [
-  { id: "dept-ql-nhansu", name: "quản lý nhân sự", code: "QLNS", priority: "0.000000000" },
-  { id: "dept-hanh-chinh", name: "Hành chính", code: "HC", priority: "1.000000000" },
-  { id: "dept-ke-toan", name: "Kế toán", code: "KT", priority: "2.000000000" },
-  { id: "dept-ky-thuat", name: "Kỹ thuật", code: "TECH", priority: "3.000000000" },
-  { id: "dept-kinh-doanh", name: "Kinh doanh", code: "KD", priority: "4.000000000" },
+  { id: "dept-tech", name: "Phòng Kỹ Thuật", code: "KT-TECH", priority: "1.000000000" },
+  { id: "dept-sales", name: "Phòng Kinh Doanh", code: "KD-SALES", priority: "2.000000000" },
+  { id: "dept-acc", name: "Phòng Kế Toán - Tài Chính", code: "KT-FINANCE", priority: "3.000000000" },
+  { id: "dept-hr", name: "Phòng Hành Chính - Nhân Sự", code: "HC-HR", priority: "4.000000000" },
 ];
 
 const SAMPLE_POSITIONS = [
   "Nhân viên",
-  "Trưởng phòng 2",
+  "Kỹ sư phần mềm",
+  "Trưởng Phòng Kỹ Thuật",
   "Kế toán trưởng",
   "Kế toán viên",
-  "Trưởng phòng Kỹ thuật",
   "Trưởng phòng Hành chính",
   "Tổng Giám Đốc",
   "Phó Giám Đốc",
@@ -376,8 +375,8 @@ export default function ErpManagementView({
   }, [initialTab]);
 
   // State chuyên biệt cho phân hệ "Khai báo bộ phận"
-  const [selectedDeptId, setSelectedDeptId] = useState<string>("dept-hanh-chinh");
-  const [deptNameInput, setDeptNameInput] = useState<string>("Hành chính");
+  const [selectedDeptId, setSelectedDeptId] = useState<string>("dept-tech");
+  const [deptNameInput, setDeptNameInput] = useState<string>("Phòng Kỹ Thuật");
   const [deptPriorityInput, setDeptPriorityInput] = useState<string>("1.000000000");
   const [isCreatingNewDept, setIsCreatingNewDept] = useState<boolean>(false);
   const [deptTreeExpanded, setDeptTreeExpanded] = useState<boolean>(true);
@@ -401,11 +400,10 @@ export default function ErpManagementView({
   const [treeSearch, setTreeSearch] = useState("");
   const [expandedNodes, setExpandedNodes] = useState<{ [key: string]: boolean }>({
     root: true,
-    "dept-ql-nhansu": true,
-    "dept-ke-toan": true,
-    "dept-hanh-chinh": true,
-    "dept-ky-thuat": true,
-    "dept-kinh-doanh": true,
+    "dept-tech": true,
+    "dept-sales": true,
+    "dept-acc": true,
+    "dept-hr": true,
   });
 
   // 4. Form State (Lý lịch & Thông tin chấm công)
@@ -554,7 +552,7 @@ export default function ErpManagementView({
     setFormFullName("");
     setFormUsername(nextUsername);
     setFormPassword("123456");
-    setFormDept(departments[0]?.name || "Kế toán");
+    setFormDept(departments[0]?.name || "Phòng Kỹ Thuật");
     setFormPosition("Nhân viên");
     setFormBirthDate("1998-01-01");
     setFormGender("Nam");
@@ -2129,6 +2127,10 @@ export default function ErpManagementView({
                               onChange={(e) => setFormDept(e.target.value)}
                               className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
+                              {/* Defensive fallback: Đảm bảo nếu formDept hiện tại chưa có trong departments, luôn render option tương ứng để tránh bị browser nhảy sai bộ phận */}
+                              {formDept && !departments.some((d) => d.name === formDept) && (
+                                <option value={formDept}>{formDept}</option>
+                              )}
                               {departments.map((d) => (
                                 <option key={d.id} value={d.name}>
                                   {d.name}
@@ -2147,6 +2149,10 @@ export default function ErpManagementView({
                               onChange={(e) => setFormPosition(e.target.value)}
                               className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
+                              {/* Defensive fallback: Đảm bảo nếu formPosition chưa có trong positions, luôn có option tương ứng */}
+                              {formPosition && !positions.includes(formPosition) && (
+                                <option value={formPosition}>{formPosition}</option>
+                              )}
                               {positions.map((p) => (
                                 <option key={p} value={p}>
                                   {p}
@@ -2831,8 +2837,12 @@ export default function ErpManagementView({
                 <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn bộ phận mới chuyển tới:</label>
                 <select
                   id="targetDeptSelect"
+                  defaultValue={formDept}
                   className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
+                  {formDept && !departments.some((d) => d.name === formDept) && (
+                    <option value={formDept}>{formDept}</option>
+                  )}
                   {departments.map((d) => (
                     <option key={d.id} value={d.name}>
                       {d.name}

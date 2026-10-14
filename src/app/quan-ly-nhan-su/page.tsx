@@ -50,7 +50,32 @@ function QuanLyContent() {
   }
 
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([
+    {
+      id: "dept-tech",
+      code: "KT-TECH",
+      name: "Phòng Kỹ Thuật",
+      description: "Phát triển giải pháp công nghệ, hệ thống phần mềm và hạ tầng kỹ thuật",
+    },
+    {
+      id: "dept-sales",
+      code: "KD-SALES",
+      name: "Phòng Kinh Doanh",
+      description: "Phát triển thị trường, quan hệ đối tác, kinh doanh và tối ưu doanh thu",
+    },
+    {
+      id: "dept-acc",
+      code: "KT-FINANCE",
+      name: "Phòng Kế Toán - Tài Chính",
+      description: "Hạch toán kế toán, quản trị dòng tiền, chốt bảng lương & quyết toán thuế TNCN",
+    },
+    {
+      id: "dept-hr",
+      code: "HC-HR",
+      name: "Phòng Hành Chính - Nhân Sự",
+      description: "Quản trị nhân sự, tuyển dụng, chấm công, giải quyết chính sách & bảo hiểm",
+    },
+  ]);
 
   // Tải dữ liệu từ API
   const loadData = useCallback(async () => {
