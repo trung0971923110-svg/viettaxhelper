@@ -1212,11 +1212,11 @@ export default function ErpManagementView({
   }, [employeeList, selectedDeptFilter, treeSearch]);
 
   return (
-    <div className="w-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="w-full h-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       {/* ========================================================================= */}
       {/* MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)     */}
       {/* ========================================================================= */}
-      <div className="flex items-center gap-1 px-3 py-2 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 backdrop-blur-md overflow-x-auto select-none scrollbar-none">
+      <div className="sticky top-0 z-30 shrink-0 flex items-center gap-1 px-3 py-2 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 backdrop-blur-md overflow-x-auto select-none scrollbar-none shadow-2xs">
         {/* Nút 1: Thông tin công ty */}
         <button
           type="button"
@@ -1352,7 +1352,7 @@ export default function ErpManagementView({
       {/* ========================================================================= */}
       {/* 3. KHUNG LÀM VIỆC CHÍNH (CỘT TRÁI CỐ ĐỊNH + NỘI DUNG THEO TAB ĐANG MỞ)     */}
       {/* ========================================================================= */}
-      <div className="flex flex-col lg:flex-row h-auto lg:h-[calc(100vh-140px)] min-h-[720px] 2xl:min-h-[820px] bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
         
         {/* ===================================================================== */}
         {/* CỘT TRÁI CỐ ĐỊNH: CÂY TỔ CHỨC PHÒNG BAN & NHÂN SỰ (media_1790721652306.png) */}
@@ -1777,10 +1777,10 @@ export default function ErpManagementView({
             </div>
           ) : (
             /* GIAO DIỆN NHÂN VIÊN: BẢNG LƯỚI & LÝ LỊCH CHI TIẾT (CỐ ĐỊNH Ở ĐÁY) */
-            <div className="flex-1 flex flex-col h-full overflow-hidden bg-white dark:bg-slate-900 justify-between">
+            <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-white dark:bg-slate-900">
           
-          {/* Subheader thông tin danh sách nhân sự */}
-          <div className="shrink-0 flex items-center justify-between px-3.5 py-2 bg-slate-50/70 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800">
+          {/* Subheader thông tin danh sách nhân sự (Cố định, không di chuyển khi cuộn chuột) */}
+          <div className="shrink-0 flex items-center justify-between px-3.5 py-2 bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 z-10">
             <div className="flex items-center gap-2">
               <UsersThree size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
@@ -1803,8 +1803,8 @@ export default function ErpManagementView({
             )}
           </div>
 
-          {/* Action Sub-Toolbar trên bảng dữ liệu */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 text-xs">
+          {/* Action Sub-Toolbar trên bảng dữ liệu (Cố định, không di chuyển khi cuộn chuột) */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 text-xs z-10">
             {/* Nhóm trái: Thao tác nhân sự & Hàng loạt (Bulk Actions) */}
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Nút Thêm */}
@@ -1938,8 +1938,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {/* =================================================================== */}
           {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (100% DIỆN TÍCH MÀN HÌNH) */}
-          {/* =================================================================== */}
-          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin ${isDetailOpen ? "flex-1 min-h-[160px] max-h-[320px] 2xl:max-h-[380px] border-b border-slate-200 dark:border-slate-800" : "flex-1"}`}>
+          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin ${isDetailOpen ? "h-44 sm:h-52 xl:h-60 shrink-0 border-b border-slate-200 dark:border-slate-800" : "flex-1 min-h-0"}`}>
             <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
@@ -2086,7 +2085,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {isDetailOpen && (
             <>
-              <div className="shrink-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto max-h-[380px] xl:max-h-[440px] shadow-inner scrollbar-thin">
+              <div className="flex-1 min-h-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
                   <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">

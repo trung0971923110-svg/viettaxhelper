@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname === "/dang-nhap" || pathname === "/login") {
+  if (
+    pathname === "/dang-nhap" ||
+    pathname === "/login" ||
+    pathname === "/quan-ly-nhan-su"
+  ) {
     return null;
   }
 
