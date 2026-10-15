@@ -1214,31 +1214,7 @@ export default function ErpManagementView({
   return (
     <div className="w-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       {/* ========================================================================= */}
-      {/* 1. TOP WINDOW BAR */}
-      {/* ========================================================================= */}
-      <div className="flex items-center justify-between px-4 py-2 bg-slate-900 text-white border-b border-slate-800 text-xs select-none">
-        <div className="flex items-center gap-2.5">
-          <div className="size-6 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400">
-            <Buildings size={14} weight="duotone" />
-          </div>
-          <div>
-            <h2 className="font-bold text-slate-100 tracking-tight flex items-center gap-2 text-xs">
-              <span>{isAdmin ? "Hệ thống Quản trị Nhân sự & Chấm công Doanh nghiệp 2026" : "Hồ sơ Thông tin Nhân viên Cá nhân"}</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/80">
-                Trực tuyến
-              </span>
-            </h2>
-          </div>
-        </div>
-        <div className="hidden sm:flex items-center gap-3 text-slate-400 text-[11px]">
-          <span>Cơ sở dữ liệu: <strong className="text-slate-200">Supabase Cloud</strong></span>
-          <span className="size-1 rounded-full bg-slate-700"></span>
-          <span>{employeeList.length} nhân sự</span>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 2. MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)  */}
+      {/* MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)     */}
       {/* ========================================================================= */}
       <div className="flex items-center gap-1 px-3 py-2 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 backdrop-blur-md overflow-x-auto select-none scrollbar-none">
         {/* Nút 1: Thông tin công ty */}

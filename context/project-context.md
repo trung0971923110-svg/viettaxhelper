@@ -194,6 +194,9 @@
          - Bổ sung `bankName`, `bankAccountNumber`, `bankAccountName` vào `ErpEmployeeDetail`, state form, và bộ nạp mẫu.
          - Thêm cụm nhập liệu trực quan "Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)" vào Cột C của biểu mẫu Master-Detail với icon `Bank`, datalist gợi ý các ngân hàng lớn và trường Tên chủ TK tự động viết hoa (`uppercase`).
          - Khi Admin bấm "Lưu dữ liệu", thông tin ngân hàng được lưu đồng bộ cả vào hồ sơ nhân sự lẫn các đơn tạm ứng liên quan.
+  - **Loại Bỏ Thanh Tiêu Đề Đen Cửa Sổ Dư Thừa (Top Window Bar) Tại Màn Hình Quản Lý Nhân Sự (`/quan-ly-nhan-su`)**:
+    - *Vấn đề*: Khối giao diện `ErpManagementView` có thanh banner màu đen trên cùng (`Hệ thống Quản trị Nhân sự & Chấm công Doanh nghiệp 2026 [Trực tuyến] | Cơ sở dữ liệu: Supabase Cloud • N nhân sự`). Thanh này bị trùng lặp với Header tổng của toàn hệ thống, làm lãng phí ~36px chiều cao hiển thị hữu ích.
+    - *Khắc phục*: Gỡ bỏ hoàn toàn thanh `TOP WINDOW BAR`, đưa thanh công cụ điều hướng chính (`MODERN COMMAND TOOLBAR`: Thông tin công ty, Khai báo chức vụ, Khai báo bộ phận, v.v.) lên trực tiếp mép trên cùng của component, tiết kiệm không gian và tối ưu diện tích bảng biểu.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
 
