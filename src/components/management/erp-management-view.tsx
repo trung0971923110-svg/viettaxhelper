@@ -1474,9 +1474,13 @@ export default function ErpManagementView({
                                     key={emp.id}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      setSelectedId(emp.id);
-                                      if (activeMainTab === "nhan-vien") {
-                                        setIsDetailOpen(true);
+                                      if (emp.id === selectedId && isDetailOpen && activeMainTab === "nhan-vien") {
+                                        setIsDetailOpen(false);
+                                      } else {
+                                        setSelectedId(emp.id);
+                                        if (activeMainTab === "nhan-vien") {
+                                          setIsDetailOpen(true);
+                                        }
                                       }
                                       if (activeMainTab === "khai-bao-chuc-vu" && emp.position) {
                                         handleSelectPosition(emp.position);
@@ -2009,12 +2013,23 @@ export default function ErpManagementView({
                       <tr
                         key={emp.id}
                         onClick={() => {
-                          setSelectedId(emp.id);
-                          setIsDetailOpen(true);
+                          if (emp.id === selectedId && isDetailOpen) {
+                            setIsDetailOpen(false);
+                          } else {
+                            setSelectedId(emp.id);
+                            setIsDetailOpen(true);
+                          }
                         }}
+                        title={
+                          isSelected && isDetailOpen
+                            ? "Nhấn lại để thu gọn bảng chi tiết"
+                            : "Nhấn để xem lý lịch chi tiết"
+                        }
                         className={`group cursor-pointer transition-colors ${
-                          isSelected
+                          isSelected && isDetailOpen
                             ? "bg-blue-50/80 dark:bg-blue-900/30 font-medium text-slate-900 dark:text-blue-100 border-l-2 border-blue-600"
+                            : isSelected
+                            ? "bg-blue-50/30 dark:bg-blue-950/20 text-slate-900 dark:text-slate-100 font-medium"
                             : isChecked
                             ? "bg-blue-50/40 dark:bg-blue-950/20 text-slate-900 dark:text-slate-100"
                             : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300"
