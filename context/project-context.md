@@ -198,5 +198,48 @@
     - *Vấn đề*: Khối giao diện `ErpManagementView` có thanh banner màu đen trên cùng (`Hệ thống Quản trị Nhân sự & Chấm công Doanh nghiệp 2026 [Trực tuyến] | Cơ sở dữ liệu: Supabase Cloud • N nhân sự`). Thanh này bị trùng lặp với Header tổng của toàn hệ thống, làm lãng phí ~36px chiều cao hiển thị hữu ích.
     - *Khắc phục*: Gỡ bỏ hoàn toàn thanh `TOP WINDOW BAR`, đưa thanh công cụ điều hướng chính (`MODERN COMMAND TOOLBAR`: Thông tin công ty, Khai báo chức vụ, Khai báo bộ phận, v.v.) lên trực tiếp mép trên cùng của component, tiết kiệm không gian và tối ưu diện tích bảng biểu.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
+  - **Cải Tiến & Hoàn Thiện Toàn Diện Bộ 4 Công Cụ Thuế Cốt Lõi (Tax Tools Suite 2026)**:
+    - *Vấn đề kiến trúc & UX cũ*:
+      1. Mục dropdown "Công cụ thuế" ở Header chứa "Tạm ứng lương an toàn (EWA)", gây ra lỗi trùng lặp menu nghiêm trọng (UX Duplication) vì Header và Mobile Menu đã có tab lớn "Tạm ứng lương".
+      2. Các định mức giảm trừ gia cảnh (11tr bản thân, 4.4tr NPT), lương cơ sở (2.34tr), trần bảo hiểm và tỷ lệ thuế bị hardcode phân tán nhiều nơi.
+      3. Thiếu công cụ quy đổi Gross ⇄ Net 2 chiều độc lập, thiếu công cụ tính thuế vãng lai theo Thông tư 111 & Cam kết Mẫu 08/CK-TNCN Thông tư 80, và thiếu phân quyền RBAC cho công cụ Người phụ thuộc.
+    - *Giải pháp triển khai*:
+      1. *Tạo file cấu hình tập trung `src/constants/taxRules.ts`*:
+         - Định mức giảm trừ gia cảnh hiện hành (`PERSONAL_DEDUCTION = 11_000_000`, `DEPENDENT_DEDUCTION = 4_400_000`) và dự thảo sửa đổi (`15.5tr / 6.2tr`).
+         - Lương cơ sở (`BASE_SALARY = 2_340_000`), trần BHXH/BHYT 20 lần (`MAX_INSURANCE_BASE = 46_800_000`), mức lương tối thiểu 4 vùng.
+         - Tỷ lệ bảo hiểm NLĐ (10.5%) và Doanh nghiệp (22.0%).
+         - Biểu thuế 7 bậc (`BRACKETS_7`) kèm ngưỡng và công thức tính nhanh.
+         - Tham số thuế thu nhập vãng lai (`CASUAL_INCOME`): Ngưỡng 2.000.000đ, 10% cư trú, 20% không cư trú, Mẫu `08/CK-TNCN`.
+         - Bảng tính mức tiết kiệm thuế TNCN theo từng bậc (`DEPENDENT_SAVINGS_BY_BRACKET`) từ 220.000đ đến 1.540.000đ/tháng/NPT.
+         - Checklist hồ sơ NPT chuẩn pháp lý (`NPT_DOCUMENT_CHECKLIST`) cho 4 nhóm đối tượng.
+      2. *Công cụ 1 — Máy tính Thuế TNCN (Gross ⇄ Net & Lũy tiến) (`/tinh-thue-tncn`)*:
+         - Toggle 2 chiều: Gross ➔ Net và Net ➔ Gross dùng engine `decimal.js` (`grossToNetDecimal`, `netToGrossDecimal`).
+         - Cấu hình vùng lương (I-IV), số NPT, chế độ đóng BH (thực tế hoặc thỏa thuận), phụ cấp miễn thuế.
+         - Phân rã trực quan 7 bậc thuế, tổng bảo hiểm NLĐ và DN, lương thực nhận Net, tổng chi phí người sử dụng lao động.
+         - Hỗ trợ In và Xuất file PDF phiếu tính lương A4 chuẩn mực.
+      3. *Công cụ 2 — Dự toán & Quyết toán Thuế năm (Annual Tax Finalization Simulator) (`/du-phong-thue`)*:
+         - Bảng thu nhập lũy kế 12 tháng, tổng thu nhập năm, tổng BH đã trích nộp, tổng thuế đã tạm khấu trừ.
+         - Chênh lệch quyết toán cuối năm: Xanh nếu Được hoàn thuế (`taxDifference < 0`), Đỏ nếu Phải nộp thêm (`taxDifference > 0`).
+         - Nút "⚡ Đồng bộ từ Bảng lương" kết nối trực tiếp API `/api/payroll/generate-from-attendance`.
+         - Tích hợp RBAC: Admin chọn xem toàn bộ nhân viên công ty; Nhân viên chỉ đồng bộ số liệu của chính mình.
+      4. *Công cụ 3 — Quản lý Người phụ thuộc (NPT) & Tối ưu giảm trừ (`/toi-uu-thue`)*:
+         - Bổ sung tab mặc định đầu tiên "Người Phụ Thuộc (NPT)" với phân quyền RBAC: Admin quản lý/duyệt hồ sơ toàn công ty, Nhân viên quản lý hồ sơ cá nhân.
+         - 4 Thẻ KPI: Tổng NPT, Đang hiệu lực (Active), Chờ bổ sung hồ sơ (Pending docs), Tổng mức giảm trừ hàng tháng (VND).
+         - Thước đo Mức thuế tiết kiệm được mỗi tháng (Interactive Savings Meter) theo 7 bậc thuế và số lượng NPT.
+         - Bảng dữ liệu NPT kèm tìm kiếm, lọc trạng thái, lọc phòng ban, nút "Duyệt hồ sơ" cho Admin, nút xóa.
+         - Khung Checklist hồ sơ cần chuẩn bị theo 4 nhóm đối tượng pháp lý.
+         - Modal Đăng ký Người phụ thuộc mới với kiểm tra dữ liệu đầu vào chặt chẽ.
+      5. *Công cụ 4 — Tính thuế Thu nhập Vãng lai / Thời vụ (`/thue-vang-lai`)*:
+         - Tính thuế theo thù lao thỏa thuận, chọn kiểu Gross (khấu trừ) hay Net (doanh nghiệp chịu thay thuế).
+         - Đối tượng Cư trú (10%) và Không cư trú (20%).
+         - Tự động áp ngưỡng chi trả $\ge 2.000.000$đ; hỗ trợ tùy chọn Bản Cam kết Mẫu 08/CK-TNCN theo TT 80/2021/TT-BTC để tạm thời không khấu trừ 10%.
+         - Modal xem trước, in và sao chép văn bản Bản Cam kết 08/CK-TNCN chuẩn mực.
+      6. *Dọn dẹp Header & Mobile Menu (`src/components/layout/header.tsx`)*:
+         - Xóa bỏ hoàn toàn mục "Tạm ứng lương an toàn (EWA)" khỏi dropdown "Công cụ thuế", dẹp bỏ 100% lỗi UX Duplication.
+         - Điều hướng chuẩn xác vào đúng 4 công cụ cốt lõi.
+      7. *Kiểm thử & Chất lượng Code*:
+         - Bổ sung bộ test `src/lib/tax/__tests__/tax-rules-and-tools.test.ts`.
+         - Toàn bộ 23/23 unit tests pass 100%. TypeScript biên dịch 0 lỗi (Zero `any`).
+  - **Commit & Deploy**: Push lên `origin main`.
 
 

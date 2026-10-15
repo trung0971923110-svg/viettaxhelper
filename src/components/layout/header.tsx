@@ -107,39 +107,39 @@ export default function Header() {
     return pathname.startsWith(href);
   };
 
-  // Danh sách công cụ nâng cao trong Dropdown
+  // Danh sách 4 công cụ thuế cốt lõi trong Dropdown (loại bỏ EWA vì đã có tab trực tiếp trên Header)
   const advancedTools = [
     {
-      name: "Dự phòng thuế lũy tiến",
+      name: "Máy tính Thuế TNCN (Gross ⇄ Net)",
+      href: "/tinh-thue-tncn",
+      desc: "Quy đổi 2 chiều, phân rã 7 bậc thuế & xuất phiếu tính PDF",
+      icon: Calculator,
+      iconColor: "text-blue-600 dark:text-blue-400",
+      bgColor: "bg-blue-50 dark:bg-blue-950/60",
+    },
+    {
+      name: "Dự toán & Quyết toán Thuế năm",
       href: "/du-phong-thue",
-      desc: "Mô phỏng nghĩa vụ thuế cả 12 tháng theo thu nhập thực tế",
+      desc: "Lũy kế 12 tháng, đối soát nộp thừa/thiếu & hoàn thuế",
       icon: TrendingUp,
       iconColor: "text-purple-600 dark:text-purple-400",
       bgColor: "bg-purple-50 dark:bg-purple-950/60",
     },
     {
-      name: "Tối ưu hóa giảm trừ",
+      name: "Quản lý Người phụ thuộc & Giảm trừ",
       href: "/toi-uu-thue",
-      desc: "Chiến lược giảm thuế hợp pháp: NPT, hưu trí, từ thiện",
-      icon: ShieldCheck,
+      desc: "Hồ sơ NPT, thước đo tiết kiệm thuế & chiến lược giảm trừ",
+      icon: Users,
       iconColor: "text-emerald-600 dark:text-emerald-400",
       bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
     },
     {
-      name: "Tạm ứng lương an toàn (EWA)",
-      href: "/tam-ung-luong",
-      desc: "Tính toán hạn mức ứng lương an toàn theo ngày công",
-      icon: Wallet,
+      name: "Thuế Thu nhập Vãng lai / Thời vụ",
+      href: "/thue-vang-lai",
+      desc: "Khấu trừ 10% - 20%, cam kết mẫu 08/CK-TNCN TT80/2021",
+      icon: FileText,
       iconColor: "text-amber-600 dark:text-amber-400",
       bgColor: "bg-amber-50 dark:bg-amber-950/60",
-    },
-    {
-      name: "Nhật ký thu nhập đa nguồn",
-      href: "/nhat-ky-thu-nhap",
-      desc: "Theo dõi dòng tiền lương, dự án freelance và thưởng",
-      icon: Layers,
-      iconColor: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-50 dark:bg-blue-950/60",
     },
   ];
 

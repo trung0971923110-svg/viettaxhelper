@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -28,11 +28,22 @@ import {
   User,
   Gift,
   Warning as AlertTriangle,
+  Plus,
+  Trash,
+  UsersThree,
+  CheckCircle,
+  TrendUp,
+  MagnifyingGlass as Search,
+  Funnel as Filter,
+  X,
+  XCircle,
 } from "@phosphor-icons/react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
 import { Region, Period } from "@/types/salary";
 import { formatVND } from "@/lib/utils/currency-formatter";
+import { TAX_RULES } from "@/constants/taxRules";
+import { useAuth } from "@/hooks/use-auth";
 import {
   calculateIncomeRestructure,
   optimizeFamilyTax,
@@ -46,10 +57,278 @@ import {
   AnnualEqualizerResult,
 } from "@/lib/tax/optimization-engine";
 
+export interface DependentItem {
+  id: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  dependentName: string;
+  relationship: "Con dưới 18 tuổi" | "Con theo học ĐH/CĐ" | "Cha/Mẹ hết tuổi LĐ" | "Thân nhân khuyết tật" | "Khác";
+  idNumber: string; // CCCD / Mã định danh
+  taxCode?: string;
+  birthDate: string;
+  startDate: string; // YYYY-MM
+  status: "ACTIVE" | "PENDING_DOCS" | "EXPIRED";
+  documentsStatus: "SUBMITTED" | "MISSING" | "VERIFIED";
+  notes?: string;
+}
+
+const INITIAL_DEPENDENTS: DependentItem[] = [
+  {
+    id: "npt-001",
+    employeeCode: "NV004",
+    employeeName: "Nguyễn Thành Trung",
+    department: "Phòng Kỹ Thuật",
+    dependentName: "Nguyễn Minh An",
+    relationship: "Con dưới 18 tuổi",
+    idNumber: "001201804567",
+    taxCode: "8523419082",
+    birthDate: "2018-05-12",
+    startDate: "2020-01",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Giấy khai sinh bản sao chứng thực",
+  },
+  {
+    id: "npt-002",
+    employeeCode: "NV004",
+    employeeName: "Nguyễn Thành Trung",
+    department: "Phòng Kỹ Thuật",
+    dependentName: "Nguyễn Thùy Chi",
+    relationship: "Con dưới 18 tuổi",
+    idNumber: "001202209876",
+    birthDate: "2022-09-20",
+    startDate: "2022-10",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Giấy khai sinh bản sao chứng thực",
+  },
+  {
+    id: "npt-003",
+    employeeCode: "NV001",
+    employeeName: "Trần Thị Lan",
+    department: "Phòng Kế Toán",
+    dependentName: "Lê Thị Mai",
+    relationship: "Cha/Mẹ hết tuổi LĐ",
+    idNumber: "036160002134",
+    taxCode: "8129038472",
+    birthDate: "1960-03-15",
+    startDate: "2021-01",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Mẹ đẻ - Hết tuổi lao động, không có thu nhập",
+  },
+  {
+    id: "npt-004",
+    employeeCode: "NV005",
+    employeeName: "Phạm Hoàng Đức",
+    department: "Phòng Marketing",
+    dependentName: "Phạm Tuấn Kiệt",
+    relationship: "Con theo học ĐH/CĐ",
+    idNumber: "001200603412",
+    birthDate: "2006-11-04",
+    startDate: "2026-09",
+    status: "PENDING_DOCS",
+    documentsStatus: "MISSING",
+    notes: "Sinh viên ĐH Bách Khoa - Cần bổ sung Giấy xác nhận sinh viên",
+  },
+  {
+    id: "npt-005",
+    employeeCode: "KT001",
+    employeeName: "Vũ Mai Hương",
+    department: "Phòng Nhân Sự",
+    dependentName: "Vũ Văn Hùng",
+    relationship: "Cha/Mẹ hết tuổi LĐ",
+    idNumber: "030158004521",
+    birthDate: "1958-08-22",
+    startDate: "2022-03",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Cha đẻ - Không có lương hưu/thu nhập",
+  },
+];
+
+const COMPANY_EMPLOYEES = [
+  { code: "NV004", name: "Nguyễn Thành Trung", department: "Phòng Kỹ Thuật" },
+  { code: "NV001", name: "Trần Thị Lan", department: "Phòng Kế Toán" },
+  { code: "NV005", name: "Phạm Hoàng Đức", department: "Phòng Marketing" },
+  { code: "KT001", name: "Vũ Mai Hương", department: "Phòng Nhân Sự" },
+];
+
 export default function TaxOptimizationPage() {
+  const { user } = useAuth();
+  const isAdminOrAccountant = Boolean(
+    user?.role === "ADMIN" ||
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "ACCOUNTANT" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+  const currentEmpCode = user?.employee_code || "NV004";
+  const currentEmpName = user?.full_name || user?.username || "Nguyễn Thành Trung";
+
   const [activeTab, setActiveTab] = useState<
-    "restructure" | "family" | "equalizer" | "templates"
-  >("restructure");
+    "dependents" | "restructure" | "family" | "equalizer" | "templates"
+  >("dependents");
+
+  // ============================================================================
+  // STATE CÔNG CỤ 3: QUẢN LÝ NGƯỜI PHỤ THUỘC (NPT) & TỐI ƯU GIẢM TRỪ
+  // ============================================================================
+  const [dependents, setDependents] = useState<DependentItem[]>(INITIAL_DEPENDENTS);
+  const [filterStatus, setFilterStatus] = useState<"ALL" | "ACTIVE" | "PENDING_DOCS" | "EXPIRED">("ALL");
+  const [filterDepartment, setFilterDepartment] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  // Thước đo mức tiết kiệm thuế hàng tháng (Interactive Savings Meter)
+  const [selectedBracketIndex, setSelectedBracketIndex] = useState(3); // Bậc 4: 20%
+  const [savingsNptCount, setSavingsNptCount] = useState(1);
+
+  // Form đăng ký NPT mới
+  const [newDepForm, setNewDepForm] = useState({
+    employeeCode: isAdminOrAccountant ? "NV004" : currentEmpCode,
+    dependentName: "",
+    relationship: "Con dưới 18 tuổi" as DependentItem["relationship"],
+    idNumber: "",
+    taxCode: "",
+    birthDate: "",
+    startDate: "2026-10",
+    hasDocuments: true,
+    notes: "",
+  });
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+
+  // Duyệt hồ sơ NPT (Admin / Kế toán)
+  const handleApproveDocs = (id: string) => {
+    setDependents((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status: "ACTIVE", documentsStatus: "VERIFIED" }
+          : item
+      )
+    );
+    setActionSuccessMsg("Đã xác nhận hồ sơ hợp lệ và kích hoạt giảm trừ NPT thành công!");
+    setTimeout(() => setActionSuccessMsg(null), 4000);
+  };
+
+  // Xóa NPT khỏi danh sách
+  const handleDeleteDependent = (id: string) => {
+    if (confirm("Bạn có chắc chắn muốn xóa người phụ thuộc này khỏi danh sách?")) {
+      setDependents((prev) => prev.filter((item) => item.id !== id));
+      setActionSuccessMsg("Đã xóa người phụ thuộc khỏi danh sách!");
+      setTimeout(() => setActionSuccessMsg(null), 3000);
+    }
+  };
+
+  // Submit đăng ký NPT mới
+  const handleCreateDependent = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!newDepForm.dependentName.trim()) {
+      setFormError("Vui lòng nhập họ và tên người phụ thuộc.");
+      return;
+    }
+    if (!newDepForm.idNumber.trim()) {
+      setFormError("Vui lòng nhập số CCCD hoặc mã định danh cá nhân.");
+      return;
+    }
+    if (!newDepForm.birthDate) {
+      setFormError("Vui lòng chọn ngày tháng năm sinh.");
+      return;
+    }
+    if (!newDepForm.startDate) {
+      setFormError("Vui lòng chọn tháng bắt đầu tính giảm trừ.");
+      return;
+    }
+
+    const emp = COMPANY_EMPLOYEES.find((e) => e.code === newDepForm.employeeCode) || {
+      code: currentEmpCode,
+      name: currentEmpName,
+      department: "Phòng Kỹ Thuật",
+    };
+
+    const newDep: DependentItem = {
+      id: `npt-${Date.now()}`,
+      employeeCode: emp.code,
+      employeeName: emp.name,
+      department: emp.department,
+      dependentName: newDepForm.dependentName.trim(),
+      relationship: newDepForm.relationship,
+      idNumber: newDepForm.idNumber.trim(),
+      taxCode: newDepForm.taxCode.trim() || undefined,
+      birthDate: newDepForm.birthDate,
+      startDate: newDepForm.startDate,
+      status: newDepForm.hasDocuments ? "ACTIVE" : "PENDING_DOCS",
+      documentsStatus: newDepForm.hasDocuments ? "VERIFIED" : "MISSING",
+      notes: newDepForm.notes.trim() || undefined,
+    };
+
+    setDependents((prev) => [newDep, ...prev]);
+    setIsAddModalOpen(false);
+    setNewDepForm({
+      employeeCode: isAdminOrAccountant ? "NV004" : currentEmpCode,
+      dependentName: "",
+      relationship: "Con dưới 18 tuổi",
+      idNumber: "",
+      taxCode: "",
+      birthDate: "",
+      startDate: "2026-10",
+      hasDocuments: true,
+      notes: "",
+    });
+    setActionSuccessMsg(`Đã đăng ký thành công người phụ thuộc "${newDep.dependentName}"!`);
+    setTimeout(() => setActionSuccessMsg(null), 4000);
+  };
+
+  // Danh sách NPT hiển thị theo RBAC và Bộ lọc
+  const filteredDependents = useMemo(() => {
+    return dependents.filter((item) => {
+      // Phân quyền: Nhân viên thường CHỈ xem NPT của chính mình
+      if (!isAdminOrAccountant && item.employeeCode !== currentEmpCode) {
+        return false;
+      }
+      if (filterStatus !== "ALL" && item.status !== filterStatus) {
+        return false;
+      }
+      if (isAdminOrAccountant && filterDepartment !== "ALL" && item.department !== filterDepartment) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = item.dependentName.toLowerCase().includes(q);
+        const matchEmp =
+          item.employeeName.toLowerCase().includes(q) ||
+          item.employeeCode.toLowerCase().includes(q);
+        const matchId = item.idNumber.includes(q);
+        if (!matchName && !matchEmp && !matchId) return false;
+      }
+      return true;
+    });
+  }, [dependents, isAdminOrAccountant, currentEmpCode, filterStatus, filterDepartment, searchQuery]);
+
+  // Thống kê thẻ KPI
+  const statsScopeList = useMemo(() => {
+    return isAdminOrAccountant
+      ? dependents
+      : dependents.filter((d) => d.employeeCode === currentEmpCode);
+  }, [dependents, isAdminOrAccountant, currentEmpCode]);
+
+  const totalNpt = statsScopeList.length;
+  const activeNpt = statsScopeList.filter((d) => d.status === "ACTIVE").length;
+  const pendingNpt = statsScopeList.filter((d) => d.status === "PENDING_DOCS").length;
+  const totalMonthlyDeduction = activeNpt * TAX_RULES.DEPENDENT_DEDUCTION;
+
+  // Thước đo mức tiết kiệm thuế hàng tháng (Meter)
+  const currentBracket =
+    TAX_RULES.DEPENDENT_SAVINGS_BY_BRACKET[selectedBracketIndex] ||
+    TAX_RULES.DEPENDENT_SAVINGS_BY_BRACKET[3];
+  const meterMonthlySavings =
+    savingsNptCount * TAX_RULES.DEPENDENT_DEDUCTION * currentBracket.rate;
+  const meterYearlySavings = meterMonthlySavings * 12;
+  const maxBracketSavings = savingsNptCount * TAX_RULES.DEPENDENT_DEDUCTION * 0.35;
+  const savingsPercentage = Math.round((meterMonthlySavings / maxBracketSavings) * 100);
 
   // ============================================================================
   // STATE 1: TÁI CƠ CẤU THU NHẬP & PHÚC LỢI MIỄN THUẾ (Mặc định 0 để người dùng tự điền)
@@ -240,8 +519,20 @@ export default function TaxOptimizationPage() {
         </p>
       </div>
 
-      {/* TABS ĐIỀU HƯỚNG 4 CÔNG CỤ */}
-      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 max-w-4xl mx-auto overflow-x-auto">
+      {/* TABS ĐIỀU HƯỚNG 5 CÔNG CỤ */}
+      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 max-w-5xl mx-auto overflow-x-auto gap-1">
+        <button
+          onClick={() => setActiveTab("dependents")}
+          className={`flex-1 min-w-[190px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+            activeTab === "dependents"
+              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+          }`}
+        >
+          <UsersThree size={16} />
+          <span>Người Phụ Thuộc (NPT)</span>
+        </button>
+
         <button
           onClick={() => setActiveTab("restructure")}
           className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
@@ -290,6 +581,698 @@ export default function TaxOptimizationPage() {
           <span>Hồ Sơ & Mẫu Biểu</span>
         </button>
       </div>
+
+      {/* ==================================================================== */}
+      {/* TAB 0: QUẢN LÝ NGƯỜI PHỤ THUỘC (NPT) & TỐI ƯU GIẢM TRỪ GIA CẢNH      */}
+      {/* ==================================================================== */}
+      {activeTab === "dependents" && (
+        <div className="space-y-6 animate-in fade-in duration-150">
+          {/* Thông báo thao tác thành công */}
+          {actionSuccessMsg && (
+            <div className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
+              <CheckCircle size={20} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <p className="text-sm font-semibold">{actionSuccessMsg}</p>
+            </div>
+          )}
+
+          {/* Banner phân quyền RBAC */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-slate-50 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-slate-900 border border-emerald-200/60 dark:border-emerald-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="size-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
+                <UsersThree size={22} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    {isAdminOrAccountant
+                      ? "Quản Lý Người Phụ Thuộc (NPT) Toàn Công Ty"
+                      : `Hồ Sơ Giảm Trừ NPT — ${currentEmpName} (${currentEmpCode})`}
+                  </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      isAdminOrAccountant
+                        ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
+                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                    }`}
+                  >
+                    {isAdminOrAccountant ? "Quản trị viên / Kế toán" : "Cá nhân"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {isAdminOrAccountant
+                    ? "Phê duyệt hồ sơ NPT, theo dõi hạn hồ sơ và đồng bộ tự động vào kỳ tính lương hàng tháng."
+                    : "Mỗi người phụ thuộc hợp lệ được giảm trừ 4.400.000 đ/tháng (52.800.000 đ/năm) vào thu nhập tính thuế."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>Đăng ký NPT mới</span>
+            </button>
+          </div>
+
+          {/* 4 Thẻ KPI Tổng quan */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Tổng Người Phụ Thuộc
+                </p>
+                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {totalNpt} <span className="text-xs font-normal text-slate-500">người</span>
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {isAdminOrAccountant ? "Toàn bộ nhân sự" : "Hồ sơ của bạn"}
+                </p>
+              </div>
+              <div className="size-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                <UsersThree size={22} />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Đang Giảm Trừ (Active)
+                </p>
+                <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                  {activeNpt} <span className="text-xs font-normal text-slate-500">hồ sơ</span>
+                </p>
+                <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">
+                  Đã nộp đủ chứng từ
+                </p>
+              </div>
+              <div className="size-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <CheckCircle size={22} />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Chờ Bổ Sung Hồ Sơ
+                </p>
+                <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+                  {pendingNpt} <span className="text-xs font-normal text-slate-500">hồ sơ</span>
+                </p>
+                <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+                  Cần nộp giấy tờ xác minh
+                </p>
+              </div>
+              <div className="size-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <AlertCircle size={22} />
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Tổng Mức Giảm Trừ/Tháng
+                </p>
+                <p className="text-xl sm:text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums font-mono">
+                  {formatVND(totalMonthlyDeduction)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  4.400.000 đ/người/tháng
+                </p>
+              </div>
+              <div className="size-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <TrendingDown size={22} />
+              </div>
+            </div>
+          </div>
+
+          {/* Thước Đo Mức Thuế Tiết Kiệm Hàng Tháng (Interactive Savings Meter) */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <TrendUp size={20} className="text-emerald-600" />
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    Thước Đo Mức Tiết Kiệm Thuế TNCN Hàng Tháng
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Số thuế thực tế tiết kiệm được phụ thuộc trực tiếp vào Bậc thuế thu nhập chịu thuế cao nhất của người nộp thuế (từ 5% đến 35%).
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Số NPT:
+                </span>
+                <div className="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl">
+                  {[1, 2, 3, 4, 5].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => setSavingsNptCount(count)}
+                      className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                        savingsNptCount === count
+                          ? "bg-white dark:bg-slate-900 text-emerald-600 shadow-sm"
+                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Chọn bậc thuế */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                Bậc thuế thu nhập chịu thuế cao nhất của bạn:
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                {TAX_RULES.BRACKETS_7.map((b, idx) => {
+                  const isSelected = selectedBracketIndex === idx;
+                  return (
+                    <button
+                      key={b.bracket}
+                      type="button"
+                      onClick={() => setSelectedBracketIndex(idx)}
+                      className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 ring-2 ring-emerald-500/20 text-emerald-950 dark:text-emerald-100 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
+                          Bậc {b.bracket}
+                        </span>
+                        <span
+                          className={`text-xs font-extrabold ${
+                            isSelected
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          {(b.rate * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-1">
+                        {b.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Kết quả tiết kiệm & Visual Meter */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-white dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-slate-800/80 border border-emerald-200/80 dark:border-emerald-800/80">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 items-center">
+                <div>
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                    Thuế TNCN Tiết Kiệm Mỗi Tháng:
+                  </p>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-3xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums font-mono">
+                      {formatVND(meterMonthlySavings)}
+                    </span>
+                    <span className="text-xs font-semibold text-emerald-600/90">/tháng</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Công thức: {savingsNptCount} NPT × 4.400.000đ × {(currentBracket.rate * 100).toFixed(0)}%
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                    Thuế TNCN Tiết Kiệm Cả Năm (12 Tháng):
+                  </p>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-3xl font-black text-teal-700 dark:text-teal-300 tabular-nums font-mono">
+                      {formatVND(meterYearlySavings)}
+                    </span>
+                    <span className="text-xs font-semibold text-teal-600/90">/năm</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Khoản tiền tích lũy trực tiếp vào thực nhận hàng năm
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-1 bg-white dark:bg-slate-900/80 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                  <div className="flex justify-between text-xs font-bold mb-1.5">
+                    <span className="text-slate-700 dark:text-slate-300">
+                      Hiệu quả tiết kiệm thuế
+                    </span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-mono">
+                      {savingsPercentage}% tối đa
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
+                    <div
+                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-3 rounded-full transition-all duration-300"
+                      style={{ width: `${savingsPercentage}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
+                    💡 Đăng ký NPT vào người có bậc thuế cao nhất (ví dụ vợ bậc 2 10%, chồng bậc 4 20% thì đăng ký cho chồng sẽ tiết kiệm gấp đôi).
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bảng Quản Lý Danh Sách NPT */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <UsersThree size={20} className="text-emerald-600" />
+                  <span>Danh Sách Người Phụ Thuộc Đã Đăng Ký</span>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono">
+                    {filteredDependents.length}
+                  </span>
+                </h3>
+              </div>
+
+              {/* Filter toolbar */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Tìm tên NPT, CCCD, Tên NV..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value as any)}
+                  aria-label="Lọc theo trạng thái hồ sơ"
+                  className="py-1.5 px-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none"
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="ACTIVE">Đang hiệu lực (Active)</option>
+                  <option value="PENDING_DOCS">Chờ bổ sung hồ sơ</option>
+                </select>
+
+                {isAdminOrAccountant && (
+                  <select
+                    value={filterDepartment}
+                    onChange={(e) => setFilterDepartment(e.target.value)}
+                    aria-label="Lọc theo phòng ban"
+                    className="py-1.5 px-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả phòng ban</option>
+                    <option value="Phòng Kỹ Thuật">Phòng Kỹ Thuật</option>
+                    <option value="Phòng Kế Toán">Phòng Kế Toán</option>
+                    <option value="Phòng Marketing">Phòng Marketing</option>
+                    <option value="Phòng Nhân Sự">Phòng Nhân Sự</option>
+                  </select>
+                )}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                  <tr>
+                    {isAdminOrAccountant && <th className="py-3 px-4">Nhân sự</th>}
+                    <th className="py-3 px-4">Người phụ thuộc</th>
+                    <th className="py-3 px-4">Mối quan hệ</th>
+                    <th className="py-3 px-4">Ngày sinh &amp; CCCD</th>
+                    <th className="py-3 px-4">Bắt đầu giảm trừ</th>
+                    <th className="py-3 px-4">Trạng thái hồ sơ</th>
+                    <th className="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredDependents.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={isAdminOrAccountant ? 7 : 6}
+                        className="py-12 text-center text-slate-400"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <UsersThree size={32} className="text-slate-300 dark:text-slate-600" />
+                          <p className="font-semibold text-slate-600 dark:text-slate-400">
+                            Không tìm thấy người phụ thuộc nào
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            Nhấn nút &ldquo;Đăng ký NPT mới&rdquo; để thêm hồ sơ giảm trừ gia cảnh.
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDependents.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        {isAdminOrAccountant && (
+                          <td className="py-3 px-4">
+                            <p className="font-bold text-slate-900 dark:text-white">
+                              {item.employeeName}
+                            </p>
+                            <p className="text-[11px] text-slate-400 font-mono">
+                              {item.employeeCode} • {item.department}
+                            </p>
+                          </td>
+                        )}
+                        <td className="py-3 px-4">
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            {item.dependentName}
+                          </p>
+                          {item.notes && (
+                            <p className="text-[10px] text-slate-400 mt-0.5">{item.notes}</p>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {item.relationship}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[11px]">
+                          <p className="text-slate-700 dark:text-slate-300">{item.birthDate}</p>
+                          <p className="text-slate-400 font-bold">{item.idNumber}</p>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                          {item.startDate}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col gap-1 items-start">
+                            {item.status === "ACTIVE" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <CheckCircle size={10} /> Đang hiệu lực
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                <AlertCircle size={10} /> Chờ hồ sơ
+                              </span>
+                            )}
+                            <span
+                              className={`text-[10px] ${
+                                item.documentsStatus === "VERIFIED"
+                                  ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                                  : "text-amber-600 dark:text-amber-400 font-medium"
+                              }`}
+                            >
+                              {item.documentsStatus === "VERIFIED"
+                                ? "✓ Đã xác thực"
+                                : "⚠ Chưa nộp đủ giấy tờ"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {isAdminOrAccountant && item.status === "PENDING_DOCS" && (
+                              <button
+                                type="button"
+                                onClick={() => handleApproveDocs(item.id)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                                title="Xác thực hồ sơ hợp lệ và kích hoạt giảm trừ"
+                              >
+                                <Check size={12} />
+                                <span>Duyệt</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDependent(item.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Xóa người phụ thuộc"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Checklist Hồ Sơ Cần Chuẩn Bị */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileText size={20} className="text-emerald-600" />
+                  <span>Checklist Hồ Sơ Đăng Ký Người Phụ Thuộc Chuẩn Pháp Lý</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Căn cứ theo Điều 9 Thông tư 111/2013/TT-BTC &amp; Thông tư 79/2022/TT-BTC của Bộ Tài chính.
+                </p>
+              </div>
+              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                4 Nhóm Đối Tượng
+              </span>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              {TAX_RULES.NPT_DOCUMENT_CHECKLIST.map((grp, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="size-6 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
+                        {idx + 1}
+                      </span>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                        {grp.category}
+                      </h4>
+                    </div>
+                    <ul className="space-y-1.5 pl-6 text-xs text-slate-600 dark:text-slate-300 list-disc">
+                      {grp.requiredDocs.map((doc, docIdx) => (
+                        <li key={docIdx}>{doc}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/40 p-2 rounded-xl flex items-start gap-1.5">
+                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                    <span>{grp.notes}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ĐĂNG KÝ NGƯỜI PHỤ THUỘC MỚI */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-xl w-full border border-slate-200 dark:border-slate-700 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <UsersThree size={20} className="text-emerald-600" />
+                  <span>Đăng Ký Người Phụ Thuộc Mới</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Mẫu kê khai giảm trừ gia cảnh 4.400.000 đ/tháng theo quy định
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle size={16} className="shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateDependent} className="space-y-4">
+              {isAdminOrAccountant ? (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Nhân sự nộp hồ sơ *
+                  </label>
+                  <select
+                    value={newDepForm.employeeCode}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, employeeCode: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    {COMPANY_EMPLOYEES.map((emp) => (
+                      <option key={emp.code} value={emp.code}>
+                        {emp.name} ({emp.code} - {emp.department})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                  <span className="text-slate-500">Đăng ký cho nhân viên: </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {currentEmpName} ({currentEmpCode})
+                  </span>
+                </div>
+              )}
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Họ và tên người phụ thuộc *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="VD: Nguyễn Minh An"
+                    value={newDepForm.dependentName}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, dependentName: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Ngày tháng năm sinh *
+                  </label>
+                  <input
+                    type="date"
+                    value={newDepForm.birthDate}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, birthDate: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Số CCCD / Mã định danh cá nhân *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="12 chữ số định danh/CCCD"
+                    value={newDepForm.idNumber}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, idNumber: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Mã số thuế NPT (nếu có)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="10 chữ số MST NPT"
+                    value={newDepForm.taxCode}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, taxCode: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Mối quan hệ *
+                  </label>
+                  <select
+                    value={newDepForm.relationship}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, relationship: e.target.value as any })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    <option value="Con dưới 18 tuổi">Con dưới 18 tuổi</option>
+                    <option value="Con theo học ĐH/CĐ">Con từ 18t đang theo học ĐH/CĐ</option>
+                    <option value="Cha/Mẹ hết tuổi LĐ">Cha/Mẹ ngoài độ tuổi lao động</option>
+                    <option value="Thân nhân khuyết tật">Thân nhân khuyết tật / Bệnh hiểm nghèo</option>
+                    <option value="Khác">Người thân khác không nơi nương tựa</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Tháng bắt đầu tính giảm trừ *
+                  </label>
+                  <input
+                    type="month"
+                    value={newDepForm.startDate}
+                    onChange={(e) =>
+                      setNewDepForm({ ...newDepForm, startDate: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Ghi chú hồ sơ
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Đã nộp bản sao Giấy khai sinh công chứng..."
+                  value={newDepForm.notes}
+                  onChange={(e) =>
+                    setNewDepForm({ ...newDepForm, notes: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                <input
+                  type="checkbox"
+                  id="hasDocsCheck"
+                  checked={newDepForm.hasDocuments}
+                  onChange={(e) =>
+                    setNewDepForm({ ...newDepForm, hasDocuments: e.target.checked })
+                  }
+                  className="rounded text-emerald-600 focus:ring-emerald-500 size-4 cursor-pointer"
+                />
+                <label
+                  htmlFor="hasDocsCheck"
+                  className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                >
+                  Đã có đủ chứng từ hợp lệ (nếu chưa tick, hồ sơ sẽ ở trạng thái Chờ bổ sung)
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition-all shadow-sm cursor-pointer"
+                >
+                  Xác nhận đăng ký NPT
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ==================================================================== */}
       {/* TAB 1: HOẠCH ĐỊNH THU NHẬP MIỄN THUẾ & PHÚC LỢI                         */}
