@@ -66,6 +66,86 @@ export function formatAdvanceTxnCode(adv: {
   return `EWA-${dateStr}-${emp}`;
 }
 
+/**
+ * Chuẩn hóa mã ngân hàng sang chuẩn VietQR NAPAS 247:
+ * Tự động nhận diện đầy đủ các ngân hàng tại Việt Nam (Vietcombank, MB, Techcombank, VietinBank, BIDV, VPBank, ACB, TPBank, Sacombank, HDBank, Agribank, VIB, SHB, OCB, MSB, SeABank)
+ */
+export function resolveVietQrBankCode(rawBankName?: string | null): string {
+  if (!rawBankName) return "VCB";
+  const s = rawBankName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
+  // 1. Vietcombank (VCB / 970436)
+  if (s.includes("vcb") || s.includes("vietcom") || s.includes("ngoai thuong") || s.includes("970436")) {
+    return "VCB";
+  }
+  // 2. MB Bank (MB / 970422)
+  if (s.includes("mbbank") || s.includes("mb bank") || (s.includes("mb") && !s.includes("tcb") && !s.includes("vcb")) || s.includes("quan doi") || s.includes("970422")) {
+    return "MB";
+  }
+  // 3. Techcombank (TCB / 970407)
+  if (s.includes("tech") || s.includes("tcb") || s.includes("ky thuong") || s.includes("970407")) {
+    return "TCB";
+  }
+  // 4. VietinBank (ICB / CTG / 970415)
+  if (s.includes("vietin") || s.includes("ctg") || s.includes("icb") || s.includes("cong thuong") || s.includes("970415")) {
+    return "ICB";
+  }
+  // 5. BIDV (970418)
+  if (s.includes("bidv") || s.includes("dau tu va phat trien") || s.includes("970418")) {
+    return "BIDV";
+  }
+  // 6. VPBank (VPB / 970432)
+  if (s.includes("vpb") || s.includes("vpbank") || s.includes("thinh vuong") || s.includes("970432")) {
+    return "VPB";
+  }
+  // 7. ACB (970416)
+  if (s.includes("acb") || s.includes("a chau") || s.includes("970416")) {
+    return "ACB";
+  }
+  // 8. TPBank (TPB / 970423)
+  if (s.includes("tpb") || s.includes("tpbank") || s.includes("tien phong") || s.includes("970423")) {
+    return "TPB";
+  }
+  // 9. Sacombank (STB / 970403)
+  if (s.includes("stb") || s.includes("sacom") || s.includes("sai gon thuong tin") || s.includes("970403")) {
+    return "STB";
+  }
+  // 10. HDBank (HDB / 970437)
+  if (s.includes("hdb") || s.includes("hdbank") || s.includes("phat trien tp") || s.includes("970437")) {
+    return "HDB";
+  }
+  // 11. Agribank (VBA / 970405)
+  if (s.includes("vba") || s.includes("agri") || s.includes("nong nghiep") || s.includes("970405")) {
+    return "VBA";
+  }
+  // 12. VIB (970441)
+  if (s.includes("vib") || s.includes("quoc te") || s.includes("970441")) {
+    return "VIB";
+  }
+  // 13. SHB (970443)
+  if (s.includes("shb") || s.includes("sai gon - ha noi") || s.includes("970443")) {
+    return "SHB";
+  }
+  // 14. OCB (970448)
+  if (s.includes("ocb") || s.includes("phuong dong") || s.includes("970448")) {
+    return "OCB";
+  }
+  // 15. MSB (970426)
+  if (s.includes("msb") || s.includes("hang hai") || s.includes("970426")) {
+    return "MSB";
+  }
+  // 16. SeABank (SEAB / 970440)
+  if (s.includes("seab") || s.includes("dong nam a") || s.includes("970440")) {
+    return "SEAB";
+  }
+
+  // Fallback nếu chuỗi là mã ngân hàng viết tắt (2-6 ký tự)
+  const clean = rawBankName.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (clean.length >= 2 && clean.length <= 6) return clean;
+
+  return "VCB";
+}
+
 export default function SalaryAdvanceManagementPage() {
   const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
   const roleUpper = String(user?.role || "").toUpperCase();
@@ -600,9 +680,9 @@ export default function SalaryAdvanceManagementPage() {
           accrued_days: kpiStats.myAccruedDays,
           accrued_salary: kpiStats.myAccruedSalary,
           max_advance_limit: kpiStats.myMaxLimit,
-          bank_name: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_name as string : undefined) || user?.bankName || "MB Bank",
-          bank_account_number: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_account_number as string : undefined) || user?.bankAccountNumber || "0987654321",
-          bank_account_name: (isElevated && targetEmp ? (targetEmp as unknown as Record<string, unknown>).bank_account_name as string : undefined) || user?.bankAccountName || empName.toUpperCase(),
+          bank_name: (targetEmp ? (targetEmp.bank_name || targetEmp.bankName || (targetEmp as unknown as Record<string, unknown>).bank_name as string || (targetEmp as unknown as Record<string, unknown>).bankName as string) : undefined) || user?.bankName || "Vietcombank (VCB)",
+          bank_account_number: (targetEmp ? (targetEmp.bank_account_number || targetEmp.bankAccountNumber || (targetEmp as unknown as Record<string, unknown>).bank_account_number as string || (targetEmp as unknown as Record<string, unknown>).bankAccountNumber as string) : undefined) || user?.bankAccountNumber || "0011001234567",
+          bank_account_name: (targetEmp ? (targetEmp.bank_account_name || targetEmp.bankAccountName || (targetEmp as unknown as Record<string, unknown>).bank_account_name as string || (targetEmp as unknown as Record<string, unknown>).bankAccountName as string) : undefined) || user?.bankAccountName || empName.toUpperCase(),
         }),
       });
 
@@ -630,20 +710,68 @@ export default function SalaryAdvanceManagementPage() {
     }
   };
 
-  // Tạo URL VietQR chuẩn NAPAS 247
+  // Lấy thông tin tài khoản thụ hưởng đồng bộ thời gian thực từ Danh mục nhân viên
+  const getEffectiveEmployeeBank = useCallback(
+    (adv: SalaryAdvanceRequest | null | undefined) => {
+      if (!adv) {
+        return {
+          bankName: "Vietcombank (VCB)",
+          bankAccountNumber: "0011001234567",
+          bankAccountName: "NHAN VIEN",
+          bankCode: "VCB",
+        };
+      }
+
+      const emp = employees.find(
+        (e) =>
+          e.id === adv.employee_id ||
+          (e.employee_code &&
+            adv.employee_code &&
+            e.employee_code.trim().toUpperCase() === adv.employee_code.trim().toUpperCase())
+      );
+      const empRec = emp as unknown as Record<string, unknown>;
+
+      const bankName =
+        emp?.bank_name ||
+        emp?.bankName ||
+        (empRec?.bank_name as string) ||
+        (empRec?.bankName as string) ||
+        adv.bank_name ||
+        "Vietcombank (VCB)";
+
+      const bankAccountNumber =
+        emp?.bank_account_number ||
+        emp?.bankAccountNumber ||
+        (empRec?.bank_account_number as string) ||
+        (empRec?.bankAccountNumber as string) ||
+        adv.bank_account_number ||
+        "0011001234567";
+
+      const bankAccountName =
+        emp?.bank_account_name ||
+        emp?.bankAccountName ||
+        (empRec?.bank_account_name as string) ||
+        (empRec?.bankAccountName as string) ||
+        adv.bank_account_name ||
+        adv.employee_name;
+
+      return {
+        bankName,
+        bankAccountNumber,
+        bankAccountName,
+        bankCode: resolveVietQrBankCode(bankName),
+      };
+    },
+    [employees]
+  );
+
+  // Tạo URL VietQR chuẩn NAPAS 247 đồng bộ với tài khoản ngân hàng nhân viên
   const generateVietQrUrl = (adv: SalaryAdvanceRequest) => {
-    const bank = adv.bank_name?.toLowerCase().includes("mb")
-      ? "MB"
-      : adv.bank_name?.toLowerCase().includes("vcb") || adv.bank_name?.toLowerCase().includes("vietcom")
-      ? "VCB"
-      : adv.bank_name?.toLowerCase().includes("tech")
-      ? "TCB"
-      : "MB";
-    const acc = adv.bank_account_number || "0987654321";
+    const { bankCode, bankAccountNumber, bankAccountName } = getEffectiveEmployeeBank(adv);
     const amt = adv.net_disbursed_amount || adv.approved_amount || adv.advance_amount || 0;
     const memo = `TAMUNG_${adv.employee_code}_T${adv.month.replace("-", "")}`;
-    const name = encodeURIComponent(adv.bank_account_name || adv.employee_name || "NHAN VIEN");
-    return `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amt}&addInfo=${memo}&accountName=${name}`;
+    const name = encodeURIComponent(bankAccountName || adv.employee_name || "NHAN VIEN");
+    return `https://img.vietqr.io/image/${bankCode}-${bankAccountNumber}-compact2.png?amount=${amt}&addInfo=${memo}&accountName=${name}`;
   };
 
   // Xác nhận giải ngân thành công (Disbursed / Paid) qua VietQR
@@ -1090,13 +1218,13 @@ export default function SalaryAdvanceManagementPage() {
                         </span>
                       </td>
 
-                      {/* Tài khoản thụ hưởng */}
+                      {/* Tài khoản thụ hưởng (Đồng bộ thời gian thực với Tài khoản nhân viên) */}
                       <td className="py-3.5 px-4">
                         <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                          {adv.bank_name || "MB Bank"}
+                          {getEffectiveEmployeeBank(adv).bankName}
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400 text-[11px]">
-                          {adv.bank_account_number || "0987654321"}
+                          {getEffectiveEmployeeBank(adv).bankAccountNumber}
                         </span>
                       </td>
 
@@ -1433,10 +1561,10 @@ export default function SalaryAdvanceManagementPage() {
                       Thông tin giải ngân thụ hưởng:
                     </span>
                     <span className="font-bold text-sm text-slate-900 dark:text-white">
-                      {editingAdvance.bank_name || "MB Bank"} – {editingAdvance.bank_account_number || "0987654321"}
+                      {getEffectiveEmployeeBank(editingAdvance).bankName} – {getEffectiveEmployeeBank(editingAdvance).bankAccountNumber}
                     </span>
                     <p className="text-[11px] text-slate-500">
-                      Chủ TK: <strong>{editingAdvance.bank_account_name || editingAdvance.employee_name.toUpperCase()}</strong>
+                      Chủ TK: <strong>{getEffectiveEmployeeBank(editingAdvance).bankAccountName}</strong>
                     </p>
                   </div>
 
@@ -1743,17 +1871,17 @@ export default function SalaryAdvanceManagementPage() {
             <div className="space-y-2 text-xs bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/60 text-left">
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Ngân hàng:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">{qrModalAdvance.bank_name || "MB Bank"}</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{getEffectiveEmployeeBank(qrModalAdvance).bankName}</span>
               </div>
 
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Số tài khoản:</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    {qrModalAdvance.bank_account_number || "0987654321"}
+                    {getEffectiveEmployeeBank(qrModalAdvance).bankAccountNumber}
                   </span>
                   <button
-                    onClick={() => handleCopyText(qrModalAdvance.bank_account_number || "0987654321", "Số tài khoản")}
+                    onClick={() => handleCopyText(getEffectiveEmployeeBank(qrModalAdvance).bankAccountNumber, "Số tài khoản")}
                     className="p-1 hover:text-emerald-600 text-slate-400 cursor-pointer"
                   >
                     <Copy size={13} />
@@ -1764,7 +1892,7 @@ export default function SalaryAdvanceManagementPage() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Chủ tài khoản:</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">
-                  {qrModalAdvance.bank_account_name || qrModalAdvance.employee_name}
+                  {getEffectiveEmployeeBank(qrModalAdvance).bankAccountName}
                 </span>
               </div>
 

@@ -105,6 +105,12 @@ const DEFAULT_EMPLOYEES: CompanyEmployee[] = [
     permissions: ["cham_cong", "xem_luong"],
     status: "active",
     created_at: "2026-10-01T12:24:07.225+00:00",
+    bank_name: "Vietcombank (VCB)",
+    bank_account_number: "0011001234567",
+    bank_account_name: "NGUYEN THANH TRUNG",
+    bankName: "Vietcombank (VCB)",
+    bankAccountNumber: "0011001234567",
+    bankAccountName: "NGUYEN THANH TRUNG",
   },
   {
     id: "ef561b1f-e88d-4048-a284-db53a591c521",
@@ -177,8 +183,8 @@ export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
     reason: "Chi phí y tế phát sinh",
     status: "approved",
     payout_method: "bank_transfer",
-    bank_name: "MB Bank",
-    bank_account_number: "0987654321",
+    bank_name: "Vietcombank (VCB)",
+    bank_account_number: "0011001234567",
     bank_account_name: "NGUYEN THANH TRUNG",
     recovery_period: "current_month",
     fee_amount: 0,
@@ -668,6 +674,24 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
   } else {
     store.employees.unshift(updated);
   }
+
+  // Đồng bộ tức thời sang toàn bộ đơn tạm ứng nếu có thông tin ngân hàng
+  const payloadRec = payload as unknown as Record<string, unknown>;
+  const bName = payload.bank_name || payload.bankName || (payloadRec.bank_name as string) || (payloadRec.bankName as string);
+  const bAcc = payload.bank_account_number || payload.bankAccountNumber || (payloadRec.bank_account_number as string) || (payloadRec.bankAccountNumber as string);
+  const bAccName = payload.bank_account_name || payload.bankAccountName || (payloadRec.bank_account_name as string) || (payloadRec.bankAccountName as string);
+  if ((bName || bAcc || bAccName) && store.advances && Array.isArray(store.advances)) {
+    for (const adv of store.advances) {
+      const matchId = adv.employee_id === updated.id;
+      const matchCode = updated.employee_code && adv.employee_code && adv.employee_code.trim().toUpperCase() === updated.employee_code.trim().toUpperCase();
+      if (matchId || matchCode) {
+        if (bName) adv.bank_name = bName;
+        if (bAcc) adv.bank_account_number = bAcc;
+        if (bAccName) adv.bank_account_name = bAccName;
+      }
+    }
+  }
+
   saveDataFile(store);
 
   return { data: updated, error: null };
@@ -1347,7 +1371,16 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
     validEmployees.map((e) => (e.employee_code || "").trim().toUpperCase()).filter(Boolean)
   );
 
-  return allAdvances.filter((a) => {
+  // Map tra cứu nhanh hồ sơ nhân viên để đồng bộ tài khoản ngân hàng thời gian thực
+  const empMap = new Map<string, CompanyEmployee>();
+  for (const emp of validEmployees) {
+    if (emp.id) empMap.set(emp.id, emp);
+    if (emp.employee_code) empMap.set(emp.employee_code.trim().toUpperCase(), emp);
+    if (emp.username) empMap.set(emp.username.trim().toLowerCase(), emp);
+  }
+
+  let hasBankSyncChanges = false;
+  const filtered = allAdvances.filter((a) => {
     const name = (a.employee_name || "").toLowerCase().trim();
     if (
       name.includes("nguyễn văn a") ||
@@ -1363,6 +1396,55 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
     const empCodeMatch = Boolean(a.employee_code && validEmpCodes.has(a.employee_code.trim().toUpperCase()));
     return empIdMatch || empCodeMatch;
   });
+
+  // Tự động đồng bộ ngân hàng, STK, Tên chủ thẻ từ hồ sơ nhân viên mới nhất
+  for (const adv of filtered) {
+    const emp =
+      empMap.get(adv.employee_id) ||
+      (adv.employee_code ? empMap.get(adv.employee_code.trim().toUpperCase()) : undefined);
+
+    if (emp) {
+      const empRecord = emp as unknown as Record<string, unknown>;
+      const currentBankName =
+        emp.bank_name ||
+        emp.bankName ||
+        (empRecord.bank_name as string) ||
+        (empRecord.bankName as string);
+      const currentBankAcc =
+        emp.bank_account_number ||
+        emp.bankAccountNumber ||
+        (empRecord.bank_account_number as string) ||
+        (empRecord.bankAccountNumber as string);
+      const currentAccName =
+        emp.bank_account_name ||
+        emp.bankAccountName ||
+        (empRecord.bank_account_name as string) ||
+        (empRecord.bankAccountName as string);
+
+      if (currentBankName && adv.bank_name !== currentBankName) {
+        adv.bank_name = currentBankName;
+        hasBankSyncChanges = true;
+      }
+      if (currentBankAcc && adv.bank_account_number !== currentBankAcc) {
+        adv.bank_account_number = currentBankAcc;
+        hasBankSyncChanges = true;
+      }
+      if (currentAccName && adv.bank_account_name !== currentAccName) {
+        adv.bank_account_name = currentAccName;
+        hasBankSyncChanges = true;
+      }
+    }
+  }
+
+  if (hasBankSyncChanges && store.advances) {
+    try {
+      saveDataFile(store);
+    } catch (saveErr) {
+      console.warn("[getSalaryAdvances] Không thể lưu đồng bộ ngân hàng nền:", saveErr);
+    }
+  }
+
+  return filtered;
 }
 
 export async function updateSalaryAdvanceStatus(
@@ -2137,6 +2219,21 @@ export async function updateUserProfile(
       updated_at: nowIso,
     };
     store.employees[empIdx] = updatedEmp;
+
+    // Đồng bộ lập tức thông tin ngân hàng mới sang toàn bộ các đơn tạm ứng của nhân viên này
+    if (store.advances && Array.isArray(store.advances) && (bankNameVal !== undefined || bankAccNumVal !== undefined || bankAccNameVal !== undefined)) {
+      for (const adv of store.advances) {
+        const matchId = adv.employee_id === updatedEmp.id || adv.employee_id === identifier;
+        const matchCode = updatedEmp.employee_code && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.employee_code.trim().toUpperCase();
+        const matchUsername = updatedEmp.username && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.username.trim().toUpperCase();
+        if (matchId || matchCode || matchUsername) {
+          if (bankNameVal !== undefined) adv.bank_name = bankNameVal || undefined;
+          if (bankAccNumVal !== undefined) adv.bank_account_number = bankAccNumVal || undefined;
+          if (bankAccNameVal !== undefined) adv.bank_account_name = bankAccNameVal || undefined;
+        }
+      }
+    }
+
     saveDataFile(store);
   }
 

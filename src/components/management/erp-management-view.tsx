@@ -35,6 +35,7 @@ import {
   Eye,
   EyeSlash,
   Table as FileSpreadsheet,
+  Bank,
 } from "@phosphor-icons/react";
 import { CompanyEmployee, Department } from "@/types/attendance";
 
@@ -99,6 +100,9 @@ interface ErpEmployeeDetail {
   email: string;
   address: string;
   hometown: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
   avatarUrl?: string;
 }
 
@@ -128,6 +132,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nv004@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    bankName: "Vietcombank (VCB)",
+    bankAccountNumber: "0011001234567",
+    bankAccountName: "NGUYEN THANH TRUNG",
   },
   {
     id: "f286d5f4-e25e-45a1-8e40-32d72759e13c",
@@ -154,6 +161,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nhanvien01@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    bankName: "MB Bank",
+    bankAccountNumber: "0987654321",
+    bankAccountName: "NV KI THUAT 1",
   },
   {
     id: "ef561b1f-e88d-4048-a284-db53a591c521",
@@ -180,6 +190,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nv005@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    bankName: "Techcombank",
+    bankAccountNumber: "19034567890123",
+    bankAccountName: "TRAN TRONG QUYET",
   },
   {
     id: "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
@@ -206,6 +219,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "truongphong@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    bankName: "VietinBank",
+    bankAccountNumber: "108001234567",
+    bankAccountName: "TRUONG PHONG KI THUAT",
   },
   {
     id: "b64348c0-88de-4da2-9f13-35f37af0206c",
@@ -232,6 +248,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "ketoan@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    bankName: "BIDV",
+    bankAccountNumber: "21510001234567",
+    bankAccountName: "KE TOAN 1",
   },
 ];
 
@@ -302,6 +321,9 @@ export default function ErpManagementView({
         email: emp.email || "",
         address: "Hà Nội, Việt Nam",
         hometown: "Hà Nội",
+        bankName: emp.bankName || emp.bank_name || "",
+        bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
+        bankAccountName: emp.bankAccountName || emp.bank_account_name || "",
       }));
     }
     return DEFAULT_SAMPLE_EMPLOYEES;
@@ -349,6 +371,9 @@ export default function ErpManagementView({
           email: emp.email || "",
           address: "Hà Nội, Việt Nam",
           hometown: "Hà Nội",
+          bankName: emp.bankName || emp.bank_name || "",
+          bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
+          bankAccountName: emp.bankAccountName || emp.bank_account_name || "",
         }))
       );
     }
@@ -458,6 +483,9 @@ export default function ErpManagementView({
   const [formEmail, setFormEmail] = useState("");
   const [formAddress, setFormAddress] = useState("");
   const [formHometown, setFormHometown] = useState("");
+  const [formBankName, setFormBankName] = useState("");
+  const [formBankAccountNumber, setFormBankAccountNumber] = useState("");
+  const [formBankAccountName, setFormBankAccountName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -491,6 +519,9 @@ export default function ErpManagementView({
       setFormEmail(selectedEmp.email);
       setFormAddress(selectedEmp.address);
       setFormHometown(selectedEmp.hometown);
+      setFormBankName(selectedEmp.bankName || "");
+      setFormBankAccountNumber(selectedEmp.bankAccountNumber || "");
+      setFormBankAccountName(selectedEmp.bankAccountName || "");
       setAvatarPreview(selectedEmp.avatarUrl || null);
     }
   }, [selectedEmp]);
@@ -599,6 +630,9 @@ export default function ErpManagementView({
     setFormEmail("");
     setFormAddress("");
     setFormHometown("");
+    setFormBankName("");
+    setFormBankAccountNumber("");
+    setFormBankAccountName("");
     setAvatarPreview(null);
 
     // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở form chi tiết
@@ -652,6 +686,9 @@ export default function ErpManagementView({
             email: formEmail.trim(),
             address: formAddress.trim(),
             hometown: formHometown.trim(),
+            bankName: formBankName.trim(),
+            bankAccountNumber: formBankAccountNumber.trim(),
+            bankAccountName: formBankAccountName.trim(),
             avatarUrl: avatarPreview || e.avatarUrl,
           };
         }
@@ -672,6 +709,12 @@ export default function ErpManagementView({
           position: formPosition,
           phone: formPhone.trim(),
           email: formEmail.trim() || `${finalUsername}@company.local`,
+          bankName: formBankName.trim(),
+          bank_name: formBankName.trim(),
+          bankAccountNumber: formBankAccountNumber.trim(),
+          bank_account_number: formBankAccountNumber.trim(),
+          bankAccountName: formBankAccountName.trim(),
+          bank_account_name: formBankAccountName.trim(),
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
       }
@@ -706,6 +749,9 @@ export default function ErpManagementView({
         email: formEmail.trim(),
         address: formAddress.trim(),
         hometown: formHometown.trim(),
+        bankName: formBankName.trim(),
+        bankAccountNumber: formBankAccountNumber.trim(),
+        bankAccountName: formBankAccountName.trim(),
         avatarUrl: avatarPreview || undefined,
       };
 
@@ -724,6 +770,12 @@ export default function ErpManagementView({
           position: formPosition,
           phone: formPhone.trim(),
           email: formEmail.trim() || `${finalUsername}@company.local`,
+          bankName: formBankName.trim(),
+          bank_name: formBankName.trim(),
+          bankAccountNumber: formBankAccountNumber.trim(),
+          bank_account_number: formBankAccountNumber.trim(),
+          bankAccountName: formBankAccountName.trim(),
+          bank_account_name: formBankAccountName.trim(),
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
       }
@@ -2461,6 +2513,68 @@ export default function ErpManagementView({
                               onChange={(e) => setFormHometown(e.target.value)}
                               className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
+                          </div>
+
+                          {/* Tài khoản ngân hàng nhận lương & Tạm ứng EWA (Đồng bộ VietQR) */}
+                          <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-[11px]">
+                              <Bank size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span>Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)</span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                Ngân hàng:
+                              </label>
+                              <input
+                                type="text"
+                                list="erp-bank-list"
+                                placeholder="Vietcombank (VCB), MB Bank..."
+                                value={formBankName}
+                                onChange={(e) => setFormBankName(e.target.value)}
+                                className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              />
+                              <datalist id="erp-bank-list">
+                                <option value="Vietcombank (VCB)" />
+                                <option value="MB Bank" />
+                                <option value="Techcombank" />
+                                <option value="VietinBank" />
+                                <option value="BIDV" />
+                                <option value="VPBank" />
+                                <option value="ACB" />
+                                <option value="TPBank" />
+                                <option value="Sacombank" />
+                                <option value="HDBank" />
+                                <option value="Agribank" />
+                                <option value="VIB" />
+                              </datalist>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                Số tài khoản:
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="0011001234567..."
+                                value={formBankAccountNumber}
+                                onChange={(e) => setFormBankAccountNumber(e.target.value)}
+                                className="flex-1 h-8 px-2.5 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                Tên chủ TK:
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="NGUYEN VAN A"
+                                value={formBankAccountName}
+                                onChange={(e) => setFormBankAccountName(e.target.value.toUpperCase())}
+                                className="flex-1 h-8 px-2.5 text-xs font-mono font-semibold uppercase rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>

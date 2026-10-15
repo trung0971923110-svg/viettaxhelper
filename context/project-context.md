@@ -179,6 +179,21 @@
          - Dropdown Bộ phận & Chức vụ đồng bộ chuẩn xác với dữ liệu thực tế của công ty.
          - Ô Ngày ra nhận diện giá trị Sentinel `9990-12-31`, hiển thị placeholder `"Đang làm việc"` và checkbox `☑ Đang làm việc`.
          - Action Sub-Toolbar với nút Xóa cảnh báo đỏ disabled an toàn, nút Chuyển bộ phận / Sắp xếp chức vụ theo bulk action, và dropdown `[ 📄 Thao tác Excel ▾ ]`.
+  - **Đồng Bộ Dữ Liệu Ngân Hàng Thời Gian Thực Giữa Hồ Sơ Nhân Sự & Tạm Ứng EWA / VietQR 3 Giây (`/tam-ung-luong` & `/quan-ly-nhan-su`)**:
+    - *Vấn đề*: Khi nhân viên đổi tài khoản ngân hàng trong Hồ sơ/Cài đặt tài khoản (chuyển sang Vietcombank), màn hình Tạm Ứng Lương (`/tam-ung-luong`) vẫn hiển thị mã VietQR chuyển khoản và tài khoản thụ hưởng là MB Bank do dữ liệu trong các đơn tạm ứng (`store.advances`) bị lưu cứng tĩnh từ lúc tạo đơn, đồng thời generator VietQR fallback cứng theo tên ngân hàng cũ. Ngoài ra, biểu mẫu chi tiết nhân sự tại `/quan-ly-nhan-su` chưa có trường nhập liệu ngân hàng nhận lương khiến Kế toán/Admin không đối soát và cập nhật được.
+    - *Giải pháp Kiến trúc 3 Tầng Đồng bộ*:
+      1. *Tầng Cơ sở dữ liệu & API Backend (`employee-service.ts`)*:
+         - Cập nhật tài khoản ngân hàng của nhân viên `NV004` (Nguyễn Thành Trung) trên Supabase (`company_employees`, `users`) và `data/company-data.json` sang `Vietcombank (VCB)` - STK: `0011001234567` - Chủ TK: `NGUYEN THANH TRUNG`.
+         - Trong `updateUserProfile` và `updateEmployee`: Khi người dùng hoặc Admin cập nhật ngân hàng/STK/chủ tài khoản, hệ thống tự động quét toàn bộ `store.advances` của nhân viên đó để ghi đè đồng bộ thời gian thực sang ngân hàng mới và lưu lại vào cơ sở dữ liệu.
+         - Trong `getSalaryAdvances`: Xây dựng cơ chế tự động tra cứu Map nhân sự hợp lệ (`empMap`), nếu đơn tạm ứng mang snapshot ngân hàng cũ thì tự động đồng bộ ghi đè ngân hàng mới nhất từ hồ sơ nhân viên và cập nhật nền.
+      2. *Tầng Giao diện Tạm Ứng Lương (`/tam-ung-luong`)*:
+         - Nâng cấp `resolveVietQrBankCode(rawBankName)`: Nhận diện chuẩn xác 16 mã BIN ngân hàng Việt Nam (VCB, MB, TCB, ICB, BIDV, VPB, ACB, TPB, STB, HDB, VBA, VIB, SHB, OCB, MSB, SEAB).
+         - Bổ sung `getEffectiveEmployeeBank(adv)`: Ưu tiên tra cứu ngân hàng mới nhất từ state `employees` trước khi fallback về đơn tạm ứng.
+         - Cập nhật `generateVietQrUrl(adv)`, Cột Tài khoản thụ hưởng, Modal Sửa đơn, và Modal Quét mã VietQR 3 giây: 100% đồng bộ ngân hàng mới nhất, sao chép đúng STK và hiển thị QR Vietcombank chuẩn xác.
+      3. *Tầng Quản lý Nhân sự ERP (`erp-management-view.tsx`)*:
+         - Bổ sung `bankName`, `bankAccountNumber`, `bankAccountName` vào `ErpEmployeeDetail`, state form, và bộ nạp mẫu.
+         - Thêm cụm nhập liệu trực quan "Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)" vào Cột C của biểu mẫu Master-Detail với icon `Bank`, datalist gợi ý các ngân hàng lớn và trường Tên chủ TK tự động viết hoa (`uppercase`).
+         - Khi Admin bấm "Lưu dữ liệu", thông tin ngân hàng được lưu đồng bộ cả vào hồ sơ nhân sự lẫn các đơn tạm ứng liên quan.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
 
