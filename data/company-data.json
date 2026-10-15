@@ -155,8 +155,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ công tác (CT)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-ef561b1f-e88d-4048-a284-db53a591c521-2026-10-03",
@@ -177,8 +177,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Quên quẹt ra",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-ef561b1f-e88d-4048-a284-db53a591c521-2026-10-07",
@@ -199,8 +199,52 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ công tác (CT)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-ef561b1f-e88d-4048-a284-db53a591c521-2026-10-14",
+      "employee_id": "ef561b1f-e88d-4048-a284-db53a591c521",
+      "employee_code": "NV005",
+      "employee_name": "Trần Trọng Quyết",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-14",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-ef561b1f-e88d-4048-a284-db53a591c521-2026-10-15",
+      "employee_id": "ef561b1f-e88d-4048-a284-db53a591c521",
+      "employee_code": "NV005",
+      "employee_name": "Trần Trọng Quyết",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-15",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-01",
@@ -221,8 +265,8 @@
       "late_minutes": 215,
       "early_minutes": 160,
       "note": "Đi muộn 215p, Về sớm 160p (Ca tối)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-02",
@@ -243,8 +287,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Đúng giờ (Hành chính)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-03",
@@ -265,8 +309,8 @@
       "late_minutes": 54,
       "early_minutes": 0,
       "note": "Đi muộn 54p (Ca sáng)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-05",
@@ -287,8 +331,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Đúng giờ (Hành chính)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-06",
@@ -309,8 +353,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Đúng giờ (Hành chính)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-07",
@@ -331,8 +375,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ khác (K)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-08",
@@ -353,8 +397,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-09",
@@ -375,8 +419,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-10",
@@ -397,8 +441,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ công tác (CT)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-12",
@@ -419,8 +463,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ công tác (CT)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-13",
@@ -441,8 +485,52 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ công tác (CT)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-14",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-14",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-6134cc45-f819-4926-b44e-4c64434c0c5c-2026-10-15",
+      "employee_id": "6134cc45-f819-4926-b44e-4c64434c0c5c",
+      "employee_code": "NV004",
+      "employee_name": "Nguyễn Thành Trung",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-15",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-02",
@@ -463,8 +551,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-05",
@@ -485,8 +573,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-07",
@@ -507,8 +595,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-08",
@@ -529,8 +617,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-09",
@@ -551,8 +639,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-10",
@@ -573,8 +661,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-12",
@@ -595,8 +683,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-13",
@@ -617,8 +705,52 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Nghỉ Nghỉ ốm (OM)",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-14",
+      "employee_id": "b64348c0-88de-4da2-9f13-35f37af0206c",
+      "employee_code": "KT001",
+      "employee_name": "Kế Toán 1",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "date": "2026-10-14",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-b64348c0-88de-4da2-9f13-35f37af0206c-2026-10-15",
+      "employee_id": "b64348c0-88de-4da2-9f13-35f37af0206c",
+      "employee_code": "KT001",
+      "employee_name": "Kế Toán 1",
+      "department": "Phòng Kế Toán - Tài Chính",
+      "date": "2026-10-15",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-01",
@@ -639,8 +771,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Quên quẹt ra",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-02",
@@ -661,8 +793,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-05",
@@ -683,8 +815,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Quên quẹt ra",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-06",
@@ -705,8 +837,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-07",
@@ -727,8 +859,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-08",
@@ -749,8 +881,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-09",
@@ -771,8 +903,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-10",
@@ -793,8 +925,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-12",
@@ -815,8 +947,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-13",
@@ -837,8 +969,52 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-14",
+      "employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
+      "employee_code": "TP001",
+      "employee_name": "Trưởng phòng kĩ thuật",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-14",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-2f7869a9-f91e-4fd1-9a1a-c5abb1d93701-2026-10-15",
+      "employee_id": "2f7869a9-f91e-4fd1-9a1a-c5abb1d93701",
+      "employee_code": "TP001",
+      "employee_name": "Trưởng phòng kĩ thuật",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-15",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-01",
@@ -859,8 +1035,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-07",
@@ -881,8 +1057,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-08",
@@ -903,8 +1079,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-09",
@@ -925,8 +1101,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-10",
@@ -947,8 +1123,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-12",
@@ -969,8 +1145,8 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-13",
@@ -991,8 +1167,52 @@
       "late_minutes": 0,
       "early_minutes": 0,
       "note": "Vắng không phép",
-      "created_at": "2026-10-13T15:21:20.975Z",
-      "updated_at": "2026-10-13T15:21:20.975Z"
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-14",
+      "employee_id": "f286d5f4-e25e-45a1-8e40-32d72759e13c",
+      "employee_code": "NV001",
+      "employee_name": "NV kĩ thuật 1",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-14",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
+    },
+    {
+      "id": "att-f286d5f4-e25e-45a1-8e40-32d72759e13c-2026-10-15",
+      "employee_id": "f286d5f4-e25e-45a1-8e40-32d72759e13c",
+      "employee_code": "NV001",
+      "employee_name": "NV kĩ thuật 1",
+      "department": "Phòng Kỹ Thuật",
+      "date": "2026-10-15",
+      "check_in_time": null,
+      "check_out_time": null,
+      "status": "absent",
+      "work_hours": 0,
+      "work_day": 0,
+      "ot_hours": 0,
+      "shift_code": "HC",
+      "leave_type": null,
+      "is_paid_leave": false,
+      "late_minutes": 0,
+      "early_minutes": 0,
+      "note": "Vắng không phép",
+      "created_at": "2026-10-15T15:49:47.314Z",
+      "updated_at": "2026-10-15T15:49:47.314Z"
     },
     {
       "id": "att-ef561b1f-e88d-4048-a284-db53a591c521-2026-09-01",
@@ -6852,7 +7072,27 @@
       "reason": "Đóng tiền học phí cho con",
       "status": "pending",
       "transaction_code": "EWA-20261004-NV005",
-      "created_at": "2026-10-04T08:30:00.000Z"
+      "created_at": "2026-10-04T08:30:00.000Z",
+      "notes": "Cập nhật trạng thái sang PENDING • Số tiền: 2.000.000 ₫ • Số tiền duyệt: 2.000.000 ₫",
+      "recovery_period": "current_month",
+      "fee_amount": 0,
+      "fee_payer": "company",
+      "net_disbursed_amount": 2000000,
+      "payout_method": "bank_transfer",
+      "approved_by": "Quản trị viên Hệ thống (Super Admin)",
+      "reviewed_at": "2026-10-15T15:49:00.267Z",
+      "audit_logs": [
+        {
+          "id": "log-1792079340268-recovery",
+          "user_name": "Quản trị viên Hệ thống (Super Admin)",
+          "role": "SUPER_ADMIN",
+          "action": "ĐỔI KỲ KHẤU TRỪ",
+          "old_value": "Tháng hiện tại",
+          "new_value": "Tháng hiện tại",
+          "timestamp": "2026-10-15T15:49:00.267Z",
+          "note": "Trừ toàn bộ vào kỳ lương tháng này"
+        }
+      ]
     }
   ],
   "raw_punch_logs": [

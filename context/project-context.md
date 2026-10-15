@@ -166,6 +166,19 @@
       4. *Hệ thống Checkbox Đa tầng*:
          - Checkbox tiêu đề bảng `<thead>`: Hỗ trợ Chọn tất cả / Bỏ chọn tất cả với trạng thái indeterminate khi chỉ chọn một phần nhân sự.
          - Checkbox từng dòng `<tbody>`: Liên kết độc lập với `selectedIds: string[]`, làm nổi bật hàng nhẹ nhàng khi được chọn mà không xung đột với thao tác click mở Slide-over Drawer xem chi tiết hồ sơ.
+  - **Khôi Phục Bố Cục Master-Detail Trực Tiếp Dưới Bảng Khi Nhấp Chọn Nhân Sự (`/quan-ly-nhan-su`):**
+    - *Yêu cầu từ người dùng*: Khi nhấn vào bất kỳ nhân viên nào trên bảng danh sách, biểu mẫu thông tin chi tiết hồ sơ nhân sự (gồm 3 thẻ: Ảnh đại diện + nút Chọn ảnh; Lý lịch nhân viên; Thông tin chấm công & Tài khoản) và thanh Action Bar ở đáy (Tên NV, User, Tạo mới, Lưu dữ liệu, Xóa, Thoát) phải hiển thị trực tiếp ngay dưới bảng danh sách nhân sự (khớp 100% ảnh tham chiếu `media_1792078988418.png`), thay vì mở Slide-over Drawer từ cạnh phải.
+    - *Giải pháp triển khai*:
+      1. *Loại bỏ hoàn toàn Slide-over Drawer*: Gỡ bỏ component Sheet trượt cạnh phải, chuyển lại thành khối Master-Detail liền mạch nằm ngay dưới bảng dữ liệu.
+      2. *Tương tác click mượt mà*: Click vào bất kỳ dòng nào trên bảng danh sách (`onClick={() => { setSelectedId(emp.id); setIsDetailOpen(true); }}`) sẽ tự động highlight dòng với viền xanh (`border-l-2 border-blue-600 bg-blue-50/80`), đồng thời nạp tức thì dữ liệu của nhân sự đó vào biểu mẫu bên dưới.
+      3. *Đồng bộ và phân tách Viewport độc lập*:
+         - Khi mở chi tiết (`isDetailOpen = true`): Bảng danh sách thu gọn linh hoạt (`flex-1 min-h-[160px] max-h-[320px] 2xl:max-h-[380px] overflow-auto`), khối chi tiết có cuộn độc lập (`max-h-[380px] xl:max-h-[440px] overflow-y-auto`).
+         - Khi bấm nút `[🚪 Thoát]`: Đóng khối chi tiết hồ sơ (`setIsDetailOpen(false)`), bảng danh sách tự động giãn rộng 100% toàn bộ chiều cao màn hình làm việc. Click lại bất kỳ nhân viên nào sẽ mở lại khối chi tiết ngay lập tức.
+      4. *Bảo toàn 100% các tính năng đã chuẩn hóa*:
+         - Giữ 9 cột dữ liệu chuẩn (Checkbox, Mã NV, Họ và tên, Bộ phận, Chức vụ, Giới tính, Mã chấm công, Ngày vào, Nơi ở).
+         - Dropdown Bộ phận & Chức vụ đồng bộ chuẩn xác với dữ liệu thực tế của công ty.
+         - Ô Ngày ra nhận diện giá trị Sentinel `9990-12-31`, hiển thị placeholder `"Đang làm việc"` và checkbox `☑ Đang làm việc`.
+         - Action Sub-Toolbar với nút Xóa cảnh báo đỏ disabled an toàn, nút Chuyển bộ phận / Sắp xếp chức vụ theo bulk action, và dropdown `[ 📄 Thao tác Excel ▾ ]`.
   - **Commit & Deploy**: Kiểm thử 15/15 test cases pass, TypeScript compile 0 lỗi, push lên `origin main`.
 
 

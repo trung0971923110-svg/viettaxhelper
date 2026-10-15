@@ -397,13 +397,13 @@ export default function ErpManagementView({
   const [isCreatingNewPosition, setIsCreatingNewPosition] = useState<boolean>(false);
   const [isSavingPosition, setIsSavingPosition] = useState<boolean>(false);
 
-  // 2. Nhân viên đang được chọn (mặc định NV004) và trạng thái Slide-over Drawer
+  // 2. Nhân viên đang được chọn (mặc định NV004) và trạng thái hiển thị bảng chi tiết (Master-Detail)
   const [selectedId, setSelectedId] = useState<string>(
     employeeList.find((e) => e.code === "NV004")?.id || employeeList[0]?.id || "6134cc45-f819-4926-b44e-4c64434c0c5c"
   );
   // Danh sách ID nhân sự được tick chọn trên bảng dữ liệu (Bulk Selection)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isEmployeeDrawerOpen, setIsEmployeeDrawerOpen] = useState<boolean>(false);
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(true);
   const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState<boolean>(false);
   const excelDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -495,16 +495,16 @@ export default function ErpManagementView({
     }
   }, [selectedEmp]);
 
-  // Đóng Slide-over Sheet (Drawer) khi người dùng nhấn phím Escape
+  // Đóng bảng chi tiết khi người dùng nhấn phím Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isEmployeeDrawerOpen) {
-        setIsEmployeeDrawerOpen(false);
+      if (e.key === "Escape" && isDetailOpen) {
+        setIsDetailOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isEmployeeDrawerOpen]);
+  }, [isDetailOpen]);
 
   // Tự động đóng dropdown Thao tác Excel khi click ra ngoài
   useEffect(() => {
@@ -601,9 +601,9 @@ export default function ErpManagementView({
     setFormHometown("");
     setAvatarPreview(null);
 
-    // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở Slide-over Drawer
+    // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở form chi tiết
     setSelectedId("");
-    setIsEmployeeDrawerOpen(true);
+    setIsDetailOpen(true);
     showToast("Đã mở form thêm nhân viên mới. Vui lòng nhập thông tin và bấm Lưu.");
   };
 
@@ -1448,7 +1448,7 @@ export default function ErpManagementView({
                                       e.stopPropagation();
                                       setSelectedId(emp.id);
                                       if (activeMainTab === "nhan-vien") {
-                                        setIsEmployeeDrawerOpen(true);
+                                        setIsDetailOpen(true);
                                       }
                                       if (activeMainTab === "khai-bao-chuc-vu" && emp.position) {
                                         handleSelectPosition(emp.position);
@@ -1911,7 +1911,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (100% DIỆN TÍCH MÀN HÌNH) */}
           {/* =================================================================== */}
-          <div className="flex-1 overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin">
+          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin ${isDetailOpen ? "flex-1 min-h-[160px] max-h-[320px] 2xl:max-h-[380px] border-b border-slate-200 dark:border-slate-800" : "flex-1"}`}>
             <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
@@ -1962,18 +1962,15 @@ export default function ErpManagementView({
                   <th className="w-28 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
                     Ngày vào
                   </th>
-                  <th className="min-w-[200px] flex-1 px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                  <th className="min-w-[200px] flex-1 px-3.5 py-2.5 whitespace-nowrap">
                     Nơi ở
-                  </th>
-                  <th className="w-28 px-3 py-2.5 whitespace-nowrap text-center">
-                    Hồ sơ chi tiết
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-16 text-slate-400 italic">
+                    <td colSpan={9} className="text-center py-16 text-slate-400 italic">
                       Không tìm thấy nhân viên nào phù hợp với bộ lọc
                     </td>
                   </tr>
@@ -1986,7 +1983,7 @@ export default function ErpManagementView({
                         key={emp.id}
                         onClick={() => {
                           setSelectedId(emp.id);
-                          setIsEmployeeDrawerOpen(true);
+                          setIsDetailOpen(true);
                         }}
                         className={`group cursor-pointer transition-colors ${
                           isSelected
@@ -2045,14 +2042,8 @@ export default function ErpManagementView({
                         <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-500">
                           {emp.joinDate}
                         </td>
-                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 text-slate-500 truncate max-w-[280px]">
+                        <td className="px-3.5 py-2.5 text-slate-500 truncate max-w-[280px]">
                           {emp.address}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-blue-600 group-hover:text-white dark:group-hover:bg-blue-600 text-[11px] font-medium transition-all shadow-2xs">
-                            <IdentificationBadge size={13} weight="duotone" />
-                            <span>Hồ sơ</span>
-                          </span>
                         </td>
                       </tr>
                     );
@@ -2062,87 +2053,15 @@ export default function ErpManagementView({
             </table>
           </div>
 
-          {/* Footer thông tin tóm tắt của Bảng danh sách */}
-          <div className="shrink-0 flex items-center justify-between px-4 py-2.5 bg-slate-50/80 dark:bg-slate-850/80 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-            <div className="flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>
-                Hiển thị <strong>{filteredEmployees.length}</strong> / <strong>{employeeList.length}</strong> nhân sự
-              </span>
-              {selectedDeptFilter && (
-                <span className="text-[11px] text-slate-400">
-                  (đang lọc theo <em>{selectedDeptFilter}</em>)
-                </span>
-              )}
-            </div>
-            <div className="text-[11px] text-slate-400 hidden sm:block">
-              💡 Bấm vào bất kỳ dòng nhân viên nào hoặc nút <strong className="text-slate-600 dark:text-slate-300">&quot;Thêm nhân viên&quot;</strong> để mở Slide-over Drawer hồ sơ chi tiết.
-            </div>
-          </div>
-
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* SLIDE-OVER SHEET (DRAWER): HỒ SƠ CHI TIẾT & TÀI KHOẢN NHÂN VIÊN          */}
-      {/* ========================================================================= */}
-      {isEmployeeDrawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          {/* Backdrop mờ phía sau */}
-          <div
-            onClick={() => setIsEmployeeDrawerOpen(false)}
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 cursor-pointer"
-          />
-
-          {/* Drawer trượt từ bên phải */}
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-            <div className="w-screen max-w-5xl 2xl:max-w-6xl bg-white dark:bg-slate-900 shadow-2xl flex flex-col border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right duration-300 ease-in-out">
-              
-              {/* Header của Drawer */}
-              <div className="shrink-0 flex items-center justify-between px-5 py-3.5 bg-slate-50/90 dark:bg-slate-850/90 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="size-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/80 dark:border-blue-800/80 shadow-2xs">
-                    <IdentificationBadge size={22} weight="duotone" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {formCode ? `Hồ sơ nhân viên: ${formCode} - ${formFullName || "Chưa đặt tên"}` : "Thêm mới nhân sự"}
-                      </h3>
-                      {selectedId ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                          Đang hoạt động
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                          Tạo mới
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {formDept} • {formPosition} {formUsername ? `• Tài khoản: ${formUsername}` : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsEmployeeDrawerOpen(false)}
-                  title="Đóng (Esc)"
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                >
-                  <X size={18} weight="bold" />
-                </button>
-              </div>
-
-              {/* Thân Drawer (Cuộn độc lập): Toàn bộ Form nguyên mẫu */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/60 dark:bg-slate-900/60 scrollbar-thin">
+          {/* =================================================================== */}
+          {/* B2. MASTER-DETAIL FORM: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG   */}
+          {/* =================================================================== */}
+          {isDetailOpen && (
+            <>
+              <div className="shrink-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto max-h-[380px] xl:max-h-[440px] shadow-inner scrollbar-thin">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
-                  
-                  {/* Cột A: Khung Ảnh Nhân Viên (md:col-span-3 2xl:col-span-2) */}
-                  <div className="md:col-span-3 2xl:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
+                  {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
+                  <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
                     <div className="w-full h-36 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
                       {avatarPreview ? (
                         <img
@@ -2184,7 +2103,7 @@ export default function ErpManagementView({
 
                   {/* Cột B & C: LÝ LỊCH NHÂN VIÊN & THÔNG TIN CHẤM CÔNG */}
                   {isSuperAdminSelected ? (
-                    <div className="md:col-span-9 2xl:col-span-10 flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-850 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 shadow-2xs text-center gap-3">
+                    <div className="md:col-span-10 flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-850 rounded-xl border border-dashed border-amber-300 dark:border-amber-700/60 shadow-2xs text-center gap-3">
                       <div className="size-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                         <ShieldCheck size={28} weight="duotone" />
                       </div>
@@ -2199,8 +2118,8 @@ export default function ErpManagementView({
                     </div>
                   ) : (
                     <>
-                      {/* Cột B: LÝ LỊCH NHÂN VIÊN (md:col-span-9 2xl:col-span-5) */}
-                      <div className="md:col-span-9 2xl:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
+                      {/* Cột B: LÝ LỊCH NHÂN VIÊN (5 cột) */}
+                      <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
                         <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
                           <IdentificationBadge size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
@@ -2249,7 +2168,6 @@ export default function ErpManagementView({
                               onChange={(e) => setFormDept(e.target.value)}
                               className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
-                              {/* Defensive fallback: Đảm bảo nếu formDept hiện tại chưa có trong departments, luôn render option tương ứng để tránh bị browser nhảy sai bộ phận */}
                               {formDept && !departments.some((d) => d.name === formDept) && (
                                 <option value={formDept}>{formDept}</option>
                               )}
@@ -2271,7 +2189,6 @@ export default function ErpManagementView({
                               onChange={(e) => setFormPosition(e.target.value)}
                               className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
-                              {/* Defensive fallback: Đảm bảo nếu formPosition chưa có trong positions, luôn có option tương ứng */}
                               {formPosition && !positions.includes(formPosition) && (
                                 <option value={formPosition}>{formPosition}</option>
                               )}
@@ -2384,8 +2301,8 @@ export default function ErpManagementView({
                         </div>
                       </div>
 
-                      {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (md:col-span-12 2xl:col-span-5) */}
-                      <div className="md:col-span-12 2xl:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
+                      {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (5 cột) */}
+                      <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
                         <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -2549,13 +2466,12 @@ export default function ErpManagementView({
                       </div>
                     </>
                   )}
-
                 </div>
               </div>
 
-              {/* Chân Drawer: Status bar & Action Buttons */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between px-5 py-3 bg-white dark:bg-slate-850 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                {/* Tên nhân viên đang chọn ở góc trái */}
+              {/* 4. CHÂN FORM: STATUS BAR & ACTION BUTTONS (CỐ ĐỊNH Ở ĐÁY) */}
+              <div className="shrink-0 flex flex-wrap items-center justify-between px-4 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
+                {/* Tên nhân viên đang chọn ở góc trái dưới cùng */}
                 <div className="flex items-center gap-2.5 text-xs">
                   <span className={`w-2 h-2 rounded-full ${formCode ? "bg-emerald-500 animate-pulse" : "bg-slate-300 dark:bg-slate-600"}`}></span>
                   <span className="text-slate-900 dark:text-slate-100 font-semibold tracking-tight">
@@ -2567,7 +2483,7 @@ export default function ErpManagementView({
                     </span>
                   )}
                   {selectedEmp && (
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hidden sm:inline">
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                       {selectedEmp.dept} • {selectedEmp.position}
                     </span>
                   )}
@@ -2598,13 +2514,10 @@ export default function ErpManagementView({
                   </button>
 
                   {/* Nút Xóa */}
-                  {isAdmin && selectedId && (
+                  {isAdmin && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        await handleDelete();
-                        setIsEmployeeDrawerOpen(false);
-                      }}
+                      onClick={handleDelete}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
                     >
                       <Trash size={14} weight="duotone" />
@@ -2612,22 +2525,29 @@ export default function ErpManagementView({
                     </button>
                   )}
 
-                  {/* Nút Đóng / Thoát */}
+                  {/* Nút Thoát */}
                   <button
                     type="button"
-                    onClick={() => setIsEmployeeDrawerOpen(false)}
+                    onClick={() => {
+                      setIsDetailOpen(false);
+                      showToast("Đã đóng bảng chi tiết hồ sơ.");
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <DoorOpen size={14} weight="duotone" />
-                    <span>Đóng</span>
+                    <span>Thoát</span>
                   </button>
                 </div>
               </div>
+            </>
+          )}
 
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
+
+
 
 
       {/* ========================================================================= */}
