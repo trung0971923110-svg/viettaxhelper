@@ -1,6 +1,28 @@
 {
   "employees": [
     {
+      "id": "86046d6b-8d36-4a28-a223-6175b9113bf9",
+      "username": "admin",
+      "password": "Admin123",
+      "full_name": "Quản trị viên Hệ thống (Super Admin)",
+      "employee_code": "ADMIN01",
+      "attendanceCode": null,
+      "email": "admin@company.local",
+      "phone": null,
+      "role": "SUPER_ADMIN",
+      "department": null,
+      "departmentId": null,
+      "position": "Quản trị viên Hệ thống",
+      "base_salary": null,
+      "salary": null,
+      "idCard": null,
+      "permissions": [
+        "ALL"
+      ],
+      "status": "active",
+      "created_at": "2026-01-01T00:00:00.000Z"
+    },
+    {
       "id": "ef561b1f-e88d-4048-a284-db53a591c521",
       "username": "nv005",
       "password": "123456",

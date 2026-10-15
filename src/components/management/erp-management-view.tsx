@@ -1793,6 +1793,15 @@ export default function ErpManagementView({
               <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                 {filteredEmployees.length} nhân sự
               </span>
+              <button
+                type="button"
+                onClick={() => setIsDetailOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium transition-all shadow-2xs cursor-pointer ml-1 active:scale-95"
+                title={isDetailOpen ? "Thu gọn bảng chi tiết để mở rộng tối đa danh sách nhân sự" : "Mở bảng chi tiết hồ sơ"}
+              >
+                {isDetailOpen ? <CaretDown size={12} weight="bold" /> : <CaretUp size={12} weight="bold" />}
+                <span>{isDetailOpen ? "Thu gọn chi tiết" : "Mở rộng chi tiết"}</span>
+              </button>
             </div>
             {selectedDeptFilter && (
               <div className="flex items-center gap-1.5">
@@ -1941,8 +1950,8 @@ export default function ErpManagementView({
 
           {/* =================================================================== */}
           {/* =================================================================== */}
-          {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (100% DIỆN TÍCH MÀN HÌNH) */}
-          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin ${isDetailOpen ? "h-44 sm:h-52 xl:h-60 shrink-0 border-b border-slate-200 dark:border-slate-800" : "flex-1 min-h-0"}`}>
+          {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (TỰ ĐỘNG MỞ RỘNG TOÀN BỘ DIỆN TÍCH) */}
+          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin flex-1 min-h-[220px] ${isDetailOpen ? "border-b border-slate-200 dark:border-slate-800" : ""}`}>
             <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
@@ -2100,7 +2109,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {isDetailOpen && (
             <>
-              <div className="flex-1 min-h-0 p-3 sm:p-4 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
+              <div className="shrink-0 max-h-[300px] xl:max-h-[330px] p-2.5 sm:p-3 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
                   <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
