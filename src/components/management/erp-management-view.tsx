@@ -18,7 +18,6 @@ import {
   FileArrowUp,
   FloppyDisk,
   FilePlus,
-  DoorOpen,
   MagnifyingGlass,
   Folder,
   FolderOpen,
@@ -1692,7 +1691,7 @@ export default function ErpManagementView({
                     type="button"
                     onClick={handlePositionDelete}
                     disabled={isSavingPosition}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                   >
                     <Trash size={14} weight="duotone" />
                     <span>Xóa</span>
@@ -1701,9 +1700,9 @@ export default function ErpManagementView({
                   <button
                     type="button"
                     onClick={handlePositionExit}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
                   >
-                    <DoorOpen size={14} weight="duotone" />
+                    <X size={14} weight="bold" />
                     <span>Đóng tab</span>
                   </button>
                 </div>
@@ -1782,7 +1781,7 @@ export default function ErpManagementView({
                   type="button"
                   onClick={handleDeptDelete}
                   disabled={isSavingDept}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-850 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                 >
                   <Trash size={14} weight="duotone" />
                   <span>Xóa</span>
@@ -1791,9 +1790,9 @@ export default function ErpManagementView({
                 <button
                   type="button"
                   onClick={handleDeptExit}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
                 >
-                  <DoorOpen size={14} weight="duotone" />
+                  <X size={14} weight="bold" />
                   <span>Đóng tab</span>
                 </button>
               </div>
@@ -2684,19 +2683,21 @@ export default function ErpManagementView({
                   )}
                 </div>
 
-                {/* Các nút hành động chính ở góc phải */}
+                {/* Các nút hành động chuẩn Web UX (Loại bỏ hoàn toàn trùng lặp Tạo mới/Xóa và nút Thoát desktop thập niên 2000) */}
                 <div className="flex items-center gap-2">
-                  {/* Nút Tạo mới */}
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={handleAddNew}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                    >
-                      <FilePlus size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
-                      <span>Tạo mới</span>
-                    </button>
-                  )}
+                  {/* Nút Đóng (Icon X chuẩn Web) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDetailOpen(false);
+                      showToast("Đã đóng bảng chi tiết hồ sơ.");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                    title="Đóng bảng chi tiết hồ sơ"
+                  >
+                    <X size={14} weight="bold" />
+                    <span>Đóng</span>
+                  </button>
 
                   {/* Nút Lưu */}
                   <button
@@ -2706,31 +2707,6 @@ export default function ErpManagementView({
                   >
                     <FloppyDisk size={14} weight="duotone" />
                     <span>Lưu dữ liệu</span>
-                  </button>
-
-                  {/* Nút Xóa */}
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={handleDelete}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                    >
-                      <Trash size={14} weight="duotone" />
-                      <span>Xóa</span>
-                    </button>
-                  )}
-
-                  {/* Nút Thoát */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsDetailOpen(false);
-                      showToast("Đã đóng bảng chi tiết hồ sơ.");
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    <DoorOpen size={14} weight="duotone" />
-                    <span>Thoát</span>
                   </button>
                 </div>
               </div>

@@ -242,7 +242,7 @@ export default function AdminQrKioskPage() {
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-all text-xs font-medium border border-slate-700/60"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Thoát</span>
+            <span>Quay lại</span>
           </Link>
 
           <div className="h-4 w-px bg-slate-800" />

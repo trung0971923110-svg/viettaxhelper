@@ -33,7 +33,6 @@ import {
   CaretUp,
   FilePlus,
   XCircle,
-  DoorOpen,
   Info,
   Binoculars,
   Briefcase,
@@ -4931,7 +4930,7 @@ export default function ErpAttendanceView({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
                     title="Hủy thao tác và quay về"
                   >
-                    <DoorOpen size={15} weight="duotone" className="text-red-500" />
+                    <X size={15} weight="bold" className="text-slate-500 dark:text-slate-400" />
                     <span>Hủy</span>
                   </button>
 
