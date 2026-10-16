@@ -77,7 +77,8 @@ export default function AIChatBox() {
     pathname === "/tro-ly-ai" ||
     pathname === "/dang-nhap" ||
     pathname === "/login" ||
-    pathname.startsWith("/admin/qr-kiosk")
+    pathname.startsWith("/admin/qr-kiosk") ||
+    pathname.startsWith("/quan-ly-nhan-su")
   ) {
     return null;
   }

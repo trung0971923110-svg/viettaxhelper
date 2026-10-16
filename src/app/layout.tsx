@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
+import MainContainer from "@/components/layout/main-container";
 import PWARegister from "@/components/shared/pwa-register";
 import AIChatBox from "@/components/shared/ai-chat-box";
 import MobileBottomNav from "@/components/mobile/mobile-bottom-nav";
@@ -56,9 +57,7 @@ export default function RootLayout({
       >
         <PWARegister />
         <Header />
-        <main className="flex-1 flex flex-col w-full mx-auto px-2.5 sm:px-4 lg:px-6 2xl:px-8 3xl:px-10 py-3 sm:py-4">
-          {children}
-        </main>
+        <MainContainer>{children}</MainContainer>
         <Footer />
         <AIChatBox />
         <MobileBottomNav />

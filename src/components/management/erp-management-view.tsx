@@ -1319,7 +1319,7 @@ export default function ErpManagementView({
   }, [employeeList, selectedDeptFilter, treeSearch]);
 
   return (
-    <div className="w-full flex-1 min-h-0 h-full flex flex-col rounded-t-2xl rounded-b-none border border-b-0 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="w-full flex-1 min-h-0 h-full flex flex-col bg-white dark:bg-slate-900 overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       {/* ========================================================================= */}
       {/* MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)     */}
       {/* ========================================================================= */}
@@ -2207,8 +2207,8 @@ export default function ErpManagementView({
               <div className="shrink-0 p-2 sm:p-2.5 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 shadow-inner">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-2.5">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
-                  <div className="md:col-span-2 flex flex-col items-center justify-between p-2 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
-                    <div className="w-full h-20 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
+                  <div className="md:col-span-2 flex flex-col items-center justify-between p-2.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-full min-h-[220px]">
+                    <div className="w-28 sm:w-32 aspect-[3/4] max-h-44 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group my-auto">
                       {avatarPreview ? (
                         <img
                           src={avatarPreview}
@@ -2216,9 +2216,9 @@ export default function ErpManagementView({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="flex flex-col items-center text-slate-400 gap-1 p-1 text-center">
-                          <User size={24} weight="duotone" className="text-slate-400 dark:text-slate-500" />
-                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Ảnh nhân viên</span>
+                        <div className="flex flex-col items-center text-slate-400 gap-1.5 p-2 text-center">
+                          <User size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
+                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Ảnh chân dung 3x4</span>
                         </div>
                       )}
                       <button
@@ -2240,7 +2240,7 @@ export default function ErpManagementView({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full mt-1 text-[10px] py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-[0.98]"
+                      className="w-28 sm:w-32 mt-1.5 text-[10px] py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-[0.98]"
                     >
                       <Camera size={12} weight="duotone" className="text-slate-500 dark:text-slate-400" />
                       <span>Chọn ảnh</span>
