@@ -22,7 +22,7 @@ import { TAX_RULES } from "@/constants/taxRules";
 import { grossToNetDecimal, netToGrossDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import RegionSelector from "@/components/shared/region-selector";
-import { Share2 } from "lucide-react";
+import { Share2, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 
 export default function TaxCalculatorGrossNetPage() {
   // Chế độ tính: "gross-to-net" (Gross ➔ Net) hoặc "net-to-gross" (Net ➔ Gross)
@@ -30,6 +30,7 @@ export default function TaxCalculatorGrossNetPage() {
   const [amount, setAmount] = useState<number>(30_000_000);
   const [dependents, setDependents] = useState<number>(1);
   const [isCopiedShare, setIsCopiedShare] = useState(false);
+  const [showAllBrackets, setShowAllBrackets] = useState(false);
   const [region, setRegion] = useState<Region>("I");
   const [insuranceMode, setInsuranceMode] = useState<"actual" | "custom">("actual");
   const [customInsuranceSalary, setCustomInsuranceSalary] = useState<number>(TAX_RULES.BASE_SALARY);
@@ -441,7 +442,7 @@ export default function TaxCalculatorGrossNetPage() {
                 </span>
               </div>
 
-              <div className="py-2.5 space-y-1.5">
+              <div className="py-2.5 space-y-2.5">
                 <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
                   <span>6. Thuế thu nhập cá nhân (TNCN)</span>
                   <span className="font-mono text-rose-600 dark:text-rose-400 text-sm">
@@ -449,51 +450,208 @@ export default function TaxCalculatorGrossNetPage() {
                   </span>
                 </div>
 
-                {/* BẢNG BREAKDOWN TỪNG BẬC THUẾ (Bậc 1 đến Bậc 7) */}
-                <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  <table className="w-full text-left text-[11px] border-collapse bg-white dark:bg-slate-900">
-                    <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800">
-                      <tr>
-                        <th className="px-2.5 py-1.5">Bậc thuế</th>
-                        <th className="px-2.5 py-1.5">Thu nhập tính thuế</th>
-                        <th className="px-2.5 py-1.5 text-center">Thuế suất</th>
-                        <th className="px-2.5 py-1.5 text-right">Tiền thuế</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {TAX_RULES.BRACKETS_7.map((b) => {
-                        const inBracket = result.taxBrackets.find((tb) => tb.bracket === b.bracket);
-                        const taxableAmt = inBracket ? inBracket.taxableInBracket : 0;
-                        const taxAmt = inBracket ? inBracket.taxAmount : 0;
-                        const isActive = taxableAmt > 0;
+                {/* 6.1. THƯỚC ĐO TIẾN TRÌNH BẬC THUẾ LŨY TIẾN (7 SEGMENTS FINTECH PROGRESS GAUGE) */}
+                {(() => {
+                  const activeBrackets = result.taxBrackets.filter((tb) => tb.taxableInBracket > 0);
+                  const maxActiveBracket = activeBrackets.length > 0
+                    ? Math.max(...activeBrackets.map((b) => b.bracket))
+                    : 0;
 
-                        return (
-                          <tr
-                            key={b.bracket}
-                            className={`transition-colors ${
-                              isActive
-                                ? "bg-purple-50/50 dark:bg-purple-950/20 font-medium text-slate-900 dark:text-slate-100"
-                                : "text-slate-400 dark:text-slate-500"
-                            }`}
-                          >
-                            <td className="px-2.5 py-1.5">
-                              Bậc {b.bracket} ({b.description})
-                            </td>
-                            <td className="px-2.5 py-1.5 font-mono">
-                              {taxableAmt > 0 ? formatVND(taxableAmt) : "0 đ"}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-center font-bold">
-                              {Math.round(b.rate * 100)}%
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-mono font-bold">
-                              {taxAmt > 0 ? formatVND(taxAmt) : "0 đ"}
-                            </td>
+                  return (
+                    <div className="p-3 bg-purple-50/70 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-900/60 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
+                          <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                          <span>Tiến trình bậc thuế:</span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[11px] font-mono font-bold shadow-2xs">
+                            {maxActiveBracket > 0
+                              ? `Đang chạm Bậc ${maxActiveBracket} (Thuế suất biên ${Math.round(TAX_RULES.BRACKETS_7[maxActiveBracket - 1].rate * 100)}%)`
+                              : "Miễn thuế TNCN (0%)"}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-purple-700 dark:text-purple-300 font-medium hidden sm:inline">
+                          Thuế suất thực tế: <strong className="font-mono font-bold">{result.effectiveTaxRate}%</strong>
+                        </span>
+                      </div>
+
+                      {/* Thanh tiến trình 7 đoạn (7-Segment Track) */}
+                      <div className="grid grid-cols-7 gap-1 h-2.5 rounded-full overflow-hidden bg-slate-200/80 dark:bg-slate-800 p-0.5">
+                        {TAX_RULES.BRACKETS_7.map((b) => {
+                          const inB = result.taxBrackets.find((tb) => tb.bracket === b.bracket);
+                          const tAmt = inB ? inB.taxableInBracket : 0;
+                          const span = b.max === Infinity ? 50_000_000 : (b.max - b.min);
+                          const pct = Math.min(100, Math.round((tAmt / span) * 100));
+                          const isFull = pct >= 100;
+
+                          return (
+                            <div
+                              key={b.bracket}
+                              className="h-full rounded-sm overflow-hidden bg-slate-100 dark:bg-slate-750 relative"
+                              title={`Bậc ${b.bracket} (${Math.round(b.rate * 100)}%): ${pct}%`}
+                            >
+                              {pct > 0 && (
+                                <div
+                                  style={{ width: `${pct}%` }}
+                                  className={`h-full transition-all duration-500 ${
+                                    isFull
+                                      ? "bg-purple-600 dark:bg-purple-500"
+                                      : "bg-gradient-to-r from-purple-500 to-amber-500"
+                                  }`}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Chú thích 7 bậc */}
+                      <div className="grid grid-cols-7 text-[10px] text-center font-mono text-slate-500 dark:text-slate-400">
+                        {TAX_RULES.BRACKETS_7.map((b) => {
+                          const isReached = b.bracket <= maxActiveBracket && maxActiveBracket > 0;
+                          const isCurrent = b.bracket === maxActiveBracket;
+                          return (
+                            <div key={b.bracket} className="flex flex-col items-center">
+                              <span className={`font-semibold ${isCurrent ? "text-purple-700 dark:text-purple-300 font-bold" : isReached ? "text-purple-600/80 dark:text-purple-400/80" : ""}`}>
+                                B{b.bracket}
+                              </span>
+                              <span className={`text-[9px] ${isCurrent ? "text-purple-700 dark:text-purple-300 font-bold" : "text-slate-400"}`}>
+                                {Math.round(b.rate * 100)}%
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 6.2. BẢNG CHI TIẾT TỪNG BẬC THUẾ (HIỂN THỊ THÔNG MINH, TRÁNH DÒNG 0 Đ KÉO DÀI) */}
+                {(() => {
+                  const activeBrackets = result.taxBrackets.filter((tb) => tb.taxableInBracket > 0);
+                  const maxActiveBracket = activeBrackets.length > 0
+                    ? Math.max(...activeBrackets.map((b) => b.bracket))
+                    : 0;
+
+                  return (
+                    <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                      <table className="w-full text-left text-[11px] border-collapse bg-white dark:bg-slate-900">
+                        <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800">
+                          <tr>
+                            <th className="px-2.5 py-1.5">Bậc thuế</th>
+                            <th className="px-2.5 py-1.5">Thu nhập tính thuế</th>
+                            <th className="px-2.5 py-1.5 text-center">Thuế suất</th>
+                            <th className="px-2.5 py-1.5 text-right">Tiền thuế</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {/* CÁC BẬC CÓ PHÁT SINH THUẾ (ACTIVE BRACKETS) */}
+                          {TAX_RULES.BRACKETS_7.filter(
+                            (b) => showAllBrackets || b.bracket <= Math.max(1, maxActiveBracket)
+                          ).map((b) => {
+                            const inBracket = result.taxBrackets.find((tb) => tb.bracket === b.bracket);
+                            const taxableAmt = inBracket ? inBracket.taxableInBracket : 0;
+                            const taxAmt = inBracket ? inBracket.taxAmount : 0;
+                            const isActive = taxableAmt > 0;
+                            const span = b.max === Infinity ? 50_000_000 : (b.max - b.min);
+                            const pct = Math.min(100, Math.round((taxableAmt / span) * 100));
+
+                            return (
+                              <tr
+                                key={b.bracket}
+                                className={`transition-colors ${
+                                  isActive
+                                    ? "bg-purple-50/50 dark:bg-purple-950/20 font-medium text-slate-900 dark:text-slate-100"
+                                    : "text-slate-400 dark:text-slate-500"
+                                }`}
+                              >
+                                <td className="px-2.5 py-1.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <span>Bậc {b.bracket} ({b.description})</span>
+                                    {isActive && (
+                                      <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${
+                                        pct >= 100
+                                          ? "bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300"
+                                          : "bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300"
+                                      }`}>
+                                        {pct >= 100 ? "Đầy 100%" : `Đạt ${pct}%`}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-2.5 py-1.5 font-mono">
+                                  {taxableAmt > 0 ? (
+                                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                      {formatVND(taxableAmt)}
+                                    </span>
+                                  ) : (
+                                    "0 đ"
+                                  )}
+                                </td>
+                                <td className="px-2.5 py-1.5 text-center font-bold">
+                                  {Math.round(b.rate * 100)}%
+                                </td>
+                                <td className="px-2.5 py-1.5 text-right font-mono font-bold">
+                                  {taxAmt > 0 ? (
+                                    <span className="text-rose-600 dark:text-rose-400">
+                                      {formatVND(taxAmt)}
+                                    </span>
+                                  ) : (
+                                    "0 đ"
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+
+                          {/* DÒNG TÓM TẮT THÔNG MINH CHO CÁC BẬC CHƯA PHÁT SINH (TRÁNH BẢNG KÉO DÀI THỤ ĐỘNG) */}
+                          {!showAllBrackets && maxActiveBracket < 7 && (
+                            <tr className="bg-slate-50/70 dark:bg-slate-850/50 text-slate-500 dark:text-slate-400">
+                              <td colSpan={4} className="px-2.5 py-2">
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0"></span>
+                                    <span>
+                                      {maxActiveBracket === 0 ? (
+                                        "Toàn bộ 7 bậc thuế: Chưa phát sinh nghĩa vụ nộp thuế (0 đ)"
+                                      ) : (
+                                        <>
+                                          <strong>Bậc {maxActiveBracket + 1} → Bậc 7 ({Math.round(TAX_RULES.BRACKETS_7[maxActiveBracket].rate * 100)}% – 35%):</strong> Chưa chạm ngưỡng (0 đ)
+                                        </>
+                                      )}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowAllBrackets(true)}
+                                    className="inline-flex items-center gap-0.5 text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+                                  >
+                                    <span>Hiện {maxActiveBracket === 0 ? "7 bậc" : `${7 - maxActiveBracket} bậc còn lại`}</span>
+                                    <ChevronDown className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+
+                          {showAllBrackets && maxActiveBracket < 7 && (
+                            <tr className="bg-slate-50/50 dark:bg-slate-850/30 text-slate-500">
+                              <td colSpan={4} className="px-2.5 py-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAllBrackets(false)}
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 font-semibold underline underline-offset-2 cursor-pointer"
+                                >
+                                  <span>Thu gọn các bậc 0 đ</span>
+                                  <ChevronUp className="w-3 h-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
               </div>
 
               {exemptAllowances > 0 && (
