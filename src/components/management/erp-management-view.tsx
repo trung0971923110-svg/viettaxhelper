@@ -36,6 +36,9 @@ import {
   EyeSlash,
   Table as FileSpreadsheet,
   Bank,
+  Lightning,
+  PencilSimple,
+  CheckSquare,
 } from "@phosphor-icons/react";
 import { CompanyEmployee, Department } from "@/types/attendance";
 
@@ -45,6 +48,24 @@ export interface ErpDepartment {
   code: string;
   priority?: string;
 }
+
+export interface HolidayItem {
+  id: string;
+  date: string;
+  name: string;
+  days: number;
+  rate: string;
+}
+
+export const DEFAULT_HOLIDAYS_2026: HolidayItem[] = [
+  { id: "h-01", date: "01/01/2026", name: "Tết Dương Lịch 2026", days: 1, rate: "300% (Ngày lễ)" },
+  { id: "h-02", date: "16/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)" },
+  { id: "h-03", date: "26/04/2026", name: "Giỗ Tổ Hùng Vương", days: 1, rate: "300% (Ngày lễ)" },
+  { id: "h-04", date: "30/04/2026", name: "Giải phóng Miền Nam", days: 1, rate: "300% (Ngày lễ)" },
+  { id: "h-05", date: "01/05/2026", name: "Quốc tế Lao động", days: 1, rate: "300% (Ngày lễ)" },
+  { id: "h-06", date: "02/09/2026", name: "Quốc Khánh", days: 2, rate: "300% (Ngày lễ)" },
+  { id: "h-07", date: "21/11/2026", name: "Ngày thành lập công ty", days: 1, rate: "200% (Nghỉ riêng)" },
+];
 
 interface ErpManagementViewProps {
   initialEmployees?: CompanyEmployee[];
@@ -579,14 +600,108 @@ export default function ErpManagementView({
     email: "contact@viettax.vn",
   });
 
-  // Dữ liệu ngày lễ 2026
-  const [holidays, setHolidays] = useState([
-    { name: "Tết Dương Lịch", date: "01/01/2026", days: 1 },
-    { name: "Tết Nguyên Đán Bính Ngọ 2026", date: "16/02/2026 - 22/02/2026", days: 7 },
-    { name: "Giỗ Tổ Hùng Vương", date: "26/04/2026", days: 1 },
-    { name: "Ngày Giải Phóng & Quốc Tế Lao Động", date: "30/04/2026 - 01/05/2026", days: 2 },
-    { name: "Quốc Khánh Nước CHXHCN Việt Nam", date: "01/09/2026 - 02/09/2026", days: 2 },
-  ]);
+  // Dữ liệu ngày lễ 2026 (Khai Báo Danh Mục Ngày Lễ & Nghỉ Bù Năm 2026)
+  const [holidays, setHolidays] = useState<HolidayItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("erp_holidays_2026");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+    }
+    return DEFAULT_HOLIDAYS_2026;
+  });
+
+  const saveHolidaysState = (items: HolidayItem[]) => {
+    setHolidays(items);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("erp_holidays_2026", JSON.stringify(items));
+      } catch (e) {}
+    }
+  };
+
+  // State Thêm / Sửa Ngày lễ
+  const [editingHoliday, setEditingHoliday] = useState<HolidayItem | null>(null);
+  const [isAddingHoliday, setIsAddingHoliday] = useState(false);
+  const [holidayFormDate, setHolidayFormDate] = useState("");
+  const [holidayFormName, setHolidayFormName] = useState("");
+  const [holidayFormDays, setHolidayFormDays] = useState(1);
+  const [holidayFormRate, setHolidayFormRate] = useState("300% (Ngày lễ)");
+
+  const handleResetNationalHolidays = () => {
+    saveHolidaysState(DEFAULT_HOLIDAYS_2026);
+    setIsAddingHoliday(false);
+    setEditingHoliday(null);
+    showToast("Đã nạp danh mục ngày nghỉ Lễ Quốc Gia 2026 theo Bộ Luật Lao Động!", "success");
+  };
+
+  const handleOpenAddHoliday = () => {
+    setEditingHoliday(null);
+    setHolidayFormDate("");
+    setHolidayFormName("");
+    setHolidayFormDays(1);
+    setHolidayFormRate("300% (Ngày lễ)");
+    setIsAddingHoliday(true);
+  };
+
+  const handleOpenEditHoliday = (item: HolidayItem) => {
+    setEditingHoliday(item);
+    setHolidayFormDate(item.date);
+    setHolidayFormName(item.name);
+    setHolidayFormDays(item.days);
+    setHolidayFormRate(item.rate);
+    setIsAddingHoliday(true);
+  };
+
+  const handleSaveHoliday = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!holidayFormName.trim()) {
+      showToast("Vui lòng nhập tên dịp lễ!", "error");
+      return;
+    }
+    if (!holidayFormDate.trim()) {
+      showToast("Vui lòng nhập ngày của dịp lễ (Ví dụ: 01/01/2026)!", "error");
+      return;
+    }
+    if (editingHoliday) {
+      const updated = holidays.map((h) =>
+        h.id === editingHoliday.id
+          ? {
+              ...h,
+              date: holidayFormDate.trim(),
+              name: holidayFormName.trim(),
+              days: Number(holidayFormDays) || 1,
+              rate: holidayFormRate,
+            }
+          : h
+      );
+      saveHolidaysState(updated);
+      showToast(`Đã cập nhật dịp lễ "${holidayFormName.trim()}"!`, "success");
+    } else {
+      const newItem: HolidayItem = {
+        id: `h-${Date.now()}`,
+        date: holidayFormDate.trim(),
+        name: holidayFormName.trim(),
+        days: Number(holidayFormDays) || 1,
+        rate: holidayFormRate,
+      };
+      saveHolidaysState([...holidays, newItem]);
+      showToast(`Đã thêm dịp lễ "${holidayFormName.trim()}"!`, "success");
+    }
+    setIsAddingHoliday(false);
+    setEditingHoliday(null);
+  };
+
+  const handleDeleteHoliday = (id: string, name: string) => {
+    if (confirm(`Bạn có chắc muốn xóa dịp lễ "${name}" khỏi danh mục?`)) {
+      const filtered = holidays.filter((h) => h.id !== id);
+      saveHolidaysState(filtered);
+      showToast(`Đã xóa dịp lễ "${name}"!`, "info");
+    }
+  };
 
   // Dữ liệu ngày cuối tuần
   const [weekendConfig, setWeekendConfig] = useState({
@@ -2865,36 +2980,297 @@ export default function ErpManagementView({
 
       {/* Modal 4: Khai báo ngày lễ */}
       {activeModal === "holidays" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                <CalendarPlus size={20} weight="duotone" />
-                <span>Danh mục Ngày lễ & Tết 2026 (Bộ Lao Động)</span>
-              </h3>
-              <button onClick={() => setActiveModal(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {holidays.map((h, i) => (
-                <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 text-xs">
-                  <div>
-                    <p className="font-bold text-emerald-900 dark:text-emerald-200">{h.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{h.date}</p>
-                  </div>
-                  <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
-                    Nghỉ {h.days} ngày
-                  </span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+            {/* 1. Header Box */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-850/90">
+              <div className="flex items-start gap-3">
+                <div className="size-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs border border-emerald-200/60 dark:border-emerald-800/60 mt-0.5">
+                  <CalendarPlus size={22} weight="duotone" />
                 </div>
-              ))}
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                    Khai Báo Danh Mục Ngày Lễ & Nghỉ Bù (Năm 2026)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Thiết lập các ngày nghỉ lễ hưởng nguyên lương và hệ số làm thêm giờ theo Luật LĐ
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Nút ⚡ Nạp lễ Quốc Gia */}
+                <button
+                  type="button"
+                  onClick={handleResetNationalHolidays}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
+                  title="Khôi phục danh sách các ngày lễ luật định của Quốc Gia năm 2026"
+                >
+                  <Lightning size={14} weight="fill" className="text-amber-500" />
+                  <span>Nạp lễ Quốc Gia</span>
+                </button>
+
+                {/* Nút + Thêm ngày */}
+                <button
+                  type="button"
+                  onClick={handleOpenAddHoliday}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
+                  title="Thêm một ngày lễ hoặc ngày nghỉ đặc thù của doanh nghiệp"
+                >
+                  <Plus size={14} weight="bold" />
+                  <span>Thêm ngày</span>
+                </button>
+
+                {/* Nút X Đóng */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    setIsAddingHoliday(false);
+                    setEditingHoliday(null);
+                  }}
+                  className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer transition-colors"
+                  title="Đóng"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
-            <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs active:scale-[0.98] transition-all"
+
+            {/* 2. Form Thêm / Sửa Ngày lễ (khi bấm [+ Thêm ngày] hoặc [✏️]) */}
+            {isAddingHoliday && (
+              <form
+                onSubmit={handleSaveHoliday}
+                className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 border-b border-emerald-200/80 dark:border-emerald-800/80 animate-in fade-in duration-200"
               >
-                Đã hiểu
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
+                      {editingHoliday ? "Chỉnh sửa ngày lễ" : "Khai báo ngày lễ mới"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingHoliday(false);
+                      setEditingHoliday(null);
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+                  >
+                    Hủy bỏ
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                  {/* Ngày dịp lễ */}
+                  <div className="sm:col-span-3 flex flex-col gap-1">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      Mã / Ngày (dd/mm/yyyy):
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ví dụ: 01/01/2026"
+                      value={holidayFormDate}
+                      onChange={(e) => setHolidayFormDate(e.target.value)}
+                      required
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Tên dịp lễ */}
+                  <div className="sm:col-span-4 flex flex-col gap-1">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      Tên dịp lễ:
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ví dụ: Tết Trung Thu, Ngày thành lập..."
+                      value={holidayFormName}
+                      onChange={(e) => setHolidayFormName(e.target.value)}
+                      required
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Số ngày nghỉ */}
+                  <div className="sm:col-span-2 flex flex-col gap-1">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      Số ngày nghỉ:
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={holidayFormDays}
+                      onChange={(e) => setHolidayFormDays(Number(e.target.value))}
+                      required
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-center text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Hệ số lương đi làm */}
+                  <div className="sm:col-span-3 flex flex-col gap-1">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      Hệ số lương đi làm:
+                    </label>
+                    <select
+                      value={holidayFormRate}
+                      onChange={(e) => setHolidayFormRate(e.target.value)}
+                      className="h-8 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                    >
+                      <option value="300% (Ngày lễ)">300% (Ngày lễ)</option>
+                      <option value="200% (Nghỉ riêng)">200% (Nghỉ riêng)</option>
+                      <option value="150% (Ngày thường)">150% (Ngày thường)</option>
+                      <option value="100% (Hưởng nguyên lương)">100% (Hưởng nguyên lương)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 mt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingHoliday(false);
+                      setEditingHoliday(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer transition-all"
+                  >
+                    {editingHoliday ? "Lưu thay đổi" : "Thêm vào danh mục"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 3. Section Title Bar */}
+            <div className="px-5 py-2.5 bg-slate-100/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                DANH SÁCH NGÀY LỄ TRONG NĂM (NĂM 2026):
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono">
+                {holidays.length} dịp lễ • Tổng {holidays.reduce((sum, h) => sum + (h.days || 1), 0)} ngày nghỉ
+              </span>
+            </div>
+
+            {/* 4. Table Grid */}
+            <div className="flex-1 overflow-auto max-h-[50vh] scrollbar-thin">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
+                  <tr>
+                    <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 w-36">
+                      MÃ / NGÀY
+                    </th>
+                    <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800">
+                      TÊN DỊP LỄ
+                    </th>
+                    <th className="px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-28">
+                      SỐ NGÀY
+                    </th>
+                    <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 w-52">
+                      HỆ SỐ LƯƠNG ĐI LÀM
+                    </th>
+                    <th className="px-3 py-2.5 text-center w-28">
+                      THAO TÁC
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                  {holidays.map((h, idx) => {
+                    const isHolidayRate300 = h.rate.includes("300%");
+                    return (
+                      <tr
+                        key={h.id || idx}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition-colors group"
+                      >
+                        {/* 1. MÃ / NGÀY */}
+                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 font-mono text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className="text-base leading-none">📅</span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">{h.date}</span>
+                          </div>
+                        </td>
+
+                        {/* 2. TÊN DỊP LỄ */}
+                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 font-medium text-slate-900 dark:text-slate-100">
+                          <div className="flex items-center gap-2">
+                            <span>{h.name}</span>
+                          </div>
+                        </td>
+
+                        {/* 3. SỐ NGÀY */}
+                        <td className="px-3 py-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {h.days} ngày
+                          </span>
+                        </td>
+
+                        {/* 4. HỆ SỐ LƯƠNG ĐI LÀM */}
+                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${
+                              isHolidayRate300
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80"
+                                : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/80"
+                            }`}>
+                              <CheckSquare size={14} weight="fill" className={isHolidayRate300 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"} />
+                              <span>{h.rate}</span>
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* 5. THAO TÁC */}
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {/* Nút Sửa [✏️] */}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditHoliday(h)}
+                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                              title={`Chỉnh sửa "${h.name}"`}
+                            >
+                              <PencilSimple size={14} weight="duotone" />
+                            </button>
+
+                            {/* Nút Xóa [🗑️] */}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHoliday(h.id, h.name)}
+                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                              title={`Xóa "${h.name}"`}
+                            >
+                              <Trash size={14} weight="duotone" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* 5. Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-850/90 text-xs">
+              <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[11px]">
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">⚖️ Điều 112 & Điều 98 BLLĐ 2019:</span>
+                <span>Nghỉ lễ hưởng nguyên lương 100%. Làm thêm ngày lễ hưởng tối thiểu 300% (200% phụ trội miễn thuế TNCN).</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveModal(null);
+                  setIsAddingHoliday(false);
+                  setEditingHoliday(null);
+                }}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 shadow-2xs cursor-pointer transition-all"
+              >
+                Đóng
               </button>
             </div>
           </div>
