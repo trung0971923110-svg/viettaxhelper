@@ -276,6 +276,20 @@
       - Bậc 4-7 (0 đ) được gom thông minh dạng tóm tắt có thể mở rộng/thu gọn.
       - Đưa **Thuế suất thực tế (`result.effectiveTaxRate%`)** lên thành **Badge nổi bật trên Thẻ Đen Kết Quả** ngay cạnh `Lương Thực Nhận (NET): 26.612.500 đ`, giúp người dùng nhận diện ngay hiệu suất thuế trong 1 giây.
       - Toàn bộ 30/30 unit tests pass, TypeScript 0 lỗi (Zero `any`). Commit `f6db5bd` push lên `origin main`.
-
-
-
+    - *4. Hệ thống Phân loại Phụ cấp 3 Nhóm & Làm thêm giờ OT Chuẩn Luật 2026 (`src/lib/tax/allowance-calculator.ts`)*:
+      - **Động cơ Phụ cấp Chuẩn Luật (`allowance-calculator.ts`)**:
+        - *Nhóm 1 (Miễn thuế TNCN có điều kiện / hạn mức)*: Ăn trưa `MEAL` (trần 730k theo TT 26/2015, dôi dư chịu thuế), Trang phục `UNIFORM` (trần ~416.667đ/tháng theo TT 111/2013), Điện thoại `PHONE` (miễn theo khoán chi), Xăng xe `TRANSPORT` (miễn theo khoán công tác), Nhà ở `HOUSING` (chịu thuế tối đa 15% tổng TNCT khác). Không đóng BHXH.
+        - *Nhóm 2 (Chịu thuế TNCN)*: Chuyên cần `ATTENDANCE` (không đóng BH), Trách nhiệm `RESPONSIBILITY` (CÓ đóng BHXH theo TT 59/2015), Thâm niên `SENIORITY` (CÓ đóng BHXH), Nuôi con nhỏ `CHILD_CARE` (không đóng BH).
+        - *Nhóm 3 (Làm thêm giờ OT)*: Ngày thường (150% - miễn 50%), Cuối tuần (200% - miễn 100%), Lễ tết (300% - miễn 200%) theo Điều 9 TT 111/2013.
+      - **Tích hợp Bảng lương Hàng loạt (`/bang-luong-hang-loat`)**:
+        - Cụm cột "Phụ Cấp & Hỗ Trợ" có nút `[ ＋ Bung ]`: Khi thu gọn hiển thị tổng phụ cấp + nhãn phân loại `(Miễn: ...k • Chịu: ...k)`; khi bung mở rộng thành 2 cột con `PC Miễn Thuế` (xanh ngọc) và `PC Chịu Thuế` (tím).
+        - Phiếu lương Modal (Waterfall): Phân tách rõ ràng 3 nhóm thu nhập, cảnh báo phụ cấp vượt trần và bóc tách giờ OT chịu thuế vs miễn thuế.
+      - **Tích hợp Máy tính Thuế TNCN (`/tinh-thue-tncn`)**:
+        - Khối cấu hình Phụ cấp & Làm thêm giờ 3 nhóm dạng Accordion có 3 sub-tab (1. Miễn thuế, 2. Chịu thuế, 3. Làm thêm OT).
+        - Tự động định dạng phân cách hàng nghìn `Intl.NumberFormat`, nút chọn nhanh preset ([0 đ], [730k], [416k], [1Tr], [2Tr]).
+        - Cảnh báo trực quan màu hổ phách khi số tiền vượt trần luật.
+        - Kết nối chặt chẽ vào engine `Decimal.js` (cả 2 chiều Gross ➔ Net và Net ➔ Gross qua Binary Search).
+        - Bảng diễn giải chi tiết cập nhật bước 1 Lương cơ bản, bước 2 Phụ cấp 3 nhóm, bước 3 Tiền làm thêm giờ OT.
+      - **Cơ sở dữ liệu & Kiểm thử**:
+        - Schema migration `docs/allowances-schema.sql` với bảng `allowances` và `employee_allowances` cùng dữ liệu mẫu.
+        - Bộ kiểm thử unit tests `allowance-calculator.test.ts` pass 8/8 tests. Toàn bộ 38/38 unit tests pass 100%, TypeScript compile 0 lỗi (Zero `any`). Commit `eb950d1` push lên `origin main`.
