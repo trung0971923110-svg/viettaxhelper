@@ -1212,7 +1212,7 @@ export default function ErpManagementView({
   }, [employeeList, selectedDeptFilter, treeSearch]);
 
   return (
-    <div className="w-full flex-1 min-h-0 h-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="w-full flex-1 min-h-0 h-full flex flex-col rounded-t-2xl rounded-b-none border border-b-0 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       {/* ========================================================================= */}
       {/* MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)     */}
       {/* ========================================================================= */}
@@ -2109,11 +2109,11 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {isDetailOpen && (
             <>
-              <div className="shrink-0 max-h-[300px] xl:max-h-[330px] p-2.5 sm:p-3 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+              <div className="shrink-0 max-h-[195px] sm:max-h-[210px] xl:max-h-[225px] p-2 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-2.5">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
-                  <div className="md:col-span-2 flex flex-col items-center justify-between p-3 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
-                    <div className="w-full h-36 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
+                  <div className="md:col-span-2 flex flex-col items-center justify-between p-2 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
+                    <div className="w-full h-20 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col items-center justify-center overflow-hidden relative group">
                       {avatarPreview ? (
                         <img
                           src={avatarPreview}
@@ -2121,9 +2121,9 @@ export default function ErpManagementView({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="flex flex-col items-center text-slate-400 gap-1.5 p-2 text-center">
-                          <User size={36} weight="duotone" className="text-slate-400 dark:text-slate-500" />
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Ảnh nhân viên</span>
+                        <div className="flex flex-col items-center text-slate-400 gap-1 p-1 text-center">
+                          <User size={24} weight="duotone" className="text-slate-400 dark:text-slate-500" />
+                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Ảnh nhân viên</span>
                         </div>
                       )}
                       <button
@@ -2132,7 +2132,7 @@ export default function ErpManagementView({
                         title="Đổi ảnh đại diện"
                         className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium cursor-pointer"
                       >
-                        <Camera size={20} weight="duotone" />
+                        <Camera size={16} weight="duotone" />
                       </button>
                     </div>
                     <input
@@ -2145,9 +2145,9 @@ export default function ErpManagementView({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full mt-2.5 text-xs py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+                      className="w-full mt-1 text-[10px] py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-medium transition-colors flex items-center justify-center gap-1 cursor-pointer shadow-2xs active:scale-[0.98]"
                     >
-                      <Camera size={14} weight="duotone" className="text-slate-500 dark:text-slate-400" />
+                      <Camera size={12} weight="duotone" className="text-slate-500 dark:text-slate-400" />
                       <span>Chọn ảnh</span>
                     </button>
                   </div>
@@ -2172,18 +2172,18 @@ export default function ErpManagementView({
                       {/* Cột B: LÝ LỊCH NHÂN VIÊN (5 cột) */}
                       <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
-                        <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
-                          <IdentificationBadge size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                        <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-1.5">
+                          <IdentificationBadge size={15} weight="duotone" className="text-slate-600 dark:text-slate-400" />
                           <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                             Lý lịch nhân viên
                           </span>
                         </div>
                         
                         {/* Các trường nhập liệu lý lịch */}
-                        <div className="p-3 space-y-2.5 text-xs">
+                        <div className="p-2 space-y-1.5 text-xs">
                           {/* Mã NV */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Mã NV:
                             </label>
                             <input
@@ -2191,13 +2191,13 @@ export default function ErpManagementView({
                               value={formCode}
                               onChange={(e) => setFormCode(e.target.value)}
                               placeholder="NV001"
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
                             />
                           </div>
 
                           {/* Họ tên */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Họ tên:
                             </label>
                             <input
@@ -2205,19 +2205,19 @@ export default function ErpManagementView({
                               value={formFullName}
                               onChange={(e) => setFormFullName(e.target.value)}
                               placeholder="Nhập họ và tên..."
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
                             />
                           </div>
 
                           {/* Bộ phận */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Bộ phận:
                             </label>
                             <select
                               value={formDept}
                               onChange={(e) => setFormDept(e.target.value)}
-                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
                               {formDept && !departments.some((d) => d.name === formDept) && (
                                 <option value={formDept}>{formDept}</option>
@@ -2232,13 +2232,13 @@ export default function ErpManagementView({
 
                           {/* Chức vụ */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Chức vụ:
                             </label>
                             <select
                               value={formPosition}
                               onChange={(e) => setFormPosition(e.target.value)}
-                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
                               {formPosition && !positions.includes(formPosition) && (
                                 <option value={formPosition}>{formPosition}</option>
@@ -2253,14 +2253,14 @@ export default function ErpManagementView({
 
                           {/* Ngày sinh & Giới tính */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Ngày sinh:
                             </label>
                             <input
                               type="date"
                               value={formBirthDate}
                               onChange={(e) => setFormBirthDate(e.target.value)}
-                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <div className="flex items-center gap-3 pl-2 text-xs">
                               <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
@@ -2288,14 +2288,14 @@ export default function ErpManagementView({
 
                           {/* Ngày vào & Ngày ra */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Ngày vào:
                             </label>
                             <input
                               type="date"
                               value={formJoinDate}
                               onChange={(e) => setFormJoinDate(e.target.value)}
-                              className="flex-1 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <label className="text-xs font-medium text-slate-500 pl-1 shrink-0">
                               Ngày ra:
@@ -2306,7 +2306,7 @@ export default function ErpManagementView({
                                 readOnly
                                 value=""
                                 placeholder="Đang làm việc"
-                                className="w-28 h-8 px-2 text-xs rounded-lg bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-emerald-300 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-center font-medium placeholder:text-emerald-600 dark:placeholder:text-emerald-400 select-none shadow-2xs cursor-default"
+                                className="w-24 h-7 px-2 text-xs rounded-lg bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-emerald-300 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-center font-medium placeholder:text-emerald-600 dark:placeholder:text-emerald-400 select-none shadow-2xs cursor-default"
                                 title="Nhân viên đang làm việc (bỏ chọn 'Đang làm việc' bên dưới để nhập ngày nghỉ việc)"
                               />
                             ) : (
@@ -2314,7 +2314,7 @@ export default function ErpManagementView({
                                 type="date"
                                 value={formLeaveDate}
                                 onChange={(e) => setFormLeaveDate(e.target.value)}
-                                className="w-32 h-8 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-rose-300 dark:border-rose-800 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 shadow-2xs"
+                                className="w-28 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-rose-300 dark:border-rose-800 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 shadow-2xs"
                               />
                             )}
                           </div>
@@ -2355,30 +2355,30 @@ export default function ErpManagementView({
                       {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (5 cột) */}
                       <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
-                        <div className="px-3.5 py-2 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <CalendarCheck size={16} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                        <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <CalendarCheck size={15} weight="duotone" className="text-slate-600 dark:text-slate-400" />
                             <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                               Thông tin chấm công & Tài khoản
                             </span>
                           </div>
-                          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                             Tài khoản đăng nhập
                           </span>
                         </div>
 
                         {/* Các trường thông tin chấm công */}
-                        <div className="p-3 space-y-2.5 text-xs">
+                        <div className="p-2 space-y-1.5 text-xs">
                           {/* Mã chấm công & CCCD */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Mã chấm công:
                             </label>
                             <input
                               type="text"
                               value={formBiometricId}
                               onChange={(e) => setFormBiometricId(e.target.value)}
-                              className="w-20 h-8 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-18 h-7 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Số CCCD:
@@ -2388,13 +2388,13 @@ export default function ErpManagementView({
                               placeholder="001... (12 số CCCD)"
                               value={formIdCardNumber}
                               onChange={(e) => setFormIdCardNumber(e.target.value)}
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Tên chấm công & Ngày cấp */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Tên chấm công:
                             </label>
                             <input
@@ -2402,7 +2402,7 @@ export default function ErpManagementView({
                               value={formBiometricName}
                               onChange={(e) => setFormBiometricName(e.target.value)}
                               placeholder="Nguyen Van B"
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Ngày cấp:
@@ -2412,13 +2412,13 @@ export default function ErpManagementView({
                               placeholder="dd/mm/yyyy"
                               value={formIdCardDate}
                               onChange={(e) => setFormIdCardDate(e.target.value)}
-                              className="w-28 h-8 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-24 h-7 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Nơi cấp CCCD */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Nơi cấp:
                             </label>
                             <input
@@ -2426,13 +2426,13 @@ export default function ErpManagementView({
                               value={formIdCardPlace}
                               onChange={(e) => setFormIdCardPlace(e.target.value)}
                               placeholder="Cục CSQLHC về TTXH"
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Tên đăng nhập & Mật khẩu */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Tên đăng nhập:
                             </label>
                             <input
@@ -2440,33 +2440,33 @@ export default function ErpManagementView({
                               placeholder="nv001"
                               value={formUsername}
                               onChange={(e) => setFormUsername(e.target.value)}
-                              className="flex-1 h-8 px-2.5 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Mật khẩu:
                             </label>
-                            <div className="w-32 relative flex items-center">
+                            <div className="w-30 relative flex items-center">
                               <input
                                 type={showFormPassword ? "text" : "password"}
                                 placeholder="123456"
                                 value={formPassword}
                                 onChange={(e) => setFormPassword(e.target.value)}
-                                className="w-full h-8 px-2.5 pr-7 text-xs font-mono rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                className="w-full h-7 px-2 pr-6 text-xs font-mono rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowFormPassword(!showFormPassword)}
-                                className="absolute right-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                                className="absolute right-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
                                 title={showFormPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                               >
-                                {showFormPassword ? <EyeSlash size={14} weight="duotone" /> : <Eye size={14} weight="duotone" />}
+                                {showFormPassword ? <EyeSlash size={13} weight="duotone" /> : <Eye size={13} weight="duotone" />}
                               </button>
                             </div>
                           </div>
 
                           {/* Điện thoại & Email */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Điện thoại:
                             </label>
                             <input
@@ -2474,7 +2474,7 @@ export default function ErpManagementView({
                               placeholder="0912..."
                               value={formPhone}
                               onChange={(e) => setFormPhone(e.target.value)}
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Email:
@@ -2484,45 +2484,45 @@ export default function ErpManagementView({
                               placeholder="example@gmail.com"
                               value={formEmail}
                               onChange={(e) => setFormEmail(e.target.value)}
-                              className="w-40 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-36 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Nơi ở */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Nơi ở:
                             </label>
                             <input
                               type="text"
                               value={formAddress}
                               onChange={(e) => setFormAddress(e.target.value)}
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Nguyên quán */}
                           <div className="flex items-center gap-2">
-                            <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Nguyên quán:
                             </label>
                             <input
                               type="text"
                               value={formHometown}
                               onChange={(e) => setFormHometown(e.target.value)}
-                              className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
                           {/* Tài khoản ngân hàng nhận lương & Tạm ứng EWA (Đồng bộ VietQR) */}
-                          <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                          <div className="pt-1.5 mt-0.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
                             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-[11px]">
                               <Bank size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)</span>
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                                 Ngân hàng:
                               </label>
                               <input
@@ -2531,7 +2531,7 @@ export default function ErpManagementView({
                                 placeholder="Vietcombank (VCB), MB Bank..."
                                 value={formBankName}
                                 onChange={(e) => setFormBankName(e.target.value)}
-                                className="flex-1 h-8 px-2.5 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                               />
                               <datalist id="erp-bank-list">
                                 <option value="Vietcombank (VCB)" />
@@ -2550,7 +2550,7 @@ export default function ErpManagementView({
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                                 Số tài khoản:
                               </label>
                               <input
@@ -2558,12 +2558,12 @@ export default function ErpManagementView({
                                 placeholder="0011001234567..."
                                 value={formBankAccountNumber}
                                 onChange={(e) => setFormBankAccountNumber(e.target.value)}
-                                className="flex-1 h-8 px-2.5 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                className="flex-1 h-7 px-2 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                               />
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <label className="w-24 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                                 Tên chủ TK:
                               </label>
                               <input
@@ -2571,7 +2571,7 @@ export default function ErpManagementView({
                                 placeholder="NGUYEN VAN A"
                                 value={formBankAccountName}
                                 onChange={(e) => setFormBankAccountName(e.target.value.toUpperCase())}
-                                className="flex-1 h-8 px-2.5 text-xs font-mono font-semibold uppercase rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                className="flex-1 h-7 px-2 text-xs font-mono font-semibold uppercase rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                               />
                             </div>
                           </div>
@@ -2583,7 +2583,7 @@ export default function ErpManagementView({
               </div>
 
               {/* 4. CHÂN FORM: STATUS BAR & ACTION BUTTONS (CỐ ĐỊNH Ở ĐÁY) */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between px-4 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
+              <div className="shrink-0 flex flex-wrap items-center justify-between px-3.5 py-1.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shadow-2xs">
                 {/* Tên nhân viên đang chọn ở góc trái dưới cùng */}
                 <div className="flex items-center gap-2.5 text-xs">
                   <span className={`w-2 h-2 rounded-full ${formCode ? "bg-emerald-500 animate-pulse" : "bg-slate-300 dark:bg-slate-600"}`}></span>
