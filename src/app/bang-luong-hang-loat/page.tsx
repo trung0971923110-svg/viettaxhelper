@@ -577,17 +577,17 @@ export default function BatchPayrollPage() {
                   )}
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Dữ liệu tự động cập nhật liên tục từ{" "}
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Chấm công</span>,{" "}
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Hồ sơ Nhân sự</span> và{" "}
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">Tạm ứng lương</span>.
-                  {lastSyncedAt && (
-                    <span className="ml-1 text-slate-500 dark:text-slate-400 font-mono">
-                      (Đã đồng bộ: {lastSyncedAt.toLocaleTimeString("vi-VN")})
-                    </span>
-                  )}
-                </p>
+                <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-200 font-medium">
+                  <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    Dữ liệu chấm công &amp; tạm ứng đã được tự động đồng bộ
+                    {lastSyncedAt && (
+                      <span className="font-mono text-[11px] ml-1">
+                        lúc {lastSyncedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    )}
+                  </span>
+                </div>
               )}
             </>
           ) : (
@@ -607,9 +607,9 @@ export default function BatchPayrollPage() {
           )}
         </div>
 
-        {/* Nút bấm bên phải */}
-        <div className="flex items-center gap-2 shrink-0">
-          {dataSource === "custom_file" && (
+        {/* Nút bấm bên phải (chỉ hiển thị khi xem file ngoại bộ để quay về dữ liệu hệ thống) */}
+        {dataSource === "custom_file" && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleExtractFromAttendanceAndAdvances}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
@@ -617,19 +617,8 @@ export default function BatchPayrollPage() {
               <RefreshCw size={13} />
               <span>Quay lại Dữ liệu Hệ thống</span>
             </button>
-          )}
-
-          {dataSource === "system" && (
-            <button
-              onClick={() => fetchPayrollFromERP(false)}
-              disabled={isSyncingERP}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={isSyncingERP ? "animate-spin text-emerald-600" : ""} />
-              <span>{isSyncingERP ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP & THAO TÁC EXCEL */}
@@ -697,20 +686,11 @@ export default function BatchPayrollPage() {
             type="button"
             onClick={handleExtractFromAttendanceAndAdvances}
             disabled={isSyncingERP}
-            title="Tự động quét công, làm thêm giờ và tiền tạm ứng của toàn bộ nhân viên để tính bảng lương"
-            className="w-full h-[38px] flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-50/60 dark:bg-emerald-950/30 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700/80 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+            title="Đồng bộ dữ liệu mới nhất từ Chấm công, Hồ sơ nhân sự và Tạm ứng lương để tính toán bảng lương"
+            className="w-full h-[38px] flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-50/70 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
           >
-            {isSyncingERP ? (
-              <>
-                <RefreshCw size={15} className="animate-spin shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="truncate">Đang đồng bộ ERP...</span>
-              </>
-            ) : (
-              <>
-                <CalendarCheck size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="truncate">Đồng bộ Chấm công &amp; Tạm ứng</span>
-              </>
-            )}
+            <RefreshCw size={14} className={`shrink-0 ${isSyncingERP ? "animate-spin text-emerald-600 dark:text-emerald-400" : "text-emerald-600 dark:text-emerald-400"}`} />
+            <span className="truncate">{isSyncingERP ? "Đang đồng bộ..." : "Đồng bộ dữ liệu mới nhất"}</span>
           </button>
         </div>
 
