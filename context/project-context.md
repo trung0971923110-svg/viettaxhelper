@@ -45,6 +45,13 @@
 - **Breakpoints chuẩn hóa `@theme` Tailwind v4:** Bổ sung `--breakpoint-3xl: 1920px;` (22"-24" FHD) và `--breakpoint-4xl: 2560px;` (27"-32" 2K/4K).
 - **Tối ưu chiều cao bảng biểu (`max-h-[740px] 3xl:max-h-[860px]`):** Tận dụng tối đa không gian trục dọc của màn hình 27"-32" để hiển thị 25-35 dòng công mà không cần phân trang hay cuộn quá nhiều.
 
+### 1.7. Chuẩn hóa Hiển thị Khấu trừ & Triệt tiêu Số 0 Âm (`formatDeductionVND`)
+- **Tâm lý học hành vi & Chuẩn kế toán:** Số 0 là giá trị trung tính, tuyệt đối không được mang dấu âm (`-0 đ`). Việc hiển thị `-0 đ` tạo ấn tượng hệ thống lỗi làm tròn hoặc code gắn cứng dấu trừ.
+- **Quy tắc hiển thị:**
+  - Nếu số tiền `<= 0` (hoặc `-0` trong JavaScript float): Hiển thị trung tính `0 đ`.
+  - Nếu số tiền `> 0`: Hiển thị kèm dấu trừ `-[Số tiền] đ` (ví dụ: `-1.260.000 đ`).
+- **Thực thi đồng bộ:** Bắt buộc sử dụng hàm tiện ích `formatDeductionVND(amount)` từ `@/lib/utils/currency-formatter` cho toàn bộ các mục giảm trừ, bảo hiểm NLĐ đóng, thuế TNCN phải nộp, và tạm ứng lương EWA across all screens (`/bang-luong-hang-loat`, `/tinh-thue-tncn`, `/tro-ly-ai`, `RealtimeSalaryHistory`).
+
 ---
 
 ## 2. HỆ THỐNG ĐIỂM DANH & QUÉT MÃ QR THÔNG MINH
