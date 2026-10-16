@@ -260,6 +260,22 @@
     - *Kiểm thử & Xác minh trực quan*:
       - Đo đạc chính xác qua CDP headless Chrome: 1080p (`statusBar.bottom = 985/985`, `gap: 0px`), 2K (`statusBar.bottom = 1345/1345`, `gap: 0px`).
       - TypeScript biên dịch 0 lỗi (`npx tsc --noEmit`), toàn bộ 23/23 unit tests pass 100%. Commit `5e939b0` push lên `origin main`.
+  - **Đợt Cải tiến Trải nghiệm Người dùng & Tinh tế Giao diện (UX/UI Polish 2026)**:
+    - *1. Tab 5 Chấm công (`src/components/attendance/erp-attendance-view.tsx`)*:
+      - Ẩn hoàn toàn 3 cột lặp thừa (`Mã NV`, `Họ tên`, `Phòng ban`) khi đang lọc xem riêng 1 nhân viên (`isSingleEmployee`), tiết kiệm 40% diện tích chiều ngang.
+      - Chế độ xem theo ngày tổng hợp (Vào đầu - Ra cuối), tính thời lượng Duration, hiển thị giờ Vào (xanh lá), giờ Ra (xanh dương hoặc `-` nếu chưa quét).
+      - Bổ sung công tắc chuyển đổi: `[ 📅 Theo ngày ]` vs `[ 📋 Lượt thô ]`.
+    - *2. Modal Khai báo Ngày Lễ & Nghỉ Bù (`src/components/management/erp-management-view.tsx`)*:
+      - Hiển thị dải ngày (Date Range) trực quan cho dịp nghỉ nhiều ngày (ví dụ: Tết Nguyên Đán `16/02 – 20/02/2026`, Quốc Khánh `02/09 – 03/09/2026`).
+      - Tăng khoảng cách nút thao tác Sửa/Xóa lên `gap-2` (8px), thêm hover đỏ cảnh báo cho nút Xóa.
+      - Nút Đóng modal chuyển sang `variant="outline"` nhẹ nhàng, nhường điểm nhấn cho các nút hành động chính.
+    - *3. Máy tính Thuế TNCN Gross ⇄ Net (`src/app/tinh-thue-tncn/page.tsx`)*:
+      - Tự động phân cách hàng nghìn (Chuẩn FinTech `30.000.000` và `730.000`) khi gõ phím.
+      - Bỏ nút điều hướng trùng lặp ở Header, thay bằng nút `[ 🔗 Chia sẻ kết quả ]` (copy tóm tắt vào clipboard) và `[ 🖨️ In / Xuất PDF ]`.
+      - Thước đo 7 bậc thuế lũy tiến (7-Segment FinTech Gauge) trực quan thể hiện bậc thuế đang chạm tới.
+      - Bậc 4-7 (0 đ) được gom thông minh dạng tóm tắt có thể mở rộng/thu gọn.
+      - Đưa **Thuế suất thực tế (`result.effectiveTaxRate%`)** lên thành **Badge nổi bật trên Thẻ Đen Kết Quả** ngay cạnh `Lương Thực Nhận (NET): 26.612.500 đ`, giúp người dùng nhận diện ngay hiệu suất thuế trong 1 giây.
+      - Toàn bộ 30/30 unit tests pass, TypeScript 0 lỗi (Zero `any`). Commit `f6db5bd` push lên `origin main`.
 
 
 
