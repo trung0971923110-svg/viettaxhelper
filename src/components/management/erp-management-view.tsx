@@ -1212,7 +1212,7 @@ export default function ErpManagementView({
   }, [employeeList, selectedDeptFilter, treeSearch]);
 
   return (
-    <div className="w-full h-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="w-full flex-1 min-h-0 h-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       {/* ========================================================================= */}
       {/* MODERN COMMAND TOOLBAR (Thanh công cụ nghiệp vụ chuẩn SaaS Hiện Đại)     */}
       {/* ========================================================================= */}
@@ -1514,7 +1514,7 @@ export default function ErpManagementView({
         {/* ===================================================================== */}
         {/* KHU VỰC PHẢI: NỘI DUNG THEO TAB ĐANG CHỌN                            */}
         {/* ===================================================================== */}
-        <div className="flex-1 flex flex-col h-full overflow-hidden bg-white dark:bg-slate-900">
+        <div className="flex-1 min-h-0 flex flex-col h-full overflow-hidden bg-white dark:bg-slate-900">
           {activeMainTab === "khai-bao-chuc-vu" ? (
             /* GIAO DIỆN KHAI BÁO CHỨC VỤ HIỆN ĐẠI (CHUẨN SAAS MASTER-DETAIL) */
             <div className="flex flex-col md:flex-row h-full bg-slate-50/60 dark:bg-slate-900/40 overflow-hidden">
