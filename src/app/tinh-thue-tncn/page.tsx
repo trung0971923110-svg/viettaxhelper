@@ -161,12 +161,14 @@ export default function TaxCalculatorGrossNetPage() {
             </label>
             <div className="relative">
               <input
-                type="number"
-                step="500000"
-                min="0"
-                value={amount || ""}
-                onChange={(e) => setAmount(Number(e.target.value) || 0)}
-                placeholder="Ví dụ: 30000000"
+                type="text"
+                inputMode="numeric"
+                value={amount > 0 ? new Intl.NumberFormat("vi-VN").format(amount) : ""}
+                onChange={(e) => {
+                  const rawDigits = e.target.value.replace(/\D/g, "");
+                  setAmount(rawDigits ? parseInt(rawDigits, 10) : 0);
+                }}
+                placeholder="Ví dụ: 30.000.000"
                 className="w-full h-11 px-3.5 pr-12 text-base font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all shadow-2xs"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
@@ -248,12 +250,14 @@ export default function TaxCalculatorGrossNetPage() {
             {insuranceMode === "custom" && (
               <div className="mt-2.5">
                 <input
-                  type="number"
-                  step="500000"
-                  min="0"
-                  value={customInsuranceSalary}
-                  onChange={(e) => setCustomInsuranceSalary(Number(e.target.value) || 0)}
-                  placeholder="Nhập mức lương đóng BH..."
+                  type="text"
+                  inputMode="numeric"
+                  value={customInsuranceSalary > 0 ? new Intl.NumberFormat("vi-VN").format(customInsuranceSalary) : ""}
+                  onChange={(e) => {
+                    const rawDigits = e.target.value.replace(/\D/g, "");
+                    setCustomInsuranceSalary(rawDigits ? parseInt(rawDigits, 10) : 0);
+                  }}
+                  placeholder="Nhập mức lương đóng BH (Ví dụ: 5.000.000)..."
                   className="w-full h-9 px-3 text-xs font-mono font-bold rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
               </div>
@@ -266,12 +270,14 @@ export default function TaxCalculatorGrossNetPage() {
               Phụ cấp & Thưởng miễn thuế (Ăn trưa, xăng xe, điện thoại...):
             </label>
             <input
-              type="number"
-              step="100000"
-              min="0"
-              value={exemptAllowances || ""}
-              onChange={(e) => setExemptAllowances(Number(e.target.value) || 0)}
-              placeholder="Ví dụ: 730000"
+              type="text"
+              inputMode="numeric"
+              value={exemptAllowances > 0 ? new Intl.NumberFormat("vi-VN").format(exemptAllowances) : ""}
+              onChange={(e) => {
+                const rawDigits = e.target.value.replace(/\D/g, "");
+                setExemptAllowances(rawDigits ? parseInt(rawDigits, 10) : 0);
+              }}
+              placeholder="Ví dụ: 730.000"
               className="w-full h-9 px-3 text-xs font-mono font-medium rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-2xs"
             />
             <p className="text-[10px] text-slate-400 mt-1">

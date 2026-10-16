@@ -44,6 +44,7 @@ import {
   PaperPlaneTilt,
   ChatText,
   Eye,
+  ListBullets,
 } from "@phosphor-icons/react";
 import ExcelJS from "exceljs";
 import { CompanyEmployee, AttendanceRecord, AttendanceStatus } from "@/types/attendance";
@@ -1014,6 +1015,7 @@ export default function ErpAttendanceView({
   const [rawSearchQuery, setRawSearchQuery] = useState<string>("");
   const [rawDeviceFilter, setRawDeviceFilter] = useState<string>("all");
   const [rawStatusFilter, setRawStatusFilter] = useState<string>("all");
+  const [rawViewMode, setRawViewMode] = useState<"daily" | "raw">("daily");
   const [selectedRawLogId, setSelectedRawLogId] = useState<string | null>(null);
 
   // Bộ lọc theo cây cơ cấu nhân sự (Tree View) dùng cho Tab Dữ liệu vào/ra & Chấm công vắng
@@ -2592,6 +2594,140 @@ export default function ErpAttendanceView({
     });
   }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept, isAdmin, user]);
 
+  // Kiểm tra đang ở chế độ xem một nhân sự cụ thể (chọn từ cây nhân sự hoặc tài khoản nhân viên cá nhân)
+  const isSingleEmployee = Boolean(treeSelectedEmp || (!isAdmin && user));
+
+  // Danh sách dòng quẹt thẻ gom theo ngày (Daily Punch Records: Vào đầu - Ra cuối)
+  const groupedDailyPunchRecords = useMemo(() => {
+    const groups = new Map<string, ErpRawPunchLog[]>();
+    for (const log of filteredRawLogs) {
+      const empKey = (log.employeeId || log.employeeCode || "").trim().toLowerCase();
+      const groupKey = `${empKey}_${log.date}`;
+      const list = groups.get(groupKey) || [];
+      list.push(log);
+      groups.set(groupKey, list);
+    }
+
+    const dayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+
+    const dailyRows: {
+      id: string;
+      employeeId: string;
+      employeeCode: string;
+      employeeName: string;
+      department: string;
+      date: string;
+      dayOfWeek: string;
+      dateDisplay: string;
+      inTime?: string;
+      outTime?: string;
+      durationText: string;
+      durationMinutes: number;
+      device: string;
+      ipAddress?: string;
+      statusBadge: {
+        label: string;
+        variant: "valid" | "warning" | "error";
+      };
+      inLog?: ErpRawPunchLog;
+      outLog?: ErpRawPunchLog;
+      allPunches: ErpRawPunchLog[];
+    }[] = [];
+
+    for (const [groupKey, punches] of groups.entries()) {
+      if (punches.length === 0) continue;
+      const sorted = [...punches].sort((a, b) => a.time.localeCompare(b.time));
+      const first = sorted[0];
+
+      // Phân tách Vào - Ra
+      const inPunches = sorted.filter((p) => p.machineStatus === "Vào");
+      const outPunches = sorted.filter((p) => p.machineStatus === "Ra");
+
+      let inLog: ErpRawPunchLog | undefined = inPunches.length > 0 ? inPunches[0] : undefined;
+      let outLog: ErpRawPunchLog | undefined = outPunches.length > 0 ? outPunches[outPunches.length - 1] : undefined;
+
+      if (!inLog && !outLog) {
+        if (sorted.length === 1) {
+          const [h = 12] = sorted[0].time.split(":").map(Number);
+          if (h < 13) inLog = sorted[0];
+          else outLog = sorted[0];
+        } else {
+          inLog = sorted[0];
+          outLog = sorted[sorted.length - 1];
+        }
+      } else if (!inLog && sorted.length > 1 && sorted[0].id !== outLog?.id) {
+        inLog = sorted[0];
+      } else if (!outLog && sorted.length > 1 && sorted[sorted.length - 1].id !== inLog?.id) {
+        outLog = sorted[sorted.length - 1];
+      }
+
+      const inTime = inLog?.time;
+      const outTime = outLog?.time;
+
+      let durationText = "-";
+      let durationMinutes = 0;
+
+      if (inTime && outTime) {
+        const [hIn = 0, mIn = 0, sIn = 0] = inTime.split(":").map(Number);
+        const [hOut = 0, mOut = 0, sOut = 0] = outTime.split(":").map(Number);
+        let secDiff = (hOut * 3600 + mOut * 60 + sOut) - (hIn * 3600 + mIn * 60 + sIn);
+        if (secDiff < 0) secDiff += 24 * 3600;
+        const hours = Math.floor(secDiff / 3600);
+        const minutes = Math.floor((secDiff % 3600) / 60);
+        durationText = `${hours}h ${String(minutes).padStart(2, "0")}m`;
+        durationMinutes = Math.round(secDiff / 60);
+      }
+
+      let statusBadge: { label: string; variant: "valid" | "warning" | "error" };
+      if (inTime && outTime) {
+        statusBadge = { label: "Đủ công (Vào - Ra)", variant: "valid" };
+      } else if (inTime && !outTime) {
+        statusBadge = { label: "Chưa quét Ra", variant: "warning" };
+      } else {
+        statusBadge = { label: "Chưa quét Vào", variant: "error" };
+      }
+
+      let dayOfWeek = "";
+      let dateDisplay = first.date;
+      try {
+        const parts = first.date.split("-").map(Number);
+        const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+        dayOfWeek = dayNames[dObj.getDay()] || "";
+        dateDisplay = `${String(parts[2]).padStart(2, "0")}/${String(parts[1]).padStart(2, "0")}/${parts[0]}`;
+      } catch {}
+
+      const device = inLog?.device || outLog?.device || first.device || "QR Chấm Công";
+      const ipAddress = inLog?.verifyType || outLog?.verifyType || first.verifyType;
+
+      dailyRows.push({
+        id: groupKey,
+        employeeId: first.employeeId,
+        employeeCode: first.employeeCode,
+        employeeName: first.employeeName,
+        department: first.department,
+        date: first.date,
+        dayOfWeek,
+        dateDisplay,
+        inTime,
+        outTime,
+        durationText,
+        durationMinutes,
+        device,
+        ipAddress,
+        statusBadge,
+        inLog,
+        outLog,
+        allPunches: sorted,
+      });
+    }
+
+    return dailyRows.sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      if (dateCmp !== 0) return dateCmp;
+      return a.employeeCode.localeCompare(b.employeeCode);
+    });
+  }, [filteredRawLogs]);
+
   // Danh sách chấm công vắng được lọc theo cây nhân sự (Tree View)
   const filteredAbsenceRecords = useMemo(() => {
     return absenceRecords
@@ -2833,33 +2969,93 @@ export default function ErpAttendanceView({
       sheet.addRow([`Khoảng thời gian: ${rawFromDate} đến ${rawToDate} | Ngày xuất: ${new Date().toLocaleDateString("vi-VN")}`]);
       sheet.addRow([]);
 
-      sheet.addRow([
-        "STT",
-        "Mã NV / Số ID",
-        "Họ và Tên",
-        "Phòng Ban",
-        "Ngày Quẹt",
-        "Thời Gian (hh:mm:ss)",
-        "Thiết Bị / Điểm Chấm Công",
-        "Trạng Thái Máy",
-        "Kiểu Xác Thực",
-        "Ghi Chú",
-      ]);
-
-      filteredRawLogs.forEach((r, idx) => {
+      if (rawViewMode === "daily") {
+        if (isSingleEmployee && treeSelectedEmp) {
+          sheet.addRow([
+            "STT",
+            "Ngày Quẹt",
+            "Thứ",
+            "Thời Gian Vào",
+            "Thời Gian Ra",
+            "Thời Lượng (Duration)",
+            "Thiết Bị / Điểm Quẹt",
+            "Trạng Thái Ca",
+            "Ghi Chú",
+          ]);
+          groupedDailyPunchRecords.forEach((r, idx) => {
+            sheet.addRow([
+              idx + 1,
+              r.date,
+              r.dayOfWeek,
+              r.inTime || "-",
+              r.outTime || "-",
+              r.durationText,
+              r.device,
+              r.statusBadge.label,
+              r.inLog?.note || r.outLog?.note || "",
+            ]);
+          });
+        } else {
+          sheet.addRow([
+            "STT",
+            "Mã NV / Số ID",
+            "Họ và Tên",
+            "Phòng Ban",
+            "Ngày Quẹt",
+            "Thứ",
+            "Thời Gian Vào",
+            "Thời Gian Ra",
+            "Thời Lượng (Duration)",
+            "Thiết Bị / Điểm Quẹt",
+            "Trạng Thái Ca",
+            "Ghi Chú",
+          ]);
+          groupedDailyPunchRecords.forEach((r, idx) => {
+            sheet.addRow([
+              idx + 1,
+              r.employeeCode,
+              r.employeeName,
+              r.department,
+              r.date,
+              r.dayOfWeek,
+              r.inTime || "-",
+              r.outTime || "-",
+              r.durationText,
+              r.device,
+              r.statusBadge.label,
+              r.inLog?.note || r.outLog?.note || "",
+            ]);
+          });
+        }
+      } else {
         sheet.addRow([
-          idx + 1,
-          r.employeeCode,
-          r.employeeName,
-          r.department,
-          r.date,
-          r.time,
-          r.device && (r.device.includes("QR") || r.device.includes("Kiosk")) ? "QR Chấm Công" : (r.device || "QR Chấm Công"),
-          r.machineStatus,
-          r.verifyType,
-          r.note || "",
+          "STT",
+          "Mã NV / Số ID",
+          "Họ và Tên",
+          "Phòng Ban",
+          "Ngày Quẹt",
+          "Thời Gian (hh:mm:ss)",
+          "Thiết Bị / Điểm Chấm Công",
+          "Trạng Thái Máy",
+          "Kiểu Xác Thực",
+          "Ghi Chú",
         ]);
-      });
+
+        filteredRawLogs.forEach((r, idx) => {
+          sheet.addRow([
+            idx + 1,
+            r.employeeCode,
+            r.employeeName,
+            r.department,
+            r.date,
+            r.time,
+            r.device && (r.device.includes("QR") || r.device.includes("Kiosk")) ? "QR Chấm Công" : (r.device || "QR Chấm Công"),
+            r.machineStatus,
+            r.verifyType,
+            r.note || "",
+          ]);
+        });
+      }
 
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -6446,12 +6642,42 @@ export default function ErpAttendanceView({
                       </button>
                     )}
 
+                    {/* CHUYỂN ĐỔI CHẾ ĐỘ XEM: THEO NGÀY (VÀO - RA) vs LƯỢT QUẸT THÔ */}
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-750 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setRawViewMode("daily")}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          rawViewMode === "daily"
+                            ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        }`}
+                        title="Chế độ xem bảng tổng hợp theo ngày: Vào - Ra - Thời lượng"
+                      >
+                        <CalendarCheck size={14} weight="duotone" />
+                        <span>Theo ngày</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRawViewMode("raw")}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          rawViewMode === "raw"
+                            ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        }`}
+                        title="Chế độ xem từng lượt quẹt thẻ thô"
+                      >
+                        <ListBullets size={14} weight="duotone" />
+                        <span>Lượt thô</span>
+                      </button>
+                    </div>
+
                     {/* XUẤT EXCEL CHUẨN SAAS */}
                     <button
                       type="button"
                       onClick={handleExportRawLogsExcel}
                       className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs shrink-0"
-                      title="Xuất bảng nhật ký dữ liệu vào/ra thô ra file Excel"
+                      title="Xuất bảng nhật ký dữ liệu vào/ra ra file Excel"
                     >
                       <FileArrowDown size={15} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>Xuất Excel</span>
@@ -6459,48 +6685,106 @@ export default function ErpAttendanceView({
                   </div>
                 </div>
 
-                {/* Dải thống kê nhanh dữ liệu thô */}
+                {/* Dải thống kê nhanh dữ liệu */}
                 <div className="flex flex-wrap items-center justify-between text-xs px-2 py-1 text-slate-500 dark:text-slate-400 select-none">
-                  <div className="flex items-center gap-4">
-                    <span>
-                      Tổng số bản ghi: <strong className="font-mono text-blue-600 dark:text-blue-400 font-bold">{filteredRawLogs.length}</strong> lần quẹt
-                    </span>
-                    <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
-                    <span>
-                      Nhân sự xuất hiện: <strong className="font-mono text-slate-800 dark:text-slate-200 font-bold">{new Set(filteredRawLogs.map((p) => p.employeeCode)).size}</strong> người
-                    </span>
-                    <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
-                    <span>
-                      Hôm nay: <strong className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{filteredRawLogs.filter((p) => p.date === new Date().toISOString().slice(0, 10)).length}</strong> lần
-                    </span>
-                  </div>
+                  {rawViewMode === "daily" ? (
+                    <div className="flex items-center gap-4">
+                      <span>
+                        Số ngày công: <strong className="font-mono text-blue-600 dark:text-blue-400 font-bold">{groupedDailyPunchRecords.length}</strong> ngày
+                      </span>
+                      <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                      <span>
+                        Đủ công (Vào & Ra): <strong className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{groupedDailyPunchRecords.filter(r => r.inTime && r.outTime).length}</strong> ngày
+                      </span>
+                      {groupedDailyPunchRecords.some(r => r.inTime && !r.outTime) && (
+                        <>
+                          <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                          <span>
+                            Chưa quét Ra: <strong className="font-mono text-amber-600 dark:text-amber-400 font-bold">{groupedDailyPunchRecords.filter(r => r.inTime && !r.outTime).length}</strong> ngày
+                          </span>
+                        </>
+                      )}
+                      {!isSingleEmployee && (
+                        <>
+                          <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                          <span>
+                            Nhân sự: <strong className="font-mono text-slate-800 dark:text-slate-200 font-bold">{new Set(groupedDailyPunchRecords.map(r => r.employeeCode)).size}</strong> người
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-4">
+                      <span>
+                        Tổng số bản ghi: <strong className="font-mono text-blue-600 dark:text-blue-400 font-bold">{filteredRawLogs.length}</strong> lần quẹt
+                      </span>
+                      <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                      <span>
+                        Nhân sự xuất hiện: <strong className="font-mono text-slate-800 dark:text-slate-200 font-bold">{new Set(filteredRawLogs.map((p) => p.employeeCode)).size}</strong> người
+                      </span>
+                      <span className="size-1 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                      <span>
+                        Hôm nay: <strong className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{filteredRawLogs.filter((p) => p.date === new Date().toISOString().slice(0, 10)).length}</strong> lần
+                      </span>
+                    </div>
+                  )}
                   <div className="text-[11px] italic text-slate-400 hidden sm:block">
-                    * Bảng dữ liệu thô (System of Record) - Cuộn độc lập bên dưới.
+                    {rawViewMode === "daily"
+                      ? (isSingleEmployee ? "* Đã tối ưu ẩn 3 cột nhân sự lặp lại - Tổng hợp Vào/Ra theo ngày" : "* Tổng hợp Vào/Ra theo từng ngày làm việc")
+                      : "* Bảng dữ liệu thô (System of Record) - Cuộn độc lập bên dưới."}
                   </div>
                 </div>
 
-                {/* 4. BẢNG DỮ LIỆU VÀO/RA THÔ (RAW PUNCH LOGS) - CUỘN ĐỘC LẬP */}
+                {/* 4. BẢNG DỮ LIỆU VÀO/RA (RAW PUNCH LOGS / DAILY GROUPED) - CUỘN ĐỘC LẬP */}
                 <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto min-h-[460px] max-h-[calc(100vh-270px)] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain scrollbar-thin">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-slate-100/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-md shadow-2xs">
                         <tr>
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-12">STT</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV / Số ID</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Ngày Quẹt</th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
-                            Thời Gian (hh:mm:ss)
-                          </th>
-                          <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
-                          <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
+                          {/* Khi xem theo ngày và đã lọc theo 1 nhân sự cụ thể: Ẩn 3 cột Mã NV, Họ Tên, Phòng Ban */}
+                          {rawViewMode === "daily" ? (
+                            <>
+                              {!isSingleEmployee && (
+                                <>
+                                  <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV / Số ID</th>
+                                  <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
+                                  <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
+                                </>
+                              )}
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Ngày Quẹt</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap text-emerald-600 dark:text-emerald-400">
+                                Thời Gian Vào
+                              </th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap text-blue-600 dark:text-blue-400">
+                                Thời Gian Ra
+                              </th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
+                                Thời Lượng (Duration)
+                              </th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Thiết Bị / Địa Điểm</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Ca</th>
+                              <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
+                            </>
+                          ) : (
+                            <>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Mã NV / Số ID</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Họ và Tên</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">Phòng Ban</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Ngày Quẹt</th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">
+                                Thời Gian (hh:mm:ss)
+                              </th>
+                              <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center whitespace-nowrap">Trạng Thái Máy</th>
+                              <th className="py-2.5 px-3 text-center whitespace-nowrap w-16">Thao tác</th>
+                            </>
+                          )}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300">
-                        {filteredRawLogs.length === 0 ? (
+                        {(rawViewMode === "daily" ? groupedDailyPunchRecords.length === 0 : filteredRawLogs.length === 0) ? (
                           <tr>
-                            <td colSpan={8} className="py-16 px-4 text-center">
+                            <td colSpan={rawViewMode === "daily" ? (isSingleEmployee ? 8 : 11) : 8} className="py-16 px-4 text-center">
                               <div className="flex flex-col items-center justify-center max-w-md mx-auto">
                                 <div className="size-14 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 dark:text-slate-500 ring-8 ring-slate-100/60 dark:ring-slate-800/40 mb-3.5 shadow-2xs">
                                   <Clock size={28} weight="duotone" className="text-slate-400 dark:text-slate-500" />
@@ -6563,6 +6847,152 @@ export default function ErpAttendanceView({
                               </div>
                             </td>
                           </tr>
+                        ) : rawViewMode === "daily" ? (
+                          groupedDailyPunchRecords.map((row, idx) => (
+                            <tr
+                              key={row.id}
+                              className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                            >
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400">
+                                {idx + 1}
+                              </td>
+                              {!isSingleEmployee && (
+                                <>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                                    {row.employeeCode}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                                    {row.employeeName}
+                                  </td>
+                                  <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                      {row.department}
+                                    </span>
+                                  </td>
+                                </>
+                              )}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                <div className="flex flex-col items-center">
+                                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">
+                                    {row.dateDisplay}
+                                  </span>
+                                  {row.dayOfWeek && (
+                                    <span className="text-[10px] text-slate-400 font-medium">
+                                      {row.dayOfWeek}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              {/* CỘT THỜI GIAN VÀO: Xanh lá Emerald */}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                {row.inTime ? (
+                                  <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60">
+                                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    {row.inTime}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
+                                )}
+                              </td>
+                              {/* CỘT THỜI GIAN RA: Xanh dương Blue */}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                {row.outTime ? (
+                                  <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded-lg border border-blue-200/80 dark:border-blue-800/60">
+                                    <span className="size-1.5 rounded-full bg-blue-500"></span>
+                                    {row.outTime}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
+                                )}
+                              </td>
+                              {/* CỘT THỜI LƯỢNG (DURATION) */}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                {row.durationText !== "-" ? (
+                                  <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                    {row.durationText}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
+                                )}
+                              </td>
+                              {/* CỘT THIẾT BỊ / ĐỊA ĐIỂM */}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                                <div className="flex flex-col">
+                                  <span className="font-medium text-slate-700 dark:text-slate-300 text-xs truncate max-w-[170px]" title={row.device}>
+                                    {row.device}
+                                  </span>
+                                  {row.ipAddress && (
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      {row.ipAddress}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              {/* CỘT TRẠNG THÁI CA */}
+                              <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                                {row.statusBadge.variant === "valid" ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                                    <CheckCircle size={11} weight="fill" className="text-emerald-500" />
+                                    {row.statusBadge.label}
+                                  </span>
+                                ) : row.statusBadge.variant === "warning" ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                    <WarningCircle size={11} weight="fill" className="text-amber-500" />
+                                    {row.statusBadge.label}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                                    <WarningCircle size={11} weight="fill" className="text-rose-500" />
+                                    {row.statusBadge.label}
+                                  </span>
+                                )}
+                              </td>
+                              {/* CỘT THAO TÁC */}
+                              <td className="py-2.5 px-3 text-center whitespace-nowrap relative">
+                                <div className="relative inline-block text-left">
+                                  <button
+                                    type="button"
+                                    onClick={() => setRawLogMenuOpenId(rawLogMenuOpenId === row.id ? null : row.id)}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                                    title="Tùy chọn thao tác"
+                                  >
+                                    <MoreVertical className="w-4 h-4" />
+                                  </button>
+
+                                  {rawLogMenuOpenId === row.id && (
+                                    <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 shadow-xl z-30 py-1 text-xs animate-in fade-in zoom-in-95 duration-100">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const targetLog = row.inLog || row.outLog || row.allPunches[0];
+                                          if (targetLog) setRawLogDetailModal(targetLog);
+                                          setRawLogMenuOpenId(null);
+                                        }}
+                                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                      >
+                                        <Eye size={14} className="text-slate-400" />
+                                        <span>Chi tiết kiểm toán</span>
+                                      </button>
+                                      {isAdmin && (row.inLog || row.outLog || row.allPunches[0]) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const targetLog = row.inLog || row.outLog || row.allPunches[0];
+                                            if (targetLog) handleOpenDeleteRawLogModal(targetLog);
+                                            setRawLogMenuOpenId(null);
+                                          }}
+                                          className="w-full text-left px-3 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer border-t border-slate-100 dark:border-slate-800 font-medium"
+                                        >
+                                          <Trash size={14} />
+                                          <span>Xóa bản ghi thô...</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
                         ) : (
                           filteredRawLogs.map((log, idx) => (
                             <tr

@@ -54,17 +54,58 @@ export interface HolidayItem {
   name: string;
   days: number;
   rate: string;
+  endDate?: string;
 }
 
 export const DEFAULT_HOLIDAYS_2026: HolidayItem[] = [
   { id: "h-01", date: "01/01/2026", name: "Tết Dương Lịch 2026", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-02", date: "16/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)" },
+  { id: "h-02", date: "16/02/2026", endDate: "20/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)" },
   { id: "h-03", date: "26/04/2026", name: "Giỗ Tổ Hùng Vương", days: 1, rate: "300% (Ngày lễ)" },
   { id: "h-04", date: "30/04/2026", name: "Giải phóng Miền Nam", days: 1, rate: "300% (Ngày lễ)" },
   { id: "h-05", date: "01/05/2026", name: "Quốc tế Lao động", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-06", date: "02/09/2026", name: "Quốc Khánh", days: 2, rate: "300% (Ngày lễ)" },
+  { id: "h-06", date: "02/09/2026", endDate: "03/09/2026", name: "Quốc Khánh", days: 2, rate: "300% (Ngày lễ)" },
   { id: "h-07", date: "21/11/2026", name: "Ngày thành lập công ty", days: 1, rate: "200% (Nghỉ riêng)" },
 ];
+
+export function getHolidayDateRangeDisplay(dateStr: string, days: number = 1, endDateStr?: string): {
+  primary: string;
+  subtitle?: string;
+} {
+  if (!dateStr) return { primary: "" };
+  if (days <= 1) return { primary: dateStr };
+
+  let calculatedEnd = endDateStr;
+  if (!calculatedEnd) {
+    try {
+      const parts = dateStr.split("/").map(Number);
+      if (parts.length === 3) {
+        const [day, month, year] = parts;
+        const d = new Date(year, month - 1, day);
+        d.setDate(d.getDate() + (days - 1));
+        calculatedEnd = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+      }
+    } catch {
+      calculatedEnd = "";
+    }
+  }
+
+  if (calculatedEnd) {
+    const startParts = dateStr.split("/");
+    const endParts = calculatedEnd.split("/");
+    let rangeText = "";
+    if (startParts.length === 3 && endParts.length === 3 && startParts[2] === endParts[2]) {
+      rangeText = `${startParts[0]}/${startParts[1]} – ${calculatedEnd}`;
+    } else {
+      rangeText = `${dateStr} – ${calculatedEnd}`;
+    }
+    return {
+      primary: rangeText,
+      subtitle: `(Đến ${calculatedEnd})`,
+    };
+  }
+
+  return { primary: dateStr };
+}
 
 interface ErpManagementViewProps {
   initialEmployees?: CompanyEmployee[];
@@ -3131,12 +3172,26 @@ export default function ErpManagementView({
                         key={h.id || idx}
                         className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition-colors group"
                       >
-                        {/* 1. MÃ / NGÀY */}
+                        {/* 1. MÃ / NGÀY (Hiển thị dải ngày chuẩn cho dịp nghỉ nhiều ngày) */}
                         <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 font-mono text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <span className="text-base leading-none">📅</span>
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">{h.date}</span>
-                          </div>
+                          {(() => {
+                            const rangeInfo = getHolidayDateRangeDisplay(h.date, h.days, h.endDate);
+                            return (
+                              <div className="flex items-start gap-2">
+                                <span className="text-base leading-none mt-0.5">📅</span>
+                                <div className="flex flex-col">
+                                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                    {rangeInfo.primary}
+                                  </span>
+                                  {rangeInfo.subtitle && (
+                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal mt-0.5">
+                                      {rangeInfo.subtitle}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* 2. TÊN DỊP LỄ */}
@@ -3167,14 +3222,14 @@ export default function ErpManagementView({
                           </div>
                         </td>
 
-                        {/* 5. THAO TÁC */}
+                        {/* 5. THAO TÁC (Tăng khoảng cách gap-2 = 8px chống bấm nhầm, cảnh báo đỏ khi hover nút Xóa) */}
                         <td className="px-3 py-3 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-2">
                             {/* Nút Sửa [✏️] */}
                             <button
                               type="button"
                               onClick={() => handleOpenEditHoliday(h)}
-                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-900/60 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95"
                               title={`Chỉnh sửa "${h.name}"`}
                             >
                               <PencilSimple size={14} weight="duotone" />
@@ -3184,7 +3239,7 @@ export default function ErpManagementView({
                             <button
                               type="button"
                               onClick={() => handleDeleteHoliday(h.id, h.name)}
-                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-red-200 dark:hover:border-red-900/60 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95"
                               title={`Xóa "${h.name}"`}
                             >
                               <Trash size={14} weight="duotone" />
@@ -3198,7 +3253,7 @@ export default function ErpManagementView({
               </table>
             </div>
 
-            {/* 5. Footer */}
+            {/* 5. Footer: Nút Đóng chuyển sang variant="outline" nhẹ nhàng, không lấn át hành động chính */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-850/90 text-xs">
               <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[11px]">
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">⚖️ Điều 112 & Điều 98 BLLĐ 2019:</span>
@@ -3211,7 +3266,7 @@ export default function ErpManagementView({
                   setIsAddingHoliday(false);
                   setEditingHoliday(null);
                 }}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 shadow-2xs cursor-pointer transition-all"
+                className="px-4 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 shadow-2xs cursor-pointer transition-all active:scale-[0.98]"
               >
                 Đóng
               </button>
