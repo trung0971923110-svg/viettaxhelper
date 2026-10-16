@@ -713,11 +713,11 @@ export default function TaxOptimizationPage() {
                 <div className="flex items-center gap-2">
                   <TrendUp size={20} className="text-emerald-600" />
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                    Thước Đo Mức Tiết Kiệm Thuế TNCN Hàng Tháng
+                    Thước Đo Mức Tiết Kiệm Thuế TNCN
                   </h3>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Số thuế thực tế tiết kiệm được phụ thuộc trực tiếp vào Bậc thuế thu nhập chịu thuế cao nhất của người nộp thuế (từ 5% đến 35%).
+                  Mức tiết kiệm thực tế dựa trên Bậc thuế thu nhập chịu thuế cao nhất của người nộp thuế (từ 5% đến 35%).
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -743,98 +743,128 @@ export default function TaxOptimizationPage() {
               </div>
             </div>
 
-            {/* Chọn bậc thuế */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                Bậc thuế thu nhập chịu thuế cao nhất của bạn:
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                {TAX_RULES.BRACKETS_7.map((b, idx) => {
-                  const isSelected = selectedBracketIndex === idx;
-                  return (
-                    <button
-                      key={b.bracket}
-                      type="button"
-                      onClick={() => setSelectedBracketIndex(idx)}
-                      className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 ring-2 ring-emerald-500/20 text-emerald-950 dark:text-emerald-100 shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
-                          Bậc {b.bracket}
-                        </span>
-                        <span
-                          className={`text-xs font-extrabold ${
-                            isSelected
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-slate-700 dark:text-slate-300"
-                          }`}
-                        >
-                          {(b.rate * 100).toFixed(0)}%
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-1">
-                        {b.description}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Kết quả tiết kiệm & Visual Meter */}
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-white dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-slate-800/80 border border-emerald-200/80 dark:border-emerald-800/80">
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 items-center">
+            {/* Bố cục 2 nửa: Bên trái (Tổng tiền tiết kiệm) & Bên phải (Thước đo lũy tiến 7 bậc) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              {/* NỬA TRÁI: Thẻ hiển thị Tổng tiền thuế tiết kiệm (Focal Point: Số to, in đậm, nổi bật) */}
+              <div className="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-50/90 via-teal-50/60 to-white dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-slate-800/80 border border-emerald-200/90 dark:border-emerald-800/80 flex flex-col justify-between shadow-xs">
                 <div>
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-                    Thuế TNCN Tiết Kiệm Mỗi Tháng:
-                  </p>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums font-mono">
-                      {formatVND(meterMonthlySavings)}
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                      <TrendUp size={14} weight="bold" />
+                      TỔNG TIỀN THUẾ TIẾT KIỆM
                     </span>
-                    <span className="text-xs font-semibold text-emerald-600/90">/tháng</span>
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {savingsNptCount} người phụ thuộc
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    Công thức: {savingsNptCount} NPT × 4.400.000đ × {(currentBracket.rate * 100).toFixed(0)}%
-                  </p>
+
+                  {/* Mỗi tháng */}
+                  <div className="space-y-1 mb-5">
+                    <p className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+                      Tiết kiệm mỗi tháng:
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums font-mono tracking-tight">
+                        {formatVND(meterMonthlySavings)}
+                      </span>
+                      <span className="text-sm font-bold text-emerald-600/90">/tháng</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Công thức: {savingsNptCount} NPT × 4.400.000đ × {(currentBracket.rate * 100).toFixed(0)}%
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-                    Thuế TNCN Tiết Kiệm Cả Năm (12 Tháng):
-                  </p>
+                {/* Tích lũy cả năm */}
+                <div className="p-4 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-emerald-100 dark:border-emerald-900/50 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                      Tích lũy cả năm (12 tháng):
+                    </p>
+                    <span className="text-xs font-semibold text-teal-600/90 dark:text-teal-400 font-mono">
+                      +12 tháng
+                    </span>
+                  </div>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-3xl font-black text-teal-700 dark:text-teal-300 tabular-nums font-mono">
+                    <span className="text-2xl sm:text-3xl font-black text-teal-700 dark:text-teal-300 tabular-nums font-mono tracking-tight">
                       {formatVND(meterYearlySavings)}
                     </span>
-                    <span className="text-xs font-semibold text-teal-600/90">/năm</span>
+                    <span className="text-xs font-bold text-teal-600/80">/năm</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    Khoản tiền tích lũy trực tiếp vào thực nhận hàng năm
+                    Khoản tiền tích lũy trực tiếp vào thực nhận hàng năm của người lao động.
                   </p>
                 </div>
+              </div>
 
-                <div className="sm:col-span-2 lg:col-span-1 bg-white dark:bg-slate-900/80 p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
-                  <div className="flex justify-between text-xs font-bold mb-1.5">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      Hiệu quả tiết kiệm thuế
+              {/* NỬA PHẢI: Thước đo lũy tiến 7 bậc hiển thị trực quan mức biên độ thuế được tối ưu */}
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Bậc thuế thu nhập chịu thuế cao nhất của bạn:
+                    </label>
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      Đang chọn: Bậc {currentBracket.bracket} ({(currentBracket.rate * 100).toFixed(0)}%)
                     </span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-mono">
+                  </div>
+
+                  {/* 7 nút bậc thuế */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+                    {TAX_RULES.BRACKETS_7.map((b, idx) => {
+                      const isSelected = selectedBracketIndex === idx;
+                      return (
+                        <button
+                          key={b.bracket}
+                          type="button"
+                          onClick={() => setSelectedBracketIndex(idx)}
+                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 ring-2 ring-emerald-500/20 text-emerald-950 dark:text-emerald-100 shadow-xs"
+                              : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
+                              Bậc {b.bracket}
+                            </span>
+                            <span
+                              className={`text-xs font-extrabold ${
+                                isSelected
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : "text-slate-700 dark:text-slate-300"
+                              }`}
+                            >
+                              {(b.rate * 100).toFixed(0)}%
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-1">
+                            {b.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Thanh tiến trình & Gợi ý tối ưu gia đình */}
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850/80 border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                  <div className="flex justify-between items-center text-xs font-bold">
+                    <span className="text-slate-700 dark:text-slate-300">
+                      Hiệu quả tiết kiệm thuế (so với bậc 7 tối đa)
+                    </span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">
                       {savingsPercentage}% tối đa
                     </span>
                   </div>
-                  <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
+                  <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
                     <div
-                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-3 rounded-full transition-all duration-300"
+                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2.5 rounded-full transition-all duration-300"
                       style={{ width: `${savingsPercentage}%` }}
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-                    💡 Đăng ký NPT vào người có bậc thuế cao nhất (ví dụ vợ bậc 2 10%, chồng bậc 4 20% thì đăng ký cho chồng sẽ tiết kiệm gấp đôi).
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    💡 <strong className="text-slate-700 dark:text-slate-300">Mẹo tối ưu gia đình:</strong> Đăng ký NPT vào người có bậc thuế cao nhất (ví dụ vợ bậc 2 10%, chồng bậc 4 20% thì đăng ký cho chồng sẽ tiết kiệm gấp đôi).
                   </p>
                 </div>
               </div>
