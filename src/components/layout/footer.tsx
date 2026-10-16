@@ -8,7 +8,8 @@ export default function Footer() {
   if (
     pathname === "/dang-nhap" ||
     pathname === "/login" ||
-    pathname === "/quan-ly-nhan-su"
+    pathname === "/quan-ly-nhan-su" ||
+    pathname.startsWith("/quan-ly-nhan-su")
   ) {
     return null;
   }
