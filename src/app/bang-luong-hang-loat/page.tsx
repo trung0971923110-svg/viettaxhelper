@@ -817,7 +817,7 @@ export default function BatchPayrollPage() {
       <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start">
         {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHỈ CHO ADMIN */}
         {isAdmin && (
-          <div className="w-full lg:w-72 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
+          <div className="w-full lg:w-72 2xl:w-80 3xl:w-88 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
             <AttendanceEmployeeTree
               employees={treeEmployees}
               selectedEmployeeId={treeSelectedEmpId}
@@ -833,7 +833,7 @@ export default function BatchPayrollPage() {
         )}
 
         {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI (TỰ ĐỘNG LẤP ĐẦY KHÔNG GIAN CÒN LẠI) */}
-        <div className="flex-1 min-w-0 space-y-6 w-full">
+        <div className="flex-1 min-w-0 space-y-6 w-full min-h-[calc(100vh-180px)]">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
           {isAdmin && (treeSelectedDept || treeSelectedEmp) && (
             <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs">
@@ -1201,7 +1201,7 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth">
+            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[660px]">
               <table className="w-full min-w-[1360px] text-left text-xs whitespace-nowrap border-separate border-spacing-0">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold">
                   <tr>

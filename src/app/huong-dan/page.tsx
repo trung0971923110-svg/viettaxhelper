@@ -35,7 +35,7 @@ export default function GuidePage() {
   ];
 
   return (
-    <div className="flex flex-col gap-10 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-10 py-6 w-full max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl mx-auto">
       {/* Page Header */}
       <div className="text-center flex flex-col items-center gap-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-semibold">

@@ -201,7 +201,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
   };
 
   return (
-    <div className="flex flex-col gap-8 py-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-8 py-6 w-full max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl mx-auto">
       {/* Header */}
       <div className="text-center">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold mb-3">

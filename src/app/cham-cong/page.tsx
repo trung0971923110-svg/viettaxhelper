@@ -84,7 +84,7 @@ function ChamCongContent() {
   }
 
   return (
-    <div className="w-full pb-8">
+    <div className="w-full flex-1 flex flex-col pb-8">
       <ErpAttendanceView
         employees={employees}
         attendanceRecords={attendanceRecords}

@@ -825,7 +825,7 @@ export default function SalaryAdvanceManagementPage() {
   };
 
   return (
-    <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5">
+    <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5 min-h-[calc(100vh-140px)] flex flex-col">
       {/* 1. HEADER SECTION (TIÊU ĐỀ & NÚT THAO TÁC CỐT LÕI) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -1101,7 +1101,7 @@ export default function SalaryAdvanceManagementPage() {
       </div>
 
       {/* 4. BẢNG DANH SÁCH YÊU CẦU TẠM ỨNG LƯƠNG */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[680px]">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

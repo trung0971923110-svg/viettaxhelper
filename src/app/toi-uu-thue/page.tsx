@@ -520,7 +520,7 @@ export default function TaxOptimizationPage() {
       </div>
 
       {/* TABS ĐIỀU HƯỚNG 5 CÔNG CỤ */}
-      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 max-w-5xl mx-auto overflow-x-auto gap-1">
+      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl mx-auto overflow-x-auto gap-1.5">
         <button
           onClick={() => setActiveTab("dependents")}
           className={`flex-1 min-w-[190px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
@@ -842,7 +842,7 @@ export default function TaxOptimizationPage() {
           </div>
 
           {/* Bảng Quản Lý Danh Sách NPT */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[660px]">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -869,7 +869,7 @@ export default function TaxOptimizationPage() {
 
                 <select
                   value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value as any)}
+                  onChange={(e) => setFilterStatus(e.target.value as "ALL" | "ACTIVE" | "PENDING_DOCS")}
                   aria-label="Lọc theo trạng thái hồ sơ"
                   className="py-1.5 px-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none"
                 >

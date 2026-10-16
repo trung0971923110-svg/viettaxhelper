@@ -194,7 +194,7 @@ export default function RealtimeTaxInfoPage() {
   ];
 
   return (
-    <div className="space-y-8 py-6 max-w-6xl mx-auto">
+    <div className="space-y-8 py-6 w-full max-w-6xl 2xl:max-w-7xl 3xl:max-w-[1700px] mx-auto font-sans">
       {/* 1. Header & Live Indicator */}
       <div className="text-center space-y-3">
         <div className="flex flex-wrap items-center justify-center gap-2">

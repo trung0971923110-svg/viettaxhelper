@@ -4653,7 +4653,7 @@ export default function ErpAttendanceView({
   const workShifts = useMemo(() => shifts.filter((s) => s.category === "WORK"), [shifts]);
 
   return (
-    <div className="w-full flex flex-col rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="w-full flex-1 flex flex-col min-h-[calc(100vh-140px)] 2xl:min-h-[calc(100vh-160px)] rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden font-sans text-slate-800 dark:text-slate-100 transition-colors">
       
       {/* Toast thông báo */}
       {toastMessage && (

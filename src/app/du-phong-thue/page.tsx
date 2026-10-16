@@ -217,7 +217,7 @@ export default function TaxForecastPage() {
   const totalNet = result ? result.totalGrossIncome - result.totalInsurance - result.annualTaxOwed : 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-6 md:py-8 font-sans">
+    <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
       {/* 1. Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
@@ -455,7 +455,7 @@ export default function TaxForecastPage() {
                 <TrendUp size={16} className="text-purple-600" />
                 Biểu đồ Diễn biến Lũy kế 12 Tháng
               </h3>
-              <div className="h-[280px] w-full">
+              <div className="h-[280px] 2xl:h-[340px] 3xl:h-[380px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#64748b20" />
