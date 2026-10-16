@@ -582,7 +582,6 @@ export default function ErpManagementView({
     | "position"
     | "department"
     | "holidays"
-    | "weekends"
     | "datasource"
     | "auth"
     | "transferDept"
@@ -702,13 +701,6 @@ export default function ErpManagementView({
       showToast(`Đã xóa dịp lễ "${name}"!`, "info");
     }
   };
-
-  // Dữ liệu ngày cuối tuần
-  const [weekendConfig, setWeekendConfig] = useState({
-    saturdayMorningWork: true,
-    saturdayAfternoonWork: false,
-    sundayOff: true,
-  });
 
   // ==========================================================================
   // XỬ LÝ NGHIỆP VỤ CRUD
@@ -1436,21 +1428,9 @@ export default function ErpManagementView({
           <span>Khai báo ngày lễ</span>
         </button>
 
-        {/* Nút 6: Chọn ngày cuối tuần */}
-        <button
-          type="button"
-          onClick={() => setActiveModal("weekends")}
-          className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
-        >
-          <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
-            <CalendarCheck size={16} weight="duotone" />
-          </div>
-          <span>Ngày cuối tuần</span>
-        </button>
-
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 shrink-0"></div>
 
-        {/* Nút 7: Chọn dữ liệu */}
+        {/* Nút 6: Chọn dữ liệu */}
         <button
           type="button"
           onClick={() => setActiveModal("datasource")}
@@ -3277,66 +3257,7 @@ export default function ErpManagementView({
         </div>
       )}
 
-      {/* Modal 5: Chọn ngày cuối tuần */}
-      {activeModal === "weekends" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
-                <CalendarCheck size={20} weight="duotone" />
-                <span>Cấu hình Ca nghỉ Cuối tuần</span>
-              </h3>
-              <button onClick={() => setActiveModal(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="space-y-2.5 text-xs">
-              <label className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-slate-100/70 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={weekendConfig.saturdayMorningWork}
-                  onChange={(e) => setWeekendConfig({ ...weekendConfig, saturdayMorningWork: e.target.checked })}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-700 dark:text-slate-200">Thứ Bảy: Làm việc buổi sáng (0.5 ngày công)</span>
-              </label>
-
-              <label className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-slate-100/70 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={weekendConfig.saturdayAfternoonWork}
-                  onChange={(e) => setWeekendConfig({ ...weekendConfig, saturdayAfternoonWork: e.target.checked })}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-700 dark:text-slate-200">Thứ Bảy: Làm việc buổi chiều (0.5 ngày công)</span>
-              </label>
-
-              <label className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-slate-100/70 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={weekendConfig.sundayOff}
-                  onChange={(e) => setWeekendConfig({ ...weekendConfig, sundayOff: e.target.checked })}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="font-semibold text-slate-700 dark:text-slate-200">Chủ Nhật: Nghỉ toàn bộ ca làm việc (Chuẩn Luật LĐ)</span>
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => {
-                  setActiveModal(null);
-                  showToast("Đã lưu cấu hình lịch nghỉ cuối tuần!");
-                }}
-                className="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs active:scale-[0.98] transition-all"
-              >
-                Lưu cấu hình
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal 6: Chọn nguồn dữ liệu */}
+      {/* Modal 5: Chọn nguồn dữ liệu */}
       {activeModal === "datasource" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
