@@ -20,7 +20,7 @@ import {
 import { Region } from "@/types/salary";
 import { TAX_RULES } from "@/constants/taxRules";
 import { grossToNetDecimal, netToGrossDecimal } from "@/lib/tax/tax-engine-decimal";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import RegionSelector from "@/components/shared/region-selector";
 
 export default function TaxCalculatorGrossNetPage() {
@@ -312,14 +312,14 @@ export default function TaxCalculatorGrossNetPage() {
               <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
                 <span className="text-[10px] text-slate-400 block">Bảo hiểm NLĐ (10.5%)</span>
                 <span className="text-xs sm:text-sm font-mono font-bold text-amber-400 mt-0.5 block">
-                  -{formatVND(result.insurance.total)}
+                  {formatDeductionVND(result.insurance.total)}
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
                 <span className="text-[10px] text-slate-400 block">Thuế TNCN</span>
                 <span className="text-xs sm:text-sm font-mono font-bold text-rose-400 mt-0.5 block">
-                  -{formatVND(result.taxAmount)}
+                  {formatDeductionVND(result.taxAmount)}
                 </span>
               </div>
 
@@ -362,7 +362,7 @@ export default function TaxCalculatorGrossNetPage() {
               <div className="py-2.5 space-y-1.5">
                 <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
                   <span>2. Bảo hiểm bắt buộc phần Người lao động (10.5%)</span>
-                  <span className="font-mono text-amber-600 dark:text-amber-400">-{formatVND(result.insurance.total)}</span>
+                  <span className="font-mono text-amber-600 dark:text-amber-400">{formatDeductionVND(result.insurance.total)}</span>
                 </div>
                 <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
                   <div className="flex justify-between">
@@ -388,7 +388,7 @@ export default function TaxCalculatorGrossNetPage() {
               <div className="py-2.5 space-y-1 text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between font-semibold text-slate-700 dark:text-slate-300">
                   <span>4. Giảm trừ gia cảnh</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400">-{formatVND(result.totalDeduction)}</span>
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400">{formatDeductionVND(result.totalDeduction)}</span>
                 </div>
                 <div className="pl-4 space-y-1 text-[11px] text-slate-500">
                   <div className="flex justify-between">
@@ -413,7 +413,7 @@ export default function TaxCalculatorGrossNetPage() {
                 <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
                   <span>6. Thuế thu nhập cá nhân (TNCN)</span>
                   <span className="font-mono text-rose-600 dark:text-rose-400 text-sm">
-                    -{formatVND(result.taxAmount)}
+                    {formatDeductionVND(result.taxAmount)}
                   </span>
                 </div>
 

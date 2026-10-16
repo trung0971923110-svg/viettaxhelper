@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import {
   Robot as Bot,
   Sparkle as Sparkles,
@@ -560,7 +560,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
                     </div>
                     <div className="flex justify-between text-red-600 dark:text-red-400 font-semibold pt-1">
                       <span>Thuế đã bị trừ:</span>
-                      <span className="font-mono tabular-nums">-{formatVND(scanResult.extracted.taxDeducted || 0)}</span>
+                      <span className="font-mono tabular-nums">{formatDeductionVND(scanResult.extracted.taxDeducted || 0)}</span>
                     </div>
                   </div>
                 </div>

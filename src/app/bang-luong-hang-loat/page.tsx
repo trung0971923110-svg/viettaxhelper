@@ -48,7 +48,7 @@ import {
   SAMPLE_EMPLOYEES_DATA,
 } from "@/lib/excel/excel-payroll";
 import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import TermHelp from "@/components/shared/term-help";
 import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
 import Link from "next/link";
@@ -1333,7 +1333,7 @@ export default function BatchPayrollPage() {
                           </div>
                           <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
                             <span>• Phần miễn thuế (Điều 9 TT 111/2013):</span>
-                            <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.otExemptAmount)}</span>
+                            <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.otExemptAmount)}</span>
                           </div>
                         </div>
                       )}
@@ -1345,26 +1345,26 @@ export default function BatchPayrollPage() {
                     <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
                       <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
                       <span className="font-mono text-purple-600 dark:text-purple-400">
-                        -{formatVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
+                        {formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
                       </span>
                     </div>
                     <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
                       <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
                         <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
-                        <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}</span>
+                        <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}</span>
                       </div>
                       <div className="pl-4 text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
                         <div className="flex justify-between">
                           <span>• BHXH (8%):</span>
-                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhxhEmployee)}</span>
+                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhxhEmployee)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span>• BHYT (1.5%):</span>
-                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhytEmployee)}</span>
+                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhytEmployee)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span>• BHTN (1%):</span>
-                          <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.bhtnEmployee)}</span>
+                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhtnEmployee)}</span>
                         </div>
                       </div>
 
@@ -1382,7 +1382,7 @@ export default function BatchPayrollPage() {
                       </div>
                       <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
                         <span>Thuế TNCN phải nộp (Biểu lũy tiến từng phần):</span>
-                        <span className="font-mono">-{formatVND(selectedEmployeeForPayslip.pitAmount)}</span>
+                        <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.pitAmount)}</span>
                       </div>
                     </div>
                   </div>
@@ -1397,7 +1397,7 @@ export default function BatchPayrollPage() {
                     <div className="space-y-1.5 text-slate-700 dark:text-slate-300">
                       <div className="flex justify-between text-red-600 dark:text-red-400">
                         <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
-                        <span className="font-mono font-medium">-{formatVND(selectedEmployeeForPayslip.advanceAmount)}</span>
+                        <span className="font-mono font-medium">{formatDeductionVND(selectedEmployeeForPayslip.advanceAmount)}</span>
                       </div>
                     </div>
 

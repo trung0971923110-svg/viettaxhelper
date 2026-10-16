@@ -1,7 +1,7 @@
 "use client";
 
 import { useRealtimeSalary } from "@/hooks/use-realtime-salary";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import { Trash as Trash2, RadioButton as Radio, ArrowsClockwise as RefreshCw, WarningCircle as AlertCircle, Clock, IconContext } from "@phosphor-icons/react";
 
 export default function RealtimeSalaryHistory() {
@@ -114,10 +114,10 @@ export default function RealtimeSalaryHistory() {
                   </td>
                   <td className="px-3 py-3 font-medium">{formatVND(r.gross_salary)}</td>
                   <td className="px-3 py-3 text-blue-600 dark:text-blue-400">
-                    -{formatVND(r.insurance_amount)}
+                    {formatDeductionVND(r.insurance_amount)}
                   </td>
                   <td className="px-3 py-3 text-red-600 dark:text-red-400">
-                    -{formatVND(r.tax_amount)}
+                    {formatDeductionVND(r.tax_amount)}
                   </td>
                   <td className="px-3 py-3 font-bold text-emerald-600 dark:text-emerald-400">
                     {formatVND(r.net_salary)}
