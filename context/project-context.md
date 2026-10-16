@@ -241,5 +241,18 @@
          - Bổ sung bộ test `src/lib/tax/__tests__/tax-rules-and-tools.test.ts`.
          - Toàn bộ 23/23 unit tests pass 100%. TypeScript biên dịch 0 lỗi (Zero `any`).
   - **Commit & Deploy**: Push lên `origin main`.
+  - **Tối ưu Bố cục Toàn màn hình & Khắc phục Khoảng Trống Đáy Trang Quản lý Nhân sự (`/quan-ly-nhan-su`)**:
+    - *Vấn đề phát hiện qua kiểm thử CDP*:
+      1. Khối thông tin chi tiết nhân sự (Detail Form) và thanh trạng thái (Status Bar) bị lơ lửng ở vị trí giữa-dưới màn hình, để lộ khoảng trống trắng khổng lồ (từ 200px đến 400px tùy độ phân giải màn hình 1080p, 2K, 4K) kéo dài tới đáy trình duyệt.
+      2. Nguyên nhân cốt lõi trong CSS Flexbox: Cột trái (Cây tổ chức) và Cột phải (Danh sách nhân sự & Form chi tiết) sử dụng `h-full` (`height: 100%`) bên trong flex-row container (`lg:flex-row`). Theo chuẩn W3C, khi flex container không có chiều cao tuyệt đối cố định mà co giãn theo `flex-1`, `height: 100%` trên các phần tử con tính thành `height: auto` và co lại theo nội dung thay vì giãn theo trục dọc.
+    - *Giải pháp triển khai*:
+      1. Thay thế `h-full` bằng `self-stretch` tại Cột trái (`w-full lg:w-72 ... self-stretch`) và Cột phải (`flex-1 min-h-0 flex flex-col self-stretch`) trong `src/components/management/erp-management-view.tsx`.
+      2. Bổ sung `mt-auto` cho khối Form chi tiết nhân sự (`shrink-0 mt-auto ...`), ép buộc Form và Status Bar ghim cố định 100% sát mép đáy màn hình (`gapAtBottom: 0px`).
+      3. Chuyển toàn bộ khoảng trống thừa phía dưới lên trên để Bảng danh sách nhân sự (Data Grid `flex-1 overflow-auto`) mở rộng tối đa chiều cao (từ ~397px lên ~795px trên màn 2K, và lên ~1133px khi thu gọn form).
+      4. Cập nhật `pathname.startsWith("/quan-ly-nhan-su")` trong `src/components/layout/footer.tsx` để bảo đảm ẩn footer trên mọi biến thể URL có query params.
+    - *Kiểm thử & Xác minh trực quan*:
+      - Đo đạc chính xác qua CDP headless Chrome: 1080p (`statusBar.bottom = 985/985`, `gap: 0px`), 2K (`statusBar.bottom = 1345/1345`, `gap: 0px`).
+      - TypeScript biên dịch 0 lỗi (`npx tsc --noEmit`), toàn bộ 23/23 unit tests pass 100%. Commit `5e939b0` push lên `origin main`.
+
 
 
