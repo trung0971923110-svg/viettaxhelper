@@ -22,12 +22,14 @@ import { TAX_RULES } from "@/constants/taxRules";
 import { grossToNetDecimal, netToGrossDecimal } from "@/lib/tax/tax-engine-decimal";
 import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
 import RegionSelector from "@/components/shared/region-selector";
+import { Share2 } from "lucide-react";
 
 export default function TaxCalculatorGrossNetPage() {
   // Chế độ tính: "gross-to-net" (Gross ➔ Net) hoặc "net-to-gross" (Net ➔ Gross)
   const [direction, setDirection] = useState<"gross-to-net" | "net-to-gross">("gross-to-net");
   const [amount, setAmount] = useState<number>(30_000_000);
   const [dependents, setDependents] = useState<number>(1);
+  const [isCopiedShare, setIsCopiedShare] = useState(false);
   const [region, setRegion] = useState<Region>("I");
   const [insuranceMode, setInsuranceMode] = useState<"actual" | "custom">("actual");
   const [customInsuranceSalary, setCustomInsuranceSalary] = useState<number>(TAX_RULES.BASE_SALARY);
@@ -85,6 +87,20 @@ export default function TaxCalculatorGrossNetPage() {
     window.print();
   };
 
+  // Xử lý chia sẻ kết quả tính toán (Copy tóm tắt vào clipboard)
+  const handleShareResult = async () => {
+    try {
+      const summaryText = `VietTaxHelper - Phiếu tính Thuế TNCN (2026):\n• Chiều tính: ${direction === "gross-to-net" ? "Gross ➔ Net" : "Net ➔ Gross"}\n• Lương Gross: ${formatVND(result.gross)}\n• Lương Net thực nhận: ${formatVND(result.netSalary)}\n• Thuế TNCN: ${formatVND(result.taxAmount)}\n• BHXH/BHYT/BHTN (10.5%): ${formatVND(result.insurance.total)}\n• Số NPT: ${dependents} người (Vùng ${region})\nXem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : ""}`;
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(summaryText);
+        setIsCopiedShare(true);
+        setTimeout(() => setIsCopiedShare(false), 2500);
+      }
+    } catch (err) {
+      console.error("Failed to copy share result", err);
+    }
+  };
+
   return (
     <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
       {/* 1. Header Trang & Thẻ Điều Hướng */}
@@ -102,15 +118,25 @@ export default function TaxCalculatorGrossNetPage() {
           </p>
         </div>
 
-        {/* Nút In phiếu tính & Chuyển đổi nhanh */}
-        <div className="flex items-center gap-2 shrink-0 print:hidden">
+        {/* Nút Hành động cấp trang: Chia sẻ kết quả & In / Xuất PDF */}
+        <div className="flex items-center gap-2.5 shrink-0 print:hidden">
           <button
             type="button"
-            onClick={() => setDirection((prev) => (prev === "gross-to-net" ? "net-to-gross" : "gross-to-net"))}
+            onClick={handleShareResult}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs md:text-sm font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
+            title="Sao chép kết quả tính thuế & lương vào clipboard để chia sẻ"
           >
-            <ArrowsLeftRight size={16} weight="bold" className="text-blue-600 dark:text-blue-400" />
-            <span>Đổi sang {direction === "gross-to-net" ? "Net ➔ Gross" : "Gross ➔ Net"}</span>
+            {isCopiedShare ? (
+              <>
+                <CheckCircle size={16} weight="fill" className="text-emerald-500" />
+                <span className="text-emerald-600 dark:text-emerald-400">Đã sao chép!</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                <span>Chia sẻ kết quả</span>
+              </>
+            )}
           </button>
 
           <button
