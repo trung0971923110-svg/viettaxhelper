@@ -160,7 +160,7 @@ function QuanLyContent() {
   };
 
   return (
-    <div className="w-full flex-1 min-h-0 flex flex-col h-[calc(100vh-4.25rem)] sm:h-[calc(100vh-4.5rem)] -mt-2 sm:-mt-3 -mb-3 sm:-mb-4 overflow-hidden">
+    <div className="w-full flex-1 min-h-0 flex flex-col h-[calc(100dvh-65px)] sm:h-[calc(100dvh-69px)] -mt-3 sm:-mt-4 -mb-3 sm:-mb-4 overflow-hidden">
       <ErpManagementView
         initialEmployees={employees}
         initialDepartments={departments}

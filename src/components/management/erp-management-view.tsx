@@ -2046,7 +2046,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {/* =================================================================== */}
           {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (TỰ ĐỘNG MỞ RỘNG TOÀN BỘ DIỆN TÍCH) */}
-          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin flex-1 min-h-[220px] ${isDetailOpen ? "border-b border-slate-200 dark:border-slate-800" : ""}`}>
+          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin flex-1 min-h-[140px] sm:min-h-[160px] ${isDetailOpen ? "border-b border-slate-200 dark:border-slate-800" : ""}`}>
             <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
@@ -2204,7 +2204,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {isDetailOpen && (
             <>
-              <div className="shrink-0 max-h-[195px] sm:max-h-[210px] xl:max-h-[225px] p-2 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 overflow-y-auto shadow-inner scrollbar-thin">
+              <div className="shrink-0 p-2 sm:p-2.5 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 shadow-inner">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-2.5">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
                   <div className="md:col-span-2 flex flex-col items-center justify-between p-2 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-fit">
@@ -2462,18 +2462,19 @@ export default function ErpManagementView({
                           </span>
                         </div>
 
-                        {/* Các trường thông tin chấm công */}
+                        {/* Các trường thông tin chấm công & Tài khoản (Bố cục 7 hàng cân xứng với Cột B) */}
                         <div className="p-2 space-y-1.5 text-xs">
-                          {/* Mã chấm công & CCCD */}
+                          {/* Hàng 1: Mã chấm công & Số CCCD */}
                           <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Mã chấm công:
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Mã CC:
                             </label>
                             <input
                               type="text"
                               value={formBiometricId}
                               onChange={(e) => setFormBiometricId(e.target.value)}
-                              className="w-18 h-7 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              title="Mã chấm công vân tay / khuôn mặt"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Số CCCD:
@@ -2483,21 +2484,22 @@ export default function ErpManagementView({
                               placeholder="001... (12 số CCCD)"
                               value={formIdCardNumber}
                               onChange={(e) => setFormIdCardNumber(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Tên chấm công & Ngày cấp */}
+                          {/* Hàng 2: Tên chấm công & Ngày cấp */}
                           <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Tên chấm công:
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Tên CC:
                             </label>
                             <input
                               type="text"
                               value={formBiometricName}
                               onChange={(e) => setFormBiometricName(e.target.value)}
                               placeholder="Nguyen Van B"
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              title="Tên trên máy chấm công"
                             />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Ngày cấp:
@@ -2507,13 +2509,13 @@ export default function ErpManagementView({
                               placeholder="dd/mm/yyyy"
                               value={formIdCardDate}
                               onChange={(e) => setFormIdCardDate(e.target.value)}
-                              className="w-24 h-7 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-24 shrink-0 h-7 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Nơi cấp CCCD */}
+                          {/* Hàng 3: Nơi cấp & Điện thoại */}
                           <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Nơi cấp:
                             </label>
                             <input
@@ -2521,29 +2523,37 @@ export default function ErpManagementView({
                               value={formIdCardPlace}
                               onChange={(e) => setFormIdCardPlace(e.target.value)}
                               placeholder="Cục CSQLHC về TTXH"
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Điện thoại:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="0912..."
+                              value={formPhone}
+                              onChange={(e) => setFormPhone(e.target.value)}
+                              className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Tên đăng nhập & Mật khẩu */}
+                          {/* Hàng 4: Tên đăng nhập & Mật khẩu & Email */}
                           <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Tên đăng nhập:
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Tài khoản:
                             </label>
                             <input
                               type="text"
                               placeholder="nv001"
                               value={formUsername}
                               onChange={(e) => setFormUsername(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-24 shrink-0 h-7 px-2 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              title="Tên đăng nhập hệ thống"
                             />
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                              Mật khẩu:
-                            </label>
-                            <div className="w-30 relative flex items-center">
+                            <div className="w-28 shrink-0 relative flex items-center">
                               <input
                                 type={showFormPassword ? "text" : "password"}
-                                placeholder="123456"
+                                placeholder="Mật khẩu"
                                 value={formPassword}
                                 onChange={(e) => setFormPassword(e.target.value)}
                                 className="w-full h-7 px-2 pr-6 text-xs font-mono rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
@@ -2557,20 +2567,6 @@ export default function ErpManagementView({
                                 {showFormPassword ? <EyeSlash size={13} weight="duotone" /> : <Eye size={13} weight="duotone" />}
                               </button>
                             </div>
-                          </div>
-
-                          {/* Điện thoại & Email */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Điện thoại:
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="0912..."
-                              value={formPhone}
-                              onChange={(e) => setFormPhone(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
                             <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
                               Email:
                             </label>
@@ -2579,95 +2575,86 @@ export default function ErpManagementView({
                               placeholder="example@gmail.com"
                               value={formEmail}
                               onChange={(e) => setFormEmail(e.target.value)}
-                              className="w-36 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Nơi ở */}
+                          {/* Hàng 5: Nơi ở & Quê quán */}
                           <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Nơi ở:
                             </label>
                             <input
                               type="text"
                               value={formAddress}
                               onChange={(e) => setFormAddress(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              placeholder="Địa chỉ thường trú / tạm trú..."
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
-                          </div>
-
-                          {/* Nguyên quán */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Nguyên quán:
+                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                              Quê quán:
                             </label>
                             <input
                               type="text"
                               value={formHometown}
                               onChange={(e) => setFormHometown(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              placeholder="Nguyên quán..."
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Tài khoản ngân hàng nhận lương & Tạm ứng EWA (Đồng bộ VietQR) */}
-                          <div className="pt-1.5 mt-0.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-[11px]">
-                              <Bank size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          {/* Hàng 6 & 7: Tài khoản ngân hàng nhận lương & EWA VietQR */}
+                          <div className="pt-1 mt-0.5 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-[11px] mb-1">
+                              <Bank size={13} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <span>Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)</span>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                                Ngân hàng:
-                              </label>
-                              <input
-                                type="text"
-                                list="erp-bank-list"
-                                placeholder="Vietcombank (VCB), MB Bank..."
-                                value={formBankName}
-                                onChange={(e) => setFormBankName(e.target.value)}
-                                className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                              />
-                              <datalist id="erp-bank-list">
-                                <option value="Vietcombank (VCB)" />
-                                <option value="MB Bank" />
-                                <option value="Techcombank" />
-                                <option value="VietinBank" />
-                                <option value="BIDV" />
-                                <option value="VPBank" />
-                                <option value="ACB" />
-                                <option value="TPBank" />
-                                <option value="Sacombank" />
-                                <option value="HDBank" />
-                                <option value="Agribank" />
-                                <option value="VIB" />
-                              </datalist>
-                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                              <div>
+                                <input
+                                  type="text"
+                                  list="erp-bank-list"
+                                  placeholder="Ngân hàng (VCB, MB...)"
+                                  value={formBankName}
+                                  onChange={(e) => setFormBankName(e.target.value)}
+                                  className="w-full h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                />
+                                <datalist id="erp-bank-list">
+                                  <option value="Vietcombank (VCB)" />
+                                  <option value="MB Bank" />
+                                  <option value="Techcombank" />
+                                  <option value="VietinBank" />
+                                  <option value="BIDV" />
+                                  <option value="VPBank" />
+                                  <option value="ACB" />
+                                  <option value="TPBank" />
+                                  <option value="Sacombank" />
+                                  <option value="HDBank" />
+                                  <option value="Agribank" />
+                                  <option value="VIB" />
+                                </datalist>
+                              </div>
 
-                            <div className="flex items-center gap-2">
-                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                                Số tài khoản:
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="0011001234567..."
-                                value={formBankAccountNumber}
-                                onChange={(e) => setFormBankAccountNumber(e.target.value)}
-                                className="flex-1 h-7 px-2 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                              />
-                            </div>
+                              <div>
+                                <input
+                                  type="text"
+                                  placeholder="Số tài khoản..."
+                                  value={formBankAccountNumber}
+                                  onChange={(e) => setFormBankAccountNumber(e.target.value)}
+                                  className="w-full h-7 px-2 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                />
+                              </div>
 
-                            <div className="flex items-center gap-2">
-                              <label className="w-22 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                                Tên chủ TK:
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="NGUYEN VAN A"
-                                value={formBankAccountName}
-                                onChange={(e) => setFormBankAccountName(e.target.value.toUpperCase())}
-                                className="flex-1 h-7 px-2 text-xs font-mono font-semibold uppercase rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                              />
+                              <div>
+                                <input
+                                  type="text"
+                                  placeholder="Tên chủ TK (NGUYEN VAN A)"
+                                  value={formBankAccountName}
+                                  onChange={(e) => setFormBankAccountName(e.target.value.toUpperCase())}
+                                  className="w-full h-7 px-2 text-xs font-mono font-semibold uppercase rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>
