@@ -325,16 +325,23 @@ export default function TaxCalculatorGrossNetPage() {
         <div className="lg:col-span-7 space-y-5">
           {/* Phiếu kết quả tổng quan (Card Summary) */}
           <div className="p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl shadow-xl border border-slate-800">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
               <div>
-                <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-400">
+                <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-400 block mb-1">
                   {direction === "gross-to-net" ? "Kết quả quy đổi Gross ➔ Net" : "Kết quả quy đổi Net ➔ Gross"}
                 </span>
-                <h3 className="text-xl font-black tracking-tight text-white mt-0.5">
-                  Lương Thực Nhận (NET): {formatVND(result.netSalary)}
-                </h3>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                    Lương Thực Nhận (NET): {formatVND(result.netSalary)}
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Thuế suất thực tế:</span>
+                    <strong className="font-mono text-white text-sm">{result.effectiveTaxRate}%</strong>
+                  </span>
+                </div>
               </div>
-              <div className="text-right">
+              <div className="text-left sm:text-right flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
                 <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Lương Gross</span>
                 <span className="text-lg font-mono font-bold text-slate-100">{formatVND(result.gross)}</span>
               </div>
@@ -381,8 +388,8 @@ export default function TaxCalculatorGrossNetPage() {
                   Chi tiết Khấu trừ & Nghĩa vụ Thuế
                 </h4>
               </div>
-              <span className="text-[11px] font-mono text-slate-500">
-                Thuế suất thực tế: {result.effectiveTaxRate}%
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60">
+                Thuế suất thực tế: <strong className="font-mono">{result.effectiveTaxRate}%</strong>
               </span>
             </div>
 
