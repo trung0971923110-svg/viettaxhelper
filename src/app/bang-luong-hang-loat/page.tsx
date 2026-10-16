@@ -1036,7 +1036,7 @@ export default function BatchPayrollPage() {
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
                     THỰC LĨNH CHUYỂN KHOẢN
                   </span>
-                  <span className="text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums">
+                  <span className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums">
                     {formatVND(myPayslip.finalTakeHome)}
                   </span>
                 </div>
@@ -1406,7 +1406,7 @@ export default function BatchPayrollPage() {
                         <span className="text-xs font-semibold block opacity-90">IV. THỰC LĨNH CHUYỂN KHOẢN</span>
                         <span className="text-[10px] opacity-80">(Net trừ Tạm ứng)</span>
                       </div>
-                      <span className="text-xl font-extrabold font-mono tabular-nums">
+                      <span className="text-2xl font-extrabold tabular-nums tracking-tight">
                         {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
                       </span>
                     </div>
