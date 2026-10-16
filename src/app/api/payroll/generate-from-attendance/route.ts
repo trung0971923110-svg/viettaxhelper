@@ -160,6 +160,28 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         0;
       const contractSalary = Number(emp.base_salary || emp.salary || 10000000);
 
+      // Xây dựng danh mục phụ cấp 3 nhóm theo vị trí / chức danh thực tế
+      const allowanceItems: { code: string; amount: number }[] = [
+        { code: "MEAL", amount: 730000 },
+      ];
+      const posLower = String(emp.position || "").toLowerCase();
+      const roleUpper = String(emp.role || "").toUpperCase();
+
+      if (roleUpper === "DEPARTMENT_HEAD" || posLower.includes("trưởng") || posLower.includes("giám đốc")) {
+        allowanceItems.push({ code: "RESPONSIBILITY", amount: 2000000 });
+        allowanceItems.push({ code: "PHONE", amount: 500000 });
+      } else if (roleUpper === "ACCOUNTANT" || posLower.includes("kế toán")) {
+        allowanceItems.push({ code: "RESPONSIBILITY", amount: 1000000 });
+        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+        allowanceItems.push({ code: "PHONE", amount: 300000 });
+      } else if (posLower.includes("kỹ sư") || posLower.includes("kỹ thuật") || posLower.includes("dev")) {
+        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+        allowanceItems.push({ code: "PHONE", amount: 300000 });
+      } else {
+        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+        allowanceItems.push({ code: "TRANSPORT", amount: 300000 });
+      }
+
       return {
         id: emp.id,
         employeeCode: emp.employee_code || "NV001",
@@ -170,6 +192,7 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         standardWorkDays: 26,
         actualWorkDays: att.totalWorkDays > 0 ? Number(att.totalWorkDays.toFixed(2)) : 26,
         paidLeaveDays: att.paidLeaveDays,
+        allowanceItems,
         otNormalHours: Number(att.otNormalHours.toFixed(1)),
         otWeekendHours: Number(att.otWeekendHours.toFixed(1)),
         otHolidayHours: Number(att.otHolidayHours.toFixed(1)),
@@ -192,6 +215,7 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       baseSalary: item.contractSalary,
       taxableAllowances: item.taxableAllowances || 0,
       nonTaxableAllowances: item.nonTaxableAllowances || 0,
+      allowanceItems: item.allowanceItems,
       otNormalHours: item.otNormalHours || 0,
       otWeekendHours: item.otWeekendHours || 0,
       otHolidayHours: item.otHolidayHours || 0,
@@ -209,6 +233,8 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       baseSalary: res.actualBaseSalary || res.contractSalary,
       taxableAllowances: res.taxableAllowances,
       nonTaxableAllowances: res.nonTaxableAllowances,
+      totalAllowances: res.totalAllowances,
+      allowanceBreakdown: res.allowanceBreakdown,
       hourlyRate: res.hourlyRate,
       otNormalAmount: res.otNormalAmount,
       otWeekendAmount: res.otWeekendAmount,
@@ -245,6 +271,9 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       totalEmployees: batchResult.summary.totalEmployees,
       totalGross: batchResult.summary.totalGross,
       totalBaseSalary: batchResult.summary.totalBaseSalary,
+      totalAllowances: batchResult.summary.totalAllowances,
+      totalTaxExemptAllowances: batchResult.summary.totalTaxExemptAllowances,
+      totalTaxableAllowances: batchResult.summary.totalTaxableAllowances,
       totalOTAmount: batchResult.summary.totalOTAmount,
       totalOTExempt: batchResult.summary.totalOTExempt,
       totalEmployeeInsurance: batchResult.summary.totalEmployeeInsurance,

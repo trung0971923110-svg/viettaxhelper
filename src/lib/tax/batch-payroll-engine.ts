@@ -2,6 +2,8 @@ import Decimal from 'decimal.js';
 import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from '@/types/batch-payroll';
 import { Period } from '@/types/salary';
 import { getConfig, getCurrentPeriod } from './constants';
+import { calculateAllowances } from './allowance-calculator';
+import { AllowanceCalculationDetail } from '@/types/allowance';
 
 /**
  * Tính bảng lương chi tiết cho 1 nhân viên bằng Decimal.js
@@ -12,8 +14,50 @@ export function calculateEmployeePayroll(
 ): CalculatedEmployeePayroll {
   const config = getConfig(period);
   const baseSalaryD = new Decimal(Math.max(0, raw.baseSalary || 0));
-  const taxableAllowancesD = new Decimal(Math.max(0, raw.taxableAllowances || 0));
-  const nonTaxableAllowancesD = new Decimal(Math.max(0, raw.nonTaxableAllowances || 0));
+  let taxableAllowancesD = new Decimal(Math.max(0, raw.taxableAllowances || 0));
+  let nonTaxableAllowancesD = new Decimal(Math.max(0, raw.nonTaxableAllowances || 0));
+  let insuranceAllowanceD = new Decimal(0);
+  let allowanceBreakdown: AllowanceCalculationDetail[] | undefined = undefined;
+
+  if (raw.allowanceItems && raw.allowanceItems.length > 0) {
+    const alwRes = calculateAllowances(raw.allowanceItems, baseSalaryD.toNumber());
+    taxableAllowancesD = new Decimal(alwRes.totalTaxable);
+    nonTaxableAllowancesD = new Decimal(alwRes.totalTaxExempt);
+    insuranceAllowanceD = new Decimal(alwRes.totalInsuranceSubject);
+    allowanceBreakdown = alwRes.items;
+  } else {
+    const defaultItems: AllowanceCalculationDetail[] = [];
+    if (nonTaxableAllowancesD.greaterThan(0)) {
+      defaultItems.push({
+        code: "MEAL",
+        name: "Phụ cấp miễn thuế (Ăn trưa, xăng xe, điện thoại...)",
+        category: "tax_exempt",
+        totalAmount: nonTaxableAllowancesD.toNumber(),
+        taxExemptAmount: nonTaxableAllowancesD.toNumber(),
+        taxableAmount: 0,
+        excessTaxableAmount: 0,
+        insuranceSubjectAmount: 0,
+        isInsuranceSubject: false,
+        note: "Các khoản phụ cấp được miễn thuế TNCN theo luật",
+      });
+    }
+    if (taxableAllowancesD.greaterThan(0)) {
+      defaultItems.push({
+        code: "RESPONSIBILITY",
+        name: "Phụ cấp chịu thuế (Trách nhiệm, chuyên cần, chức vụ...)",
+        category: "taxable",
+        totalAmount: taxableAllowancesD.toNumber(),
+        taxExemptAmount: 0,
+        taxableAmount: taxableAllowancesD.toNumber(),
+        excessTaxableAmount: 0,
+        insuranceSubjectAmount: 0,
+        isInsuranceSubject: false,
+        note: "Các khoản phụ cấp tính vào thu nhập chịu thuế TNCN",
+      });
+    }
+    allowanceBreakdown = defaultItems;
+  }
+
   const advanceAmountD = new Decimal(Math.max(0, raw.advanceAmount || 0));
 
   // 1. Tính đơn giá lương giờ (chuẩn 26 ngày công x 8h = 208 giờ)
@@ -58,8 +102,8 @@ export function calculateEmployeePayroll(
   const bhtnCapValue = config.insuranceConfig.bhtnCap[raw.region] || config.insuranceConfig.bhtnCap['I'];
   const bhtnCapD = new Decimal(bhtnCapValue);
 
-  // Lương làm căn cứ đóng BH (thường là lương cơ bản theo HĐLĐ)
-  const insuranceBaseD = baseSalaryD;
+  // Lương làm căn cứ đóng BH (lương cơ bản theo HĐLĐ + các khoản phụ cấp đóng BH theo luật)
+  const insuranceBaseD = baseSalaryD.plus(insuranceAllowanceD);
   const baseForBhxhBhytD = Decimal.min(insuranceBaseD, bhxhCapD);
   const baseForBhtnD = Decimal.min(insuranceBaseD, bhtnCapD);
 
@@ -129,6 +173,8 @@ export function calculateEmployeePayroll(
     baseSalary: Math.round(baseSalaryD.toNumber()),
     taxableAllowances: Math.round(taxableAllowancesD.toNumber()),
     nonTaxableAllowances: Math.round(nonTaxableAllowancesD.toNumber()),
+    totalAllowances: Math.round(taxableAllowancesD.plus(nonTaxableAllowancesD).toNumber()),
+    allowanceBreakdown,
 
     hourlyRate: Math.round(hourlyRateD.toNumber()),
     otNormalAmount: Math.round(otNormalAmountD.toNumber()),
@@ -205,6 +251,9 @@ export async function calculatePayrollBatchAsync(
     totalEmployees: calculatedList.length,
     totalGross: 0,
     totalBaseSalary: 0,
+    totalAllowances: 0,
+    totalTaxExemptAllowances: 0,
+    totalTaxableAllowances: 0,
     totalOTAmount: 0,
     totalOTExempt: 0,
     totalEmployeeInsurance: 0,
@@ -220,6 +269,9 @@ export async function calculatePayrollBatchAsync(
   for (const emp of calculatedList) {
     summary.totalGross += emp.grossSalary;
     summary.totalBaseSalary += emp.baseSalary;
+    summary.totalAllowances += emp.totalAllowances;
+    summary.totalTaxExemptAllowances += emp.nonTaxableAllowances;
+    summary.totalTaxableAllowances += emp.taxableAllowances;
     summary.totalOTAmount += emp.totalOTAmount;
     summary.totalOTExempt += emp.otExemptAmount;
     summary.totalEmployeeInsurance += emp.totalInsuranceEmployee;

@@ -1,4 +1,5 @@
 import { Region, Period } from './salary';
+import { EmployeeAllowanceItem, AllowanceCalculationDetail } from './allowance';
 
 export interface RawEmployeeRow {
   rowNumber: number;
@@ -9,6 +10,7 @@ export interface RawEmployeeRow {
   baseSalary: number; // Lương cơ bản đóng bảo hiểm
   taxableAllowances: number; // Phụ cấp chịu thuế (trách nhiệm, chức vụ...)
   nonTaxableAllowances: number; // Phụ cấp miễn thuế (ăn trưa, điện thoại, trang phục...)
+  allowanceItems?: EmployeeAllowanceItem[];
   otNormalHours: number; // Tăng ca ngày thường (150%)
   otWeekendHours: number; // Tăng ca ngày nghỉ (200%)
   otHolidayHours: number; // Tăng ca ngày lễ (300%)
@@ -35,6 +37,8 @@ export interface CalculatedEmployeePayroll {
   baseSalary: number;
   taxableAllowances: number;
   nonTaxableAllowances: number;
+  totalAllowances: number;
+  allowanceBreakdown?: AllowanceCalculationDetail[];
   
   // Chi tiết OT
   hourlyRate: number;
@@ -85,6 +89,9 @@ export interface PayrollBatchSummary {
   totalEmployees: number;
   totalGross: number;
   totalBaseSalary: number;
+  totalAllowances: number;
+  totalTaxExemptAllowances: number;
+  totalTaxableAllowances: number;
   totalOTAmount: number;
   totalOTExempt: number;
   totalEmployeeInsurance: number;

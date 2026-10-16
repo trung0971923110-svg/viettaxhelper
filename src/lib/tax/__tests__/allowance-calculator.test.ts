@@ -1,0 +1,94 @@
+import { describe, it, expect } from "vitest";
+import { calculateAllowances, STANDARD_ALLOWANCE_CATALOG } from "../allowance-calculator";
+
+describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
+  it("should have all 9 standard catalog items covering 3 groups", () => {
+    expect(STANDARD_ALLOWANCE_CATALOG.length).toBe(9);
+    const codes = STANDARD_ALLOWANCE_CATALOG.map((a) => a.code);
+    expect(codes).toContain("MEAL");
+    expect(codes).toContain("UNIFORM");
+    expect(codes).toContain("PHONE");
+    expect(codes).toContain("TRANSPORT");
+    expect(codes).toContain("HOUSING");
+    expect(codes).toContain("ATTENDANCE");
+    expect(codes).toContain("RESPONSIBILITY");
+    expect(codes).toContain("SENIORITY");
+    expect(codes).toContain("CHILD_CARE");
+  });
+
+  describe("Nhóm 1: Phụ cấp miễn thuế TNCN (Có điều kiện / hạn mức)", () => {
+    it("should exempt meal allowance up to 730.000đ and tax the excess", () => {
+      // Dưới hoặc bằng 730k
+      const res1 = calculateAllowances({ MEAL: 730000 });
+      expect(res1.totalAmount).toBe(730000);
+      expect(res1.totalTaxExempt).toBe(730000);
+      expect(res1.totalTaxable).toBe(0);
+
+      // Vượt 730k (ví dụ 1.000.000đ -> miễn 730k, chịu thuế 270k)
+      const res2 = calculateAllowances({ MEAL: 1000000 });
+      expect(res2.totalAmount).toBe(1000000);
+      expect(res2.totalTaxExempt).toBe(730000);
+      expect(res2.totalTaxable).toBe(270000);
+      expect(res2.items[0].excessTaxableAmount).toBe(270000);
+    });
+
+    it("should exempt uniform allowance up to ~416.667đ/tháng and tax the excess", () => {
+      const res = calculateAllowances({ UNIFORM: 500000 });
+      expect(res.totalAmount).toBe(500000);
+      expect(res.totalTaxExempt).toBe(416667);
+      expect(res.totalTaxable).toBe(83333);
+      expect(res.items[0].excessTaxableAmount).toBe(83333);
+    });
+
+    it("should exempt phone and transport allowance 100% without insurance", () => {
+      const res = calculateAllowances({ PHONE: 300000, TRANSPORT: 500000 });
+      expect(res.totalAmount).toBe(800000);
+      expect(res.totalTaxExempt).toBe(800000);
+      expect(res.totalTaxable).toBe(0);
+      expect(res.totalInsuranceSubject).toBe(0);
+    });
+
+    it("should cap housing allowance at 15% of other taxable income", () => {
+      // Lương chịu thuế khác = 20.000.000đ -> 15% = 3.000.000đ
+      // Tiền nhà thực tế = 4.000.000đ -> Chịu thuế 3.000.000đ, Miễn thuế 1.000.000đ
+      const res = calculateAllowances({ HOUSING: 4000000 }, 20000000);
+      expect(res.totalAmount).toBe(4000000);
+      expect(res.totalTaxable).toBe(3000000);
+      expect(res.totalTaxExempt).toBe(1000000);
+    });
+  });
+
+  describe("Nhóm 2: Phụ cấp theo hiệu suất & phúc lợi (Chịu thuế TNCN)", () => {
+    it("should treat attendance and child care as taxable but non-insurance", () => {
+      const res = calculateAllowances({ ATTENDANCE: 500000, CHILD_CARE: 300000 });
+      expect(res.totalAmount).toBe(800000);
+      expect(res.totalTaxExempt).toBe(0);
+      expect(res.totalTaxable).toBe(800000);
+      expect(res.totalInsuranceSubject).toBe(0);
+    });
+
+    it("should treat responsibility and seniority as taxable AND insurance subject", () => {
+      const res = calculateAllowances({ RESPONSIBILITY: 2000000, SENIORITY: 1000000 });
+      expect(res.totalAmount).toBe(3000000);
+      expect(res.totalTaxExempt).toBe(0);
+      expect(res.totalTaxable).toBe(3000000);
+      expect(res.totalInsuranceSubject).toBe(3000000);
+    });
+  });
+
+  describe("Tổng hợp đa phụ cấp kết hợp", () => {
+    it("should correctly separate tax-exempt, taxable, and insurance-subject components", () => {
+      const res = calculateAllowances({
+        MEAL: 1000000,           // 730k miễn, 270k chịu
+        PHONE: 300000,           // 300k miễn, 0 chịu
+        ATTENDANCE: 500000,      // 0 miễn, 500k chịu, 0 BHXH
+        RESPONSIBILITY: 1500000, // 0 miễn, 1.500k chịu, 1.500k BHXH
+      });
+
+      expect(res.totalAmount).toBe(3300000);
+      expect(res.totalTaxExempt).toBe(1030000); // 730k + 300k
+      expect(res.totalTaxable).toBe(2270000);   // 270k + 500k + 1.500k
+      expect(res.totalInsuranceSubject).toBe(1500000); // 1.500k
+    });
+  });
+});

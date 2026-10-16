@@ -10,6 +10,8 @@
 
 import Decimal from 'decimal.js';
 import { Region, Period } from '@/types/salary';
+import { EmployeeAllowanceItem, AllowanceCalculationDetail } from '@/types/allowance';
+import { calculateAllowances } from './allowance-calculator';
 
 // 1. GIAO DIỆN CẤU HÌNH BIỂU THUẾ & BẢO HIỂM
 export interface TaxBracketRule {
@@ -142,6 +144,7 @@ export interface PayrollInputItem {
   unpaidLeaveDays?: number;      // Số ngày nghỉ không lương
   taxableAllowances?: number;    // Phụ cấp chịu thuế (trách nhiệm, chức vụ,...)
   nonTaxableAllowances?: number; // Phụ cấp miễn thuế (ăn trưa hợp lý, xăng xe, điện thoại công việc,...)
+  allowanceItems?: EmployeeAllowanceItem[]; // Chi tiết danh sách phụ cấp 3 nhóm
   otNormalHours?: number;        // Giờ làm thêm ngày thường (150%)
   otWeekendHours?: number;       // Giờ làm thêm ngày nghỉ cuối tuần (200%)
   otHolidayHours?: number;       // Giờ làm thêm ngày nghỉ lễ, tết (300%)
@@ -169,6 +172,8 @@ export interface PayrollDetailResult {
   // Phụ cấp
   taxableAllowances: number;
   nonTaxableAllowances: number;
+  totalAllowances: number;
+  allowanceBreakdown?: AllowanceCalculationDetail[];
 
   // Làm thêm giờ OT (Bóc tách chịu thuế & Miễn thuế theo Điều 9 TT 111/2013)
   otNormalHours: number;
@@ -273,9 +278,20 @@ export function calculatePayrollDetail(
   const otTaxableAmountD = otNormalTaxableD.plus(otWeekendTaxableD).plus(otHolidayTaxableD);
   const otExemptAmountD = otNormalExemptD.plus(otWeekendExemptD).plus(otHolidayExemptD);
 
-  // Phụ cấp
-  const taxableAllowancesD = new Decimal(Math.max(0, input.taxableAllowances || 0));
-  const nonTaxableAllowancesD = new Decimal(Math.max(0, input.nonTaxableAllowances || 0));
+  // Phụ cấp: Xử lý theo danh sách chi tiết (3 nhóm) hoặc giá trị tổng
+  let taxableAllowancesD = new Decimal(Math.max(0, input.taxableAllowances || 0));
+  let nonTaxableAllowancesD = new Decimal(Math.max(0, input.nonTaxableAllowances || 0));
+  let insuranceAllowanceD = new Decimal(0);
+  let allowanceBreakdown: AllowanceCalculationDetail[] | undefined = undefined;
+
+  if (input.allowanceItems && input.allowanceItems.length > 0) {
+    const alwResult = calculateAllowances(input.allowanceItems, actualBaseSalaryD.toNumber());
+    taxableAllowancesD = new Decimal(alwResult.totalTaxable);
+    nonTaxableAllowancesD = new Decimal(alwResult.totalTaxExempt);
+    insuranceAllowanceD = new Decimal(alwResult.totalInsuranceSubject);
+    allowanceBreakdown = alwResult.items;
+  }
+
   const advanceAmountD = new Decimal(Math.max(0, input.advanceAmount || 0));
 
   // 3. Tổng thu nhập Gross = Lương thực tế + Phụ cấp chịu thuế + Phụ cấp miễn thuế + Tiền OT
@@ -293,8 +309,8 @@ export function calculatePayrollDetail(
   const minWage = policy.regionalMinWages[region] || policy.regionalMinWages['I'];
   const bhtnCapD = new Decimal(minWage).times(20);
 
-  // Mức lương đóng bảo hiểm (theo lương hợp đồng)
-  const insuranceBaseD = contractSalaryD;
+  // Mức lương đóng bảo hiểm (lương hợp đồng + phụ cấp tính vào BHXH)
+  const insuranceBaseD = contractSalaryD.plus(insuranceAllowanceD);
   const baseForBhxhBhytD = Decimal.min(insuranceBaseD, bhxhCapD);
   const baseForBhtnD = Decimal.min(insuranceBaseD, bhtnCapD);
 
@@ -381,6 +397,8 @@ export function calculatePayrollDetail(
 
     taxableAllowances: Math.round(taxableAllowancesD.toNumber()),
     nonTaxableAllowances: Math.round(nonTaxableAllowancesD.toNumber()),
+    totalAllowances: Math.round(taxableAllowancesD.plus(nonTaxableAllowancesD).toNumber()),
+    allowanceBreakdown,
 
     otNormalHours: otNormalH.toNumber(),
     otWeekendHours: otWeekendH.toNumber(),
@@ -447,6 +465,9 @@ export async function processPayrollBatch(
     totalEmployees: number;
     totalGross: number;
     totalBaseSalary: number;
+    totalAllowances: number;
+    totalTaxExemptAllowances: number;
+    totalTaxableAllowances: number;
     totalOTAmount: number;
     totalOTExempt: number;
     totalEmployeeInsurance: number;
@@ -496,6 +517,9 @@ export async function processPayrollBatch(
   // Tổng hợp quỹ lương toàn doanh nghiệp bằng Decimal.js
   let sumGross = new Decimal(0);
   let sumBase = new Decimal(0);
+  let sumAllowances = new Decimal(0);
+  let sumTaxExemptAllowances = new Decimal(0);
+  let sumTaxableAllowances = new Decimal(0);
   let sumOT = new Decimal(0);
   let sumOTExempt = new Decimal(0);
   let sumEmpIns = new Decimal(0);
@@ -510,6 +534,9 @@ export async function processPayrollBatch(
   for (const r of results) {
     sumGross = sumGross.plus(r.grossSalary);
     sumBase = sumBase.plus(r.actualBaseSalary);
+    sumAllowances = sumAllowances.plus(r.totalAllowances || (r.taxableAllowances + r.nonTaxableAllowances));
+    sumTaxExemptAllowances = sumTaxExemptAllowances.plus(r.nonTaxableAllowances);
+    sumTaxableAllowances = sumTaxableAllowances.plus(r.taxableAllowances);
     sumOT = sumOT.plus(r.totalOTAmount);
     sumOTExempt = sumOTExempt.plus(r.otExemptAmount);
     sumEmpIns = sumEmpIns.plus(r.totalInsuranceEmployee);
@@ -537,6 +564,9 @@ export async function processPayrollBatch(
       totalEmployees: results.length,
       totalGross: Math.round(sumGross.toNumber()),
       totalBaseSalary: Math.round(sumBase.toNumber()),
+      totalAllowances: Math.round(sumAllowances.toNumber()),
+      totalTaxExemptAllowances: Math.round(sumTaxExemptAllowances.toNumber()),
+      totalTaxableAllowances: Math.round(sumTaxableAllowances.toNumber()),
       totalOTAmount: Math.round(sumOT.toNumber()),
       totalOTExempt: Math.round(sumOTExempt.toNumber()),
       totalEmployeeInsurance: Math.round(sumEmpIns.toNumber()),
