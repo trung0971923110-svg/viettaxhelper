@@ -23,6 +23,7 @@ import {
   WarningCircle as AlertCircle,
   Question as HelpCircle,
   CaretRight as ChevronRight,
+  CaretDown as ChevronDown,
   Buildings as Building,
   Scales as Scale,
   User,
@@ -517,7 +518,24 @@ export default function TaxOptimizationPage() {
   const [selectedResPreset, setSelectedResPreset] = useState<
     "20M" | "35M" | "50M" | "CUSTOM"
   >("35M");
+  const [showAdvancedDeductions, setShowAdvancedDeductions] = useState<boolean>(false);
   const resResult = useMemo(() => calculateIncomeRestructure(resInput), [resInput]);
+
+  const hasAdvancedDeductions = useMemo(() => {
+    return (
+      (resInput.voluntaryPension || 0) > 0 ||
+      (resInput.charityDonation || 0) > 0 ||
+      (resInput.studyAndResearchFund || 0) > 0
+    );
+  }, [resInput.voluntaryPension, resInput.charityDonation, resInput.studyAndResearchFund]);
+
+  const totalAdvancedDeductions = useMemo(() => {
+    return (
+      (resInput.voluntaryPension || 0) +
+      (resInput.charityDonation || 0) +
+      (resInput.studyAndResearchFund || 0)
+    );
+  }, [resInput.voluntaryPension, resInput.charityDonation, resInput.studyAndResearchFund]);
 
   const handleCalculateRestructure = () => {
     setActionSuccessMsg("Đã cập nhật mô phỏng tối ưu hóa cấu trúc lương thành công!");
@@ -1978,22 +1996,27 @@ export default function TaxOptimizationPage() {
                 </div>
               </div>
 
-              {/* PHẦN PHỤ CẤP MIỄN THUẾ */}
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pt-3 pb-3">
-                <ShieldCheck size={18} className="text-emerald-600" />
-                <span>2. Bóc Tách Phụ Cấp Được Miễn Thuế</span>
-              </h2>
+              {/* PHẦN PHỤ CẤP MIỄN THUẾ PHỔ BIẾN */}
+              <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-700 pt-4 pb-1">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-emerald-600" />
+                  <span>2. Phụ Cấp Phổ Biến (Miễn Thuế TNCN)</span>
+                </h2>
+                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-md border border-emerald-200/50 dark:border-emerald-800/40">
+                  Được trừ trước thuế
+                </span>
+              </div>
 
               <div className="space-y-4">
                 {/* Ăn trưa */}
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700/80">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <Utensils size={14} className="text-amber-500" />
-                      <span>Tiền ăn giữa ca / Ăn trưa (/tháng)</span>
+                      <span>Tiền ăn giữa ca / Ăn trưa</span>
                     </label>
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md">
-                      Miễn tối đa 730k
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {resInput.isCompanyMeal ? "Miễn toàn bộ (100%)" : "Miễn tối đa 730k/tháng"}
                     </span>
                   </div>
                   <CurrencyInput
@@ -2003,7 +2026,7 @@ export default function TaxOptimizationPage() {
                       setSelectedResPreset("CUSTOM");
                     }}
                   />
-                  <label className="flex items-center gap-2 mt-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 mt-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200 select-none">
                     <input
                       type="checkbox"
                       checked={resInput.isCompanyMeal}
@@ -2011,19 +2034,22 @@ export default function TaxOptimizationPage() {
                         setResInput({ ...resInput, isCompanyMeal: e.target.checked });
                         setSelectedResPreset("CUSTOM");
                       }}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 size-3.5 cursor-pointer"
                     />
-                    <span>Công ty tự nấu ăn / Mua suất ăn (Được miễn thuế 100%)</span>
+                    <span>Cấp suất ăn trực tiếp (Miễn thuế toàn bộ 100%)</span>
                   </label>
                 </div>
 
                 {/* Trang phục & Điện thoại xăng xe */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
-                      <Shirt size={13} className="text-blue-500" />
-                      <span>Trang phục (/tháng)</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                        <Shirt size={13} className="text-blue-500" />
+                        <span>Trang phục</span>
+                      </label>
+                      <span className="text-[10px] text-slate-400">Trần ~416k/tháng</span>
+                    </div>
                     <CurrencyInput
                       value={resInput.uniformAllowance}
                       onChange={(val) => {
@@ -2031,14 +2057,16 @@ export default function TaxOptimizationPage() {
                         setSelectedResPreset("CUSTOM");
                       }}
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Trần: 5tr/năm (~416k/tháng)</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
-                      <PhoneCall size={13} className="text-purple-500" />
-                      <span>Điện thoại, xăng xe</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                        <PhoneCall size={13} className="text-purple-500" />
+                        <span>Điện thoại, xăng xe</span>
+                      </label>
+                      <span className="text-[10px] text-slate-400">Khoán chi</span>
+                    </div>
                     <CurrencyInput
                       value={resInput.telephoneTravelAllowance}
                       onChange={(val) => {
@@ -2046,118 +2074,170 @@ export default function TaxOptimizationPage() {
                         setSelectedResPreset("CUSTOM");
                       }}
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Theo quy chế khoán chi</p>
                   </div>
                 </div>
 
                 {/* Làm thêm giờ OT */}
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700/80">
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center gap-1.5">
-                    <Clock size={14} className="text-amber-500" />
-                    <span>Làm thêm giờ (OT) - Chênh lệch được miễn thuế hoàn toàn</span>
-                  </label>
+                <div className="pt-1">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <Clock size={14} className="text-amber-500" />
+                      <span>Làm thêm giờ (OT)</span>
+                    </label>
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                      Chênh lệch phụ trội được miễn thuế
+                    </span>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-1">Ngày thường (150%)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="Số giờ"
-                        value={resInput.otNormalHours}
-                        onChange={(e) => {
-                          setResInput({
-                            ...resInput,
-                            otNormalHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          });
-                          setSelectedResPreset("CUSTOM");
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
-                      />
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Ngày thường (150%)</span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          value={resInput.otNormalHours}
+                          onChange={(e) => {
+                            setResInput({
+                              ...resInput,
+                              otNormalHours: Math.max(0, parseFloat(e.target.value) || 0),
+                            });
+                            setSelectedResPreset("CUSTOM");
+                          }}
+                          className="w-full pl-2.5 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                          giờ
+                        </span>
+                      </div>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-1">Cuối tuần (200%)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="Số giờ"
-                        value={resInput.otWeekendHours}
-                        onChange={(e) => {
-                          setResInput({
-                            ...resInput,
-                            otWeekendHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          });
-                          setSelectedResPreset("CUSTOM");
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
-                      />
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Cuối tuần (200%)</span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          value={resInput.otWeekendHours}
+                          onChange={(e) => {
+                            setResInput({
+                              ...resInput,
+                              otWeekendHours: Math.max(0, parseFloat(e.target.value) || 0),
+                            });
+                            setSelectedResPreset("CUSTOM");
+                          }}
+                          className="w-full pl-2.5 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                          giờ
+                        </span>
+                      </div>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-1">Ngày Lễ (300%)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="Số giờ"
-                        value={resInput.otHolidayHours}
-                        onChange={(e) => {
-                          setResInput({
-                            ...resInput,
-                            otHolidayHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          });
-                          setSelectedResPreset("CUSTOM");
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
-                      />
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Ngày lễ (300%)</span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          value={resInput.otHolidayHours}
+                          onChange={(e) => {
+                            setResInput({
+                              ...resInput,
+                              otHolidayHours: Math.max(0, parseFloat(e.target.value) || 0),
+                            });
+                            setSelectedResPreset("CUSTOM");
+                          }}
+                          className="w-full pl-2.5 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none">
+                          giờ
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* CÁC KHOẢN GIẢM TRỪ HỢP PHÁP KHÁC */}
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-slate-700 pt-3 pb-3">
-                <Heart size={18} className="text-rose-500" />
-                <span>3. Giảm Trừ Bổ Sung (Hưu trí, Khuyến học, NCKH)</span>
-              </h2>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Bảo hiểm hưu trí tự nguyện (Tối đa 1.000.000đ/tháng)
-                  </label>
-                  <CurrencyInput
-                    value={resInput.voluntaryPension}
-                    onChange={(val) => {
-                      setResInput({ ...resInput, voluntaryPension: val });
-                      setSelectedResPreset("CUSTOM");
-                    }}
+              {/* ACCORDION: BỔ SUNG KHOẢN GIẢM TRỪ NÂNG CAO */}
+              <div className="border-t border-slate-100 dark:border-slate-700 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedDeductions(!showAdvancedDeductions)}
+                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer group text-left"
+                  aria-expanded={showAdvancedDeductions}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+                      <Heart size={15} />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 transition-colors">
+                          {showAdvancedDeductions ? "Thu gọn giảm trừ nâng cao" : "+ Bổ sung khoản giảm trừ nâng cao"}
+                        </span>
+                        {hasAdvancedDeductions && !showAdvancedDeductions && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            {formatVND(totalAdvancedDeductions)}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Hưu trí tự nguyện, Từ thiện nhân đạo, Quỹ NCKH & Khuyến học
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    size={16}
+                    className={`text-slate-400 transition-transform duration-200 shrink-0 ${
+                      showAdvancedDeductions ? "rotate-180 text-emerald-600" : ""
+                    }`}
                   />
-                </div>
+                </button>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Từ thiện, nhân đạo
-                    </label>
-                    <CurrencyInput
-                      value={resInput.charityDonation}
-                      onChange={(val) => {
-                        setResInput({ ...resInput, charityDonation: val });
-                        setSelectedResPreset("CUSTOM");
-                      }}
-                    />
+                {showAdvancedDeductions && (
+                  <div className="mt-3 p-4 bg-slate-50/70 dark:bg-slate-900/40 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 space-y-3 animate-in fade-in-50 duration-200">
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Bảo hiểm hưu trí tự nguyện
+                        </label>
+                        <span className="text-[10px] text-slate-400">Tối đa 1tr/tháng</span>
+                      </div>
+                      <CurrencyInput
+                        value={resInput.voluntaryPension}
+                        onChange={(val) => {
+                          setResInput({ ...resInput, voluntaryPension: val });
+                          setSelectedResPreset("CUSTOM");
+                        }}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Từ thiện, nhân đạo
+                        </label>
+                        <CurrencyInput
+                          value={resInput.charityDonation}
+                          onChange={(val) => {
+                            setResInput({ ...resInput, charityDonation: val });
+                            setSelectedResPreset("CUSTOM");
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Quỹ khuyến học, NCKH
+                        </label>
+                        <CurrencyInput
+                          value={resInput.studyAndResearchFund}
+                          onChange={(val) => {
+                            setResInput({ ...resInput, studyAndResearchFund: val });
+                            setSelectedResPreset("CUSTOM");
+                          }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Quỹ khuyến học, NCKH
-                    </label>
-                    <CurrencyInput
-                      value={resInput.studyAndResearchFund}
-                      onChange={(val) => {
-                        setResInput({ ...resInput, studyAndResearchFund: val });
-                        setSelectedResPreset("CUSTOM");
-                      }}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               <button
