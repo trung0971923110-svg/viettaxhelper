@@ -169,8 +169,10 @@ export default function TaxOptimizationPage() {
   const currentEmpName = user?.full_name || user?.username || "Nguyễn Thành Trung";
 
   const [activeTab, setActiveTab] = useState<
-    "dependents" | "restructure" | "family" | "equalizer" | "templates"
+    "dependents" | "restructure" | "family" | "equalizer"
   >("dependents");
+  const [isDownloadCenterOpen, setIsDownloadCenterOpen] = useState(false);
+  const [downloadModalTab, setDownloadModalTab] = useState<"templates" | "checklist">("templates");
 
   // ============================================================================
   // STATE CÔNG CỤ 3: QUẢN LÝ NGƯỜI PHỤ THUỘC (NPT) & TỐI ƯU GIẢM TRỪ
@@ -551,66 +553,73 @@ export default function TaxOptimizationPage() {
         </p>
       </div>
 
-      {/* TABS ĐIỀU HƯỚNG 5 CÔNG CỤ */}
-      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl mx-auto overflow-x-auto gap-1.5">
-        <button
-          onClick={() => setActiveTab("dependents")}
-          className={`flex-1 min-w-[190px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-            activeTab === "dependents"
-              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          <UsersThree size={16} />
-          <span>Người Phụ Thuộc (NPT)</span>
-        </button>
+      {/* TABS ĐIỀU HƯỚNG 4 CÔNG CỤ HOẠCH ĐỊNH & THƯ VIỆN BIỂU MẪU */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 w-full max-w-5xl 2xl:max-w-6xl 3xl:max-w-7xl mx-auto">
+        <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 flex-1 overflow-x-auto gap-1.5">
+          <button
+            onClick={() => setActiveTab("dependents")}
+            className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === "dependents"
+                ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <UsersThree size={16} />
+            <span>Người Phụ Thuộc (NPT)</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab("restructure")}
-          className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-            activeTab === "restructure"
-              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          <ShieldCheck size={16} />
-          <span>Thu Nhập Miễn Thuế</span>
-        </button>
+          <button
+            onClick={() => setActiveTab("restructure")}
+            className={`flex-1 min-w-[160px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === "restructure"
+                ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <ShieldCheck size={16} />
+            <span>Thu Nhập Miễn Thuế</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab("family")}
-          className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-            activeTab === "family"
-              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          <Users size={16} />
-          <span>Tối Ưu Cặp Đôi / Gia Đình</span>
-        </button>
+          <button
+            onClick={() => setActiveTab("family")}
+            className={`flex-1 min-w-[160px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === "family"
+                ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <Users size={16} />
+            <span>Tối Ưu Cặp Đôi / Gia Đình</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab("equalizer")}
-          className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-            activeTab === "equalizer"
-              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
-        >
-          <CalendarCheck2 size={16} />
-          <span>Dự Phóng Quyết Toán & Hoàn Thuế</span>
-        </button>
+          <button
+            onClick={() => setActiveTab("equalizer")}
+            className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === "equalizer"
+                ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <CalendarCheck2 size={16} />
+            <span>Dự Phóng Quyết Toán</span>
+          </button>
+        </div>
 
+        {/* Nút mở nhanh Thư Viện Biểu Mẫu (Download Center) */}
         <button
-          onClick={() => setActiveTab("templates")}
-          className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-            activeTab === "templates"
-              ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+          type="button"
+          onClick={() => {
+            setDownloadModalTab("templates");
+            setIsDownloadCenterOpen(true);
+          }}
+          className="px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer shrink-0"
+          title="Tải về các biểu mẫu chuẩn và checklist hồ sơ của Tổng cục Thuế"
         >
-          <FileText size={16} />
-          <span>Hồ Sơ & Mẫu Biểu</span>
+          <Download size={16} className="text-emerald-600 dark:text-emerald-400" />
+          <span>Thư Viện Biểu Mẫu</span>
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono font-bold">
+            3 Mẫu
+          </span>
         </button>
       </div>
 
@@ -1120,7 +1129,7 @@ export default function TaxOptimizationPage() {
 
           {/* Checklist Hồ Sơ Cần Chuẩn Bị */}
           <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <FileText size={20} className="text-emerald-600" />
@@ -1130,9 +1139,23 @@ export default function TaxOptimizationPage() {
                   Căn cứ theo Điều 9 Thông tư 111/2013/TT-BTC &amp; Thông tư 79/2022/TT-BTC của Bộ Tài chính.
                 </p>
               </div>
-              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
-                4 Nhóm Đối Tượng
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDownloadModalTab("templates");
+                    setIsDownloadCenterOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="Mở thư viện tải về các biểu mẫu chuẩn để điền hồ sơ"
+                >
+                  <Download size={14} />
+                  <span>Tải biểu mẫu điền (.doc)</span>
+                </button>
+                <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                  4 Nhóm Đối Tượng
+                </span>
+              </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
@@ -1540,6 +1563,206 @@ export default function TaxOptimizationPage() {
                     <span>Phê duyệt NPT</span>
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL: THƯ VIỆN BIỂU MẪU & DOWNLOAD CENTER                            */}
+      {/* ==================================================================== */}
+      {isDownloadCenterOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            {/* Modal Header */}
+            <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                  <Download size={24} weight="bold" />
+                </div>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>Thư Viện Biểu Mẫu & Hồ Sơ Pháp Lý</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-mono font-bold">
+                      Chuẩn TCT
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Biểu mẫu đăng ký NPT, cam kết thu nhập, ủy quyền quyết toán và checklist theo TT 111/2013/TT-BTC & TT 80/2021/TT-BTC
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDownloadCenterOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                aria-label="Đóng modal"
+              >
+                <X size={20} weight="bold" />
+              </button>
+            </div>
+
+            {/* Sub-tabs switch */}
+            <div className="px-5 sm:px-6 pt-4 shrink-0">
+              <div className="flex p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700 w-full sm:w-fit gap-1">
+                <button
+                  type="button"
+                  onClick={() => setDownloadModalTab("templates")}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                    downloadModalTab === "templates"
+                      ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <FileText size={15} />
+                  <span>3 Biểu Mẫu Tải Về (.doc)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDownloadModalTab("checklist")}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                    downloadModalTab === "checklist"
+                      ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <CheckCircle size={15} />
+                  <span>Checklist Hồ Sơ 4 Nhóm Đối Tượng</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body (Scrollable) */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
+              {downloadModalTab === "templates" ? (
+                <div className="grid md:grid-cols-3 gap-4">
+                  {OFFICIAL_TAX_TEMPLATES.map((tmpl) => (
+                    <div
+                      key={tmpl.id}
+                      className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-4 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors"
+                    >
+                      <div>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-bold">
+                          {tmpl.code}
+                        </span>
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-2 leading-snug">
+                          {tmpl.title}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                          {tmpl.description}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadDoc(tmpl.downloadFileName, tmpl.rawText)}
+                          className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          <Download size={14} />
+                          <span>Tải file .doc</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(tmpl.id, tmpl.rawText)}
+                          className="w-full py-2 bg-white hover:bg-slate-100 active:scale-[0.98] dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedId === tmpl.id ? (
+                            <>
+                              <Check size={14} className="text-emerald-500" />
+                              <span className="text-emerald-600 dark:text-emerald-400">Đã sao chép</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={14} />
+                              <span>Sao chép mẫu</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid md:grid-cols-2 gap-4">
+                  {/* Con dưới 18 tuổi */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
+                      <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-bold">
+                        1
+                      </span>
+                      <span>Con dưới 18 tuổi</span>
+                    </div>
+                    <ul className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4 leading-relaxed">
+                      <li>Bản sao Giấy khai sinh hoặc CCCD của con</li>
+                      <li>Tờ khai mẫu 02/ĐK-NPT-TNCN theo Thông tư 80/2021/TT-BTC</li>
+                      <li>Không cần giấy tờ chứng minh thu nhập</li>
+                    </ul>
+                  </div>
+
+                  {/* Con từ 18 tuổi trở lên */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
+                      <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-bold">
+                        2
+                      </span>
+                      <span>Con từ 18 tuổi học ĐH/Cao đẳng</span>
+                    </div>
+                    <ul className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4 leading-relaxed">
+                      <li>Bản sao Giấy khai sinh/CCCD của con</li>
+                      <li>Bản sao Thẻ sinh viên hoặc Giấy xác nhận đang theo học</li>
+                      <li>Không có thu nhập hoặc thu nhập bình quân ≤ 1.000.000 đ/tháng</li>
+                    </ul>
+                  </div>
+
+                  {/* Cha mẹ già */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
+                      <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-bold">
+                        3
+                      </span>
+                      <span>Cha mẹ ngoài độ tuổi lao động</span>
+                    </div>
+                    <ul className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4 leading-relaxed">
+                      <li>Bản sao CCCD của cha/mẹ (Nam ≥ 60 tuổi, Nữ ≥ 55 tuổi)</li>
+                      <li>Giấy tờ chứng minh quan hệ (Khai sinh của NNT hoặc Sổ hộ khẩu)</li>
+                      <li>Bản cam kết thu nhập mẫu 08/CK-TNCN (thu nhập bình quân ≤ 1.000.000 đ/tháng)</li>
+                    </ul>
+                  </div>
+
+                  {/* Người tàn tật / Người thân khác */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
+                      <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px] font-bold">
+                        4
+                      </span>
+                      <span>Người thân tàn tật / Trực tiếp nuôi dưỡng</span>
+                    </div>
+                    <ul className="text-xs text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4 leading-relaxed">
+                      <li>Bản sao CCCD người phụ thuộc</li>
+                      <li>Giấy xác nhận mức độ khuyết tật hoặc hồ sơ bệnh án của cơ sở y tế</li>
+                      <li>Xác nhận nghĩa vụ nuôi dưỡng trực tiếp của UBND cấp xã/phường</li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between gap-3 shrink-0">
+              <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
+                * Mọi biểu mẫu được cập nhật theo quy định thuế TNCN mới nhất
+              </span>
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setIsDownloadCenterOpen(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Đóng
+                </button>
               </div>
             </div>
           </div>
@@ -2565,146 +2788,6 @@ export default function TaxOptimizationPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* TAB 4: TRỢ LÝ HỒ SƠ & TẢI BIỂU MẪU CHUẨN CỦA TỔNG CỤC THUẾ             */}
-      {/* ==================================================================== */}
-      {activeTab === "templates" && (
-        <div className="flex flex-col gap-8">
-          {/* CHECKLIST HỒ SƠ CHUẨN BỊ CHO TỪNG ĐỐI TƯỢNG */}
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-6">
-            <div className="border-b border-slate-100 dark:border-slate-700 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText size={22} className="text-emerald-600" />
-                <span>Checklist Giấy Tờ Cần Chuẩn Bị Khi Đăng Ký Người Phụ Thuộc</span>
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Theo Thông tư 111/2013/TT-BTC và Thông tư 80/2021/TT-BTC của Bộ Tài chính
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Con dưới 18 tuổi */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px]">
-                    1
-                  </span>
-                  <span>Con dưới 18 tuổi</span>
-                </div>
-                <ul className="text-[11px] text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4">
-                  <li>Bản sao Giấy khai sinh hoặc CCCD của con</li>
-                  <li>Tờ khai mẫu 02/ĐK-NPT-TNCN</li>
-                  <li>Không cần chứng minh thu nhập</li>
-                </ul>
-              </div>
-
-              {/* Con từ 18 tuổi trở lên */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px]">
-                    2
-                  </span>
-                  <span>Con học ĐH/Cao đẳng</span>
-                </div>
-                <ul className="text-[11px] text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4">
-                  <li>Bản sao Giấy khai sinh/CCCD của con</li>
-                  <li>Bản sao Thẻ sinh viên hoặc Giấy xác nhận của trường</li>
-                  <li>Không có thu nhập hoặc thu nhập bình quân ≤ 1tr/tháng</li>
-                </ul>
-              </div>
-
-              {/* Cha mẹ già */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px]">
-                    3
-                  </span>
-                  <span>Cha mẹ ngoài độ tuổi LĐ</span>
-                </div>
-                <ul className="text-[11px] text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4">
-                  <li>Bản sao CCCD của cha/mẹ</li>
-                  <li>Giấy tờ chứng minh quan hệ (Khai sinh của NNT)</li>
-                  <li>Bản cam kết thu nhập mẫu 08/CK-TNCN (thu nhập ≤ 1tr)</li>
-                </ul>
-              </div>
-
-              {/* Người tàn tật / Người thân khác */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-2">
-                <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  <span className="size-5 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-[10px]">
-                    4
-                  </span>
-                  <span>Người thân tàn tật / Nuôi dưỡng</span>
-                </div>
-                <ul className="text-[11px] text-slate-600 dark:text-slate-400 flex flex-col gap-1.5 list-disc pl-4">
-                  <li>Bản sao CCCD người phụ thuộc</li>
-                  <li>Giấy xác nhận khuyết tật / bệnh án của bệnh viện</li>
-                  <li>Xác nhận nghĩa vụ nuôi dưỡng trực tiếp của UBND xã/phường</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* DANH SÁCH 3 BIỂU MẪU CHUẨN TỔNG CỤC THUẾ */}
-          <div className="flex flex-col gap-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Download size={18} className="text-emerald-600" />
-              <span>Tải & Sao Chép Biểu Mẫu Chuẩn Tổng Cục Thuế</span>
-            </h3>
-
-            <div className="grid md:grid-cols-3 gap-6">
-              {OFFICIAL_TAX_TEMPLATES.map((tmpl) => (
-                <div
-                  key={tmpl.id}
-                  className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <span className="px-2.5 py-1 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono text-[11px] font-bold">
-                      {tmpl.code}
-                    </span>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-2">
-                      {tmpl.title}
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                      {tmpl.description}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadDoc(tmpl.downloadFileName, tmpl.rawText)}
-                      className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                    >
-                      <Download size={14} />
-                      <span>Tải file mẫu văn bản (.doc)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText(tmpl.id, tmpl.rawText)}
-                      className="w-full py-2 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      {copiedId === tmpl.id ? (
-                        <>
-                          <Check size={14} className="text-emerald-500" />
-                          <span className="text-emerald-600 dark:text-emerald-400">Đã sao chép</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={14} />
-                          <span>Sao chép nội dung mẫu</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>
