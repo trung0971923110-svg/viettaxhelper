@@ -977,7 +977,7 @@ export default function TaxOptimizationPage() {
                     <th className="py-3 px-4">Ngày sinh &amp; CCCD</th>
                     <th className="py-3 px-4">Bắt đầu giảm trừ</th>
                     <th className="py-3 px-4">Trạng thái hồ sơ</th>
-                    <th className="py-3 px-4 text-right min-w-[150px]">Thao tác</th>
+                    <th className="py-3 px-4 text-right w-[180px] min-w-[180px]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1066,57 +1066,55 @@ export default function TaxOptimizationPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right min-w-[150px]">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Nút Phê duyệt (CHỈ KHI hồ sơ ĐÃ nộp đủ giấy tờ: SUBMITTED) */}
-                            {isAdminOrAccountant &&
-                              item.status === "PENDING_DOCS" &&
-                              item.documentsStatus === "SUBMITTED" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleApproveDocs(item.id)}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
-                                  title="Đã nộp đủ hồ sơ - Bấm duyệt để kích hoạt giảm trừ"
-                                >
-                                  <Check size={12} weight="bold" />
-                                  <span>Duyệt</span>
-                                </button>
-                              )}
+                        <td className="py-3 px-4 text-right w-[180px] min-w-[180px]">
+                          <div className="flex items-center justify-end gap-2">
+                            {/* Khối nút hành động trạng thái (Nhắc nộp / Duyệt) */}
+                            {isAdminOrAccountant && item.status === "PENDING_DOCS" && (
+                              <div className="shrink-0">
+                                {item.documentsStatus === "SUBMITTED" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveDocs(item.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                                    title="Đã nộp đủ hồ sơ - Bấm duyệt để kích hoạt giảm trừ"
+                                  >
+                                    <Check size={12} weight="bold" />
+                                    <span>Duyệt</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemindDocs(item)}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                                    title="Hồ sơ còn thiếu giấy tờ - Gửi thông báo nhắc nhân sự nộp bổ sung"
+                                  >
+                                    <Bell size={12} weight="bold" />
+                                    <span>Nhắc nộp</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
 
-                            {/* Nút Nhắc nộp (Hồ sơ CHƯA nộp đủ giấy tờ: MISSING) */}
-                            {isAdminOrAccountant &&
-                              item.status === "PENDING_DOCS" &&
-                              item.documentsStatus === "MISSING" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemindDocs(item)}
-                                  className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs"
-                                  title="Hồ sơ còn thiếu giấy tờ - Gửi thông báo nhắc nhân sự nộp bổ sung"
-                                >
-                                  <Bell size={12} weight="bold" />
-                                  <span>Nhắc nộp</span>
-                                </button>
-                              )}
+                            {/* Cụm icon thao tác tiện ích cố định (Xem chi tiết hồ sơ & Xóa) */}
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setViewingDependent(item)}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                                title="Xem chi tiết hồ sơ & chứng từ"
+                              >
+                                <FileText size={15} />
+                              </button>
 
-                            {/* Nút xem chi tiết chứng từ hồ sơ NPT */}
-                            <button
-                              type="button"
-                              onClick={() => setViewingDependent(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
-                              title="Xem chi tiết hồ sơ & chứng từ"
-                            >
-                              <FileText size={15} />
-                            </button>
-
-                            {/* Nút xóa NPT */}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDependent(item.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Xóa người phụ thuộc"
-                            >
-                              <Trash size={15} />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDependent(item.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Xóa người phụ thuộc"
+                              >
+                                <Trash size={15} />
+                              </button>
+                            </div>
                           </div>
                         </td>
                       </tr>
