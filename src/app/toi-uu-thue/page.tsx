@@ -2266,18 +2266,33 @@ export default function TaxOptimizationPage() {
             <div className="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
               <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-white/10 rounded-full blur-2xl" />
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
-                    <Sparkles className="size-3.5" />
-                    <span>KẾT QUẢ TỐI ƯU HÓA</span>
-                  </span>
-                  <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums">
-                    Tiết kiệm {formatVND(resResult.annualSavings)} / năm
-                  </h3>
-                  <p className="text-xs sm:text-sm text-emerald-100 mt-1">
-                    Tương đương bạn giữ lại thêm ~ <span className="font-mono tabular-nums font-semibold">{formatVND(resResult.monthlySavings)}</span> vào tài khoản mỗi tháng
-                  </p>
-                </div>
+                {resResult.totalGrossIncome === 0 ? (
+                  <div>
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
+                      <Sparkles className="size-3.5" />
+                      <span>SẴN SÀNG MÔ PHỎNG</span>
+                    </span>
+                    <h3 className="text-2xl sm:text-3xl font-black font-mono">
+                      Nhập lương để bắt đầu
+                    </h3>
+                    <p className="text-xs sm:text-sm text-emerald-100 mt-1">
+                      Hệ thống sẽ tự động bóc tách các khoản phụ cấp miễn thuế và tính số tiền tiết kiệm được.
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
+                      <Sparkles className="size-3.5" />
+                      <span>KẾT QUẢ TỐI ƯU HÓA</span>
+                    </span>
+                    <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums">
+                      Tiết kiệm {formatVND(resResult.annualSavings)} / năm
+                    </h3>
+                    <p className="text-xs sm:text-sm text-emerald-100 mt-1">
+                      Tương đương bạn giữ lại thêm ~ <span className="font-mono tabular-nums font-semibold">{formatVND(resResult.monthlySavings)}</span> vào tài khoản mỗi tháng
+                    </p>
+                  </div>
+                )}
                 <div className="text-right sm:border-l sm:border-white/20 sm:pl-6 shrink-0">
                   <p className="text-xs text-emerald-200 font-medium">Thuế suất thực tế giảm</p>
                   <p className="text-2xl sm:text-3xl font-black mt-0.5 font-mono tabular-nums">
@@ -2288,95 +2303,128 @@ export default function TaxOptimizationPage() {
             </div>
 
             {/* BẢNG SO SÁNH 2 CỘT: TRƯỚC VS SAU */}
-            <div className="grid sm:grid-cols-2 gap-4">
-              {/* Cột Chưa tối ưu */}
-              <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2.5">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Chưa bóc tách phúc lợi
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 rounded-md">
-                    Bị đánh thuế cao
-                  </span>
+            {resResult.totalGrossIncome === 0 ? (
+              <div className="p-6 sm:p-8 bg-white dark:bg-slate-800 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-left">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <Sparkles size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      Chưa có số liệu để so sánh cấu trúc lương
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Vui lòng nhập lương cơ bản ở cột bên trái hoặc chọn nhanh gói Benchmark mẫu để xem phân tích bóc tách tức thì.
+                    </p>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-2 text-xs">
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Tổng Gross:</span>
-                    <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatVND(resResult.totalGrossIncome)}
-                    </span>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleRestructure}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Sparkles size={14} />
+                  <span>Nạp Ngay Gói 35Tr Mẫu</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-4">
+                {/* Cột Chưa tối ưu */}
+                <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3 mb-3">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                        Chưa bóc tách phúc lợi
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-md">
+                        Bị tính thuế 100%
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between py-1 border-b border-slate-50 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
+                        <span>Tổng Gross:</span>
+                        <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatVND(resResult.totalGrossIncome)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-1 border-b border-slate-50 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
+                        <span>Thu nhập miễn thuế:</span>
+                        <span className="font-semibold font-mono tabular-nums text-slate-400">0 VNĐ</span>
+                      </div>
+                      <div className="flex justify-between py-1 border-b border-slate-50 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
+                        <span>Thu nhập tính thuế:</span>
+                        <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatVND(resResult.taxableIncomeBefore)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-1.5 px-2.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 text-slate-800 dark:text-slate-200">
+                        <span className="font-bold text-rose-700 dark:text-rose-400">Thuế TNCN nộp:</span>
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                          {formatVND(resResult.taxAmountBefore)}/tháng
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Thu nhập miễn thuế:</span>
-                    <span className="font-semibold font-mono tabular-nums text-red-500">0 VNĐ</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Thu nhập tính thuế:</span>
-                    <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatVND(resResult.taxableIncomeBefore)}
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center">
-                    <span className="font-bold text-slate-700 dark:text-slate-300">
-                      Thuế TNCN nộp:
-                    </span>
-                    <span className="text-base font-extrabold font-mono tabular-nums text-red-600 dark:text-red-400">
-                      {formatVND(resResult.taxAmountBefore)}/tháng
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-500">
-                    <span>Thực nhận (Net):</span>
-                    <span className="font-bold font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                  <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center text-xs">
+                    <span className="text-slate-500 font-medium">Thực nhận (Net):</span>
+                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                       {formatVND(resResult.netIncomeBefore)}
                     </span>
                   </div>
                 </div>
-              </div>
 
-              {/* Cột Đã tối ưu */}
-              <div className="p-5 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-3xl border border-emerald-300 dark:border-emerald-800 shadow-sm flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-emerald-200/80 dark:border-emerald-800/60 pb-2.5">
-                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                    Đã tối ưu cấu trúc lương
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-600 text-white rounded-md">
-                    Tối ưu chuẩn luật
-                  </span>
-                </div>
-                <div className="flex flex-col gap-2 text-xs">
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Tổng Gross:</span>
-                    <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatVND(resResult.totalGrossIncome)}
-                    </span>
+                {/* Cột Đã tối ưu */}
+                <div className="p-5 bg-emerald-50/50 dark:bg-emerald-950/25 rounded-3xl border border-emerald-300 dark:border-emerald-800 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between border-b border-emerald-200/70 dark:border-emerald-800/60 pb-3 mb-3">
+                      <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                        Đã tối ưu cấu trúc lương
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-600 text-white rounded-md">
+                        Tối ưu chuẩn luật
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between py-1 border-b border-emerald-100/50 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400">
+                        <span>Tổng Gross:</span>
+                        <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatVND(resResult.totalGrossIncome)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between py-1 border-b border-emerald-100/50 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-semibold">
+                        <span>Được miễn thuế:</span>
+                        <span className="font-mono tabular-nums">- {formatVND(resResult.totalExemptIncome)}</span>
+                      </div>
+                      <div className="flex justify-between py-1 border-b border-emerald-100/50 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400">
+                        <span>Thu nhập tính thuế:</span>
+                        <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatVND(resResult.taxableIncomeAfter)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-1.5 px-2.5 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/40 text-slate-800 dark:text-slate-200">
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300">Thuế TNCN nộp:</span>
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {formatVND(resResult.taxAmountAfter)}/tháng
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
-                    <span>Được miễn thuế:</span>
-                    <span className="font-mono tabular-nums">- {formatVND(resResult.totalExemptIncome)}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Thu nhập tính thuế:</span>
-                    <span className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatVND(resResult.taxableIncomeAfter)}
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
-                    <span className="font-bold text-emerald-900 dark:text-emerald-200">
-                      Thuế TNCN nộp:
-                    </span>
-                    <span className="text-base font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                      {formatVND(resResult.taxAmountAfter)}/tháng
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-slate-500">
-                    <span>Thực nhận (Net):</span>
-                    <span className="font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
-                      {formatVND(resResult.netIncomeAfter)}
-                    </span>
+                  <div className="pt-3 mt-3 border-t border-emerald-200 dark:border-emerald-800 flex justify-between items-center text-xs">
+                    <span className="text-emerald-800 dark:text-emerald-300 font-semibold">Thực nhận (Net):</span>
+                    <div className="text-right">
+                      <span className="text-base font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                        {formatVND(resResult.netIncomeAfter)}
+                      </span>
+                      {resResult.monthlySavings > 0 && (
+                        <span className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                          (+ {formatVND(resResult.monthlySavings)}/tháng)
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* BẢNG CHI TIẾT CÁC KHOẢN ĐƯỢC MIỄN THUẾ */}
             <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
@@ -2459,11 +2507,53 @@ export default function TaxOptimizationPage() {
                 </div>
               </div>
 
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-2xl text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                <HelpCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
-                <span>
-                  <strong>Lời khuyên khi đàm phán lương:</strong> Thay vì nhận mức lương gộp hoàn toàn (100% tính thuế), bạn nên thỏa thuận với HR/Kế toán tách một phần thành phụ cấp ăn trưa 730k, phụ cấp trang phục 416k và khoán chi công việc để được miễn thuế tối đa.
-                </span>
+              {/* LỜI KHUYÊN ĐÀM PHÁN TỐI ƯU THUẾ */}
+              <div className="p-4 bg-gradient-to-r from-amber-50 to-orange-50/50 dark:from-amber-950/40 dark:to-orange-950/20 border border-amber-200 dark:border-amber-900/60 rounded-3xl space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300">
+                    <Sparkles size={16} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wide">
+                      Chiến Lược Đàm Phán Lương Với HR & Kế Toán
+                    </h4>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                      Thay vì nhận lương gộp 100% tính thuế, hãy đề xuất cấu trúc theo 3 khoản phúc lợi miễn thuế:
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-2.5 pt-1">
+                  <div className="p-2.5 bg-white/80 dark:bg-slate-800/80 rounded-2xl border border-amber-200/60 dark:border-amber-900/40">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <Utensils size={13} className="text-amber-600" />
+                      <span>Ăn trưa: 730k</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                      Tách 730.000 đ/tháng vào phụ cấp ăn giữa ca hoặc nhận suất ăn công ty (miễn 100%).
+                    </p>
+                  </div>
+
+                  <div className="p-2.5 bg-white/80 dark:bg-slate-800/80 rounded-2xl border border-amber-200/60 dark:border-amber-900/40">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <Shirt size={13} className="text-blue-600" />
+                      <span>Trang phục: 416k</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                      Nhận phụ cấp trang phục bằng tiền tối đa 5 triệu/năm (~416.000 đ/tháng).
+                    </p>
+                  </div>
+
+                  <div className="p-2.5 bg-white/80 dark:bg-slate-800/80 rounded-2xl border border-amber-200/60 dark:border-amber-900/40">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <PhoneCall size={13} className="text-purple-600" />
+                      <span>Khoán chi công tác</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                      Khoán chi điện thoại, xăng xe công tác phí theo quy chế nội bộ doanh nghiệp.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
