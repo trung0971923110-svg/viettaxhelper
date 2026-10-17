@@ -365,153 +365,210 @@ export default function TaxOptimizationPage() {
   const savingsPercentage = Math.round((meterMonthlySavings / maxBracketSavings) * 100);
 
   // ============================================================================
-  // STATE 1: TÁI CƠ CẤU THU NHẬP & PHÚC LỢI MIỄN THUẾ (Mặc định 0 để người dùng tự điền)
+  // PRESET BENCHMARKS CHUẨN ĐỂ LOẠI BỎ HOÀN TOÀN BẪY ZERO-STATE CHẾT
   // ============================================================================
-  const [resInput, setResInput] = useState<IncomeRestructureInput>({
-    baseSalary: 0,
-    region: "I",
-    dependents: 0,
-    period: "H1_2026",
-    lunchAllowance: 0,
-    isCompanyMeal: false,
-    uniformAllowance: 0,
-    telephoneTravelAllowance: 0,
-    otNormalHours: 0,
-    otWeekendHours: 0,
-    otHolidayHours: 0,
-    voluntaryPension: 0,
-    charityDonation: 0,
-    studyAndResearchFund: 0,
-  });
-
-  const [resResult, setResResult] = useState<IncomeRestructureResult>(() =>
-    calculateIncomeRestructure({
-      baseSalary: 0,
-      region: "I",
-      dependents: 0,
-      period: "H1_2026",
-      lunchAllowance: 0,
-      isCompanyMeal: false,
-      uniformAllowance: 0,
-      telephoneTravelAllowance: 0,
-      otNormalHours: 0,
-      otWeekendHours: 0,
-      otHolidayHours: 0,
-      voluntaryPension: 0,
-      charityDonation: 0,
-      studyAndResearchFund: 0,
-    })
+  const RESTRUCTURE_PRESETS = useMemo(
+    () => ({
+      BASIC_20M: {
+        baseSalary: 20000000,
+        region: "I" as Region,
+        dependents: 0,
+        period: "H1_2026" as Period,
+        lunchAllowance: 730000,
+        isCompanyMeal: false,
+        uniformAllowance: 416667,
+        telephoneTravelAllowance: 500000,
+        otNormalHours: 4,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+        voluntaryPension: 0,
+        charityDonation: 0,
+        studyAndResearchFund: 0,
+      },
+      POPULAR_35M: {
+        baseSalary: 35000000,
+        region: "I" as Region,
+        dependents: 1,
+        period: "H1_2026" as Period,
+        lunchAllowance: 730000,
+        isCompanyMeal: false,
+        uniformAllowance: 416667,
+        telephoneTravelAllowance: 1000000,
+        otNormalHours: 8,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+        voluntaryPension: 1000000,
+        charityDonation: 0,
+        studyAndResearchFund: 0,
+      },
+      MANAGEMENT_50M: {
+        baseSalary: 50000000,
+        region: "I" as Region,
+        dependents: 2,
+        period: "H1_2026" as Period,
+        lunchAllowance: 1200000,
+        isCompanyMeal: false,
+        uniformAllowance: 500000,
+        telephoneTravelAllowance: 2500000,
+        otNormalHours: 10,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+        voluntaryPension: 1000000,
+        charityDonation: 500000,
+        studyAndResearchFund: 500000,
+      },
+      ZERO: {
+        baseSalary: 0,
+        region: "I" as Region,
+        dependents: 0,
+        period: "H1_2026" as Period,
+        lunchAllowance: 0,
+        isCompanyMeal: false,
+        uniformAllowance: 0,
+        telephoneTravelAllowance: 0,
+        otNormalHours: 0,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+        voluntaryPension: 0,
+        charityDonation: 0,
+        studyAndResearchFund: 0,
+      },
+    }),
+    []
   );
 
+  const FAMILY_PRESETS = useMemo(
+    () => ({
+      PAIR_30_15: {
+        husbandGross: 30000000,
+        husbandRegion: "I" as Region,
+        wifeGross: 15000000,
+        wifeRegion: "I" as Region,
+        totalDependents: 1,
+        period: "H1_2026" as Period,
+      },
+      PAIR_45_25: {
+        husbandGross: 45000000,
+        husbandRegion: "I" as Region,
+        wifeGross: 25000000,
+        wifeRegion: "I" as Region,
+        totalDependents: 2,
+        period: "H1_2026" as Period,
+      },
+      PAIR_60_35: {
+        husbandGross: 60000000,
+        husbandRegion: "I" as Region,
+        wifeGross: 35000000,
+        wifeRegion: "I" as Region,
+        totalDependents: 3,
+        period: "H1_2026" as Period,
+      },
+      ZERO: {
+        husbandGross: 0,
+        husbandRegion: "I" as Region,
+        wifeGross: 0,
+        wifeRegion: "I" as Region,
+        totalDependents: 0,
+        period: "H1_2026" as Period,
+      },
+    }),
+    []
+  );
+
+  const EQUALIZER_PRESETS = useMemo(
+    () => ({
+      BONUS_1M: {
+        baseMonthlySalary: 35000000,
+        region: "I" as Region,
+        dependents: 1,
+        period: "H1_2026" as Period,
+        thirteenthMonthBonus: 35000000,
+        performanceBonus: 0,
+        bonusMonth: 12,
+      },
+      BONUS_3M: {
+        baseMonthlySalary: 35000000,
+        region: "I" as Region,
+        dependents: 1,
+        period: "H1_2026" as Period,
+        thirteenthMonthBonus: 35000000,
+        performanceBonus: 70000000,
+        bonusMonth: 12,
+      },
+      ZERO: {
+        baseMonthlySalary: 0,
+        region: "I" as Region,
+        dependents: 0,
+        period: "H1_2026" as Period,
+        thirteenthMonthBonus: 0,
+        performanceBonus: 0,
+        bonusMonth: 12,
+      },
+    }),
+    []
+  );
+
+  // ============================================================================
+  // STATE 1: TÁI CƠ CẤU THU NHẬP & PHÚC LỢI MIỄN THUẾ (Mặc định gói 35Tr phổ biến)
+  // ============================================================================
+  const [resInput, setResInput] = useState<IncomeRestructureInput>(
+    RESTRUCTURE_PRESETS.POPULAR_35M
+  );
+  const [selectedResPreset, setSelectedResPreset] = useState<
+    "20M" | "35M" | "50M" | "CUSTOM"
+  >("35M");
+  const resResult = useMemo(() => calculateIncomeRestructure(resInput), [resInput]);
+
   const handleCalculateRestructure = () => {
-    const result = calculateIncomeRestructure(resInput);
-    setResResult(result);
+    setActionSuccessMsg("Đã cập nhật mô phỏng tối ưu hóa cấu trúc lương thành công!");
+    setTimeout(() => setActionSuccessMsg(null), 3000);
   };
 
   const handleLoadSampleRestructure = () => {
-    const sample: IncomeRestructureInput = {
-      baseSalary: 30000000,
-      region: "I",
-      dependents: 1,
-      period: "H1_2026",
-      lunchAllowance: 1200000,
-      isCompanyMeal: false,
-      uniformAllowance: 600000,
-      telephoneTravelAllowance: 1500000,
-      otNormalHours: 10,
-      otWeekendHours: 5,
-      otHolidayHours: 0,
-      voluntaryPension: 1000000,
-      charityDonation: 500000,
-      studyAndResearchFund: 500000,
-    };
-    setResInput(sample);
-    setResResult(calculateIncomeRestructure(sample));
+    setResInput(RESTRUCTURE_PRESETS.POPULAR_35M);
+    setSelectedResPreset("35M");
   };
 
   // ============================================================================
-  // STATE 2: TỐI ƯU THUẾ CHO GIA ĐÌNH / CẶP ĐÔI (Mặc định 0 để người dùng tự điền)
+  // STATE 2: TỐI ƯU THUẾ CHO GIA ĐÌNH / CẶP ĐÔI (Mặc định 45Tr & 25Tr, 2 NPT)
   // ============================================================================
-  const [famInput, setFamInput] = useState<FamilyOptimizerInput>({
-    husbandGross: 0,
-    husbandRegion: "I",
-    wifeGross: 0,
-    wifeRegion: "I",
-    totalDependents: 0,
-    period: "H1_2026",
-  });
-
-  const [famResult, setFamResult] = useState<FamilyOptimizerResult>(() =>
-    optimizeFamilyTax({
-      husbandGross: 0,
-      husbandRegion: "I",
-      wifeGross: 0,
-      wifeRegion: "I",
-      totalDependents: 0,
-      period: "H1_2026",
-    })
+  const [famInput, setFamInput] = useState<FamilyOptimizerInput>(
+    FAMILY_PRESETS.PAIR_45_25
   );
+  const [selectedFamPreset, setSelectedFamPreset] = useState<
+    "30_15" | "45_25" | "60_35" | "CUSTOM"
+  >("45_25");
+  const famResult = useMemo(() => optimizeFamilyTax(famInput), [famInput]);
 
   const handleCalculateFamily = () => {
-    const result = optimizeFamilyTax(famInput);
-    setFamResult(result);
+    setActionSuccessMsg("Đã tìm phương án phân bổ người phụ thuộc tối ưu nhất cho gia đình!");
+    setTimeout(() => setActionSuccessMsg(null), 3000);
   };
 
   const handleLoadSampleFamily = () => {
-    const sample: FamilyOptimizerInput = {
-      husbandGross: 45000000,
-      husbandRegion: "I",
-      wifeGross: 25000000,
-      wifeRegion: "I",
-      totalDependents: 2,
-      period: "H1_2026",
-    };
-    setFamInput(sample);
-    setFamResult(optimizeFamilyTax(sample));
+    setFamInput(FAMILY_PRESETS.PAIR_45_25);
+    setSelectedFamPreset("45_25");
   };
 
   // ============================================================================
-  // STATE 3: DỰ PHÓNG CÂN BẰNG QUYẾT TOÁN NĂM (Mặc định 0 để người dùng tự điền)
+  // STATE 3: DỰ PHÓNG CÂN BẰNG QUYẾT TOÁN NĂM (Mặc định 35Tr + Thưởng Tết)
   // ============================================================================
-  const [eqInput, setEqInput] = useState<AnnualEqualizerInput>({
-    baseMonthlySalary: 0,
-    region: "I",
-    dependents: 0,
-    period: "H1_2026",
-    thirteenthMonthBonus: 0,
-    performanceBonus: 0,
-    bonusMonth: 12,
-  });
-
-  const [eqResult, setEqResult] = useState<AnnualEqualizerResult>(() =>
-    calculateAnnualEqualizer({
-      baseMonthlySalary: 0,
-      region: "I",
-      dependents: 0,
-      period: "H1_2026",
-      thirteenthMonthBonus: 0,
-      performanceBonus: 0,
-      bonusMonth: 12,
-    })
+  const [eqInput, setEqInput] = useState<AnnualEqualizerInput>(
+    EQUALIZER_PRESETS.BONUS_1M
   );
+  const [selectedEqPreset, setSelectedEqPreset] = useState<
+    "1M" | "3M" | "CUSTOM"
+  >("1M");
+  const eqResult = useMemo(() => calculateAnnualEqualizer(eqInput), [eqInput]);
 
   const handleCalculateEqualizer = () => {
-    const result = calculateAnnualEqualizer(eqInput);
-    setEqResult(result);
+    setActionSuccessMsg("Đã tính toán dự phóng quyết toán và dòng tiền 12 tháng!");
+    setTimeout(() => setActionSuccessMsg(null), 3000);
   };
 
   const handleLoadSampleEqualizer = () => {
-    const sample: AnnualEqualizerInput = {
-      baseMonthlySalary: 35000000,
-      region: "I",
-      dependents: 1,
-      period: "H1_2026",
-      thirteenthMonthBonus: 35000000,
-      performanceBonus: 40000000,
-      bonusMonth: 12,
-    };
-    setEqInput(sample);
-    setEqResult(calculateAnnualEqualizer(sample));
+    setEqInput(EQUALIZER_PRESETS.BONUS_1M);
+    setSelectedEqPreset("1M");
   };
 
   // ============================================================================
@@ -1797,13 +1854,77 @@ export default function TaxOptimizationPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={handleLoadSampleRestructure}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                  title="Điền dữ liệu mẫu thực tế để tham khảo nhanh"
+                  onClick={() => {
+                    setResInput(RESTRUCTURE_PRESETS.ZERO);
+                    setSelectedResPreset("CUSTOM");
+                  }}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <Sparkles size={12} />
-                  <span>Nạp dữ liệu mẫu</span>
+                  <span>↺ Xóa trắng (0 đ)</span>
                 </button>
+              </div>
+
+              {/* HÀNG NÚT GỢI Ý NHANH (QUICK BENCHMARK PRESETS) */}
+              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Gói Benchmark Mẫu (Tránh Bẫy Zero-State):</span>
+                  </span>
+                  <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline">
+                    Click để nạp ngay cấu trúc lương tối ưu
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResInput(RESTRUCTURE_PRESETS.BASIC_20M);
+                      setSelectedResPreset("20M");
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedResPreset === "20M"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Ví dụ: 20Tr</span>
+                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Cơ bản</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResInput(RESTRUCTURE_PRESETS.POPULAR_35M);
+                      setSelectedResPreset("35M");
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedResPreset === "35M"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Ví dụ: 35Tr</span>
+                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Phổ biến</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResInput(RESTRUCTURE_PRESETS.MANAGEMENT_50M);
+                      setSelectedResPreset("50M");
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedResPreset === "50M"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Ví dụ: 50Tr</span>
+                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Quản lý</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -1813,7 +1934,10 @@ export default function TaxOptimizationPage() {
                   </label>
                   <CurrencyInput
                     value={resInput.baseSalary}
-                    onChange={(val) => setResInput({ ...resInput, baseSalary: val })}
+                    onChange={(val) => {
+                      setResInput({ ...resInput, baseSalary: val });
+                      setSelectedResPreset("CUSTOM");
+                    }}
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
                     Mức lương dùng làm căn cứ trích đóng BHXH, BHYT, BHTN
@@ -1827,7 +1951,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <RegionSelector
                       value={resInput.region}
-                      onChange={(reg) => setResInput({ ...resInput, region: reg })}
+                      onChange={(reg) => {
+                        setResInput({ ...resInput, region: reg });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                     />
                   </div>
                   <div>
@@ -1838,12 +1965,13 @@ export default function TaxOptimizationPage() {
                       type="number"
                       min="0"
                       value={resInput.dependents}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setResInput({
                           ...resInput,
                           dependents: Math.max(0, parseInt(e.target.value) || 0),
-                        })
-                      }
+                        });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -1870,15 +1998,19 @@ export default function TaxOptimizationPage() {
                   </div>
                   <CurrencyInput
                     value={resInput.lunchAllowance}
-                    onChange={(val) => setResInput({ ...resInput, lunchAllowance: val })}
+                    onChange={(val) => {
+                      setResInput({ ...resInput, lunchAllowance: val });
+                      setSelectedResPreset("CUSTOM");
+                    }}
                   />
                   <label className="flex items-center gap-2 mt-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={resInput.isCompanyMeal}
-                      onChange={(e) =>
-                        setResInput({ ...resInput, isCompanyMeal: e.target.checked })
-                      }
+                      onChange={(e) => {
+                        setResInput({ ...resInput, isCompanyMeal: e.target.checked });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                       className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                     />
                     <span>Công ty tự nấu ăn / Mua suất ăn (Được miễn thuế 100%)</span>
@@ -1894,7 +2026,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={resInput.uniformAllowance}
-                      onChange={(val) => setResInput({ ...resInput, uniformAllowance: val })}
+                      onChange={(val) => {
+                        setResInput({ ...resInput, uniformAllowance: val });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                     />
                     <p className="text-[10px] text-slate-400 mt-1">Trần: 5tr/năm (~416k/tháng)</p>
                   </div>
@@ -1906,9 +2041,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={resInput.telephoneTravelAllowance}
-                      onChange={(val) =>
-                        setResInput({ ...resInput, telephoneTravelAllowance: val })
-                      }
+                      onChange={(val) => {
+                        setResInput({ ...resInput, telephoneTravelAllowance: val });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                     />
                     <p className="text-[10px] text-slate-400 mt-1">Theo quy chế khoán chi</p>
                   </div>
@@ -1928,12 +2064,13 @@ export default function TaxOptimizationPage() {
                         min="0"
                         placeholder="Số giờ"
                         value={resInput.otNormalHours}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setResInput({
                             ...resInput,
                             otNormalHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          })
-                        }
+                          });
+                          setSelectedResPreset("CUSTOM");
+                        }}
                         className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
                       />
                     </div>
@@ -1944,12 +2081,13 @@ export default function TaxOptimizationPage() {
                         min="0"
                         placeholder="Số giờ"
                         value={resInput.otWeekendHours}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setResInput({
                             ...resInput,
                             otWeekendHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          })
-                        }
+                          });
+                          setSelectedResPreset("CUSTOM");
+                        }}
                         className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
                       />
                     </div>
@@ -1960,12 +2098,13 @@ export default function TaxOptimizationPage() {
                         min="0"
                         placeholder="Số giờ"
                         value={resInput.otHolidayHours}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setResInput({
                             ...resInput,
                             otHolidayHours: Math.max(0, parseFloat(e.target.value) || 0),
-                          })
-                        }
+                          });
+                          setSelectedResPreset("CUSTOM");
+                        }}
                         className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-center"
                       />
                     </div>
@@ -1986,7 +2125,10 @@ export default function TaxOptimizationPage() {
                   </label>
                   <CurrencyInput
                     value={resInput.voluntaryPension}
-                    onChange={(val) => setResInput({ ...resInput, voluntaryPension: val })}
+                    onChange={(val) => {
+                      setResInput({ ...resInput, voluntaryPension: val });
+                      setSelectedResPreset("CUSTOM");
+                    }}
                   />
                 </div>
 
@@ -1997,7 +2139,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={resInput.charityDonation}
-                      onChange={(val) => setResInput({ ...resInput, charityDonation: val })}
+                      onChange={(val) => {
+                        setResInput({ ...resInput, charityDonation: val });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                     />
                   </div>
                   <div>
@@ -2006,9 +2151,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={resInput.studyAndResearchFund}
-                      onChange={(val) =>
-                        setResInput({ ...resInput, studyAndResearchFund: val })
-                      }
+                      onChange={(val) => {
+                        setResInput({ ...resInput, studyAndResearchFund: val });
+                        setSelectedResPreset("CUSTOM");
+                      }}
                     />
                   </div>
                 </div>
@@ -2255,21 +2401,76 @@ export default function TaxOptimizationPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleLoadSampleFamily}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
-                  title="Điền dữ liệu mẫu thực tế của 2 vợ chồng"
+                  onClick={() => {
+                    setFamInput(FAMILY_PRESETS.ZERO);
+                    setSelectedFamPreset("CUSTOM");
+                  }}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <Sparkles size={13} />
-                  <span>Nạp mẫu test</span>
+                  <span>↺ Xóa trắng (0 đ)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* HÀNG NÚT GỢI Ý NHANH (QUICK BENCHMARK PRESETS FOR FAMILY) */}
+            <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 space-y-2 mt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <span>Kịch Bản Cặp Đôi Mẫu (Tránh Bẫy Zero-State):</span>
+                </span>
+                <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline">
+                  Click để nạp ngay kịch bản lương 2 vợ chồng & con cái
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFamInput(FAMILY_PRESETS.PAIR_30_15);
+                    setSelectedFamPreset("30_15");
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                    selectedFamPreset === "30_15"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                  }`}
+                >
+                  <span>30Tr & 15Tr</span>
+                  <span className="block text-[10px] font-normal opacity-80 mt-0.5">1 con (NPT)</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleCalculateFamily}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2 shrink-0"
+                  onClick={() => {
+                    setFamInput(FAMILY_PRESETS.PAIR_45_25);
+                    setSelectedFamPreset("45_25");
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                    selectedFamPreset === "45_25"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                  }`}
                 >
-                  <Scale size={15} />
-                  <span>Tìm Phương Án Tối Ưu</span>
+                  <span>45Tr & 25Tr</span>
+                  <span className="block text-[10px] font-normal opacity-80 mt-0.5">2 con (NPT)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFamInput(FAMILY_PRESETS.PAIR_60_35);
+                    setSelectedFamPreset("60_35");
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                    selectedFamPreset === "60_35"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                  }`}
+                >
+                  <span>60Tr & 35Tr</span>
+                  <span className="block text-[10px] font-normal opacity-80 mt-0.5">3 con (NPT)</span>
                 </button>
               </div>
             </div>
@@ -2289,7 +2490,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={famInput.husbandGross}
-                      onChange={(val) => setFamInput({ ...famInput, husbandGross: val })}
+                      onChange={(val) => {
+                        setFamInput({ ...famInput, husbandGross: val });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
                     />
                   </div>
                   <div>
@@ -2298,7 +2502,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <RegionSelector
                       value={famInput.husbandRegion}
-                      onChange={(reg) => setFamInput({ ...famInput, husbandRegion: reg })}
+                      onChange={(reg) => {
+                        setFamInput({ ...famInput, husbandRegion: reg });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
                     />
                   </div>
                 </div>
@@ -2317,7 +2524,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={famInput.wifeGross}
-                      onChange={(val) => setFamInput({ ...famInput, wifeGross: val })}
+                      onChange={(val) => {
+                        setFamInput({ ...famInput, wifeGross: val });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
                     />
                   </div>
                   <div>
@@ -2326,7 +2536,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <RegionSelector
                       value={famInput.wifeRegion}
-                      onChange={(reg) => setFamInput({ ...famInput, wifeRegion: reg })}
+                      onChange={(reg) => {
+                        setFamInput({ ...famInput, wifeRegion: reg });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
                     />
                   </div>
                 </div>
@@ -2347,12 +2560,13 @@ export default function TaxOptimizationPage() {
                     min="1"
                     max="10"
                     value={famInput.totalDependents}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setFamInput({
                         ...famInput,
                         totalDependents: Math.max(1, parseInt(e.target.value) || 1),
-                      })
-                    }
+                      });
+                      setSelectedFamPreset("CUSTOM");
+                    }}
                     className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-lg font-bold text-center font-mono tabular-nums text-emerald-600 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   />
                   <p className="text-[11px] text-slate-400 mt-2">
@@ -2577,13 +2791,61 @@ export default function TaxOptimizationPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={handleLoadSampleEqualizer}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                  title="Điền dữ liệu mẫu thực tế có thưởng Tết và KPI"
+                  onClick={() => {
+                    setEqInput(EQUALIZER_PRESETS.ZERO);
+                    setSelectedEqPreset("CUSTOM");
+                  }}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <Sparkles size={12} />
-                  <span>Nạp dữ liệu mẫu</span>
+                  <span>↺ Xóa trắng (0 đ)</span>
                 </button>
+              </div>
+
+              {/* HÀNG NÚT GỢI Ý NHANH (QUICK BENCHMARK PRESETS) */}
+              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Kịch Bản Thưởng Mẫu:</span>
+                  </span>
+                  <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline">
+                    Click để nạp ngay kịch bản quyết toán
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEqInput(EQUALIZER_PRESETS.BONUS_1M);
+                      setSelectedEqPreset("1M");
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedEqPreset === "1M"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Lương 35Tr + Thưởng 1 Tháng</span>
+                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Thưởng Tết 35Tr (T12)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEqInput(EQUALIZER_PRESETS.BONUS_3M);
+                      setSelectedEqPreset("3M");
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedEqPreset === "3M"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Lương 35Tr + Thưởng 3 Tháng</span>
+                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Tết 35Tr + KPI 70Tr (T12)</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -2593,7 +2855,10 @@ export default function TaxOptimizationPage() {
                   </label>
                   <CurrencyInput
                     value={eqInput.baseMonthlySalary}
-                    onChange={(val) => setEqInput({ ...eqInput, baseMonthlySalary: val })}
+                    onChange={(val) => {
+                      setEqInput({ ...eqInput, baseMonthlySalary: val });
+                      setSelectedEqPreset("CUSTOM");
+                    }}
                   />
                 </div>
 
@@ -2604,7 +2869,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <RegionSelector
                       value={eqInput.region}
-                      onChange={(reg) => setEqInput({ ...eqInput, region: reg })}
+                      onChange={(reg) => {
+                        setEqInput({ ...eqInput, region: reg });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
                     />
                   </div>
                   <div>
@@ -2615,12 +2883,13 @@ export default function TaxOptimizationPage() {
                       type="number"
                       min="0"
                       value={eqInput.dependents}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setEqInput({
                           ...eqInput,
                           dependents: Math.max(0, parseInt(e.target.value) || 0),
-                        })
-                      }
+                        });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -2638,7 +2907,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={eqInput.thirteenthMonthBonus}
-                      onChange={(val) => setEqInput({ ...eqInput, thirteenthMonthBonus: val })}
+                      onChange={(val) => {
+                        setEqInput({ ...eqInput, thirteenthMonthBonus: val });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
                     />
                   </div>
 
@@ -2648,7 +2920,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <CurrencyInput
                       value={eqInput.performanceBonus}
-                      onChange={(val) => setEqInput({ ...eqInput, performanceBonus: val })}
+                      onChange={(val) => {
+                        setEqInput({ ...eqInput, performanceBonus: val });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
                     />
                   </div>
 
@@ -2658,9 +2933,10 @@ export default function TaxOptimizationPage() {
                     </label>
                     <select
                       value={eqInput.bonusMonth}
-                      onChange={(e) =>
-                        setEqInput({ ...eqInput, bonusMonth: parseInt(e.target.value) || 12 })
-                      }
+                      onChange={(e) => {
+                        setEqInput({ ...eqInput, bonusMonth: parseInt(e.target.value) || 12 });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
                       className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
                     >
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
