@@ -2240,14 +2240,23 @@ export default function TaxOptimizationPage() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleCalculateRestructure}
-                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 mt-4"
-              >
-                <Sparkles size={16} />
-                <span>Mô Phỏng Tối Ưu Thuế Ngay</span>
-              </button>
+              <div className="pt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  <span>Tự động tính theo thời gian thực</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleRestructure}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 font-semibold transition-all cursor-pointer"
+                  title="Khôi phục lại dữ liệu mẫu 35Tr phổ biến"
+                >
+                  ↺ Đặt lại mẫu (35Tr)
+                </button>
+              </div>
             </div>
           </div>
 
@@ -3029,14 +3038,23 @@ export default function TaxOptimizationPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCalculateEqualizer}
-                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer"
-              >
-                <CalendarCheck2 size={16} />
-                <span>Dự Phóng Cân Bằng Thuế Cả Năm</span>
-              </button>
+              <div className="pt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  <span>Tự động tính theo thời gian thực</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleEqualizer}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 font-semibold transition-all cursor-pointer"
+                  title="Khôi phục lại dữ liệu mẫu thưởng Tết"
+                >
+                  ↺ Đặt lại kịch bản chuẩn
+                </button>
+              </div>
             </div>
           </div>
 
