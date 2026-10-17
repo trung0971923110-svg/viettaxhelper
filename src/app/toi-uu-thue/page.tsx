@@ -37,6 +37,7 @@ import {
   Funnel as Filter,
   X,
   XCircle,
+  Bell,
 } from "@phosphor-icons/react";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
@@ -198,8 +199,33 @@ export default function TaxOptimizationPage() {
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [viewingDependent, setViewingDependent] = useState<DependentItem | null>(null);
 
-  // Duyệt hồ sơ NPT (Admin / Kế toán)
+  // Nhắc nộp bổ sung hồ sơ NPT (khi còn thiếu giấy tờ)
+  const handleRemindDocs = (item: DependentItem) => {
+    setActionSuccessMsg(
+      `🔔 Đã gửi thông báo nhắc nhở nhân sự ${item.employeeName} (${item.employeeCode}) bổ sung hồ sơ chứng minh cho NPT "${item.dependentName}"!`
+    );
+    setTimeout(() => setActionSuccessMsg(null), 4500);
+  };
+
+  // Xác nhận đã nhận đủ giấy tờ (chuyển sang SUBMITTED - Sẵn sàng phê duyệt)
+  const handleMarkDocumentsSubmitted = (id: string) => {
+    setDependents((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, documentsStatus: "SUBMITTED" }
+          : item
+      )
+    );
+    setActionSuccessMsg("✓ Đã tiếp nhận đủ hồ sơ giấy tờ! Trạng thái chuyển sang: Sẵn sàng phê duyệt.");
+    setTimeout(() => setActionSuccessMsg(null), 4000);
+    setViewingDependent((prev) =>
+      prev && prev.id === id ? { ...prev, documentsStatus: "SUBMITTED" } : prev
+    );
+  };
+
+  // Duyệt hồ sơ NPT (Admin / Kế toán - Chỉ duyệt khi đã nộp đủ hồ sơ)
   const handleApproveDocs = (id: string) => {
     setDependents((prev) =>
       prev.map((item) =>
@@ -208,8 +234,11 @@ export default function TaxOptimizationPage() {
           : item
       )
     );
-    setActionSuccessMsg("Đã xác nhận hồ sơ hợp lệ và kích hoạt giảm trừ NPT thành công!");
+    setActionSuccessMsg("✓ Đã xác nhận hồ sơ hợp lệ và kích hoạt giảm trừ NPT thành công!");
     setTimeout(() => setActionSuccessMsg(null), 4000);
+    setViewingDependent((prev) =>
+      prev && prev.id === id ? { ...prev, status: "ACTIVE", documentsStatus: "VERIFIED" } : prev
+    );
   };
 
   // Xóa NPT khỏi danh sách
@@ -218,6 +247,9 @@ export default function TaxOptimizationPage() {
       setDependents((prev) => prev.filter((item) => item.id !== id));
       setActionSuccessMsg("Đã xóa người phụ thuộc khỏi danh sách!");
       setTimeout(() => setActionSuccessMsg(null), 3000);
+      if (viewingDependent?.id === id) {
+        setViewingDependent(null);
+      }
     }
   };
 
@@ -936,7 +968,7 @@ export default function TaxOptimizationPage() {
                     <th className="py-3 px-4">Ngày sinh &amp; CCCD</th>
                     <th className="py-3 px-4">Bắt đầu giảm trừ</th>
                     <th className="py-3 px-4">Trạng thái hồ sơ</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
+                    <th className="py-3 px-4 text-right min-w-[150px]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -999,44 +1031,82 @@ export default function TaxOptimizationPage() {
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                                 <CheckCircle size={10} /> Đang hiệu lực
                               </span>
+                            ) : item.documentsStatus === "SUBMITTED" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                <Clock size={10} /> Chờ duyệt
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                <AlertCircle size={10} /> Chờ hồ sơ
+                                <AlertCircle size={10} /> Chờ bổ sung
                               </span>
                             )}
                             <span
                               className={`text-[10px] ${
                                 item.documentsStatus === "VERIFIED"
                                   ? "text-emerald-600 dark:text-emerald-400 font-medium"
+                                  : item.documentsStatus === "SUBMITTED"
+                                  ? "text-blue-600 dark:text-blue-400 font-medium"
                                   : "text-amber-600 dark:text-amber-400 font-medium"
                               }`}
                             >
                               {item.documentsStatus === "VERIFIED"
                                 ? "✓ Đã xác thực"
+                                : item.documentsStatus === "SUBMITTED"
+                                ? "⏳ Đã nộp đủ hồ sơ"
                                 : "⚠ Chưa nộp đủ giấy tờ"}
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3 px-4 text-right min-w-[150px]">
                           <div className="flex items-center justify-end gap-1.5">
-                            {isAdminOrAccountant && item.status === "PENDING_DOCS" && (
-                              <button
-                                type="button"
-                                onClick={() => handleApproveDocs(item.id)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
-                                title="Xác thực hồ sơ hợp lệ và kích hoạt giảm trừ"
-                              >
-                                <Check size={12} />
-                                <span>Duyệt</span>
-                              </button>
-                            )}
+                            {/* Nút Phê duyệt (CHỈ KHI hồ sơ ĐÃ nộp đủ giấy tờ: SUBMITTED) */}
+                            {isAdminOrAccountant &&
+                              item.status === "PENDING_DOCS" &&
+                              item.documentsStatus === "SUBMITTED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveDocs(item.id)}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                                  title="Đã nộp đủ hồ sơ - Bấm duyệt để kích hoạt giảm trừ"
+                                >
+                                  <Check size={12} weight="bold" />
+                                  <span>Duyệt</span>
+                                </button>
+                              )}
+
+                            {/* Nút Nhắc nộp (Hồ sơ CHƯA nộp đủ giấy tờ: MISSING) */}
+                            {isAdminOrAccountant &&
+                              item.status === "PENDING_DOCS" &&
+                              item.documentsStatus === "MISSING" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemindDocs(item)}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs"
+                                  title="Hồ sơ còn thiếu giấy tờ - Gửi thông báo nhắc nhân sự nộp bổ sung"
+                                >
+                                  <Bell size={12} weight="bold" />
+                                  <span>Nhắc nộp</span>
+                                </button>
+                              )}
+
+                            {/* Nút xem chi tiết chứng từ hồ sơ NPT */}
+                            <button
+                              type="button"
+                              onClick={() => setViewingDependent(item)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                              title="Xem chi tiết hồ sơ & chứng từ"
+                            >
+                              <FileText size={15} />
+                            </button>
+
+                            {/* Nút xóa NPT */}
                             <button
                               type="button"
                               onClick={() => handleDeleteDependent(item.id)}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Xóa người phụ thuộc"
                             >
-                              <Trash size={14} />
+                              <Trash size={15} />
                             </button>
                           </div>
                         </td>
@@ -1222,10 +1292,13 @@ export default function TaxOptimizationPage() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Mối quan hệ *
                   </label>
-                  <select
+                    <select
                     value={newDepForm.relationship}
                     onChange={(e) =>
-                      setNewDepForm({ ...newDepForm, relationship: e.target.value as any })
+                      setNewDepForm({
+                        ...newDepForm,
+                        relationship: e.target.value as DependentItem["relationship"],
+                      })
                     }
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
@@ -1301,6 +1374,190 @@ export default function TaxOptimizationPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* MODAL CHI TIẾT HỒ SƠ NGƯỜI PHỤ THUỘC */}
+      {viewingDependent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full border border-slate-200 dark:border-slate-700 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Chi Tiết Hồ Sơ Người Phụ Thuộc
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    Mã hồ sơ: {viewingDependent.id}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingDependent(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Thông tin chi tiết */}
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Họ và tên NPT
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      {viewingDependent.dependentName}
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    {viewingDependent.relationship}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60 font-mono text-[11px]">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">CCCD / Định danh:</span>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">
+                      {viewingDependent.idNumber}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Ngày sinh:</span>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">
+                      {viewingDependent.birthDate}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Mã số thuế NPT:</span>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">
+                      {viewingDependent.taxCode || "Chưa cấp MST"}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Bắt đầu giảm trừ:</span>
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                      Tháng {viewingDependent.startDate}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Nhân sự đăng ký */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Nhân sự nộp kê khai:
+                  </span>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {viewingDependent.employeeName} ({viewingDependent.employeeCode})
+                  </p>
+                </div>
+                <span className="text-xs text-slate-500 font-medium">
+                  {viewingDependent.department}
+                </span>
+              </div>
+
+              {/* Tình trạng pháp lý & ghi chú chứng từ */}
+              <div
+                className={`p-3.5 rounded-xl border ${
+                  viewingDependent.documentsStatus === "VERIFIED"
+                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
+                    : viewingDependent.documentsStatus === "SUBMITTED"
+                    ? "bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-300"
+                    : "bg-amber-50/70 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300"
+                }`}
+              >
+                <div className="font-bold flex items-center gap-1.5 mb-1">
+                  {viewingDependent.documentsStatus === "VERIFIED" ? (
+                    <>
+                      <CheckCircle size={15} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>Hồ sơ đã được xác thực hợp lệ (Thông tư 111/2013/TT-BTC)</span>
+                    </>
+                  ) : viewingDependent.documentsStatus === "SUBMITTED" ? (
+                    <>
+                      <Clock size={15} className="text-blue-600 dark:text-blue-400" />
+                      <span>Đã nộp đủ chứng từ — Chờ phê duyệt</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={15} className="text-amber-600 dark:text-amber-400" />
+                      <span>Chưa nộp đủ giấy tờ pháp lý hợp lệ</span>
+                    </>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed opacity-90">
+                  {viewingDependent.notes || "Hồ sơ lưu trữ tại phòng Kế toán / Nhân sự."}
+                </p>
+              </div>
+            </div>
+
+            {/* Footer buttons */}
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setViewingDependent(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              >
+                Đóng
+              </button>
+
+              <div className="flex items-center gap-2">
+                {isAdminOrAccountant && viewingDependent.documentsStatus === "MISSING" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleRemindDocs(viewingDependent)}
+                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                    >
+                      <Bell size={14} weight="bold" />
+                      <span>Gửi nhắc nhở</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkDocumentsSubmitted(viewingDependent.id)}
+                      className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                      title="Xác nhận người lao động đã nộp đủ hồ sơ"
+                    >
+                      <Check size={14} weight="bold" />
+                      <span>Đã nhận đủ hồ sơ</span>
+                    </button>
+                  </>
+                )}
+
+                {isAdminOrAccountant && viewingDependent.documentsStatus === "SUBMITTED" && (
+                  <button
+                    type="button"
+                    onClick={() => handleApproveDocs(viewingDependent.id)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Check size={14} weight="bold" />
+                    <span>Phê duyệt NPT</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING TOAST NOTIFICATION */}
+      {actionSuccessMsg && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-800 dark:text-slate-100 max-w-md animate-in slide-in-from-bottom-5 duration-200">
+          <CheckCircle size={22} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <p className="text-xs font-semibold leading-relaxed">{actionSuccessMsg}</p>
+          <button
+            type="button"
+            onClick={() => setActionSuccessMsg(null)}
+            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
