@@ -17,6 +17,7 @@ import {
   User,
   Warning as AlertTriangle,
   Building,
+  ClipboardText,
 } from "@phosphor-icons/react";
 import { TAX_RULES } from "@/constants/taxRules";
 import { formatVND } from "@/lib/utils/currency-formatter";
@@ -29,6 +30,7 @@ export default function CasualTaxPage() {
   const [hasCommitment08, setHasCommitment08] = useState<boolean>(false);
   const [paymentType, setPaymentType] = useState<"gross" | "net">("gross");
   const [copied, setCopied] = useState<boolean>(false);
+  const [copiedCalculation, setCopiedCalculation] = useState<boolean>(false);
   const [showCommitmentModal, setShowCommitmentModal] = useState<boolean>(false);
 
   // Tính toán số học tài chính chuẩn Decimal.js
@@ -161,6 +163,40 @@ NGƯỜI LÀM CAM KẾT
     setTimeout(() => setCopied(false), 3000);
   };
 
+  const handleCopyCalculation = () => {
+    const lines = [
+      `📊 BẢNG TÍNH THUẾ THÙ LAO VÃNG LAI / THỜI VỤ (VIETTAXHELPER)`,
+      `--------------------------------------------------`,
+      `• Hình thức hợp đồng: ${paymentType === "gross" ? "Lương Gross (Khấu trừ thuế)" : "Lương Net (DN chịu thay thuế)"}`,
+      `• Số tiền thỏa thuận: ${formatVND(contractAmount)}`,
+      `• Đối tượng cư trú: ${residencyStatus === "resident" ? "Cá nhân cư trú tại VN (10%)" : "Cá nhân không cư trú (20%)"}`,
+      `• Trạng thái Mẫu 08/CK-TNCN: ${
+        hasCommitment08 && residencyStatus === "resident"
+          ? "Đã có Mẫu 08/CK-TNCN (Tạm thời không khấu trừ 10%)"
+          : "Không áp dụng cam kết"
+      }`,
+      `--------------------------------------------------`,
+      `1. Tổng thù lao Gross: ${formatVND(result.gross)}`,
+      `2. Thuế TNCN khấu trừ (${result.taxRatePercent}%): ${result.taxAmount > 0 ? `-${formatVND(result.taxAmount)}` : "0 đ"}`,
+      `3. THỰC NHẬN CHUYỂN KHOẢN (NET): ${formatVND(result.netPayout)}`,
+      `4. Tổng chi phí DN chi trả: ${formatVND(result.employerCost)}`,
+      `--------------------------------------------------`,
+      `Diễn giải: ${
+        result.isUnderThreshold
+          ? "Thù lao dưới 2.000.000 đ/lần chi trả nên không phải khấu trừ thuế TNCN theo Điểm i Khoản 1 Điều 25 TT 111/2013/TT-BTC."
+          : result.isExemptDueToCommitment
+          ? "Cá nhân đã có Bản cam kết 08/CK-TNCN (TT 80/2021/TT-BTC) nên tổ chức chi trả tạm thời không khấu trừ 10% thuế TNCN."
+          : `Doanh nghiệp thực hiện khấu trừ ${result.taxRatePercent}% thuế TNCN trước khi chuyển trả cho cá nhân theo quy định.`
+      }`,
+      `--------------------------------------------------`,
+      `Tra cứu & đối soát: ${typeof window !== "undefined" ? window.location.href : "https://viettaxhelper.vn/thue-vang-lai"}`
+    ];
+
+    navigator.clipboard.writeText(lines.join("\n"));
+    setCopiedCalculation(true);
+    setTimeout(() => setCopiedCalculation(false), 2500);
+  };
+
   return (
     <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
       {/* 1. Header */}
@@ -178,15 +214,29 @@ NGƯỜI LÀM CAM KẾT
           </p>
         </div>
 
-        {/* Nút In phiếu tính & Xem Mẫu 08 */}
+        {/* Nút Sao chép bảng tính & In phiếu tính */}
         <div className="flex items-center gap-2 shrink-0 print:hidden">
           <button
             type="button"
-            onClick={() => setShowCommitmentModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs md:text-sm font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
+            onClick={handleCopyCalculation}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs md:text-sm font-semibold transition-all shadow-xs cursor-pointer active:scale-95 ${
+              copiedCalculation
+                ? "border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+            }`}
+            title="Sao chép bảng tính chi tiết kèm diễn giải để gửi nhanh cho CTV qua Zalo / Email"
           >
-            <FileText size={16} weight="bold" className="text-blue-600" />
-            <span>Mẫu cam kết 08/CK-TNCN</span>
+            {copiedCalculation ? (
+              <>
+                <CheckCircle size={16} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                <span>Đã sao chép bảng tính!</span>
+              </>
+            ) : (
+              <>
+                <ClipboardText size={16} weight="bold" className="text-blue-600 dark:text-blue-400" />
+                <span>Sao chép bảng tính</span>
+              </>
+            )}
           </button>
 
           <button
