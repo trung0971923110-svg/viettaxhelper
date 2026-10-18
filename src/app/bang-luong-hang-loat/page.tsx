@@ -52,6 +52,7 @@ import {
 import { Period } from "@/types/salary";
 import { CompanyEmployee } from "@/types/attendance";
 import AttendanceEmployeeTree from "@/components/attendance/attendance-employee-tree";
+import { formatFullName } from "@/lib/utils/name-formatter";
 import {
   downloadPayrollTemplate,
   parsePayrollExcel,
@@ -1059,7 +1060,7 @@ export default function BatchPayrollPage() {
                 {treeSelectedEmp && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
                     <User size={14} />
-                    {treeSelectedEmp.employee_code} - {treeSelectedEmp.full_name}
+                    {treeSelectedEmp.employee_code} - {formatFullName(treeSelectedEmp.full_name)}
                   </span>
                 )}
                 <span className="text-slate-500 dark:text-slate-400">

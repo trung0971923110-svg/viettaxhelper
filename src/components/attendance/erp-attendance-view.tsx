@@ -60,6 +60,7 @@ import {
   Filter as FilterIcon,
 } from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
+import { formatFullName } from "@/lib/utils/name-formatter";
 import { resolveEmployeeShift, ShiftMismatchError, detectShiftMismatch } from "@/lib/services/shift-resolver-service";
 
 // =============================================================================
@@ -967,6 +968,7 @@ export default function ErpAttendanceView({
     const list = employees.filter(
       (e) => e.role !== "SUPER_ADMIN" && e.username !== "admin" && e.employee_code !== "ADMIN01"
     );
+    let result = list;
     if (!isAdmin && user) {
       const currentEmp = list.find(
         (e) =>
@@ -974,9 +976,12 @@ export default function ErpAttendanceView({
           (user.employee_code && e.employee_code === user.employee_code) ||
           e.username === user.username
       );
-      return currentEmp ? [currentEmp] : list.filter((e) => e.id === user.id);
+      result = currentEmp ? [currentEmp] : list.filter((e) => e.id === user.id);
     }
-    return list;
+    return result.map((emp) => ({
+      ...emp,
+      full_name: formatFullName(emp.full_name),
+    }));
   }, [employees, isAdmin, user]);
 
   // Tab đang kích hoạt & danh sách Tab đang mở trên thanh MDI
@@ -6678,7 +6683,7 @@ export default function ErpAttendanceView({
                           <span>
                             {isAdmin ? "Đang lọc nhật ký quẹt thẻ của nhân viên: " : "Dữ liệu chấm công của nhân viên: "}
                             <strong className="font-bold">
-                              [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                              [{treeSelectedEmp.employee_code || "NV"}] {formatFullName(treeSelectedEmp.full_name)}
                             </strong>
                             {treeSelectedEmp.department ? (
                               <span className="text-blue-600 dark:text-blue-400 font-medium"> ({treeSelectedEmp.department})</span>
@@ -6969,7 +6974,7 @@ export default function ErpAttendanceView({
                                         <>
                                           Không tìm thấy bản ghi quẹt thẻ nào của{" "}
                                           <strong className="text-slate-700 dark:text-slate-200 font-semibold">
-                                            [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                            [{treeSelectedEmp.employee_code || "NV"}] {formatFullName(treeSelectedEmp.full_name)}
                                           </strong>{" "}
                                           từ {rawFromDate} đến {rawToDate}.
                                         </>
@@ -8593,7 +8598,7 @@ export default function ErpAttendanceView({
                             <span>
                               Đang chọn sắp xếp lịch cho nhân viên:{" "}
                               <strong className="font-bold text-indigo-950 dark:text-white">
-                                [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                                [{treeSelectedEmp.employee_code || "NV"}] {formatFullName(treeSelectedEmp.full_name)}
                               </strong>
                               {treeSelectedEmp.department ? (
                                 <span className="text-indigo-600 dark:text-indigo-300 font-medium"> ({treeSelectedEmp.department})</span>
@@ -8662,7 +8667,7 @@ export default function ErpAttendanceView({
                           {selectedAssignEmpIds.length > 0
                             ? `Gán cho ${selectedAssignEmpIds.length} NV đã chọn`
                             : treeSelectedEmp
-                            ? `Gán cho ${treeSelectedEmp.full_name}`
+                            ? `Gán cho ${formatFullName(treeSelectedEmp.full_name)}`
                             : treeSelectedDept
                             ? `Gán cho cả ${treeSelectedDept}`
                             : "Gán cho tất cả nhân sự"}
@@ -9536,7 +9541,7 @@ export default function ErpAttendanceView({
                           <span>
                             Đang lọc đơn chấm công vắng của nhân viên:{" "}
                             <strong className="font-bold">
-                              [{treeSelectedEmp.employee_code || "NV"}] {treeSelectedEmp.full_name}
+                              [{treeSelectedEmp.employee_code || "NV"}] {formatFullName(treeSelectedEmp.full_name)}
                             </strong>
                             {treeSelectedEmp.department ? (
                               <span className="text-rose-600 dark:text-rose-400 font-medium"> ({treeSelectedEmp.department})</span>
@@ -9841,45 +9846,78 @@ export default function ErpAttendanceView({
                                     type="checkbox"
                                     checked={isSelected}
                                     onChange={() => handleToggleSelectUnpunched(item.id)}
-                                    aria-label={`Chọn đơn vắng ${item.employeeName} ngày ${item.dateDisplay}`}
+                                    aria-label={`Chọn đơn vắng ${formatFullName(item.employeeName)} ngày ${item.dateDisplay}`}
                                     className="size-4 text-emerald-600 rounded border-slate-300 dark:border-slate-700 focus:ring-emerald-500 cursor-pointer"
                                   />
                                 </div>
 
                                 <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono font-bold text-xs text-rose-600 dark:text-rose-400">
-                                      {item.employeeCode}
-                                    </span>
-                                    <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                      {item.employeeName}
-                                    </h4>
-                                    {item.department ? (
-                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                        • {item.department}
-                                      </span>
-                                    ) : null}
-                                    <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold border border-rose-300 dark:border-rose-800">
-                                      Chưa chấm công ({item.shiftCode})
-                                    </span>
-                                    <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
-                                      <Clock size={11} weight="bold" />
-                                      <span>Chờ duyệt vắng</span>
-                                    </span>
-                                  </div>
-                                  <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dateDisplay} ({item.dayOfWeek})</strong>
-                                    </span>
-                                    {item.employeeReason ? (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 text-[11px] font-bold border border-amber-300 dark:border-amber-700">
-                                        <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
-                                        <span>Lý do nhân viên gửi: <span className="underline decoration-amber-500 underline-offset-2 font-black">{item.employeeReason}</span></span>
-                                      </span>
-                                    ) : (
-                                      <span className="text-[11px] text-slate-400 dark:text-slate-500">• <span className="font-medium text-rose-600 dark:text-rose-400">{item.reason || "Không quẹt thẻ vào/ra"}</span></span>
-                                    )}
-                                  </div>
+                                  {isSingleEmployee ? (
+                                    <>
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                                          <Calendar size={14} weight="duotone" className="text-blue-600 dark:text-blue-400 shrink-0" />
+                                          <span>{item.dayOfWeek === "CN" ? "Chủ Nhật" : `Thứ ${item.dayOfWeek}`}, {item.dateDisplay}</span>
+                                        </div>
+                                        <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold border border-rose-300 dark:border-rose-800">
+                                          Chưa chấm công ({item.shiftCode})
+                                        </span>
+                                        <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
+                                          <Clock size={11} weight="bold" />
+                                          <span>Chờ duyệt vắng</span>
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                        {item.employeeReason ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 text-[11px] font-bold border border-amber-300 dark:border-amber-700">
+                                            <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                            <span>Lý do nhân viên gửi: <span className="underline decoration-amber-500 underline-offset-2 font-black">{item.employeeReason}</span></span>
+                                          </span>
+                                        ) : (
+                                          <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                                            <WarningCircle size={13} weight="bold" className="shrink-0" />
+                                            <span>{item.reason || "Không có quẹt thẻ vào/ra cả ngày (Hệ thống phát hiện tự động)"}</span>
+                                          </span>
+                                        )}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-mono font-bold text-xs text-rose-600 dark:text-rose-400">
+                                          {item.employeeCode}
+                                        </span>
+                                        <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                          {formatFullName(item.employeeName)}
+                                        </h4>
+                                        {item.department ? (
+                                          <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                            • {item.department}
+                                          </span>
+                                        ) : null}
+                                        <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold border border-rose-300 dark:border-rose-800">
+                                          Chưa chấm công ({item.shiftCode})
+                                        </span>
+                                        <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
+                                          <Clock size={11} weight="bold" />
+                                          <span>Chờ duyệt vắng</span>
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                          Ngày vắng: <strong className="font-mono text-slate-800 dark:text-slate-200">{item.dayOfWeek === "CN" ? "Chủ Nhật" : `Thứ ${item.dayOfWeek}`}, {item.dateDisplay}</strong>
+                                        </span>
+                                        {item.employeeReason ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 text-[11px] font-bold border border-amber-300 dark:border-amber-700">
+                                            <ChatText size={13} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                            <span>Lý do nhân viên gửi: <span className="underline decoration-amber-500 underline-offset-2 font-black">{item.employeeReason}</span></span>
+                                          </span>
+                                        ) : (
+                                          <span className="text-[11px] text-slate-400 dark:text-slate-500">• <span className="font-medium text-rose-600 dark:text-rose-400">{item.reason || "Không quẹt thẻ vào/ra"}</span></span>
+                                        )}
+                                      </div>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
@@ -9965,33 +10003,64 @@ export default function ErpAttendanceView({
                             }`}
                           >
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
-                                  {ar.employeeCode}
-                                </span>
-                                <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                  {ar.employeeName}
-                                </h4>
-                                <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
-                                  {ar.absenceTypeName} ({ar.absenceTypeCode})
-                                </span>
-                                <span
-                                  className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                                    ar.isPaidLeave !== false
-                                      ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
-                                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
-                                  }`}
-                                >
-                                  {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Từ ngày <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.fromDate}</strong> đến <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.toDate}</strong> ({ar.session})
-                              </p>
-                              <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200">
-                                <ChatText size={14} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
-                                <span><strong>Lý do nghỉ vắng:</strong> <span className="font-bold underline decoration-amber-400 decoration-2 underline-offset-2">{ar.reason || "Không ghi rõ"}</span></span>
-                              </div>
+                              {isSingleEmployee ? (
+                                <>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                                      <Calendar size={14} weight="duotone" className="text-blue-600 dark:text-blue-400 shrink-0" />
+                                      <span>
+                                        {ar.fromDate === ar.toDate ? `Ngày ${ar.fromDate}` : `Từ ${ar.fromDate} đến ${ar.toDate}`} ({ar.session})
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
+                                      {ar.absenceTypeName} ({ar.absenceTypeCode})
+                                    </span>
+                                    <span
+                                      className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                                        ar.isPaidLeave !== false
+                                          ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
+                                      }`}
+                                    >
+                                      {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200">
+                                    <ChatText size={14} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <span><strong>Lý do nghỉ vắng:</strong> <span className="font-bold underline decoration-amber-400 decoration-2 underline-offset-2">{ar.reason || "Không ghi rõ"}</span></span>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                                      {ar.employeeCode}
+                                    </span>
+                                    <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                      {formatFullName(ar.employeeName)}
+                                    </h4>
+                                    <span className="text-[10px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold">
+                                      {ar.absenceTypeName} ({ar.absenceTypeCode})
+                                    </span>
+                                    <span
+                                      className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                                        ar.isPaidLeave !== false
+                                          ? "bg-emerald-100 text-emerald-850 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-600"
+                                      }`}
+                                    >
+                                      {ar.isPaidLeave !== false ? "✓ Hưởng lương (1 công)" : "✕ Không lương (0 công)"}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                    Từ ngày <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.fromDate}</strong> đến <strong className="font-mono text-slate-700 dark:text-slate-300">{ar.toDate}</strong> ({ar.session})
+                                  </p>
+                                  <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200">
+                                    <ChatText size={14} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <span><strong>Lý do nghỉ vắng:</strong> <span className="font-bold underline decoration-amber-400 decoration-2 underline-offset-2">{ar.reason || "Không ghi rõ"}</span></span>
+                                  </div>
+                                </>
+                              )}
                             </div>
 
                             <div className="text-right shrink-0 flex items-center gap-3">

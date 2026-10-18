@@ -14,6 +14,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react";
 import { CompanyEmployee } from "@/types/attendance";
+import { formatFullName } from "@/lib/utils/name-formatter";
 
 export interface AttendanceDepartmentItem {
   id: string;
@@ -334,7 +335,7 @@ export default function AttendanceEmployeeTree({
                                   className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"}
                                 />
                                 <span className="truncate">
-                                  {emp.employee_code || "NV"} - {emp.full_name}
+                                  {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                                 </span>
                               </div>
                             );
@@ -386,7 +387,7 @@ export default function AttendanceEmployeeTree({
                             className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"}
                           />
                           <span className="truncate">
-                            {emp.employee_code || "NV"} - {emp.full_name}
+                            {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                           </span>
                         </div>
                       );
