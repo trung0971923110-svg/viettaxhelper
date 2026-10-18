@@ -185,11 +185,8 @@ export default function Header() {
           {/* 1. Logo & Brand Identity */}
           <div className="flex-shrink-0 flex items-center">
             <Link href="/cham-cong" className="flex items-center gap-3 group focus:outline-none">
-              <div className="relative flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-md shadow-emerald-500/25 group-hover:shadow-emerald-500/40 group-hover:scale-105 transition-all duration-200">
+              <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-md shadow-emerald-500/25 group-hover:shadow-emerald-500/40 group-hover:scale-105 transition-all duration-200">
                 <Calculator className="w-5 h-5 text-white" />
-                <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-amber-400 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center">
-                  <span className="w-1.5 h-1.5 bg-white rounded-full"></span>
-                </div>
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5">

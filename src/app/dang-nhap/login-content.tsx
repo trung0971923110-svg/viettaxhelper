@@ -268,11 +268,8 @@ export default function LoginPageContent() {
         {/* 1. LOGO TRUNG TÂM */}
         <div className="flex flex-col items-center mb-6 text-center">
           <div className="flex items-center gap-3 mb-2">
-            <div className="relative flex items-center justify-center size-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/30">
+            <div className="flex items-center justify-center size-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/30">
               <Calculator className="size-6 text-white" />
-              <div className="absolute -bottom-0.5 -right-0.5 size-3.5 bg-amber-400 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center">
-                <span className="size-1.5 bg-white rounded-full"></span>
-              </div>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
