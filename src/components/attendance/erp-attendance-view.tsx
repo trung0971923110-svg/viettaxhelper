@@ -1962,6 +1962,8 @@ export default function ErpAttendanceView({
 
   // Modal Xóa Lịch trình (Cảnh báo an toàn)
   const [showDeleteSchedModal, setShowDeleteSchedModal] = useState(false);
+  // Modal Xóa Ca làm việc (AlertDialog chuẩn SaaS)
+  const [isShiftDeleteDialogOpen, setIsShiftDeleteDialogOpen] = useState(false);
 
   // Đồng bộ form lịch trình khi chọn lịch trình khác
 
@@ -4043,20 +4045,25 @@ export default function ErpAttendanceView({
     }
   };
 
-  // 3. Xóa ca
+  // 3. Xóa ca (Kích hoạt AlertDialog xác nhận)
   const handleShiftDelete = () => {
     if (!selectedShift) {
       showToast("Vui lòng chọn ca cần xóa!", "error");
       return;
     }
-    if (!confirm(`Bạn có chắc chắn muốn xóa ca [${selectedShift.code}] - ${selectedShift.name}?`)) {
-      return;
-    }
+    setIsShiftDeleteDialogOpen(true);
+  };
+
+  // Thực thi xóa ca sau khi người dùng bấm xác nhận trong AlertDialog
+  const executeShiftDelete = () => {
+    if (!selectedShift) return;
     const deletedCode = selectedShift.code;
     const nextShifts = shifts.filter((s) => s.id !== selectedShift.id);
     setShifts(nextShifts);
     if (nextShifts.length > 0) {
       setSelectedShiftId(nextShifts[0].id);
+    } else {
+      setSelectedShiftId("");
     }
     try {
       localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(nextShifts));
@@ -4093,7 +4100,20 @@ export default function ErpAttendanceView({
     showToast(`Đã xóa ca [${selectedShift.code}] - ${selectedShift.name}`);
   };
 
-  // 4. Thoát khỏi tab Khai báo ca
+  // 4. Hủy / Đặt lại (Ghost/Outline): Khôi phục lại cấu hình ca đã lưu hoặc hủy tạo mới
+  const handleShiftCancelOrReset = () => {
+    if (selectedShiftId && selectedShift) {
+      handleShiftResetToSaved();
+      showToast(`Đã hủy các thay đổi và đặt lại ca [${selectedShift.code}]`);
+    } else {
+      if (shifts.length > 0) {
+        setSelectedShiftId(shifts[0].id);
+      }
+      showToast("Đã hủy tạo mới ca làm việc");
+    }
+  };
+
+  // 5. Thoát khỏi tab Khai báo ca (phụ trợ)
   const handleShiftExit = () => {
     handleCloseTab("khai-bao-ca");
   };
@@ -5080,7 +5100,7 @@ export default function ErpAttendanceView({
                   </div>
                 </div>
 
-                {/* BỘ NÚT HÀNH ĐỘNG CHÍNH ĐƯỢC NEO CỐ ĐỊNH TRÊN HEADER */}
+                {/* BỘ NÚT HÀNH ĐỘNG CHUẨN SAAS TỐI GIẢN */}
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* 1. Tạo ca mới */}
                   <button
@@ -5093,44 +5113,33 @@ export default function ErpAttendanceView({
                     <span>Tạo ca mới</span>
                   </button>
 
-                  {/* 2. Xóa ca */}
-                  {selectedShiftId && (
+                  {/* 2. Xóa ca: dạng icon thùng rác viền mờ, đặt góc xa tách biệt an toàn */}
+                  {selectedShiftId && shifts.length > 1 && (
                     <button
                       type="button"
-                      onClick={handleShiftDelete}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                      title="Xóa ca làm việc này"
+                      onClick={() => setIsShiftDeleteDialogOpen(true)}
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-250 dark:border-slate-700/80 hover:border-rose-200 dark:hover:border-rose-900 transition-all cursor-pointer active:scale-95"
+                      title={`Xóa ca làm việc [${selectedShift?.code || formCode}]`}
                     >
-                      <XCircle size={15} weight="bold" />
-                      <span>Xóa ca</span>
+                      <Trash size={15} weight="bold" />
                     </button>
                   )}
 
-                  {/* 3. Đặt lại (Reset) */}
-                  {selectedShiftId && (
-                    <button
-                      type="button"
-                      onClick={handleShiftResetToSaved}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                      title="Hủy các thay đổi vừa gõ và đặt lại về dữ liệu ban đầu của ca làm việc"
-                    >
-                      <ArrowsClockwise size={15} weight="bold" />
-                      <span>Đặt lại (Reset)</span>
-                    </button>
-                  )}
+                  {/* Vạch phân cách an toàn cho cụm lưu trữ */}
+                  <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-0.5 hidden sm:block" />
 
-                  {/* 4. Hủy */}
+                  {/* 3. 1 nút phụ duy nhất: Hủy / Đặt lại (Ghost/Outline) */}
                   <button
                     type="button"
-                    onClick={handleShiftExit}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
-                    title="Hủy thao tác và quay về"
+                    onClick={handleShiftCancelOrReset}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="Bỏ các thay đổi vừa gõ và khôi phục lại cấu hình ca đã lưu"
                   >
-                    <X size={15} weight="bold" className="text-slate-500 dark:text-slate-400" />
-                    <span>Hủy</span>
+                    <ArrowsClockwise size={15} weight="bold" className="text-slate-500 dark:text-slate-400" />
+                    <span>Hủy / Đặt lại</span>
                   </button>
 
-                  {/* 5. Lưu thay đổi */}
+                  {/* 4. 1 nút chính: Lưu thay đổi (Primary - Xanh lá) */}
                   <button
                     type="button"
                     onClick={handleShiftSave}
@@ -6152,6 +6161,97 @@ export default function ErpAttendanceView({
 
               </div>
 
+            </div>
+          </div>
+        )}
+
+        {/* MODAL XÁC NHẬN XÓA CA LÀM VIỆC (AlertDialog chuẩn SaaS) */}
+        {isShiftDeleteDialogOpen && selectedShift && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              role="alertdialog"
+              aria-labelledby="delete-shift-title"
+              aria-describedby="delete-shift-desc"
+              className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-5 flex flex-col gap-4 text-xs font-sans animate-in zoom-in-95 duration-150"
+            >
+              <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-9 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold border border-rose-200 dark:border-rose-900 shrink-0">
+                    <Trash size={20} weight="bold" />
+                  </div>
+                  <div>
+                    <h4 id="delete-shift-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                      Xác nhận xóa ca làm việc
+                    </h4>
+                    <p id="delete-shift-desc" className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Thao tác này sẽ gỡ bỏ ca làm việc khỏi hệ thống ERP
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsShiftDeleteDialogOpen(false)}
+                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <span>Ca làm việc được chọn:</span>
+                    <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">
+                      [{selectedShift.code}]
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    {selectedShift.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Khung giờ: {selectedShift.firstHalfStart} - {selectedShift.secondHalfEnd} ({selectedShift.workHours || 8}h làm việc)
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+                  <div className="flex items-start gap-2.5">
+                    <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <div className="space-y-1 flex-1">
+                      <div className="font-bold text-xs leading-snug">
+                        Lưu ý an toàn lịch trình &amp; chấm công
+                      </div>
+                      <p className="text-[11px] leading-relaxed opacity-90 text-slate-600 dark:text-slate-300">
+                        Mã ca này sẽ được tự động dọn sạch khỏi tất cả lịch trình đang áp dụng và thay thế bằng ca làm việc mặc định để không làm gián đoạn việc tính công.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsShiftDeleteDialogOpen(false)}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsShiftDeleteDialogOpen(false);
+                    executeShiftDelete();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs active:scale-95 cursor-pointer transition-all"
+                >
+                  <Trash size={14} weight="bold" />
+                  <span>Xác nhận xóa</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
