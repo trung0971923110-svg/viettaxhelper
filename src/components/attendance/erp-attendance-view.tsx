@@ -9593,12 +9593,10 @@ export default function ErpAttendanceView({
                           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                             {filteredAbsenceRecords.length + (isAdmin ? unpunchedAbsenceDays.length : 0)} mục
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isLeaveDrawerOpen) {
-                                setIsLeaveDrawerOpen(false);
-                              } else {
+                          {!isLeaveDrawerOpen && (
+                            <button
+                              type="button"
+                              onClick={() => {
                                 const firstEmp = validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
                                 setLeaveEmpId(firstEmp?.id || "");
                                 setLeaveFromDate(todayStr);
@@ -9608,23 +9606,14 @@ export default function ErpAttendanceView({
                                 setLeaveSession("Cả ngày");
                                 setLeaveReason("");
                                 setIsLeaveDrawerOpen(true);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0"
-                            title={isLeaveDrawerOpen ? "Thu gọn form đăng ký" : isAdmin ? "Mở form đăng ký chấm công vắng mới" : "Mở form tạo đơn xin nghỉ phép mới"}
-                          >
-                            {isLeaveDrawerOpen ? (
-                              <>
-                                <X size={14} weight="bold" />
-                                <span>Thu gọn</span>
-                              </>
-                            ) : (
-                              <>
-                                <Plus size={14} weight="bold" />
-                                <span>{isAdmin ? "Đăng ký vắng" : "Tạo đơn xin nghỉ"}</span>
-                              </>
-                            )}
-                          </button>
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0"
+                              title={isAdmin ? "Mở form đăng ký chấm công vắng mới" : "Mở form tạo đơn xin nghỉ phép mới"}
+                            >
+                              <Plus size={14} weight="bold" />
+                              <span>{isAdmin ? "Đăng ký vắng" : "Tạo đơn xin nghỉ"}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
