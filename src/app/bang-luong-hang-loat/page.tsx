@@ -62,7 +62,6 @@ import {
 } from "@/lib/excel/excel-payroll";
 import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
 import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
-import TermHelp from "@/components/shared/term-help";
 import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
@@ -301,6 +300,8 @@ export default function BatchPayrollPage() {
   const companyAllowancesRef = useRef<CompanyAllowanceSetting[]>(DEFAULT_COMPANY_ALLOWANCES);
   // Trạng thái gập/mở rộng khung cấu hình phụ cấp (mặc định gập để ưu tiên 70%+ chiều cao cho bảng lương)
   const [isAllowanceConfigExpanded, setIsAllowanceConfigExpanded] = useState<boolean>(false);
+  // Modal Hướng dẫn quy chế tính lương & thuế (thay thế các icon ? vụn vặt)
+  const [isPolicyGuideOpen, setIsPolicyGuideOpen] = useState<boolean>(false);
 
   useEffect(() => {
     companyAllowancesRef.current = companyAllowances;
@@ -772,18 +773,26 @@ export default function BatchPayrollPage() {
       {/* HEADER SECTION (FULL WIDTH MÀN HÌNH 22" ĐẾN 32") */}
       <div className="w-full mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">
               <Building2 size={24} />
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5 flex-wrap">
               <span>{isElevated ? "Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)" : "Bảng Lương & Thu Nhập Cá Nhân"}</span>
-              <TermHelp term="BATCH" size="md" />
             </h1>
+            <button
+              type="button"
+              onClick={() => setIsPolicyGuideOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
+              title="Xem hướng dẫn quy chế bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế"
+            >
+              <Info size={15} weight="bold" />
+              <span>Hướng dẫn quy chế</span>
+            </button>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
             Giải pháp tính toán hàng loạt bảng lương hàng trăm/hàng nghìn nhân viên trong tích tắc:
-            Tự động bóc tách OT <TermHelp term="OT" size="sm" /> miễn thuế, trích nộp BHXH/YT/TN <TermHelp term="BHXH" size="sm" />, khấu trừ tạm ứng <TermHelp term="EWA" size="sm" /> và xuất file Excel chuẩn Kế toán.
+            Tự động bóc tách OT miễn thuế, trích nộp BHXH/YT/TN, khấu trừ tạm ứng và xuất file Excel chuẩn Kế toán.
           </p>
         </div>
       </div>
@@ -2119,6 +2128,117 @@ export default function BatchPayrollPage() {
                     className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors"
                   >
                     Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL HƯỚNG DẪN QUY CHẾ TÍNH LƯƠNG & BẢO HIỂM & THUẾ (ERP STANDARD) */}
+          {isPolicyGuideOpen && (
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
+                {/* Modal Header */}
+                <div className="flex items-start justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
+                      <Info size={22} weight="bold" />
+                    </div>
+                    <div>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                        Hướng Dẫn Quy Chế Tính Lương &amp; Thuế TNCN
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Quy chuẩn pháp lý bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPolicyGuideOpen(false)}
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Đóng cửa sổ"
+                  >
+                    <X size={18} weight="bold" />
+                  </button>
+                </div>
+
+                {/* Modal Body: 4 thẻ quy chế chi tiết */}
+                <div className="space-y-3.5 text-xs">
+                  {/* 1. OT & Miễn thuế */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <Clock size={16} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>Làm thêm giờ (OT) &amp; Phần phụ trội miễn thuế TNCN</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        Điểm i Khoản 1 Điều 3 TT 111/2013
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Lương làm thêm giờ trả theo tỷ lệ luật định: Ngày thường tối thiểu <strong>150%</strong>, Ngày nghỉ tuần <strong>200%</strong>, Ngày lễ/Tết <strong>300%</strong>. Phần tiền phụ trội vượt trên mức lương làm việc bình thường (50%, 100%, 200%) được <strong>miễn 100% thuế TNCN</strong>; chỉ phần lương 100% cơ bản tính vào thu nhập chịu thuế.
+                    </p>
+                  </div>
+
+                  {/* 2. Bảo hiểm bắt buộc */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400" />
+                        <span>Trích nộp Bảo hiểm bắt buộc (BHXH, BHYT, BHTN)</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        QĐ 595/QĐ-BHXH &amp; Luật BHXH
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      • <strong>Người lao động trích 10.5%</strong>: BHXH 8%, BHYT 1.5%, BHTN 1%. Khoản này được trừ toàn bộ khỏi thu nhập trước khi tính thuế TNCN.<br />
+                      • <strong>Doanh nghiệp đóng thêm 21.5% - 22%</strong>: BHXH 17.5%, BHYT 3%, BHTN 1%, BHTNLĐ 0.5% (tính vào chi phí hợp lý của doanh nghiệp).
+                    </p>
+                  </div>
+
+                  {/* 3. Tạm ứng lương EWA */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <Receipt size={16} className="text-purple-600 dark:text-purple-400" />
+                        <span>Tạm ứng lương linh hoạt (Earned Wage Access - EWA)</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                        Khấu trừ chuyển khoản
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Số tiền tạm ứng được khấu trừ trực tiếp khi giải ngân chuyển khoản cuối kỳ: <code>Thực Lĩnh = Lương NET - Tạm ứng EWA</code>. Việc tạm ứng giữa tháng hoàn toàn không làm thay đổi thu nhập chịu thuế hoặc nghĩa vụ thuế TNCN của nhân sự.
+                    </p>
+                  </div>
+
+                  {/* 4. Batch Excel Engine */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <FileSpreadsheet size={16} className="text-blue-600 dark:text-blue-400" />
+                        <span>Tính lương hàng loạt &amp; Xuất tệp Excel chuẩn Kế toán</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        Decimal.js 100%
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Toàn bộ phép tính tài chính được xử lý chính xác tuyệt đối qua engine Decimal.js (chống sai số dấu phẩy động). Hỗ trợ tải file mẫu chuẩn, kiểm tra lỗi hợp lệ tự động và xuất file Excel chi tiết cho phòng Kế toán.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsPolicyGuideOpen(false)}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
+                  >
+                    Đã hiểu quy chế
                   </button>
                 </div>
               </div>
