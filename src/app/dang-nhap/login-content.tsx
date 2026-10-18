@@ -355,27 +355,9 @@ export default function LoginPageContent() {
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Mật khẩu
-                      </label>
-                      {/* NÚT QUÊN MẬT KHẨU DUY NHẤT */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAuthView("forgot_password");
-                          setForgotStep(1);
-                          setVerifiedEmployee(null);
-                          setErrorMsg(null);
-                          setSuccessMsg(null);
-                          setForgotIdentifier(username.trim().toUpperCase());
-                          setTimeout(() => forgotIdentifierRef.current?.focus(), 150);
-                        }}
-                        className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer"
-                      >
-                        Quên mật khẩu?
-                      </button>
-                    </div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Mật khẩu
+                    </label>
 
                     <div className="relative">
                       <Lock
@@ -403,7 +385,7 @@ export default function LoginPageContent() {
                     </div>
                   </div>
 
-                  {/* CHECKBOX GHI NHỚ ĐĂNG NHẬP */}
+                  {/* DÒNG TIỆN ÍCH DƯỚI Ô MẬT KHẨU: GHI NHỚ ĐĂNG NHẬP (TRÁI) & QUÊN MẬT KHẨU (PHẢI) */}
                   <div className="flex items-center justify-between pt-0.5">
                     <label className="flex items-center gap-2 cursor-pointer group select-none">
                       <input
@@ -417,6 +399,22 @@ export default function LoginPageContent() {
                         Ghi nhớ thông tin đăng nhập
                       </span>
                     </label>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthView("forgot_password");
+                        setForgotStep(1);
+                        setVerifiedEmployee(null);
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                        setForgotIdentifier(username.trim().toUpperCase());
+                        setTimeout(() => forgotIdentifierRef.current?.focus(), 150);
+                      }}
+                      className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer"
+                    >
+                      Quên mật khẩu?
+                    </button>
                   </div>
 
                   <button
