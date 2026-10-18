@@ -216,6 +216,9 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       taxableAllowances: item.taxableAllowances || 0,
       nonTaxableAllowances: item.nonTaxableAllowances || 0,
       allowanceItems: item.allowanceItems,
+      standardWorkDays: item.standardWorkDays || 26,
+      actualWorkDays: item.actualWorkDays,
+      paidLeaveDays: item.paidLeaveDays,
       otNormalHours: item.otNormalHours || 0,
       otWeekendHours: item.otWeekendHours || 0,
       otHolidayHours: item.otHolidayHours || 0,
@@ -224,25 +227,46 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       note: item.note,
     }));
 
-    const calculatedList: CalculatedEmployeePayroll[] = batchResult.results.map((res, idx) => ({
-      rowNumber: idx + 1,
-      employeeCode: res.employeeCode,
-      fullName: res.fullName,
-      department: res.department,
-      region: res.region,
-      baseSalary: res.actualBaseSalary || res.contractSalary,
-      taxableAllowances: res.taxableAllowances,
-      nonTaxableAllowances: res.nonTaxableAllowances,
-      totalAllowances: res.totalAllowances,
-      allowanceBreakdown: res.allowanceBreakdown,
-      hourlyRate: res.hourlyRate,
-      otNormalAmount: res.otNormalAmount,
-      otWeekendAmount: res.otWeekendAmount,
-      otHolidayAmount: res.otHolidayAmount,
-      totalOTAmount: res.totalOTAmount,
-      otExemptAmount: res.otExemptAmount,
-      otTaxableAmount: res.otTaxableAmount,
-      grossSalary: res.grossSalary,
+    const calculatedList: CalculatedEmployeePayroll[] = batchResult.results.map((res, idx) => {
+      const standardWorkDays = res.standardWorkDays || 26;
+      const actualWorkDays = res.actualWorkDays !== undefined ? res.actualWorkDays : 26;
+      const standardWorkHours = standardWorkDays * 8;
+      const actualWorkHours = Math.round(actualWorkDays * 8 * 10) / 10;
+      const otNormalHours = res.otNormalHours || 0;
+      const otWeekendHours = res.otWeekendHours || 0;
+      const otHolidayHours = res.otHolidayHours || 0;
+      const totalOTHours = res.totalOTHours || (otNormalHours + otWeekendHours + otHolidayHours);
+      const totalWorkHours = Math.round((actualWorkHours + totalOTHours) * 10) / 10;
+
+      return {
+        rowNumber: idx + 1,
+        employeeCode: res.employeeCode,
+        fullName: res.fullName,
+        department: res.department,
+        region: res.region,
+        standardWorkDays,
+        actualWorkDays,
+        paidLeaveDays: res.paidLeaveDays,
+        standardWorkHours,
+        actualWorkHours,
+        totalWorkHours,
+        baseSalary: res.actualBaseSalary || res.contractSalary,
+        taxableAllowances: res.taxableAllowances,
+        nonTaxableAllowances: res.nonTaxableAllowances,
+        totalAllowances: res.totalAllowances,
+        allowanceBreakdown: res.allowanceBreakdown,
+        hourlyRate: res.hourlyRate,
+        otNormalHours,
+        otWeekendHours,
+        otHolidayHours,
+        totalOTHours,
+        otNormalAmount: res.otNormalAmount,
+        otWeekendAmount: res.otWeekendAmount,
+        otHolidayAmount: res.otHolidayAmount,
+        totalOTAmount: res.totalOTAmount,
+        otExemptAmount: res.otExemptAmount,
+        otTaxableAmount: res.otTaxableAmount,
+        grossSalary: res.grossSalary,
       bhxhEmployee: res.bhxhEmployee,
       bhytEmployee: res.bhytEmployee,
       bhtnEmployee: res.bhtnEmployee,
@@ -264,7 +288,8 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       netSalary: res.netSalary,
       finalTakeHome: res.finalTakeHome,
       note: res.note,
-    }));
+    };
+  });
 
     const summary: PayrollBatchSummary = {
       period,

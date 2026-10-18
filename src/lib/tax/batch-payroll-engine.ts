@@ -60,15 +60,24 @@ export function calculateEmployeePayroll(
 
   const advanceAmountD = new Decimal(Math.max(0, raw.advanceAmount || 0));
 
-  // 1. Tính đơn giá lương giờ (chuẩn 26 ngày công x 8h = 208 giờ)
+  // 1. Tính toán ngày công và giờ làm việc
+  const standardWorkDays = raw.standardWorkDays && raw.standardWorkDays > 0 ? raw.standardWorkDays : 26;
+  const actualWorkDays = raw.actualWorkDays !== undefined ? raw.actualWorkDays : standardWorkDays;
+  const paidLeaveDays = raw.paidLeaveDays || 0;
+  const standardWorkHours = standardWorkDays * 8;
+  const actualWorkHours = Math.round(actualWorkDays * 8 * 10) / 10;
+
+  // Đơn giá lương giờ (chuẩn standardWorkDays ngày công x 8h = standardWorkHours giờ)
   const hourlyRateD = baseSalaryD.greaterThan(0)
-    ? baseSalaryD.dividedBy(208)
+    ? baseSalaryD.dividedBy(standardWorkHours)
     : new Decimal(0);
 
   // 2. Tính Overtime (OT)
   const otNormalHours = new Decimal(Math.max(0, raw.otNormalHours || 0));
   const otWeekendHours = new Decimal(Math.max(0, raw.otWeekendHours || 0));
   const otHolidayHours = new Decimal(Math.max(0, raw.otHolidayHours || 0));
+  const totalOTHoursD = otNormalHours.plus(otWeekendHours).plus(otHolidayHours);
+  const totalWorkHoursD = new Decimal(actualWorkHours).plus(totalOTHoursD);
 
   // Ngày thường 150%: 100% chịu thuế, 50% miễn thuế
   const otNormalAmountD = otNormalHours.times(hourlyRateD).times(1.5);
@@ -170,6 +179,14 @@ export function calculateEmployeePayroll(
     department: raw.department || 'Chung',
     region: raw.region || 'I',
 
+    // Ngày công & Giờ làm việc
+    standardWorkDays,
+    actualWorkDays,
+    paidLeaveDays,
+    standardWorkHours,
+    actualWorkHours,
+    totalWorkHours: Math.round(totalWorkHoursD.toNumber() * 10) / 10,
+
     baseSalary: Math.round(baseSalaryD.toNumber()),
     taxableAllowances: Math.round(taxableAllowancesD.toNumber()),
     nonTaxableAllowances: Math.round(nonTaxableAllowancesD.toNumber()),
@@ -177,6 +194,10 @@ export function calculateEmployeePayroll(
     allowanceBreakdown,
 
     hourlyRate: Math.round(hourlyRateD.toNumber()),
+    otNormalHours: Math.round(otNormalHours.toNumber() * 10) / 10,
+    otWeekendHours: Math.round(otWeekendHours.toNumber() * 10) / 10,
+    otHolidayHours: Math.round(otHolidayHours.toNumber() * 10) / 10,
+    totalOTHours: Math.round(totalOTHoursD.toNumber() * 10) / 10,
     otNormalAmount: Math.round(otNormalAmountD.toNumber()),
     otWeekendAmount: Math.round(otWeekendAmountD.toNumber()),
     otHolidayAmount: Math.round(otHolidayAmountD.toNumber()),

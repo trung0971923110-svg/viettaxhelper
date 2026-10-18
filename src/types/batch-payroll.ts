@@ -11,6 +11,9 @@ export interface RawEmployeeRow {
   taxableAllowances: number; // Phụ cấp chịu thuế (trách nhiệm, chức vụ...)
   nonTaxableAllowances: number; // Phụ cấp miễn thuế (ăn trưa, điện thoại, trang phục...)
   allowanceItems?: EmployeeAllowanceItem[];
+  standardWorkDays?: number; // Ngày công tiêu chuẩn trong tháng (mặc định 26 ngày)
+  actualWorkDays?: number; // Ngày công thực tế làm việc
+  paidLeaveDays?: number; // Ngày nghỉ hưởng nguyên lương
   otNormalHours: number; // Tăng ca ngày thường (150%)
   otWeekendHours: number; // Tăng ca ngày nghỉ (200%)
   otHolidayHours: number; // Tăng ca ngày lễ (300%)
@@ -33,6 +36,14 @@ export interface CalculatedEmployeePayroll {
   department: string;
   region: Region;
   
+  // Ngày công & Giờ làm việc
+  standardWorkDays?: number;
+  actualWorkDays?: number;
+  paidLeaveDays?: number;
+  standardWorkHours?: number; // Giờ công chuẩn (VD 208h)
+  actualWorkHours?: number; // Giờ làm việc thực tế (actualWorkDays x 8h)
+  totalWorkHours?: number; // Tổng giờ làm việc = Giờ chuẩn thực tế + Tổng giờ OT
+
   // Thu nhập
   baseSalary: number;
   taxableAllowances: number;
@@ -40,8 +51,12 @@ export interface CalculatedEmployeePayroll {
   totalAllowances: number;
   allowanceBreakdown?: AllowanceCalculationDetail[];
   
-  // Chi tiết OT
+  // Chi tiết OT (Giờ & Tiền)
   hourlyRate: number;
+  otNormalHours?: number;
+  otWeekendHours?: number;
+  otHolidayHours?: number;
+  totalOTHours?: number;
   otNormalAmount: number;
   otWeekendAmount: number;
   otHolidayAmount: number;
