@@ -43,6 +43,8 @@ import {
   Bell,
   Paperclip,
   FilePdf,
+  ChartBar,
+  Table,
 } from "@phosphor-icons/react";
 import Decimal from "decimal.js";
 import CurrencyInput from "@/components/shared/currency-input";
@@ -620,6 +622,7 @@ export default function TaxOptimizationPage() {
     "1M" | "3M" | "CUSTOM"
   >("1M");
   const eqResult = useMemo(() => calculateAnnualEqualizer(eqInput), [eqInput]);
+  const [equalizerViewMode, setEqualizerViewMode] = useState<"chart" | "grid">("chart");
 
   const handleCalculateEqualizer = () => {
     setActionSuccessMsg("Đã tính toán dự phóng quyết toán và dòng tiền 12 tháng!");
@@ -3557,51 +3560,285 @@ export default function TaxOptimizationPage() {
               </div>
             </div>
 
-            {/* BẢNG DIỄN BIẾN 12 THÁNG */}
-            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Bảng phân bổ thu nhập & số thuế tạm khấu trừ từng tháng trong năm
-              </h3>
-              <div className="overflow-x-auto max-h-72 overflow-y-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 font-semibold sticky top-0">
-                    <tr>
-                      <th className="p-2.5">Tháng</th>
-                      <th className="p-2.5 text-right">Thu nhập Gross</th>
-                      <th className="p-2.5 text-right">Thuế tạm nộp</th>
-                      <th className="p-2.5 text-center">Ghi chú</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                    {eqResult.monthlyIncomes.map((inc, i) => (
-                      <tr
-                        key={i}
-                        className={
-                          i + 1 === eqInput.bonusMonth
-                            ? "bg-amber-50/70 dark:bg-amber-950/30 font-bold"
-                            : ""
-                        }
+            {/* DIỄN BIẾN 12 THÁNG: BIỂU ĐỒ CỘT MINI & BẢNG LƯỚI COMPACT */}
+            {(() => {
+              const maxTax = Math.max(...eqResult.monthlyTaxesPaid, 1);
+              const avgMonthlyTax = Math.round(eqResult.annualOfficialTaxOwed / 12);
+              const avgTaxPercent = Math.min(88, Math.max(12, Math.round((avgMonthlyTax / maxTax) * 100)));
+
+              return (
+                <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-4">
+                  {/* Header & Segmented Controls */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <ChartBar size={18} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>Diễn Biến Thuế &amp; Thu Nhập 12 Tháng Trong Năm</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Toàn bộ 12 tháng trên một tầm mắt — làm bật đột biến thuế tháng nhận thưởng Tết
+                      </p>
+                    </div>
+
+                    {/* Toggle View: Biểu đồ vs Bảng lưới */}
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl self-start sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setEqualizerViewMode("chart")}
+                        className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          equalizerViewMode === "chart"
+                            ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        }`}
                       >
-                        <td className="p-2.5 font-medium">Tháng {i + 1}</td>
-                        <td className="p-2.5 text-right font-mono tabular-nums">{formatVND(inc)}</td>
-                        <td className="p-2.5 text-right font-mono tabular-nums text-red-500">
-                          {formatVND(eqResult.monthlyTaxesPaid[i])}
-                        </td>
-                        <td className="p-2.5 text-center text-[10px]">
-                          {i + 1 === eqInput.bonusMonth ? (
-                            <span className="px-2 py-0.5 bg-amber-500 text-white rounded">
-                              Tháng Thưởng Lớn
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">Đều đặn</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                        <ChartBar size={14} />
+                        <span>Biểu đồ cột</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEqualizerViewMode("grid")}
+                        className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          equalizerViewMode === "grid"
+                            ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Table size={14} />
+                        <span>Bảng lưới 12T</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* CHẾ ĐỘ 1: BIỂU ĐỒ CỘT MINI (12-COLUMN BAR CHART) */}
+                  {equalizerViewMode === "chart" && (
+                    <div className="pt-1">
+                      {/* Legend */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-3 px-1">
+                        <div className="flex items-center gap-3">
+                          <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                            <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-slate-600 inline-block" />
+                            <span>Thuế tạm nộp 11 tháng thường</span>
+                          </span>
+                          <span className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400">
+                            <span className="w-2.5 h-2.5 rounded-xs bg-gradient-to-t from-amber-500 to-orange-500 inline-block shadow-2xs" />
+                            <span>Tháng {eqInput.bonusMonth}: Nhảy vọt thuế (Thưởng)</span>
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <span className="inline-block w-4 border-t-2 border-dashed border-emerald-500" />
+                          <span>Đường thuế BQ san phẳng</span>
+                        </div>
+                      </div>
+
+                      {/* 12 Bars Graphic */}
+                      <div className="relative h-56 pt-8 pb-7 px-2 sm:px-3 bg-slate-50/50 dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-750 flex items-end justify-between gap-1 sm:gap-2">
+                        {/* Average Tax Reference Line */}
+                        <div
+                          className="absolute left-2 right-2 border-t-2 border-dashed border-emerald-500/80 dark:border-emerald-400/80 pointer-events-none z-10 transition-all duration-300"
+                          style={{ bottom: `calc(${avgTaxPercent}% * 0.72 + 28px)` }}
+                        >
+                          <span className="absolute right-0 -top-4 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-white/95 dark:bg-slate-800/95 px-2 py-0.5 rounded-md shadow-2xs font-mono tabular-nums border border-emerald-200/60 dark:border-emerald-800/60">
+                            BQ quyết toán: {formatVND(avgMonthlyTax)}/tháng
+                          </span>
+                        </div>
+
+                        {/* 12 Month Columns */}
+                        {eqResult.monthlyIncomes.map((inc, i) => {
+                          const isBonus = i + 1 === eqInput.bonusMonth;
+                          const tax = eqResult.monthlyTaxesPaid[i];
+                          const heightPercent = Math.max(14, Math.min(100, Math.round((tax / maxTax) * 100)));
+
+                          return (
+                            <div
+                              key={i}
+                              className="flex-1 flex flex-col items-center justify-end h-full relative group cursor-pointer"
+                            >
+                              {/* Tooltip on hover */}
+                              <div className="absolute -top-12 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center z-20 pointer-events-none">
+                                <div className="bg-slate-900 text-white text-[10px] rounded-lg py-1 px-2 shadow-lg whitespace-nowrap text-center font-mono">
+                                  <p className="font-bold text-slate-200">Tháng {i + 1}</p>
+                                  <p>Gross: {formatVND(inc)}</p>
+                                  <p className={isBonus ? "text-amber-300 font-bold" : "text-emerald-300"}>
+                                    Thuế: {formatVND(tax)}
+                                  </p>
+                                </div>
+                                <div className="w-2 h-2 bg-slate-900 rotate-45 -mt-1" />
+                              </div>
+
+                              {/* Bar top indicator */}
+                              {isBonus ? (
+                                <div className="mb-1.5 flex flex-col items-center animate-bounce">
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold font-mono tabular-nums shadow-sm whitespace-nowrap">
+                                    {formatVND(tax).replace(' ₫', '')}
+                                  </span>
+                                  <Gift size={11} className="text-amber-500 mt-0.5" weight="fill" />
+                                </div>
+                              ) : (
+                                <span className="mb-1 text-[9px] font-mono tabular-nums text-slate-400 dark:text-slate-500 opacity-0 group-hover:opacity-100 sm:opacity-80 transition-opacity">
+                                  {formatVND(tax).replace(' ₫', '').replace('.000', 'k')}
+                                </span>
+                              )}
+
+                              {/* Column Bar */}
+                              <div
+                                className={`w-full max-w-[34px] rounded-t-lg transition-all duration-300 ${
+                                  isBonus
+                                    ? "bg-gradient-to-t from-amber-500 via-orange-500 to-amber-400 shadow-md shadow-amber-500/30 ring-2 ring-amber-400 dark:ring-amber-500"
+                                    : "bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600"
+                                }`}
+                                style={{ height: `${heightPercent * 0.72}%` }}
+                              />
+
+                              {/* X Axis Label */}
+                              <div className="absolute -bottom-6 flex flex-col items-center">
+                                <span
+                                  className={`text-[10px] font-mono ${
+                                    isBonus
+                                      ? "font-black text-amber-600 dark:text-amber-400 scale-110"
+                                      : "text-slate-500 dark:text-slate-400 font-semibold"
+                                  }`}
+                                >
+                                  T{i + 1}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Quick Insights Strip below chart */}
+                      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-700">
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">11 Tháng Thường</span>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono tabular-nums mt-0.5">
+                            {formatVND(eqInput.baseMonthlySalary)}/tháng
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                            Thuế tạm trừ: {formatVND(eqResult.monthlyTaxesPaid[eqInput.bonusMonth === 1 ? 1 : 0])}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                          <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block uppercase flex items-center gap-1">
+                            <Gift size={11} weight="fill" />
+                            <span>Tháng {eqInput.bonusMonth} (Thưởng Tết)</span>
+                          </span>
+                          <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200 font-mono tabular-nums mt-0.5">
+                            {formatVND(eqResult.monthlyIncomes[eqInput.bonusMonth - 1])}
+                          </p>
+                          <p className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold mt-0.5">
+                            Thuế vọt: {formatVND(eqResult.monthlyTaxesPaid[eqInput.bonusMonth - 1])} (Nhảy bậc)
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 block uppercase">
+                            {eqResult.isRefund ? "Được Hoàn Trả" : "Nộp Bổ Sung"}
+                          </span>
+                          <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 font-mono tabular-nums mt-0.5">
+                            {eqResult.isRefund ? "+" : "-"}{formatVND(eqResult.taxRefundOrDue)}
+                          </p>
+                          <p className="text-[10px] text-emerald-600/90 dark:text-emerald-400/90 mt-0.5">
+                            {eqResult.isRefund ? "San phẳng 12 tháng hoàn tiền" : "Quyết toán theo luật"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CHẾ ĐỘ 2: BẢNG LƯỚI COMPACT 12 THÁNG (ZERO SCROLLBAR) */}
+                  {equalizerViewMode === "grid" && (
+                    <div className="pt-1">
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {/* Cột 1: Tháng 1 đến Tháng 6 */}
+                        <div className="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+                          <div className="bg-slate-50 dark:bg-slate-900/80 px-3 py-2 text-[11px] font-bold text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 flex justify-between">
+                            <span>6 Tháng Đầu Năm (T1 – T6)</span>
+                            <span>Thuế tạm nộp</span>
+                          </div>
+                          <div className="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                            {eqResult.monthlyIncomes.slice(0, 6).map((inc, idx) => {
+                              const monthNum = idx + 1;
+                              const isBonus = monthNum === eqInput.bonusMonth;
+                              const tax = eqResult.monthlyTaxesPaid[idx];
+                              return (
+                                <div
+                                  key={monthNum}
+                                  className={`p-2.5 flex items-center justify-between ${
+                                    isBonus
+                                      ? "bg-amber-50 dark:bg-amber-950/50 font-bold border-l-4 border-amber-500"
+                                      : "hover:bg-slate-50/60 dark:hover:bg-slate-800/60"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className={`w-7 text-[11px] font-bold font-mono ${isBonus ? "text-amber-700 dark:text-amber-400" : "text-slate-500"}`}>
+                                      T{monthNum}
+                                    </span>
+                                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                                      {formatVND(inc)}
+                                    </span>
+                                    {isBonus && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-bold uppercase">
+                                        Thưởng Tết
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className={`font-mono tabular-nums ${isBonus ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-red-500"}`}>
+                                    {formatVND(tax)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Cột 2: Tháng 7 đến Tháng 12 */}
+                        <div className="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+                          <div className="bg-slate-50 dark:bg-slate-900/80 px-3 py-2 text-[11px] font-bold text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 flex justify-between">
+                            <span>6 Tháng Cuối Năm (T7 – T12)</span>
+                            <span>Thuế tạm nộp</span>
+                          </div>
+                          <div className="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                            {eqResult.monthlyIncomes.slice(6, 12).map((inc, idx) => {
+                              const monthNum = idx + 7;
+                              const isBonus = monthNum === eqInput.bonusMonth;
+                              const tax = eqResult.monthlyTaxesPaid[idx + 6];
+                              return (
+                                <div
+                                  key={monthNum}
+                                  className={`p-2.5 flex items-center justify-between ${
+                                    isBonus
+                                      ? "bg-amber-50 dark:bg-amber-950/50 font-bold border-l-4 border-amber-500"
+                                      : "hover:bg-slate-50/60 dark:hover:bg-slate-800/60"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className={`w-7 text-[11px] font-bold font-mono ${isBonus ? "text-amber-700 dark:text-amber-400" : "text-slate-500"}`}>
+                                      T{monthNum}
+                                    </span>
+                                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                                      {formatVND(inc)}
+                                    </span>
+                                    {isBonus && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-bold uppercase">
+                                        Thưởng Tết
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className={`font-mono tabular-nums ${isBonus ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-red-500"}`}>
+                                    {formatVND(tax)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
