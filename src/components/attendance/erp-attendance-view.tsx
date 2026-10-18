@@ -58,6 +58,7 @@ import {
   ShieldAlert,
   Calendar as CalendarIcon,
   Filter as FilterIcon,
+  Pencil,
 } from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
 import { formatFullName } from "@/lib/utils/name-formatter";
@@ -2646,33 +2647,34 @@ export default function ErpAttendanceView({
   // Kiểm tra đang ở chế độ xem một nhân sự cụ thể (chọn từ cây nhân sự hoặc tài khoản nhân viên cá nhân)
   const isSingleEmployee = Boolean(treeSelectedEmp || (!isAdmin && user));
 
+  // Kiểu bản ghi gom theo ngày
+  type DailyRowType = {
+    id: string;
+    employeeId: string;
+    employeeCode: string;
+    employeeName: string;
+    department: string;
+    date: string;
+    dayOfWeek: string;
+    dateDisplay: string;
+    inTime?: string;
+    outTime?: string;
+    durationText: string;
+    durationMinutes: number;
+    device: string;
+    ipAddress?: string;
+    statusBadge: {
+      label: string;
+      variant: "valid" | "warning" | "error" | "empty";
+    };
+    inLog?: ErpRawPunchLog;
+    outLog?: ErpRawPunchLog;
+    allPunches: ErpRawPunchLog[];
+  };
+
   // Danh sách dòng quẹt thẻ gom theo ngày (Daily Punch Records: Vào đầu - Ra cuối)
   const groupedDailyPunchRecords = useMemo(() => {
     const dayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-
-    type DailyRowType = {
-      id: string;
-      employeeId: string;
-      employeeCode: string;
-      employeeName: string;
-      department: string;
-      date: string;
-      dayOfWeek: string;
-      dateDisplay: string;
-      inTime?: string;
-      outTime?: string;
-      durationText: string;
-      durationMinutes: number;
-      device: string;
-      ipAddress?: string;
-      statusBadge: {
-        label: string;
-        variant: "valid" | "warning" | "error" | "empty";
-      };
-      inLog?: ErpRawPunchLog;
-      outLog?: ErpRawPunchLog;
-      allPunches: ErpRawPunchLog[];
-    };
 
     const processPunchesForDay = (
       punches: ErpRawPunchLog[],
@@ -3046,6 +3048,237 @@ export default function ErpAttendanceView({
       setRawLogToDelete(null);
     } finally {
       setIsDeletingRawLog(false);
+    }
+  };
+
+  // Quản lý Điều chỉnh giờ Vào / Ra (Admin bổ sung / sửa giờ khi nhân viên quên quẹt thẻ)
+  const [adjustPunchModal, setAdjustPunchModal] = useState<{
+    isOpen: boolean;
+    rowId: string;
+    employeeId: string;
+    employeeCode: string;
+    employeeName: string;
+    department: string;
+    date: string;
+    dayOfWeek: string;
+    inTime: string;
+    outTime: string;
+    note: string;
+    isSaving: boolean;
+  }>({
+    isOpen: false,
+    rowId: "",
+    employeeId: "",
+    employeeCode: "",
+    employeeName: "",
+    department: "",
+    date: "",
+    dayOfWeek: "",
+    inTime: "",
+    outTime: "",
+    note: "",
+    isSaving: false,
+  });
+
+  const handleOpenAdjustPunchModal = (row: DailyRowType) => {
+    setRawLogMenuOpenId(null);
+    setAdjustPunchModal({
+      isOpen: true,
+      rowId: row.id,
+      employeeId: row.employeeId,
+      employeeCode: row.employeeCode,
+      employeeName: row.employeeName,
+      department: row.department,
+      date: row.date,
+      dayOfWeek: row.dayOfWeek,
+      inTime: row.inTime || "",
+      outTime: row.outTime || "",
+      note: row.inLog?.note || row.outLog?.note || "Nhân viên quên chấm công ra cuối ca",
+      isSaving: false,
+    });
+  };
+
+  const handleOpenAdjustPunchModalFromLog = (log: ErpRawPunchLog) => {
+    // Tìm các punches của cùng NV trong ngày này để lấy giờ vào/ra hiện có
+    const targetCode = (log.employeeCode || "").trim().toLowerCase();
+    const targetId = (log.employeeId || "").trim().toLowerCase();
+    const sameDayLogs = rawPunchLogs.filter(
+      (l) =>
+        l.date === log.date &&
+        ((targetCode && (l.employeeCode || "").trim().toLowerCase() === targetCode) ||
+          (targetId && (l.employeeId || "").trim().toLowerCase() === targetId))
+    );
+    const inPunch = sameDayLogs.find((l) => l.machineStatus === "Vào") || (log.machineStatus === "Vào" ? log : undefined);
+    const outPunch = sameDayLogs.find((l) => l.machineStatus === "Ra") || (log.machineStatus === "Ra" ? log : undefined);
+
+    setAdjustPunchModal({
+      isOpen: true,
+      rowId: log.id,
+      employeeId: log.employeeId,
+      employeeCode: log.employeeCode,
+      employeeName: log.employeeName,
+      department: log.department,
+      date: log.date,
+      dayOfWeek: "",
+      inTime: inPunch?.time || (log.machineStatus === "Vào" ? log.time : ""),
+      outTime: outPunch?.time || (log.machineStatus === "Ra" ? log.time : ""),
+      note: log.note || "Nhân viên quên chấm công ra cuối ca",
+      isSaving: false,
+    });
+    setRawLogDetailModal(null);
+  };
+
+  // Tính toán thời lượng dự kiến khi Admin điều chỉnh giờ Vào / Ra
+  const calculateAdjustDuration = (inT: string, outT: string) => {
+    if (!inT || !outT) return null;
+    const parseTimeToMin = (t: string) => {
+      const parts = t.split(":").map(Number);
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return parts[0] * 60 + parts[1];
+      }
+      return null;
+    };
+    const inMin = parseTimeToMin(inT);
+    const outMin = parseTimeToMin(outT);
+    if (inMin === null || outMin === null) return null;
+    const diff = outMin - inMin;
+    if (diff < 0) return { isValid: false, text: "Giờ ra sớm hơn giờ vào!" };
+    const h = Math.floor(diff / 60);
+    const m = diff % 60;
+    return {
+      isValid: true,
+      diffMinutes: diff,
+      text: `${h}h ${m.toString().padStart(2, "0")}m`,
+    };
+  };
+
+  const handleSaveAdjustPunch = async () => {
+    if (!adjustPunchModal.inTime && !adjustPunchModal.outTime) {
+      showToast("Vui lòng nhập ít nhất thời gian vào hoặc thời gian ra.");
+      return;
+    }
+
+    setAdjustPunchModal((prev) => ({ ...prev, isSaving: true }));
+
+    const formattedIn = adjustPunchModal.inTime
+      ? adjustPunchModal.inTime.length === 5
+        ? `${adjustPunchModal.inTime}:00`
+        : adjustPunchModal.inTime
+      : null;
+    const formattedOut = adjustPunchModal.outTime
+      ? adjustPunchModal.outTime.length === 5
+        ? `${adjustPunchModal.outTime}:00`
+        : adjustPunchModal.outTime
+      : null;
+
+    try {
+      // 1. Cập nhật frontend state ngay lập tức (Local-first & Reactive)
+      const empCodeLower = adjustPunchModal.employeeCode.trim().toLowerCase();
+      const empIdLower = adjustPunchModal.employeeId.trim().toLowerCase();
+      const dateStr = adjustPunchModal.date;
+
+      setRawPunchLogs((prevLogs) => {
+        let updated = [...prevLogs];
+        const isTarget = (l: ErpRawPunchLog) =>
+          l.date === dateStr &&
+          ((l.employeeCode && l.employeeCode.trim().toLowerCase() === empCodeLower) ||
+            (l.employeeId && l.employeeId.trim().toLowerCase() === empIdLower));
+
+        // Xử lý giờ vào
+        if (formattedIn) {
+          const existingInIdx = updated.findIndex((l) => isTarget(l) && l.machineStatus === "Vào");
+          if (existingInIdx !== -1) {
+            updated[existingInIdx] = {
+              ...updated[existingInIdx],
+              time: formattedIn,
+              note: adjustPunchModal.note || "Admin điều chỉnh giờ vào",
+            };
+          } else {
+            updated.unshift({
+              id: `raw-${Date.now()}-in`,
+              employeeId: adjustPunchModal.employeeId,
+              employeeCode: adjustPunchModal.employeeCode,
+              employeeName: adjustPunchModal.employeeName,
+              department: adjustPunchModal.department,
+              date: dateStr,
+              time: formattedIn,
+              device: "QR Chấm Công",
+              machineStatus: "Vào",
+              verifyType: "Mã QR Động",
+              source: "machine",
+              note: adjustPunchModal.note || "Admin điều chỉnh giờ vào",
+            });
+          }
+        } else {
+          updated = updated.filter((l) => !(isTarget(l) && l.machineStatus === "Vào"));
+        }
+
+        // Xử lý giờ ra
+        if (formattedOut) {
+          const existingOutIdx = updated.findIndex((l) => isTarget(l) && l.machineStatus === "Ra");
+          if (existingOutIdx !== -1) {
+            updated[existingOutIdx] = {
+              ...updated[existingOutIdx],
+              time: formattedOut,
+              note: adjustPunchModal.note || "Admin điều chỉnh giờ ra",
+            };
+          } else {
+            updated.unshift({
+              id: `raw-${Date.now()}-out`,
+              employeeId: adjustPunchModal.employeeId,
+              employeeCode: adjustPunchModal.employeeCode,
+              employeeName: adjustPunchModal.employeeName,
+              department: adjustPunchModal.department,
+              date: dateStr,
+              time: formattedOut,
+              device: "QR Chấm Công",
+              machineStatus: "Ra",
+              verifyType: "Mã QR Động",
+              source: "machine",
+              note: adjustPunchModal.note || "Admin điều chỉnh giờ ra",
+            });
+          }
+        } else {
+          updated = updated.filter((l) => !(isTarget(l) && l.machineStatus === "Ra"));
+        }
+
+        try {
+          localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(updated));
+        } catch {}
+
+        return updated;
+      });
+
+      // 2. Gửi request PUT lên server đồng bộ lưu trữ & tính lại công
+      const res = await fetch("/api/attendance/raw-logs", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employeeId: adjustPunchModal.employeeId,
+          employeeCode: adjustPunchModal.employeeCode,
+          employeeName: adjustPunchModal.employeeName,
+          department: adjustPunchModal.department,
+          date: dateStr,
+          inTime: formattedIn,
+          outTime: formattedOut,
+          note: adjustPunchModal.note || "Admin điều chỉnh giờ chấm công",
+        }),
+      });
+
+      if (res.ok) {
+        showToast(
+          `Đã cập nhật giờ vào/ra thành công cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
+        );
+      } else {
+        showToast(`Đã lưu giờ vào/ra trên giao diện cho [${adjustPunchModal.employeeCode}] ngày ${dateStr}`);
+      }
+
+      setAdjustPunchModal((prev) => ({ ...prev, isOpen: false, isSaving: false }));
+      if (onRefreshData) onRefreshData();
+    } catch (err) {
+      console.error("Lỗi cập nhật giờ vào ra:", err);
+      showToast("Đã lưu cập nhật giờ chấm công trên giao diện.");
+      setAdjustPunchModal((prev) => ({ ...prev, isOpen: false, isSaving: false }));
     }
   };
 
@@ -7194,7 +7427,7 @@ export default function ErpAttendanceView({
                                     </button>
 
                                     {rawLogMenuOpenId === row.id && (
-                                      <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 shadow-xl z-30 py-1 text-xs animate-in fade-in zoom-in-95 duration-100">
+                                      <div className="absolute right-0 top-full mt-1 w-52 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-750 shadow-xl z-30 py-1 text-xs animate-in fade-in zoom-in-95 duration-100">
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -7207,6 +7440,19 @@ export default function ErpAttendanceView({
                                           <Eye size={14} className="text-slate-400" />
                                           <span>Chi tiết kiểm toán</span>
                                         </button>
+                                        {isAdmin && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              handleOpenAdjustPunchModal(row);
+                                              setRawLogMenuOpenId(null);
+                                            }}
+                                            className="w-full text-left px-3 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center gap-2 cursor-pointer font-medium border-t border-slate-100 dark:border-slate-800"
+                                          >
+                                            <Pencil size={14} className="text-emerald-600 dark:text-emerald-400" />
+                                            <span>Điều chỉnh giờ vào / ra...</span>
+                                          </button>
+                                        )}
                                         {isAdmin && (row.inLog || row.outLog || row.allPunches[0]) && (
                                           <button
                                             type="button"
@@ -7224,6 +7470,16 @@ export default function ErpAttendanceView({
                                       </div>
                                     )}
                                   </div>
+                                ) : isAdmin ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenAdjustPunchModal(row)}
+                                    className="px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer inline-flex items-center gap-1 text-[11px] font-medium"
+                                    title="Bổ sung giờ chấm công Vào / Ra cho ngày này"
+                                  >
+                                    <Pencil size={12} />
+                                    <span className="hidden sm:inline">Bổ sung</span>
+                                  </button>
                                 ) : (
                                   <span className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
                                 )}
@@ -10851,13 +11107,253 @@ export default function ErpAttendanceView({
                 </div>
               </div>
 
-              <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800">
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAdjustPunchModalFromLog(rawLogDetailModal)}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-500/20 cursor-pointer transition-colors"
+                  >
+                    <Pencil size={13} className="text-white" />
+                    <span>Điều chỉnh giờ vào / ra</span>
+                  </button>
+                ) : <div />}
                 <button
                   type="button"
                   onClick={() => setRawLogDetailModal(null)}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer"
                 >
                   Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL ĐIỀU CHỈNH GIỜ VÀO / RA (ADMIN OVERRIDE) */}
+        {adjustPunchModal.isOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-lg w-full shadow-2xl space-y-4">
+              {/* HEADER */}
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                    <Pencil size={18} className="text-emerald-600 dark:text-emerald-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Điều chỉnh giờ chấm công Vào / Ra
+                    </h3>
+                    <p className="text-[11px] text-slate-500">Bổ sung hoặc sửa giờ khi nhân viên quên chấm công</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdjustPunchModal((prev) => ({ ...prev, isOpen: false }))}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X size={14} weight="bold" />
+                </button>
+              </div>
+
+              {/* THÔNG TIN NHÂN SỰ & NGÀY CÔNG */}
+              <div className="bg-slate-50 dark:bg-slate-900/60 rounded-xl p-3 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Nhân viên:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    [{adjustPunchModal.employeeCode}] {adjustPunchModal.employeeName}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Phòng ban:</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {adjustPunchModal.department || "Toàn công ty"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Ngày làm việc:</span>
+                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                    {adjustPunchModal.dayOfWeek ? `${adjustPunchModal.dayOfWeek}, ` : ""}{adjustPunchModal.date}
+                  </span>
+                </div>
+              </div>
+
+              {/* 2 Ô NHẬP GIỜ VÀO VÀ GIỜ RA */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* GIỜ VÀO */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    Thời gian Vào (Check-in):
+                  </label>
+                  <input
+                    type="time"
+                    step="1"
+                    value={adjustPunchModal.inTime}
+                    onChange={(e) => setAdjustPunchModal((prev) => ({ ...prev, inTime: e.target.value }))}
+                    className="w-full h-10 px-3 font-mono font-bold text-sm bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 focus:border-emerald-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-emerald-800 dark:text-emerald-300 transition-all cursor-pointer"
+                  />
+                  {/* Chip gợi ý nhanh Giờ vào */}
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {["08:00:00", "07:30:00", "08:30:00"].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setAdjustPunchModal((prev) => ({ ...prev, inTime: t }))}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+                      >
+                        {t.slice(0, 5)}
+                      </button>
+                    ))}
+                    {adjustPunchModal.inTime && (
+                      <button
+                        type="button"
+                        onClick={() => setAdjustPunchModal((prev) => ({ ...prev, inTime: "" }))}
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* GIỜ RA */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-blue-700 dark:text-blue-400">
+                    Thời gian Ra (Check-out):
+                  </label>
+                  <input
+                    type="time"
+                    step="1"
+                    value={adjustPunchModal.outTime}
+                    onChange={(e) => setAdjustPunchModal((prev) => ({ ...prev, outTime: e.target.value }))}
+                    className="w-full h-10 px-3 font-mono font-bold text-sm bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 focus:border-blue-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-blue-800 dark:text-blue-300 transition-all cursor-pointer"
+                  />
+                  {/* Chip gợi ý nhanh Giờ ra */}
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {["17:00:00", "17:30:00", "18:00:00", "18:30:00"].map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setAdjustPunchModal((prev) => ({ ...prev, outTime: t }))}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 border border-blue-200 dark:border-blue-800 cursor-pointer"
+                      >
+                        {t.slice(0, 5)}
+                      </button>
+                    ))}
+                    {adjustPunchModal.outTime && (
+                      <button
+                        type="button"
+                        onClick={() => setAdjustPunchModal((prev) => ({ ...prev, outTime: "" }))}
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* DỰ TOÁN THỜI LƯỢNG (LIVE PREVIEW) */}
+              {(() => {
+                const duration = calculateAdjustDuration(adjustPunchModal.inTime, adjustPunchModal.outTime);
+                return (
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-slate-500">Dự kiến kết quả tính công:</span>
+                    <div className="flex items-center gap-2">
+                      {adjustPunchModal.inTime && adjustPunchModal.outTime ? (
+                        duration?.isValid ? (
+                          <>
+                            <span className="font-mono font-bold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                              {duration.text}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300">
+                              <CheckCircle size={10} weight="fill" className="text-emerald-500" />
+                              Đủ công (Vào & Ra)
+                            </span>
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300">
+                            {duration?.text || "Giờ không hợp lệ"}
+                          </span>
+                        )
+                      ) : adjustPunchModal.inTime ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300">
+                          <WarningCircle size={10} weight="fill" className="text-amber-500" />
+                          Thiếu giờ Ra
+                        </span>
+                      ) : adjustPunchModal.outTime ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300">
+                          <WarningCircle size={10} weight="fill" className="text-amber-500" />
+                          Thiếu giờ Vào
+                        </span>
+                      ) : (
+                        <span className="text-rose-500 font-medium">Chưa có giờ vào / ra</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* LÝ DO ĐIỀU CHỈNH / KIỂM TOÁN */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Lý do điều chỉnh (Audit Trail Note):
+                </label>
+                <input
+                  type="text"
+                  value={adjustPunchModal.note}
+                  onChange={(e) => setAdjustPunchModal((prev) => ({ ...prev, note: e.target.value }))}
+                  placeholder="Ví dụ: Nhân viên quên chấm công ra cuối ca..."
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-750 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none text-slate-800 dark:text-slate-200 transition-all"
+                />
+                {/* Chip gợi ý lý do */}
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {[
+                    "Nhân viên quên chấm công ra",
+                    "Nhân viên quên chấm công vào",
+                    "Đi công tác ngoài",
+                    "Lỗi thiết bị QR",
+                    "Làm thêm giờ có phê duyệt",
+                  ].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setAdjustPunchModal((prev) => ({ ...prev, note: r }))}
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* FOOTER ACTIONS */}
+              <div className="flex justify-end items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setAdjustPunchModal((prev) => ({ ...prev, isOpen: false }))}
+                  disabled={adjustPunchModal.isSaving}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveAdjustPunch}
+                  disabled={adjustPunchModal.isSaving}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-500/20 cursor-pointer disabled:opacity-50 transition-all"
+                >
+                  {adjustPunchModal.isSaving ? (
+                    <>
+                      <div className="size-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Đang lưu...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={14} weight="bold" />
+                      <span>Lưu điều chỉnh</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

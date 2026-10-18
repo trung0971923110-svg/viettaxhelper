@@ -6,6 +6,7 @@ import {
   deleteRawPunchLog,
   updateRawPunchLogNote,
   calculateMonthlyAttendance,
+  adjustDayPunches,
 } from "@/lib/services/attendance-sync-service";
 
 async function getSessionUser() {
@@ -201,6 +202,63 @@ export async function PATCH(request: Request) {
   } catch (err: unknown) {
     return NextResponse.json(
       { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi cập nhật ghi chú" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  }
+
+  const isAdmin = Boolean(user) && (
+    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
+    String(user?.role || "").toUpperCase() === "ADMIN" ||
+    user?.username === "admin" ||
+    user?.employee_code === "ADMIN01"
+  );
+
+  if (!isAdmin) {
+    return NextResponse.json(
+      { error: "Chỉ Quản trị viên (Admin) mới có quyền điều chỉnh giờ chấm công vào/ra." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const { employeeId, employeeCode, employeeName, department, date, inTime, outTime, note } = body;
+
+    if (!employeeId && !employeeCode) {
+      return NextResponse.json({ error: "Thiếu thông tin nhân viên" }, { status: 400 });
+    }
+    if (!date) {
+      return NextResponse.json({ error: "Thiếu ngày cần điều chỉnh giờ công" }, { status: 400 });
+    }
+
+    const operator = user.username || user.employee_code || user.full_name || "Admin";
+    const result = await adjustDayPunches({
+      employee_id: employeeId || employeeCode,
+      employee_code: employeeCode,
+      employee_name: employeeName,
+      department: department,
+      date,
+      in_time: inTime !== undefined ? inTime : undefined,
+      out_time: outTime !== undefined ? outTime : undefined,
+      note,
+      operator,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã cập nhật giờ vào/ra thành công cho ngày ${date}`,
+      data: result,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi khi điều chỉnh giờ chấm công" },
       { status: 500 }
     );
   }

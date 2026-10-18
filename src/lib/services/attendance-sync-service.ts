@@ -397,6 +397,134 @@ export async function updateRawPunchLogNote(id: string, note: string): Promise<R
   return log;
 }
 
+export interface AdjustDayPunchesParams {
+  employee_id: string;
+  employee_code?: string;
+  employee_name?: string;
+  department?: string;
+  date: string;
+  in_time?: string | null;
+  out_time?: string | null;
+  note?: string;
+  operator?: string;
+}
+
+// Điều chỉnh hoặc bổ sung giờ quẹt Vào / Ra cho nhân viên (Admin xử lý trường hợp quên quẹt ra/vào)
+export async function adjustDayPunches(
+  params: AdjustDayPunchesParams
+): Promise<{ inLog?: RawPunchLog; outLog?: RawPunchLog }> {
+  const store = ensureDataFile();
+  if (!store.raw_punch_logs) store.raw_punch_logs = [];
+
+  const isSameEmp = (l: RawPunchLog) =>
+    l.employee_id === params.employee_id ||
+    (l.employee_code && params.employee_code && l.employee_code.toLowerCase() === params.employee_code.toLowerCase());
+
+  const empCode = params.employee_code || "NV";
+  const empName = params.employee_name || "Nhân viên";
+  const dept = params.department || "Phòng Kỹ Thuật";
+  const now = new Date().toISOString();
+
+  let inLog: RawPunchLog | undefined = store.raw_punch_logs.find(
+    (l) => isSameEmp(l) && l.date === params.date && l.machine_status === "Vào"
+  );
+  let outLog: RawPunchLog | undefined = store.raw_punch_logs.find(
+    (l) => isSameEmp(l) && l.date === params.date && l.machine_status === "Ra"
+  );
+
+  // 1. Xử lý giờ VÀO
+  if (params.in_time) {
+    const formattedIn = params.in_time.length === 5 ? `${params.in_time}:00` : params.in_time;
+    if (inLog) {
+      inLog.time = formattedIn;
+      inLog.timestamp = `${params.date}T${formattedIn}.000Z`;
+      if (params.note) inLog.note = params.note;
+      inLog.source = "manual";
+    } else {
+      const newInLog: RawPunchLog = {
+        id: `raw-${Date.now()}-in-${Math.random().toString(36).substring(2, 6)}`,
+        employee_id: params.employee_id,
+        employee_code: empCode,
+        employee_name: empName,
+        department: dept,
+        date: params.date,
+        time: formattedIn,
+        device: "Điều chỉnh thủ công (Admin)",
+        machine_status: "Vào",
+        verify_type: "Admin hiệu chỉnh",
+        source: "manual",
+        note: params.note || "Admin điều chỉnh giờ vào",
+        timestamp: `${params.date}T${formattedIn}.000Z`,
+        created_at: now,
+      };
+      store.raw_punch_logs.unshift(newInLog);
+      inLog = newInLog;
+    }
+  } else if (params.in_time === null && inLog) {
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== inLog?.id);
+    inLog = undefined;
+  }
+
+  // 2. Xử lý giờ RA
+  if (params.out_time) {
+    const formattedOut = params.out_time.length === 5 ? `${params.out_time}:00` : params.out_time;
+    if (outLog) {
+      outLog.time = formattedOut;
+      outLog.timestamp = `${params.date}T${formattedOut}.000Z`;
+      if (params.note) outLog.note = params.note;
+      outLog.source = "manual";
+    } else {
+      const newOutLog: RawPunchLog = {
+        id: `raw-${Date.now()}-out-${Math.random().toString(36).substring(2, 6)}`,
+        employee_id: params.employee_id,
+        employee_code: empCode,
+        employee_name: empName,
+        department: dept,
+        date: params.date,
+        time: formattedOut,
+        device: "Điều chỉnh thủ công (Admin)",
+        machine_status: "Ra",
+        verify_type: "Admin hiệu chỉnh",
+        source: "manual",
+        note: params.note || "Admin điều chỉnh giờ ra",
+        timestamp: `${params.date}T${formattedOut}.000Z`,
+        created_at: now,
+      };
+      store.raw_punch_logs.unshift(newOutLog);
+      outLog = newOutLog;
+    }
+  } else if (params.out_time === null && outLog) {
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== outLog?.id);
+    outLog = undefined;
+  }
+
+  saveDataFile(store);
+
+  // Đồng bộ lên Supabase nếu có cấu hình
+  if (isSupabaseConfigured) {
+    if (inLog) {
+      Promise.resolve(supabase.from("raw_punch_logs").upsert(inLog)).catch(() => {});
+    }
+    if (outLog) {
+      Promise.resolve(supabase.from("raw_punch_logs").upsert(outLog)).catch(() => {});
+    }
+  }
+
+  // Tự động tính lại bảng tổng hợp công của tháng
+  const month = params.date.slice(0, 7);
+  try {
+    await calculateMonthlyAttendance(month);
+  } catch (calcErr) {
+    console.warn("Lỗi tự động tính lại công sau điều chỉnh giờ:", calcErr);
+  }
+
+  console.log(
+    `[Audit Trail] Đã điều chỉnh giờ công cho [${empCode}] ${empName} ngày ${params.date}: Vào=${params.in_time || "-"}, Ra=${params.out_time || "-"} bởi ${params.operator || "Admin"}`
+  );
+
+  return { inLog, outLog };
+}
+
 // Lấy danh sách đơn nghỉ / chấm công vắng - LOCAL-FIRST: Đọc từ dự án trước, đồng bộ Supabase nền
 export async function getLeaveRecords(filter?: {
   employeeId?: string;
