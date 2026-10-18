@@ -44,6 +44,7 @@ export default function LoginPageContent() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
   // State form Quên mật khẩu
   const [forgotStep, setForgotStep] = useState<1 | 2>(1);
@@ -68,6 +69,11 @@ export default function LoginPageContent() {
     document.documentElement.classList.remove("dark");
     try {
       localStorage.removeItem("theme");
+      const savedUser = localStorage.getItem("viettax_remember_username");
+      if (savedUser) {
+        setUsername(savedUser.toUpperCase());
+        setRememberMe(true);
+      }
     } catch {}
     if (!user) {
       setTimeout(() => usernameRef.current?.focus(), 200);
@@ -97,6 +103,13 @@ export default function LoginPageContent() {
       if (error || !data) {
         setErrorMsg(error?.message || "Tên đăng nhập hoặc mật khẩu không chính xác.");
       } else {
+        try {
+          if (rememberMe && username.trim()) {
+            localStorage.setItem("viettax_remember_username", username.trim().toUpperCase());
+          } else {
+            localStorage.removeItem("viettax_remember_username");
+          }
+        } catch {}
         setSuccessMsg("Đăng nhập thành công! Đang tự động tải lại hệ thống...");
         setTimeout(() => {
           let targetUrl = "/bang-luong-hang-loat";
@@ -331,9 +344,12 @@ export default function LoginPageContent() {
                         required
                         autoComplete="username"
                         value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Ví dụ: admin hoặc KT001 hoặc ketoan01"
-                        className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setUsername(val.includes("@") ? val : val.toUpperCase());
+                        }}
+                        placeholder="Ví dụ: ADMIN, NV004 hoặc KT001"
+                        className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white uppercase placeholder:normal-case"
                       />
                     </div>
                   </div>
@@ -352,7 +368,7 @@ export default function LoginPageContent() {
                           setVerifiedEmployee(null);
                           setErrorMsg(null);
                           setSuccessMsg(null);
-                          setForgotIdentifier(username.trim());
+                          setForgotIdentifier(username.trim().toUpperCase());
                           setTimeout(() => forgotIdentifierRef.current?.focus(), 150);
                         }}
                         className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer"
@@ -385,6 +401,22 @@ export default function LoginPageContent() {
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
+                  </div>
+
+                  {/* CHECKBOX GHI NHỚ ĐĂNG NHẬP */}
+                  <div className="flex items-center justify-between pt-0.5">
+                    <label className="flex items-center gap-2 cursor-pointer group select-none">
+                      <input
+                        type="checkbox"
+                        id="remember-me"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 rounded-md border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
+                      />
+                      <span className="text-xs text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 font-medium transition-colors">
+                        Ghi nhớ thông tin đăng nhập
+                      </span>
+                    </label>
                   </div>
 
                   <button
@@ -463,9 +495,12 @@ export default function LoginPageContent() {
                           type="text"
                           required
                           value={forgotIdentifier}
-                          onChange={(e) => setForgotIdentifier(e.target.value)}
-                          placeholder="Ví dụ: KT001 hoặc ketoan01 hoặc admin"
-                          className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setForgotIdentifier(val.includes("@") ? val : val.toUpperCase());
+                          }}
+                          placeholder="Ví dụ: ADMIN, KT001 hoặc NV004"
+                          className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white uppercase placeholder:normal-case"
                         />
                       </div>
                       <p className="text-[11px] text-slate-400 mt-1.5">
