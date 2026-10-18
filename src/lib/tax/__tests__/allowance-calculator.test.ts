@@ -91,4 +91,89 @@ describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
       expect(res.totalInsuranceSubject).toBe(1500000); // 1.500k
     });
   });
+
+  describe("Quy tắc Phụ cấp Trách nhiệm / Chức vụ (Chỉ áp dụng Trưởng phòng trở lên)", () => {
+    it("should qualify department heads, managers, directors, and chief accountants", async () => {
+      const { isManagerOrAbove } = await import("../allowance-calculator");
+
+      // 1. Trưởng phòng kỹ thuật (code TP001 hoặc position Trưởng phòng)
+      expect(isManagerOrAbove({
+        employeeCode: "TP001",
+        fullName: "Trưởng phòng kĩ thuật",
+        department: "Phòng Kỹ Thuật",
+        position: "Trưởng Phòng Kỹ Thuật",
+      })).toBe(true);
+
+      // 2. Kế toán trưởng
+      expect(isManagerOrAbove({
+        employeeCode: "KT001",
+        fullName: "Kế Toán 1",
+        department: "Phòng Kế Toán - Tài Chính",
+        position: "Kế toán trưởng",
+      })).toBe(true);
+
+      // 3. Nhân sự có vai trò DEPARTMENT_HEAD
+      expect(isManagerOrAbove({
+        employeeCode: "NV099",
+        fullName: "Lê Văn Quản Lý",
+        department: "Kinh Doanh",
+        role: "DEPARTMENT_HEAD",
+      })).toBe(true);
+
+      // 4. Ban Giám Đốc / Tổng Giám Đốc
+      expect(isManagerOrAbove({
+        employeeCode: "BGD01",
+        fullName: "Nguyễn Văn Giám Đốc",
+        department: "Ban Giám Đốc",
+        position: "Tổng Giám Đốc",
+      })).toBe(true);
+    });
+
+    it("should NOT qualify ordinary employees for responsibility allowance", async () => {
+      const { isManagerOrAbove } = await import("../allowance-calculator");
+
+      // 1. Kỹ sư phần mềm thông thường
+      expect(isManagerOrAbove({
+        employeeCode: "NV001",
+        fullName: "NV kĩ thuật 1",
+        department: "Phòng Kỹ Thuật",
+        position: "Kỹ sư phần mềm",
+        role: "EMPLOYEE",
+      })).toBe(false);
+
+      // 2. Nhân viên bình thường
+      expect(isManagerOrAbove({
+        employeeCode: "NV004",
+        fullName: "Nguyễn Thành Trung",
+        department: "Phòng Kỹ Thuật",
+        position: "Nhân viên",
+        role: "EMPLOYEE",
+      })).toBe(false);
+
+      expect(isManagerOrAbove({
+        employeeCode: "NV005",
+        fullName: "Trần Trọng Quyết",
+        department: "Phòng Kỹ Thuật",
+        position: "Nhân viên",
+        role: "EMPLOYEE",
+      })).toBe(false);
+
+      expect(isManagerOrAbove({
+        employeeCode: "NV008",
+        fullName: "thắng",
+        department: "Phòng Kỹ Thuật",
+        position: "Nhân viên",
+        role: "EMPLOYEE",
+      })).toBe(false);
+
+      // 3. Kế toán viên thông thường (không phải Kế toán trưởng)
+      expect(isManagerOrAbove({
+        employeeCode: "KT002",
+        fullName: "Nhân viên Kế toán",
+        department: "Phòng Kế Toán",
+        position: "Kế toán viên",
+        role: "EMPLOYEE",
+      })).toBe(false);
+    });
+  });
 });

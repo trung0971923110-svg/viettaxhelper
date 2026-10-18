@@ -6,6 +6,8 @@ export interface RawEmployeeRow {
   employeeCode: string;
   fullName: string;
   department: string;
+  position?: string;
+  role?: string;
   region: Region;
   baseSalary: number; // Lương cơ bản đóng bảo hiểm
   taxableAllowances: number; // Phụ cấp chịu thuế (trách nhiệm, chức vụ...)

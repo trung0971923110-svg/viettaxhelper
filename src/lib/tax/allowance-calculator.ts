@@ -249,3 +249,121 @@ export function calculateAllowances(
     totalInsuranceSubject: Math.round(totalInsuranceD.toNumber()),
   };
 }
+
+/**
+ * Kiểm tra nhân sự có đảm nhận vai trò Trưởng phòng trở lên hay không
+ * (Bao gồm: Ban Giám Đốc, Trưởng Phòng, Phó Phòng, Kế Toán Trưởng, Quản lý / Leader)
+ * Tiền phụ cấp Trách nhiệm / Chức vụ (RESPONSIBILITY) CHỈ tự động áp dụng cho đối tượng này.
+ */
+export function isManagerOrAbove(
+  emp: {
+    employeeCode?: string;
+    fullName?: string;
+    department?: string;
+    position?: string;
+    role?: string;
+    note?: string;
+  },
+  companyEmployees?: Array<{
+    id?: string;
+    employee_code?: string | null;
+    username?: string;
+    full_name?: string;
+    role?: string;
+    position?: string | null;
+    department?: string | null;
+  }>
+): boolean {
+  // 1. Tìm thông tin nhân sự từ danh sách hồ sơ công ty nếu có
+  const empCode = (emp.employeeCode || "").trim().toLowerCase();
+  const empName = (emp.fullName || "").trim().toLowerCase();
+
+  const matchedEmp = companyEmployees?.find((ce) => {
+    const ceCode = (ce.employee_code || "").trim().toLowerCase();
+    const ceId = (ce.id || "").trim().toLowerCase();
+    const ceUsername = (ce.username || "").trim().toLowerCase();
+    const ceName = (ce.full_name || "").trim().toLowerCase();
+    return (
+      (empCode && (ceCode === empCode || ceId === empCode || ceUsername === empCode)) ||
+      (empName && ceName === empName)
+    );
+  });
+
+  const role = String(matchedEmp?.role || emp.role || "").toUpperCase();
+  const position = String(matchedEmp?.position || emp.position || "").toLowerCase();
+  const department = String(matchedEmp?.department || emp.department || "").toLowerCase();
+  const fullName = String(emp.fullName || "").toLowerCase();
+  const code = String(emp.employeeCode || "").toUpperCase();
+  const note = String(emp.note || "").toLowerCase();
+
+  // 2. Kiểm tra vai trò quyền hạn (Role)
+  if (
+    role === "DEPARTMENT_HEAD" ||
+    role === "MANAGER" ||
+    role === "SUPER_ADMIN" ||
+    role === "ADMIN" ||
+    role === "DIRECTOR"
+  ) {
+    return true;
+  }
+
+  // 3. Kiểm tra chức vụ (Position)
+  const isPosLeader =
+    position.includes("trưởng phòng") ||
+    position.includes("phó phòng") ||
+    position.includes("phó trưởng phòng") ||
+    position.includes("giám đốc") ||
+    position.includes("phó giám đốc") ||
+    position.includes("tổng giám đốc") ||
+    position.includes("chủ tịch") ||
+    position.includes("kế toán trưởng") ||
+    position.includes("head") ||
+    position.includes("manager") ||
+    position.includes("director") ||
+    position.includes("leader") ||
+    position.includes("quản lý") ||
+    (position.includes("trưởng") && !position.includes("nhân viên"));
+
+  if (isPosLeader) return true;
+
+  // 4. Kiểm tra mã nhân viên tiền tố quản lý (TP: Trưởng phòng, GD: Giám đốc, BGD: Ban giám đốc...)
+  if (
+    code.startsWith("TP") ||
+    code.startsWith("GD") ||
+    code.startsWith("BGD") ||
+    code.startsWith("MGR") ||
+    code.startsWith("LEAD") ||
+    code.startsWith("DIR")
+  ) {
+    return true;
+  }
+
+  // 5. Kiểm tra phòng ban Ban Giám Đốc / HĐQT
+  if (
+    department.includes("ban giám đốc") ||
+    department.includes("hội đồng quản trị") ||
+    department.includes("ban điều hành") ||
+    department === "bgd" ||
+    department === "bod"
+  ) {
+    return true;
+  }
+
+  // 6. Kiểm tra họ tên hoặc ghi chú chứa chức danh quản lý
+  if (
+    fullName.includes("trưởng phòng") ||
+    fullName.includes("giám đốc") ||
+    fullName.includes("phó giám đốc") ||
+    note.includes("trưởng phòng") ||
+    note.includes("giám đốc") ||
+    note.includes("kế toán trưởng") ||
+    note.includes("dev lead") ||
+    note.includes("tổ trưởng") ||
+    note.includes("tổng giám đốc")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+

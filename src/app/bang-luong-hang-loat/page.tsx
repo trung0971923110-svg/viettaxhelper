@@ -152,14 +152,18 @@ export const DEFAULT_COMPANY_ALLOWANCES: CompanyAllowanceSetting[] = [
     amount: 1000000,
     enabled: false,
     legalBasis: "Điểm b Khoản 1 Điều 30 TT 59/2015/TT-BLĐTBXH",
-    taxLimitNote: "Chịu thuế TNCN & trích nộp BHXH",
+    taxLimitNote: "Chỉ áp dụng Trưởng phòng trở lên • Chịu thuế & BH",
     isInsuranceSubject: true,
   },
 ];
 
+import { isManagerOrAbove } from "@/lib/tax/allowance-calculator";
+export { isManagerOrAbove };
+
 function applyAllowancesToEmployees(
   employees: RawEmployeeRow[],
-  allowances: CompanyAllowanceSetting[]
+  allowances: CompanyAllowanceSetting[],
+  companyEmployees?: CompanyEmployee[]
 ): RawEmployeeRow[] {
   const activeAllowances = allowances.filter((a) => a.enabled && a.amount > 0);
   const companyCodes = new Set(allowances.map((a) => a.code));
@@ -170,10 +174,19 @@ function applyAllowancesToEmployees(
       (item) => !companyCodes.has(item.code)
     );
 
-    // Gán các phụ cấp công ty đang bật
+    // Lọc phụ cấp áp dụng: Phụ cấp Trách nhiệm / Chức vụ (RESPONSIBILITY) CHỈ tự động áp dụng cho Trưởng phòng trở lên
+    const isLeader = isManagerOrAbove(emp, companyEmployees);
+    const applicableAllowances = activeAllowances.filter((a) => {
+      if (a.code === "RESPONSIBILITY") {
+        return isLeader;
+      }
+      return true;
+    });
+
+    // Gán các phụ cấp công ty hợp lệ
     const updatedItems = [
       ...existingCustomItems,
-      ...activeAllowances.map((a) => ({
+      ...applicableAllowances.map((a) => ({
         code: a.code,
         amount: a.amount,
         customName: a.name,
@@ -274,6 +287,7 @@ export default function BatchPayrollPage() {
 
   // State Cây cơ cấu nhân sự & phòng ban (AttendanceEmployeeTree)
   const [companyEmployees, setCompanyEmployees] = useState<CompanyEmployee[]>([]);
+  const companyEmployeesRef = useRef<CompanyEmployee[]>([]);
   const [treeSelectedEmpId, setTreeSelectedEmpId] = useState<string | null>(null);
   const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
   const [treeSelectedEmp, setTreeSelectedEmp] = useState<CompanyEmployee | null>(null);
@@ -292,13 +306,17 @@ export default function BatchPayrollPage() {
     companyAllowancesRef.current = companyAllowances;
   }, [companyAllowances]);
 
+  useEffect(() => {
+    companyEmployeesRef.current = companyEmployees;
+  }, [companyEmployees]);
+
   // Áp dụng phụ cấp và tính toán lại toàn bộ bảng lương tức thì (Live Reactive Decimal.js)
   const applyAndRecalculate = useCallback(
     async (
       newAllowances: CompanyAllowanceSetting[],
       currentRaw: RawEmployeeRow[]
     ) => {
-      const updatedEmployees = applyAllowancesToEmployees(currentRaw, newAllowances);
+      const updatedEmployees = applyAllowancesToEmployees(currentRaw, newAllowances, companyEmployeesRef.current);
       setRawEmployees(updatedEmployees);
       if (updatedEmployees.length > 0) {
         const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(updatedEmployees, period);
@@ -371,6 +389,7 @@ export default function BatchPayrollPage() {
       const data = await res.json();
       if (data?.employees && Array.isArray(data.employees)) {
         setCompanyEmployees(data.employees);
+        companyEmployeesRef.current = data.employees;
       }
     } catch (err) {
       console.error("Error fetching company employees:", err);
@@ -443,7 +462,7 @@ export default function BatchPayrollPage() {
         throw new Error(data.message || "Không thể trích xuất dữ liệu từ hệ thống ERP");
       }
 
-      const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current);
+      const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current, companyEmployeesRef.current);
       setRawEmployees(rawWithAllowances);
       setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
       setFileSize(`${rawWithAllowances.length} nhân sự`);
@@ -537,7 +556,7 @@ export default function BatchPayrollPage() {
       ...emp,
       rowNumber: index + 3,
     }));
-    const sampleWithAllowances = applyAllowancesToEmployees(formattedSample, companyAllowancesRef.current);
+    const sampleWithAllowances = applyAllowancesToEmployees(formattedSample, companyAllowancesRef.current, companyEmployees);
     setRawEmployees(sampleWithAllowances);
     setDataSource("custom_file");
     setFileName("Du_Lieu_Mau_Doanh_Nghiep.xlsx");
@@ -559,7 +578,7 @@ export default function BatchPayrollPage() {
       setFileName(file.name);
       setFileSize((file.size / 1024).toFixed(1) + " KB");
       const rows = await parsePayrollExcel(file);
-      const rowsWithAllowances = applyAllowancesToEmployees(rows, companyAllowancesRef.current);
+      const rowsWithAllowances = applyAllowancesToEmployees(rows, companyAllowancesRef.current, companyEmployees);
       setRawEmployees(rowsWithAllowances);
       setDataSource("custom_file");
       
@@ -767,88 +786,6 @@ export default function BatchPayrollPage() {
             Tự động bóc tách OT <TermHelp term="OT" size="sm" /> miễn thuế, trích nộp BHXH/YT/TN <TermHelp term="BHXH" size="sm" />, khấu trừ tạm ứng <TermHelp term="EWA" size="sm" /> và xuất file Excel chuẩn Kế toán.
           </p>
         </div>
-      </div>
-
-      {/* THANH ĐỒNG BỘ THỜI GIAN THỰC & THÔNG BÁO KẾT QUẢ (1 DÒNG DUY NHẤT) */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-xs text-xs">
-        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-          {dataSource === "system" ? (
-            <>
-              {/* Trạng thái Live ERP */}
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                </span>
-                <span className="font-bold text-emerald-900 dark:text-emerald-200">
-                  Tự động đồng bộ thời gian thực
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
-                  Live ERP
-                </span>
-              </div>
-
-              {/* Ngăn cách */}
-              <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">|</span>
-
-              {/* Nội dung kết quả đồng bộ hoặc mô tả */}
-              {syncMessage ? (
-                <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-200 font-medium">
-                  {syncMessage.type === "success" ? (
-                    <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <XCircle size={15} className="shrink-0 text-red-600 dark:text-red-400" />
-                  )}
-                  <span>{syncMessage.text}</span>
-                  {lastSyncedAt && (
-                    <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] ml-1">
-                      ({lastSyncedAt.toLocaleTimeString("vi-VN")})
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-200 font-medium">
-                  <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span>
-                    Dữ liệu chấm công &amp; tạm ứng đã được tự động đồng bộ
-                    {lastSyncedAt && (
-                      <span className="font-mono text-[11px] ml-1">
-                        lúc {lastSyncedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    )}
-                  </span>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0"></span>
-              <span className="font-bold text-amber-900 dark:text-amber-200">
-                Đang xem file ngoại bộ ({fileName || "File tải lên"})
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700">
-                Tải lên thủ công
-              </span>
-              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Đã tạm dừng tự động đồng bộ để bạn xử lý file Excel riêng.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Nút bấm bên phải (chỉ hiển thị khi xem file ngoại bộ để quay về dữ liệu hệ thống) */}
-        {dataSource === "custom_file" && (
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={handleExtractFromAttendanceAndAdvances}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-            >
-              <RefreshCw size={13} />
-              <span>Quay lại Dữ liệu Hệ thống</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP & THAO TÁC EXCEL */}
@@ -1077,11 +1014,11 @@ export default function BatchPayrollPage() {
             </div>
           )}
 
-          {/* THANH TRẠNG THÁI DỮ LIỆU & TẢI FILE TINH GỌN (COMPACT DATA VALIDATION & IMPORT) */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs">
+          {/* DẢI TRẠNG THÁI HỢP NHẤT: LIVE ERP / NGUỒN DỮ LIỆU + KIỂM TRA DỮ LIỆU (GỘP TẦNG 3 & TẦNG 5) */}
+          <div className="bg-gradient-to-r from-emerald-50/70 via-teal-50/50 to-emerald-50/70 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-emerald-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 p-3 shadow-xs text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Bên trái: Nguồn dữ liệu & Nút Tải file */}
-              <div className="flex items-center gap-2.5 flex-wrap">
+              {/* Bên trái: Trạng thái Live ERP & Nguồn dữ liệu & Thời gian đồng bộ */}
+              <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1090,46 +1027,97 @@ export default function BatchPayrollPage() {
                   className="hidden"
                 />
 
-                {dataSource === "custom_file" ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs font-medium text-amber-800 dark:text-amber-300">
-                    <FileSpreadsheet size={14} />
-                    <span className="font-semibold truncate max-w-[180px]">{fileName}</span>
-                    <span className="text-[10px] text-slate-400">({fileSize})</span>
-                  </span>
+                {dataSource === "system" ? (
+                  <>
+                    {/* Badge trạng thái Live ERP */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="relative flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                      </span>
+                      <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                        Live ERP
+                      </span>
+                    </div>
+
+                    <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">|</span>
+
+                    {/* Dữ liệu Chấm công & Tạm ứng ERP */}
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/80 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
+                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Dữ liệu Chấm công &amp; Tạm ứng ERP ({rawEmployees.length} nhân sự)</span>
+                    </span>
+
+                    {/* Nội dung kết quả đồng bộ hoặc thời gian */}
+                    {syncMessage ? (
+                      <span className={`inline-flex items-center gap-1 font-medium ${syncMessage.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-800 dark:text-emerald-300"}`}>
+                        {syncMessage.type === "error" ? (
+                          <XCircle size={14} className="shrink-0 text-red-600 dark:text-red-400" />
+                        ) : (
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        <span className="truncate max-w-xs">{syncMessage.text}</span>
+                        {lastSyncedAt && (
+                          <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] ml-1 hidden lg:inline">
+                            ({lastSyncedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})
+                          </span>
+                        )}
+                      </span>
+                    ) : lastSyncedAt ? (
+                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] hidden lg:inline">
+                        (Đồng bộ lúc {lastSyncedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})
+                      </span>
+                    ) : null}
+                  </>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                    <CheckCircle2 size={14} className="text-emerald-600" />
-                    <span>Dữ liệu Chấm công &amp; Tạm ứng ERP ({rawEmployees.length} nhân sự)</span>
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                    <span className="font-bold text-amber-900 dark:text-amber-200">
+                      File ngoại bộ:
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/80 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-semibold text-amber-800 dark:text-amber-300 shadow-2xs">
+                      <FileSpreadsheet size={14} className="text-amber-600" />
+                      <span className="font-semibold truncate max-w-[180px]">{fileName}</span>
+                      <span className="text-[10px] text-slate-400">({fileSize})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleExtractFromAttendanceAndAdvances}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer"
+                    >
+                      <RefreshCw size={12} />
+                      <span>Quay lại Dữ liệu Hệ thống</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
               {/* Bên phải: Thống kê tính hợp lệ dữ liệu tinh gọn (Data Validation Badges) */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-0.5 hidden sm:inline">
                   Kiểm tra dữ liệu:
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 size={13} className="text-emerald-600" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 shadow-2xs">
+                  <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
                   <span>Hợp lệ: {Math.max(0, rawEmployees.length - totalErrors)}</span>
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 shadow-2xs">
                   <AlertTriangle size={13} className="text-amber-500" />
                   <span>Cảnh báo: {totalWarnings}</span>
                 </span>
                 {totalErrors > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/80 shadow-2xs">
                     <XCircle size={13} className="text-red-500" />
                     <span>Lỗi: {totalErrors}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
                     <span>Lỗi: 0</span>
                   </span>
                 )}
 
                 {(isSyncingERP || isProcessing) && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100/80 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-bold shadow-2xs">
                     <RefreshCw size={13} className="animate-spin text-emerald-600 dark:text-emerald-400" />
                     <span>Đang tính...</span>
                   </span>

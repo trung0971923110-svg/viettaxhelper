@@ -167,11 +167,18 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       const posLower = String(emp.position || "").toLowerCase();
       const roleUpper = String(emp.role || "").toUpperCase();
 
-      if (roleUpper === "DEPARTMENT_HEAD" || posLower.includes("trưởng") || posLower.includes("giám đốc")) {
+      const isManagerOrAbove =
+        roleUpper === "DEPARTMENT_HEAD" ||
+        roleUpper === "MANAGER" ||
+        roleUpper === "SUPER_ADMIN" ||
+        posLower.includes("trưởng") ||
+        posLower.includes("giám đốc") ||
+        posLower.includes("lead");
+
+      if (isManagerOrAbove) {
         allowanceItems.push({ code: "RESPONSIBILITY", amount: 2000000 });
         allowanceItems.push({ code: "PHONE", amount: 500000 });
       } else if (roleUpper === "ACCOUNTANT" || posLower.includes("kế toán")) {
-        allowanceItems.push({ code: "RESPONSIBILITY", amount: 1000000 });
         allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
         allowanceItems.push({ code: "PHONE", amount: 300000 });
       } else if (posLower.includes("kỹ sư") || posLower.includes("kỹ thuật") || posLower.includes("dev")) {
@@ -206,26 +213,33 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
     const batchResult = await processPayrollBatch(payrollInputs, policy);
 
     // 6. Chuẩn hóa sang định dạng hiển thị và xuất Excel tương thích giao diện batch
-    const rawEmployees: RawEmployeeRow[] = payrollInputs.map((item, idx) => ({
-      rowNumber: idx + 1,
-      employeeCode: item.employeeCode,
-      fullName: item.fullName,
-      department: item.department || "Chung",
-      region: item.region || "I",
-      baseSalary: item.contractSalary,
-      taxableAllowances: item.taxableAllowances || 0,
-      nonTaxableAllowances: item.nonTaxableAllowances || 0,
-      allowanceItems: item.allowanceItems,
-      standardWorkDays: item.standardWorkDays || 26,
-      actualWorkDays: item.actualWorkDays,
-      paidLeaveDays: item.paidLeaveDays,
-      otNormalHours: item.otNormalHours || 0,
-      otWeekendHours: item.otWeekendHours || 0,
-      otHolidayHours: item.otHolidayHours || 0,
-      dependents: item.dependents || 0,
-      advanceAmount: item.advanceAmount || 0,
-      note: item.note,
-    }));
+    const rawEmployees: RawEmployeeRow[] = payrollInputs.map((item, idx) => {
+      const sourceEmp = targetEmployees.find(
+        (e) => (e.id && e.id === item.id) || (e.employee_code && e.employee_code === item.employeeCode)
+      );
+      return {
+        rowNumber: idx + 1,
+        employeeCode: item.employeeCode,
+        fullName: item.fullName,
+        department: item.department || "Chung",
+        position: sourceEmp?.position || undefined,
+        role: sourceEmp?.role || undefined,
+        region: item.region || "I",
+        baseSalary: item.contractSalary,
+        taxableAllowances: item.taxableAllowances || 0,
+        nonTaxableAllowances: item.nonTaxableAllowances || 0,
+        allowanceItems: item.allowanceItems,
+        standardWorkDays: item.standardWorkDays || 26,
+        actualWorkDays: item.actualWorkDays,
+        paidLeaveDays: item.paidLeaveDays,
+        otNormalHours: item.otNormalHours || 0,
+        otWeekendHours: item.otWeekendHours || 0,
+        otHolidayHours: item.otHolidayHours || 0,
+        dependents: item.dependents || 0,
+        advanceAmount: item.advanceAmount || 0,
+        note: item.note,
+      };
+    });
 
     const calculatedList: CalculatedEmployeePayroll[] = batchResult.results.map((res, idx) => {
       const standardWorkDays = res.standardWorkDays || 26;
