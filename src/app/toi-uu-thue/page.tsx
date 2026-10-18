@@ -24,6 +24,7 @@ import {
   Question as HelpCircle,
   CaretRight as ChevronRight,
   CaretDown as ChevronDown,
+  CaretUp as ChevronUp,
   Buildings as Building,
   Scales as Scale,
   User,
@@ -183,6 +184,7 @@ export default function TaxOptimizationPage() {
   const [filterDepartment, setFilterDepartment] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isChecklistCollapsed, setIsChecklistCollapsed] = useState(false);
 
   // Thước đo mức tiết kiệm thuế hàng tháng (Interactive Savings Meter)
   const [selectedBracketIndex, setSelectedBracketIndex] = useState(3); // Bậc 4: 20%
@@ -1202,8 +1204,8 @@ export default function TaxOptimizationPage() {
           </div>
 
           {/* Checklist Hồ Sơ Cần Chuẩn Bị */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div className={`p-6 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-200 ${isChecklistCollapsed ? "" : "space-y-4"}`}>
+            <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isChecklistCollapsed ? "" : "border-b border-slate-100 dark:border-slate-700 pb-3"}`}>
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <FileText size={20} className="text-emerald-600" />
@@ -1229,37 +1231,61 @@ export default function TaxOptimizationPage() {
                 <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
                   4 Nhóm Đối Tượng
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setIsChecklistCollapsed(!isChecklistCollapsed)}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title={
+                    isChecklistCollapsed
+                      ? "Mở rộng 4 nhóm checklist hồ sơ chuẩn pháp lý"
+                      : "Thu gọn khối checklist hồ sơ để tập trung duyệt danh sách"
+                  }
+                >
+                  {isChecklistCollapsed ? (
+                    <>
+                      <ChevronDown size={14} weight="bold" />
+                      <span>Mở rộng</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp size={14} weight="bold" />
+                      <span>Thu gọn</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-4">
-              {TAX_RULES.NPT_DOCUMENT_CHECKLIST.map((grp, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="size-6 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
-                        {idx + 1}
-                      </span>
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                        {grp.category}
-                      </h4>
+            {!isChecklistCollapsed && (
+              <div className="grid md:grid-cols-2 gap-4 animate-in fade-in-50 duration-200">
+                {TAX_RULES.NPT_DOCUMENT_CHECKLIST.map((grp, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="size-6 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                          {grp.category}
+                        </h4>
+                      </div>
+                      <ul className="space-y-1.5 pl-6 text-xs text-slate-600 dark:text-slate-300 list-disc">
+                        {grp.requiredDocs.map((doc, docIdx) => (
+                          <li key={docIdx}>{doc}</li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-1.5 pl-6 text-xs text-slate-600 dark:text-slate-300 list-disc">
-                      {grp.requiredDocs.map((doc, docIdx) => (
-                        <li key={docIdx}>{doc}</li>
-                      ))}
-                    </ul>
+                    <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/40 p-2 rounded-xl flex items-start gap-1.5">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                      <span>{grp.notes}</span>
+                    </div>
                   </div>
-                  <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50/60 dark:bg-amber-950/40 p-2 rounded-xl flex items-start gap-1.5">
-                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                    <span>{grp.notes}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
