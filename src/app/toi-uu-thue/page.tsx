@@ -529,6 +529,15 @@ export default function TaxOptimizationPage() {
         performanceBonus: 70000000,
         bonusMonth: 12,
       },
+      EVEN_12M: {
+        baseMonthlySalary: 35000000,
+        region: "I" as Region,
+        dependents: 1,
+        period: "H1_2026" as Period,
+        thirteenthMonthBonus: 0,
+        performanceBonus: 0,
+        bonusMonth: 12,
+      },
       ZERO: {
         baseMonthlySalary: 0,
         region: "I" as Region,
@@ -619,7 +628,7 @@ export default function TaxOptimizationPage() {
     EQUALIZER_PRESETS.BONUS_1M
   );
   const [selectedEqPreset, setSelectedEqPreset] = useState<
-    "1M" | "3M" | "CUSTOM"
+    "1M" | "3M" | "EVEN" | "CUSTOM"
   >("1M");
   const eqResult = useMemo(() => calculateAnnualEqualizer(eqInput), [eqInput]);
   const [equalizerViewMode, setEqualizerViewMode] = useState<"chart" | "grid">("chart");
@@ -3346,21 +3355,21 @@ export default function TaxOptimizationPage() {
                     Click để nạp ngay kịch bản quyết toán
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setEqInput(EQUALIZER_PRESETS.BONUS_1M);
                       setSelectedEqPreset("1M");
                     }}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                    className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
                       selectedEqPreset === "1M"
                         ? "bg-emerald-600 text-white shadow-xs"
                         : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
                     }`}
                   >
-                    <span>Lương 35Tr + Thưởng 1 Tháng</span>
-                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Thưởng Tết 35Tr (T12)</span>
+                    <span>Thưởng 1 tháng</span>
+                    <span className="block text-[10px] font-normal opacity-85 mt-0.5">(Tết)</span>
                   </button>
 
                   <button
@@ -3369,14 +3378,30 @@ export default function TaxOptimizationPage() {
                       setEqInput(EQUALIZER_PRESETS.BONUS_3M);
                       setSelectedEqPreset("3M");
                     }}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                    className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
                       selectedEqPreset === "3M"
                         ? "bg-emerald-600 text-white shadow-xs"
                         : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
                     }`}
                   >
-                    <span>Lương 35Tr + Thưởng 3 Tháng</span>
-                    <span className="block text-[10px] font-normal opacity-80 mt-0.5">Tết 35Tr + KPI 70Tr (T12)</span>
+                    <span>Thưởng 3 tháng</span>
+                    <span className="block text-[10px] font-normal opacity-85 mt-0.5">(KPI)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEqInput(EQUALIZER_PRESETS.EVEN_12M);
+                      setSelectedEqPreset("EVEN");
+                    }}
+                    className={`py-2 px-1.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer ${
+                      selectedEqPreset === "EVEN"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-100/60 dark:hover:bg-slate-700 border border-emerald-200 dark:border-slate-700"
+                    }`}
+                  >
+                    <span>Thu nhập đều</span>
+                    <span className="block text-[10px] font-normal opacity-85 mt-0.5">12 tháng</span>
                   </button>
                 </div>
               </div>
@@ -3507,13 +3532,18 @@ export default function TaxOptimizationPage() {
             {/* THẺ HOÀN THUẾ NỔI BẬT */}
             <div
               className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl ${
-                eqResult.isRefund
+                eqResult.taxRefundOrDue === 0 || eqResult.isRefund
                   ? "bg-gradient-to-br from-emerald-600 to-teal-700"
                   : "bg-gradient-to-br from-amber-600 to-orange-700"
               }`}
             >
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold">
-                {eqResult.isRefund ? (
+                {eqResult.taxRefundOrDue === 0 ? (
+                  <>
+                    <CheckCircle size={13} className="text-emerald-200" />
+                    <span>CÂN BẰNG 100% — KHỚP NGHĨA VỤ THUẾ</span>
+                  </>
+                ) : eqResult.isRefund ? (
                   <>
                     <Sparkles size={13} className="text-emerald-200" />
                     <span>DỰ KIẾN ĐƯỢC HOÀN THUẾ</span>
@@ -3733,13 +3763,13 @@ export default function TaxOptimizationPage() {
 
                         <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
                           <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 block uppercase">
-                            {eqResult.isRefund ? "Được Hoàn Trả" : "Nộp Bổ Sung"}
+                            {eqResult.taxRefundOrDue === 0 ? "Khớp Quyết Toán" : eqResult.isRefund ? "Được Hoàn Trả" : "Nộp Bổ Sung"}
                           </span>
                           <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 font-mono tabular-nums mt-0.5">
-                            {eqResult.isRefund ? "+" : "-"}{formatVND(eqResult.taxRefundOrDue)}
+                            {eqResult.taxRefundOrDue === 0 ? "0 ₫" : `${eqResult.isRefund ? "+" : "-"}${formatVND(eqResult.taxRefundOrDue)}`}
                           </p>
                           <p className="text-[10px] text-emerald-600/90 dark:text-emerald-400/90 mt-0.5">
-                            {eqResult.isRefund ? "San phẳng 12 tháng hoàn tiền" : "Quyết toán theo luật"}
+                            {eqResult.taxRefundOrDue === 0 ? "Thu nhập đều đặn, không lệch thuế" : eqResult.isRefund ? "San phẳng 12 tháng hoàn tiền" : "Quyết toán theo luật"}
                           </p>
                         </div>
                       </div>
