@@ -41,9 +41,12 @@ import {
   X,
   XCircle,
   Bell,
+  Paperclip,
+  FilePdf,
 } from "@phosphor-icons/react";
 import Decimal from "decimal.js";
 import CurrencyInput from "@/components/shared/currency-input";
+import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
 import RegionSelector from "@/components/shared/region-selector";
 import { Region, Period } from "@/types/salary";
 import { formatVND } from "@/lib/utils/currency-formatter";
@@ -76,6 +79,8 @@ export interface DependentItem {
   status: "ACTIVE" | "PENDING_DOCS" | "EXPIRED";
   documentsStatus: "SUBMITTED" | "MISSING" | "VERIFIED";
   notes?: string;
+  attachedFileName?: string;
+  attachedFileSize?: string;
 }
 
 const INITIAL_DEPENDENTS: DependentItem[] = [
@@ -93,6 +98,8 @@ const INITIAL_DEPENDENTS: DependentItem[] = [
     status: "ACTIVE",
     documentsStatus: "VERIFIED",
     notes: "Giấy khai sinh bản sao chứng thực",
+    attachedFileName: "GKS_NguyenMinhAn_BanSaoCongChung.pdf",
+    attachedFileSize: "1.4 MB",
   },
   {
     id: "npt-002",
@@ -107,6 +114,8 @@ const INITIAL_DEPENDENTS: DependentItem[] = [
     status: "ACTIVE",
     documentsStatus: "VERIFIED",
     notes: "Giấy khai sinh bản sao chứng thực",
+    attachedFileName: "GKS_NguyenThuyChi_CongChung.pdf",
+    attachedFileSize: "1.8 MB",
   },
   {
     id: "npt-003",
@@ -122,6 +131,8 @@ const INITIAL_DEPENDENTS: DependentItem[] = [
     status: "ACTIVE",
     documentsStatus: "VERIFIED",
     notes: "Mẹ đẻ - Hết tuổi lao động, không có thu nhập",
+    attachedFileName: "CCCD_LeThiMai_XacNhanCuTru.pdf",
+    attachedFileSize: "2.1 MB",
   },
   {
     id: "npt-004",
@@ -150,6 +161,8 @@ const INITIAL_DEPENDENTS: DependentItem[] = [
     status: "ACTIVE",
     documentsStatus: "VERIFIED",
     notes: "Cha đẻ - Không có lương hưu/thu nhập",
+    attachedFileName: "CCCD_VuVanHung_XacNhanThuNhap.pdf",
+    attachedFileSize: "1.2 MB",
   },
 ];
 
@@ -203,6 +216,8 @@ export default function TaxOptimizationPage() {
     startDate: "2026-10",
     hasDocuments: true,
     notes: "",
+    attachedFileName: "",
+    attachedFileSize: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
@@ -273,6 +288,14 @@ export default function TaxOptimizationPage() {
       setFormError("Vui lòng nhập số CCCD hoặc mã định danh cá nhân.");
       return;
     }
+    if (newDepForm.idNumber.trim().length !== 12) {
+      setFormError("Số CCCD / Mã định danh cá nhân phải có đúng 12 chữ số.");
+      return;
+    }
+    if (newDepForm.taxCode.trim() && newDepForm.taxCode.trim().length !== 10) {
+      setFormError("Mã số thuế NPT (nếu có) phải có đúng 10 chữ số.");
+      return;
+    }
     if (!newDepForm.birthDate) {
       setFormError("Vui lòng chọn ngày tháng năm sinh.");
       return;
@@ -302,6 +325,8 @@ export default function TaxOptimizationPage() {
       status: newDepForm.hasDocuments ? "ACTIVE" : "PENDING_DOCS",
       documentsStatus: newDepForm.hasDocuments ? "VERIFIED" : "MISSING",
       notes: newDepForm.notes.trim() || undefined,
+      attachedFileName: newDepForm.attachedFileName || undefined,
+      attachedFileSize: newDepForm.attachedFileSize || undefined,
     };
 
     setDependents((prev) => [newDep, ...prev]);
@@ -316,6 +341,8 @@ export default function TaxOptimizationPage() {
       startDate: "2026-10",
       hasDocuments: true,
       notes: "",
+      attachedFileName: "",
+      attachedFileSize: "",
     });
     setActionSuccessMsg(`Đã đăng ký thành công người phụ thuộc "${newDep.dependentName}"!`);
     setTimeout(() => setActionSuccessMsg(null), 4000);
@@ -1305,7 +1332,7 @@ export default function TaxOptimizationPage() {
       {/* MODAL ĐĂNG KÝ NGƯỜI PHỤ THUỘC MỚI */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-xl w-full border border-slate-200 dark:border-slate-700 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-xl w-full border border-slate-200 dark:border-slate-700 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1398,13 +1425,34 @@ export default function TaxOptimizationPage() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={12}
                     placeholder="12 chữ số định danh/CCCD"
                     value={newDepForm.idNumber}
-                    onChange={(e) =>
-                      setNewDepForm({ ...newDepForm, idNumber: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    onChange={(e) => {
+                      const numeric = e.target.value.replace(/\D/g, "").slice(0, 12);
+                      setNewDepForm({ ...newDepForm, idNumber: numeric });
+                    }}
+                    className={`w-full px-3 py-2 text-xs rounded-xl border bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 transition-colors ${
+                      newDepForm.idNumber.length > 0 && newDepForm.idNumber.length < 12
+                        ? "border-rose-400 dark:border-rose-600 focus:border-rose-500 focus:ring-rose-500/20"
+                        : newDepForm.idNumber.length === 12
+                        ? "border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-emerald-500/20"
+                    }`}
                   />
+                  {newDepForm.idNumber.length > 0 && newDepForm.idNumber.length < 12 && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                      <AlertCircle size={13} className="shrink-0 text-rose-500" />
+                      <span>Cần nhập đúng 12 chữ số (hiện có {newDepForm.idNumber.length}/12)</span>
+                    </p>
+                  )}
+                  {newDepForm.idNumber.length === 12 && (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <Check size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>Đã đủ 12 chữ số CCCD hợp lệ</span>
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -1412,13 +1460,34 @@ export default function TaxOptimizationPage() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={10}
                     placeholder="10 chữ số MST NPT"
                     value={newDepForm.taxCode}
-                    onChange={(e) =>
-                      setNewDepForm({ ...newDepForm, taxCode: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    onChange={(e) => {
+                      const numeric = e.target.value.replace(/\D/g, "").slice(0, 10);
+                      setNewDepForm({ ...newDepForm, taxCode: numeric });
+                    }}
+                    className={`w-full px-3 py-2 text-xs rounded-xl border bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 transition-colors ${
+                      newDepForm.taxCode.length > 0 && newDepForm.taxCode.length < 10
+                        ? "border-rose-400 dark:border-rose-600 focus:border-rose-500 focus:ring-rose-500/20"
+                        : newDepForm.taxCode.length === 10
+                        ? "border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500/20"
+                        : "border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-emerald-500/20"
+                    }`}
                   />
+                  {newDepForm.taxCode.length > 0 && newDepForm.taxCode.length < 10 && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                      <AlertCircle size={13} className="shrink-0 text-rose-500" />
+                      <span>MST phải đủ đúng 10 chữ số (hiện có {newDepForm.taxCode.length}/10)</span>
+                    </p>
+                  )}
+                  {newDepForm.taxCode.length === 10 && (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <Check size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>Đã đủ 10 chữ số MST hợp lệ</span>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1427,7 +1496,7 @@ export default function TaxOptimizationPage() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Mối quan hệ *
                   </label>
-                    <select
+                  <select
                     value={newDepForm.relationship}
                     onChange={(e) =>
                       setNewDepForm({
@@ -1448,13 +1517,14 @@ export default function TaxOptimizationPage() {
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Tháng bắt đầu tính giảm trừ *
                   </label>
-                  <input
-                    type="month"
+                  <MonthCalendarPicker
                     value={newDepForm.startDate}
-                    onChange={(e) =>
-                      setNewDepForm({ ...newDepForm, startDate: e.target.value })
+                    onChange={(val) =>
+                      setNewDepForm({ ...newDepForm, startDate: val })
                     }
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    label=""
+                    align="right"
+                    className="w-full"
                   />
                 </div>
               </div>
@@ -1472,6 +1542,76 @@ export default function TaxOptimizationPage() {
                   }
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
+              </div>
+
+              {/* VÙNG TẢI LÊN CHỨNG TỪ ĐÍNH KÈM (CHUẨN SAAS FINTECH) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Chứng từ đính kèm (Bản sao GKS, CCCD, Thẻ SV)
+                </label>
+
+                {newDepForm.attachedFileName ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs transition-all">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="size-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                        <FilePdf size={18} weight="bold" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 dark:text-white truncate">
+                          {newDepForm.attachedFileName}
+                        </p>
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
+                          {newDepForm.attachedFileSize || "1.2 MB"} • Sẵn sàng lưu trữ hồ sơ
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewDepForm({
+                          ...newDepForm,
+                          attachedFileName: "",
+                          attachedFileSize: "",
+                        })
+                      }
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer shrink-0"
+                      title="Gỡ file đính kèm"
+                    >
+                      <X size={15} weight="bold" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor="nptDocUpload"
+                    className="flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 bg-slate-50/70 hover:bg-emerald-50/40 dark:bg-slate-900/40 dark:hover:bg-emerald-950/20 transition-all cursor-pointer group text-center"
+                  >
+                    <input
+                      id="nptDocUpload"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+                          setNewDepForm({
+                            ...newDepForm,
+                            attachedFileName: file.name,
+                            attachedFileSize: `${sizeMB === "0.0" ? "0.6" : sizeMB} MB`,
+                            hasDocuments: true,
+                          });
+                        }
+                      }}
+                      className="hidden"
+                    />
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 group-hover:text-emerald-800 dark:group-hover:text-emerald-200">
+                      <Paperclip size={16} weight="bold" className="text-emerald-600 group-hover:scale-110 transition-transform" />
+                      <span>Tải lên chứng từ đính kèm (Bản sao GKS, CCCD)</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
+                      Kéo thả hoặc nhấp để chọn file PDF, JPG, PNG (tối đa 15MB) phục vụ giải trình thanh tra thuế
+                    </p>
+                  </label>
+                )}
               </div>
 
               <div className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
@@ -1597,6 +1737,34 @@ export default function TaxOptimizationPage() {
                   {viewingDependent.department}
                 </span>
               </div>
+
+              {/* Chứng từ pháp lý đính kèm */}
+              {viewingDependent.attachedFileName ? (
+                <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                      <FilePdf size={18} weight="bold" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white truncate">
+                        {viewingDependent.attachedFileName}
+                      </p>
+                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
+                        {viewingDependent.attachedFileSize || "1.4 MB"} • Chứng từ số hóa lưu trữ
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 text-[10px] font-bold shrink-0">
+                    Sẵn sàng giải trình
+                  </span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-dashed border-amber-200 dark:border-amber-800/60 flex items-center justify-between text-xs">
+                  <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                    ⚠️ Chưa có bản scan chứng từ đính kèm trong hồ sơ
+                  </span>
+                </div>
+              )}
 
               {/* Tình trạng pháp lý & ghi chú chứng từ */}
               <div

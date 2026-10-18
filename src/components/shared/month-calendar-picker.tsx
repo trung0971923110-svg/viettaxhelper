@@ -15,6 +15,7 @@ interface MonthCalendarPickerProps {
   onChange: (val: string) => void;
   label?: string;
   className?: string;
+  align?: "left" | "right";
 }
 
 export default function MonthCalendarPicker({
@@ -22,6 +23,7 @@ export default function MonthCalendarPicker({
   onChange,
   label = "Tháng chốt công ERP",
   className = "",
+  align = "left",
 }: MonthCalendarPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export default function MonthCalendarPicker({
 
       {/* Ô LỊCH POPUP (CHỈ CÓ THÁNG VÀ NĂM) */}
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150">
+        <div className={`absolute top-full ${align === "right" ? "right-0" : "left-0"} mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150`}>
           {/* CHẾ ĐỘ 1: BẢNG CHỌN NĂM (LƯỚI CÁC NĂM) */}
           {viewMode === "years" && (
             <div>
