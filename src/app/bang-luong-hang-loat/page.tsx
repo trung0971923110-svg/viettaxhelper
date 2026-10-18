@@ -803,13 +803,17 @@ export default function BatchPayrollPage() {
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Tên Doanh nghiệp / Tổ chức
           </label>
-          <input
-            type="text"
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            placeholder="Nhập tên công ty hiển thị trên file xuất..."
-          />
+          <div className="h-[38px] flex items-center">
+            <div
+              className="w-full h-full px-3 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 rounded-xl flex items-center gap-2 text-xs font-bold shadow-2xs select-all"
+              title={`Đơn vị chi trả thu nhập: ${companyName}`}
+            >
+              <Building2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">
+                {companyName}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div>
