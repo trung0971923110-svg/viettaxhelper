@@ -8,7 +8,6 @@ import {
   ArrowRight,
   CaretDown as ChevronDown,
   BookOpen,
-  Newspaper,
 } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -51,34 +50,7 @@ export default function GuidePage() {
       </div>
 
       {/* Guide Cards Grid */}
-      <div className="grid md:grid-cols-3 gap-6">
-        <Link
-          href="/thong-tin-luat-thue"
-          className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-red-200/80 dark:border-red-900/50 p-6 sm:p-7 hover:border-red-500 active:scale-[0.98] cursor-pointer transition-all flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between mb-5">
-              <div className="bg-red-100 dark:bg-red-900/40 size-12 rounded-2xl flex items-center justify-center text-red-600 dark:text-red-400 group-hover:scale-105 transition-transform">
-                <Newspaper size={24} />
-              </div>
-              <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200/60 dark:border-red-800 flex items-center gap-1">
-                <span className="size-1.5 rounded-full bg-red-500 animate-ping"></span>
-                Live Realtime
-              </span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-bold mb-2.5 text-slate-900 dark:text-white group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">
-              Tin tức & Bộ Luật Thuế
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
-              Tra cứu văn bản pháp quy, nghị quyết Quốc hội về biểu thuế 5 bậc, mức giảm trừ 15.5tr và tin tức thời sự thuế thời gian thực.
-            </p>
-          </div>
-          <div className="flex items-center text-xs sm:text-sm font-semibold text-red-600 dark:text-red-400 pt-4 border-t border-slate-100 dark:border-slate-700/60">
-            <span>Tra cứu văn bản luật</span>
-            <ArrowRight size={16} className="ml-2 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
+      <div className="grid md:grid-cols-2 gap-6">
         <Link
           href="/huong-dan/dang-ky-npt"
           className="group relative bg-white dark:bg-slate-800/90 rounded-3xl shadow-sm hover:shadow-xl border border-slate-200 dark:border-slate-700/80 p-6 sm:p-7 hover:border-emerald-500 active:scale-[0.98] cursor-pointer transition-all flex flex-col justify-between"

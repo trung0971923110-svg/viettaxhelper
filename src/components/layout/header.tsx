@@ -48,10 +48,9 @@ export default function Header() {
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<"tools" | "guides" | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"tools" | null>(null);
 
   const toolsDropdownRef = useRef<HTMLDivElement>(null);
-  const guidesDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -69,13 +68,6 @@ export default function Header() {
         openDropdown === "tools" &&
         toolsDropdownRef.current &&
         !toolsDropdownRef.current.contains(target)
-      ) {
-        setOpenDropdown(null);
-      }
-      if (
-        openDropdown === "guides" &&
-        guidesDropdownRef.current &&
-        !guidesDropdownRef.current.contains(target)
       ) {
         setOpenDropdown(null);
       }
@@ -143,42 +135,6 @@ export default function Header() {
     },
   ];
 
-  // Danh sách tài liệu hướng dẫn trong Dropdown
-  const guides = [
-    {
-      name: "Cẩm nang Thuế TNCN 2026",
-      href: "/huong-dan",
-      desc: "Chi tiết lộ trình biểu thuế 5 bậc và lương cơ sở 2026",
-      icon: BookOpen,
-      iconColor: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950/60",
-    },
-    {
-      name: "Đăng ký Người phụ thuộc",
-      href: "/huong-dan/dang-ky-npt",
-      desc: "Điều kiện, hồ sơ chứng minh và mẫu biểu kê khai mới",
-      icon: Users,
-      iconColor: "text-teal-600 dark:text-teal-400",
-      bgColor: "bg-teal-50 dark:bg-teal-950/60",
-    },
-    {
-      name: "Tự quyết toán thuế TNCN",
-      href: "/huong-dan/quyet-toan",
-      desc: "Quy trình nộp tờ khai online & nhận hoàn thuế nhanh",
-      icon: CheckCircle2,
-      iconColor: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-50 dark:bg-blue-950/60",
-    },
-    {
-      name: "Thông báo & Sự kiện Công ty",
-      href: "/thong-bao",
-      desc: "Thông báo chính thức, sự kiện & chính sách nội bộ",
-      icon: Megaphone,
-      iconColor: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-50 dark:bg-blue-950/60",
-    },
-  ];
-
   // Danh sách lối tắt dịch vụ cá nhân dành cho Nhân viên (EMPLOYEE)
   const employeeNavItems = [
     {
@@ -214,7 +170,6 @@ export default function Header() {
       pathname.startsWith("/admin"));
 
   const isToolsActive = advancedTools.some((t) => isActive(t.href));
-  const isGuidesActive = guides.some((g) => isActive(g.href));
 
   const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
   if (isLoginPage) {
@@ -421,101 +376,6 @@ export default function Header() {
               )}
             </div>
 
-            {/* Dropdown: Hướng dẫn & Cẩm nang */}
-            <div className="relative" ref={guidesDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setOpenDropdown(openDropdown === "guides" ? null : "guides")}
-                className={`flex items-center gap-1 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                  isGuidesActive || openDropdown === "guides"
-                    ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70"
-                    : "text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                <span>Hướng dẫn</span>
-                <ChevronDown
-                  size={14}
-                  className={`transition-transform duration-200 ${
-                    openDropdown === "guides" ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              {/* Popover Card Hướng dẫn */}
-              {openDropdown === "guides" && (
-                <div className="absolute top-full left-0 mt-2.5 w-80 p-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl ring-1 ring-black/5 animate-in fade-in zoom-in-95 duration-150 z-50">
-                  <div className="px-3 py-2 mb-1 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Cẩm nang & Quy trình thuế
-                    </p>
-                  </div>
-                  <div className="space-y-1">
-                    {guides.map((guide) => {
-                      const active = isActive(guide.href);
-                      const Icon = guide.icon;
-                      return (
-                        <Link
-                          key={guide.href}
-                          href={guide.href}
-                          onClick={() => setOpenDropdown(null)}
-                          className={`flex items-start gap-3 p-2.5 rounded-2xl transition-all ${
-                            active
-                              ? "bg-emerald-50/80 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/70"
-                          }`}
-                        >
-                          <div
-                            className={`p-2 rounded-xl shrink-0 ${guide.bgColor} ${guide.iconColor}`}
-                          >
-                            <Icon size={18} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p
-                              className={`text-xs font-bold leading-tight ${
-                                active
-                                  ? "text-emerald-700 dark:text-emerald-300"
-                                  : "text-slate-900 dark:text-white"
-                              }`}
-                            >
-                              {guide.name}
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                              {guide.desc}
-                            </p>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Link: Thông báo & Sự kiện Công ty (ẩn tại trang /admin/qr-kiosk) */}
-            {!pathname?.startsWith("/admin/qr-kiosk") && (
-              <Link
-                href="/thong-bao"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
-                  isActive("/thong-bao")
-                    ? "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border border-blue-200/70 dark:border-blue-800/70 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                <Megaphone
-                  size={16}
-                  className={
-                    isActive("/thong-bao")
-                      ? "text-blue-600 dark:text-blue-400"
-                      : "text-blue-500/70 dark:text-blue-400/70"
-                  }
-                />
-                <span>Thông báo</span>
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-                </span>
-              </Link>
-            )}
           </nav>
 
           {/* 3. Desktop Actions */}
@@ -677,70 +537,6 @@ export default function Header() {
                     </Link>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* NHÓM 4: CẨM NANG & HƯỚNG DẪN */}
-            <div className="flex flex-col gap-1.5">
-              <p className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Cẩm nang & Hướng dẫn
-              </p>
-              <div className="flex flex-col gap-1">
-                {guides.map((guide) => {
-                  const active = isActive(guide.href);
-                  const Icon = guide.icon;
-                  return (
-                    <Link
-                      key={guide.href}
-                      href={guide.href}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                        active
-                          ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-xl ${guide.bgColor} ${guide.iconColor}`}>
-                          <Icon size={16} />
-                        </div>
-                        <span>{guide.name}</span>
-                      </div>
-                      <ArrowRight size={14} className="text-slate-400" />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* NHÓM 5: THÔNG TIN & PHÁP LÝ */}
-            <div className="flex flex-col gap-1.5">
-              <p className="px-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Thông tin & Pháp lý
-              </p>
-              <div className="flex flex-col gap-1">
-                {!pathname?.startsWith("/admin/qr-kiosk") && (
-                  <Link
-                    href="/thong-bao"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
-                      isActive("/thong-bao")
-                        ? "bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80"
-                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-blue-100/70 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400">
-                        <Megaphone size={18} />
-                      </div>
-                      <span>Thông báo &amp; Sự kiện</span>
-                    </div>
-                    <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping"></span>
-                      Mới
-                    </span>
-                  </Link>
-                )}
               </div>
             </div>
 
