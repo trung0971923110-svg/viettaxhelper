@@ -9,11 +9,7 @@ import {
   Shield,
   CaretDown as ChevronDown,
   Gear,
-  Key,
-  Bank,
-  Phone,
   CaretRight,
-  User,
   CircleNotch,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/use-auth";
@@ -174,12 +170,6 @@ export default function GuestModeToggle() {
 
   const currentFullName = profile?.full_name || user.full_name || user.username || "Nhân viên";
   const initials = (currentFullName || user.username || "NV").slice(0, 2).toUpperCase();
-  const userInitial = (currentFullName || "A").trim().charAt(0).toUpperCase();
-  const employeeCode = profile?.employee_code || user.employee_code || user.username || "ADMIN01";
-  const phoneNumber = profile?.phoneNumber || ((profile as unknown as Record<string, unknown>)?.phone_number as string) || user.phone || "";
-  const bankAccountNumber = profile?.bankAccountNumber || ((profile as unknown as Record<string, unknown>)?.bank_account_number as string) || "";
-  const bankName = profile?.bankName || profile?.bank_name || "";
-  const bankAccountName = profile?.bankAccountName || ((profile as unknown as Record<string, unknown>)?.bank_account_name as string) || "";
 
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
@@ -272,116 +262,6 @@ export default function GuestModeToggle() {
                 </div>
                 <CaretRight size={14} className="opacity-70 shrink-0" />
               </div>
-
-              {/* Mục 1: Thông tin cá nhân */}
-              <div
-                onClick={() => openSettingsWithTab("profile")}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-8 rounded-full bg-gradient-to-tr from-blue-600 via-blue-500 to-sky-400 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                  {userInitial}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
-                    Thông tin cá nhân
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
-                    {currentFullName} ({roleDisplay})
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-                    ID: {employeeCode}
-                  </p>
-                </div>
-                <CaretRight size={14} className="text-slate-400 shrink-0" />
-              </div>
-
-              {/* Mục 2: Số điện thoại */}
-              <div
-                onClick={() => openSettingsWithTab("phone")}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-100 dark:border-emerald-900/50">
-                  <Phone size={16} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[11px] font-bold text-slate-900 dark:text-white">
-                      Số điện thoại
-                    </p>
-                    {phoneNumber ? (
-                      <span className="text-[9px] font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
-                        Hoạt động
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
-                        Chưa có
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
-                    {phoneNumber || "Chưa cập nhật số điện thoại"}
-                  </p>
-                </div>
-                <CaretRight size={14} className="text-slate-400 shrink-0" />
-              </div>
-
-              {/* Mục 3: Mật khẩu */}
-              <div
-                onClick={() => openSettingsWithTab("security")}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
-              >
-                <div className="size-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-100 dark:border-amber-900/50">
-                  <Key size={16} weight="duotone" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[11px] font-bold text-slate-900 dark:text-white">
-                      Mật khẩu &amp; Bảo mật
-                    </p>
-                    <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                      Đã thiết lập
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    •••••••• (Bấm để đổi mật khẩu)
-                  </p>
-                </div>
-                <CaretRight size={14} className="text-slate-400 shrink-0" />
-              </div>
-
-              {/* Mục 4: Tài khoản ngân hàng (Ẩn đối với Quản trị viên Super Admin) */}
-              {!isSuperAdmin && (
-                <div
-                  onClick={() => openSettingsWithTab("bank")}
-                  className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors select-none"
-                >
-                  <div className="size-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
-                    <Bank size={16} weight="duotone" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-[11px] font-bold text-slate-900 dark:text-white">
-                        Tài khoản ngân hàng
-                      </p>
-                      {bankAccountNumber ? (
-                        <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                          Đã liên kết
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
-                          Chưa liên kết
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
-                      {bankAccountNumber
-                        ? `${bankName} •••• ${bankAccountNumber.slice(-4)} (${bankAccountName})`
-                        : "Chưa thiết lập tài khoản nhận lương"}
-                    </p>
-                  </div>
-                  <CaretRight size={14} className="text-slate-400 shrink-0" />
-                </div>
-              )}
             </div>
 
             {/* KHỐI 4: ĐĂNG XUẤT */}
