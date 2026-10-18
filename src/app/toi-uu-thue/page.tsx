@@ -42,6 +42,7 @@ import {
   XCircle,
   Bell,
 } from "@phosphor-icons/react";
+import Decimal from "decimal.js";
 import CurrencyInput from "@/components/shared/currency-input";
 import RegionSelector from "@/components/shared/region-selector";
 import { Region, Period } from "@/types/salary";
@@ -523,6 +524,16 @@ export default function TaxOptimizationPage() {
   >("35M");
   const [showAdvancedDeductions, setShowAdvancedDeductions] = useState<boolean>(false);
   const resResult = useMemo(() => calculateIncomeRestructure(resInput), [resInput]);
+
+  const taxSavingsPercent = useMemo(() => {
+    if (!resResult || resResult.taxAmountBefore <= 0) return null;
+    const before = new Decimal(resResult.taxAmountBefore);
+    const after = new Decimal(resResult.taxAmountAfter);
+    const diff = before.minus(after);
+    if (diff.lessThanOrEqualTo(0)) return null;
+    const pct = diff.dividedBy(before).times(100);
+    return pct.greaterThanOrEqualTo(99.95) ? "100" : pct.toFixed(1);
+  }, [resResult]);
 
   const hasAdvancedDeductions = useMemo(() => {
     return (
@@ -2432,8 +2443,19 @@ export default function TaxOptimizationPage() {
                         </span>
                       </div>
                       <div className="flex justify-between items-center py-1.5 px-2.5 rounded-xl bg-emerald-100/70 dark:bg-emerald-900/40 text-slate-800 dark:text-slate-200">
-                        <span className="font-bold text-emerald-800 dark:text-emerald-300">Thuế TNCN nộp:</span>
-                        <span className="text-sm font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-emerald-800 dark:text-emerald-300">Thuế TNCN nộp:</span>
+                          {taxSavingsPercent && (
+                            <span
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-600 text-white shadow-2xs whitespace-nowrap"
+                              title={`Tối ưu giảm ${taxSavingsPercent}% tiền thuế TNCN (-${formatVND(resResult.monthlySavings)}/tháng)`}
+                            >
+                              <TrendingDown size={11} weight="bold" />
+                              <span>-{taxSavingsPercent}% tiền thuế</span>
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-sm font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 shrink-0">
                           {formatVND(resResult.taxAmountAfter)}/tháng
                         </span>
                       </div>
