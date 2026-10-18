@@ -2913,9 +2913,9 @@ export default function TaxOptimizationPage() {
               </div>
 
               {/* Thu nhập Vợ */}
-              <div className="p-4 bg-rose-50/50 dark:bg-slate-900/60 rounded-2xl border border-rose-200 dark:border-slate-700">
-                <span className="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5 mb-2">
-                  <User size={14} className="text-rose-600 dark:text-rose-400" />
+              <div className="p-4 bg-purple-50/50 dark:bg-slate-900/60 rounded-2xl border border-purple-200 dark:border-slate-700">
+                <span className="text-xs font-bold text-purple-700 dark:text-purple-400 flex items-center gap-1.5 mb-2">
+                  <User size={14} className="text-purple-600 dark:text-purple-400" />
                   <span>THU NHẬP CỦA VỢ</span>
                 </span>
                 <div className="flex flex-col gap-3">
