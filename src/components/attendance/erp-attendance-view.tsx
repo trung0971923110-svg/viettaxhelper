@@ -5229,7 +5229,7 @@ export default function ErpAttendanceView({
                 <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80">
                   <div className="font-bold text-xs text-slate-800 dark:text-slate-200 mb-2.5 flex items-center gap-1.5">
                     <span className="w-1.5 h-3.5 bg-blue-600 rounded-full inline-block"></span>
-                    <span>1. Thông tin chung & Quy tắc vào/ra</span>
+                    <span>Thông tin chung & Quy tắc vào/ra</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
                     <div>
@@ -5869,7 +5869,7 @@ export default function ErpAttendanceView({
                   <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
                     <div className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 pb-1 border-b border-slate-200/70 dark:border-slate-700">
                       <span className="w-1.5 h-3.5 bg-emerald-600 rounded-full inline-block"></span>
-                      <span>2.1. Thời gian nửa ca đầu</span>
+                      <span>Thời gian nửa ca đầu</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 dark:text-slate-300 text-xs">TG bắt đầu ca :</span>
@@ -5911,7 +5911,7 @@ export default function ErpAttendanceView({
                   <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
                     <div className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 pb-1 border-b border-slate-200/70 dark:border-slate-700">
                       <span className="w-1.5 h-3.5 bg-blue-600 rounded-full inline-block"></span>
-                      <span>2.2. Thời gian nửa ca sau & OT</span>
+                      <span>Thời gian nửa ca sau & OT</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 dark:text-slate-300 text-xs">TG bắt đầu nửa sau :</span>
@@ -5963,7 +5963,7 @@ export default function ErpAttendanceView({
                   <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80 space-y-2.5">
                     <div className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 pb-1 border-b border-slate-200/70 dark:border-slate-700">
                       <span className="w-1.5 h-3.5 bg-amber-600 rounded-full inline-block"></span>
-                      <span>2.3. Mốc xác định ca & Quét thẻ</span>
+                      <span>Mốc xác định ca & Quét thẻ</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 dark:text-slate-300 text-xs">Mốc bắt đầu :</span>
@@ -5997,7 +5997,7 @@ export default function ErpAttendanceView({
                   <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80 space-y-2">
                     <div className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 pb-1 border-b border-slate-200/70 dark:border-slate-700">
                       <span className="w-1.5 h-3.5 bg-purple-600 rounded-full inline-block"></span>
-                      <span>3.1. Tham số Dung sai & Nghỉ giữa ca</span>
+                      <span>Tham số Dung sai & Nghỉ giữa ca</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 dark:text-slate-300 text-xs">Cho phép đi muộn :</span>
@@ -6075,7 +6075,7 @@ export default function ErpAttendanceView({
                   <div className="bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700/80 space-y-2">
                     <div className="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5 pb-1 border-b border-slate-200/70 dark:border-slate-700">
                       <span className="w-1.5 h-3.5 bg-rose-600 rounded-full inline-block"></span>
-                      <span>3.2. Ngưỡng Làm thêm & Tùy chọn xử lý quẹt thẻ</span>
+                      <span>Ngưỡng Làm thêm & Tùy chọn xử lý quẹt thẻ</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-600 dark:text-slate-300 text-xs">Làm thêm tối thiểu trước ca :</span>
