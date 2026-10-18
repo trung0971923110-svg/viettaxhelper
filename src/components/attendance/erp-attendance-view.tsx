@@ -9099,9 +9099,32 @@ export default function ErpAttendanceView({
                         {absModalMode === "create" ? <Plus size={18} weight="bold" /> : <PencilSimple size={18} weight="bold" />}
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                          {absModalMode === "create" ? "Thêm Loại Nghỉ Vắng Mới" : `Chỉnh Sửa Loại Nghỉ [${editingAbsenceType?.code}]`}
-                        </h4>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            {absModalMode === "create" ? "Thêm Loại Nghỉ Vắng Mới" : "Chỉnh Sửa Loại Nghỉ"}
+                          </h4>
+                          {absModalMode === "edit" && editingAbsenceType?.code && (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md font-mono font-bold text-xs text-white shadow-2xs tracking-wide ${
+                                editingAbsenceType.code === "P"
+                                  ? "bg-emerald-600"
+                                  : editingAbsenceType.code === "CT"
+                                  ? "bg-blue-600"
+                                  : editingAbsenceType.code === "CO" || editingAbsenceType.code === "OM"
+                                  ? "bg-amber-600"
+                                  : editingAbsenceType.code === "TS"
+                                  ? "bg-pink-600"
+                                  : editingAbsenceType.code === "R"
+                                  ? "bg-purple-600"
+                                  : editingAbsenceType.code === "RO"
+                                  ? "bg-rose-600"
+                                  : "bg-emerald-600"
+                              }`}
+                            >
+                              {editingAbsenceType.code}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           {absModalMode === "create"
                             ? "Khai báo mã ký hiệu và cơ chế hưởng lương theo quy định"
@@ -9399,17 +9422,17 @@ export default function ErpAttendanceView({
                     </div>
 
                     {/* Modal Footer */}
-                    <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
                       <button
                         type="button"
                         onClick={() => setIsAbsModalOpen(false)}
-                        className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                       >
                         Hủy
                       </button>
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white shadow-2xs cursor-pointer active:scale-95"
+                        className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white shadow-2xs cursor-pointer active:scale-95 transition-all"
                       >
                         {absModalMode === "create" ? "Thêm loại nghỉ" : "Cập nhật thay đổi"}
                       </button>
