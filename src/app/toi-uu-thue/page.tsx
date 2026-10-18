@@ -598,6 +598,7 @@ export default function TaxOptimizationPage() {
     "30_15" | "45_25" | "60_35" | "CUSTOM"
   >("45_25");
   const famResult = useMemo(() => optimizeFamilyTax(famInput), [famInput]);
+  const [showFamilyMatrix, setShowFamilyMatrix] = useState(false);
 
   const handleCalculateFamily = () => {
     setActionSuccessMsg("Đã tìm phương án phân bổ người phụ thuộc tối ưu nhất cho gia đình!");
@@ -3076,7 +3077,11 @@ export default function TaxOptimizationPage() {
                         <div className="absolute top-0 right-0 bg-rose-500 text-white text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-bl-lg shadow-2xs">
                           Kém nhất
                         </div>
-                      ) : null}
+                      ) : (
+                        <div className="absolute top-0 right-0 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-[9px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-bl-lg">
+                          Bình thường
+                        </div>
+                      )}
 
                       {/* Header phương án */}
                       <div
@@ -3160,6 +3165,34 @@ export default function TaxOptimizationPage() {
                             )}
                           </div>
                         </div>
+
+                        {/* Tổng Lương Net Cả Nhà */}
+                        <div
+                          className={`pt-2 border-t flex justify-between items-baseline ${
+                            isBest
+                              ? "border-emerald-200/60 dark:border-emerald-800/60"
+                              : "border-slate-100 dark:border-slate-700"
+                          }`}
+                        >
+                          <span
+                            className={`font-bold ${
+                              isBest
+                                ? "text-emerald-900 dark:text-emerald-200"
+                                : "text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            Tổng Lương Net Cả Nhà:
+                          </span>
+                          <span
+                            className={`font-mono tabular-nums font-bold ${
+                              isBest
+                                ? "text-emerald-600 dark:text-emerald-400 text-sm font-extrabold"
+                                : "text-emerald-600 dark:text-emerald-400"
+                            }`}
+                          >
+                            {formatVND(sc.totalFamilyNet)}/tháng
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -3168,68 +3201,106 @@ export default function TaxOptimizationPage() {
             );
           })()}
 
-          {/* BẢNG TẤT CẢ KỊCH BẢN PHÂN BỔ */}
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
-              Bảng ma trận kiểm tra tất cả các kịch bản phân bổ ({famResult.allScenarios.length} phương án)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
-                  <tr>
-                    <th className="p-3">Phương án</th>
-                    <th className="p-3 text-center">NPT Chồng</th>
-                    <th className="p-3 text-center">NPT Vợ</th>
-                    <th className="p-3 text-right">Thuế Chồng</th>
-                    <th className="p-3 text-right">Thuế Vợ</th>
-                    <th className="p-3 text-right font-bold text-slate-900 dark:text-white">
-                      Tổng Thuế Cả Nhà
-                    </th>
-                    <th className="p-3 text-right text-emerald-600 font-bold">
-                      Tổng Lương Net Gia Đình
-                    </th>
-                    <th className="p-3 text-center">Đánh giá</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                  {famResult.allScenarios.map((sc, i) => {
-                    const isBest =
-                      sc.husbandDependents === famResult.optimalScenario.husbandDependents;
-                    return (
-                      <tr
-                        key={i}
-                        className={
-                          isBest
-                            ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-semibold"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                        }
-                      >
-                        <td className="p-3">Phương án {i + 1}</td>
-                        <td className="p-3 text-center font-mono tabular-nums">{sc.husbandDependents} người</td>
-                        <td className="p-3 text-center font-mono tabular-nums">{sc.wifeDependents} người</td>
-                        <td className="p-3 text-right font-mono tabular-nums">{formatVND(sc.husbandTax)}</td>
-                        <td className="p-3 text-right font-mono tabular-nums">{formatVND(sc.wifeTax)}</td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-red-600 dark:text-red-400">
-                          {formatVND(sc.totalFamilyTax)}
-                        </td>
-                        <td className="p-3 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-                          {formatVND(sc.totalFamilyNet)}
-                        </td>
-                        <td className="p-3 text-center">
-                          {isBest ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">
-                              TỐI ƯU NHẤT
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">Bình thường</span>
-                          )}
-                        </td>
+          {/* BẢNG TẤT CẢ KỊCH BẢN PHÂN BỔ (MẶC ĐỊNH GẬP LẠI) */}
+          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden transition-all">
+            <button
+              type="button"
+              onClick={() => setShowFamilyMatrix(!showFamilyMatrix)}
+              className="w-full p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer hover:bg-slate-50/60 dark:hover:bg-slate-750 transition-colors"
+              aria-expanded={showFamilyMatrix}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center font-bold">
+                  <Scale size={16} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Bảng ma trận kiểm tra tất cả các kịch bản phân bổ
+                    </h3>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold">
+                      {famResult.allScenarios.length} phương án
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {showFamilyMatrix
+                      ? "Bấm để thu gọn bảng đối chiếu chi tiết"
+                      : "Xem chi tiết phép tính phân bổ, mức thuế & lương net từng phương án"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
+                <span>{showFamilyMatrix ? "Thu gọn" : "Xem chi tiết bảng"}</span>
+                {showFamilyMatrix ? (
+                  <ChevronUp size={14} weight="bold" />
+                ) : (
+                  <ChevronDown size={14} weight="bold" />
+                )}
+              </div>
+            </button>
+
+            {showFamilyMatrix && (
+              <div className="px-6 pb-6 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
+                      <tr>
+                        <th className="p-3">Phương án</th>
+                        <th className="p-3 text-center">NPT Chồng</th>
+                        <th className="p-3 text-center">NPT Vợ</th>
+                        <th className="p-3 text-right">Thuế Chồng</th>
+                        <th className="p-3 text-right">Thuế Vợ</th>
+                        <th className="p-3 text-right font-bold text-slate-900 dark:text-white">
+                          Tổng Thuế Cả Nhà
+                        </th>
+                        <th className="p-3 text-right text-emerald-600 font-bold">
+                          Tổng Lương Net Gia Đình
+                        </th>
+                        <th className="p-3 text-center">Đánh giá</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                      {famResult.allScenarios.map((sc, i) => {
+                        const isBest =
+                          sc.husbandDependents === famResult.optimalScenario.husbandDependents &&
+                          sc.wifeDependents === famResult.optimalScenario.wifeDependents;
+                        return (
+                          <tr
+                            key={i}
+                            className={
+                              isBest
+                                ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-semibold"
+                                : "hover:bg-slate-50 dark:hover:bg-slate-700/50"
+                            }
+                          >
+                            <td className="p-3">Phương án {i + 1}</td>
+                            <td className="p-3 text-center font-mono tabular-nums">{sc.husbandDependents} người</td>
+                            <td className="p-3 text-center font-mono tabular-nums">{sc.wifeDependents} người</td>
+                            <td className="p-3 text-right font-mono tabular-nums">{formatVND(sc.husbandTax)}</td>
+                            <td className="p-3 text-right font-mono tabular-nums">{formatVND(sc.wifeTax)}</td>
+                            <td className="p-3 text-right font-mono tabular-nums font-bold text-red-600 dark:text-red-400">
+                              {formatVND(sc.totalFamilyTax)}
+                            </td>
+                            <td className="p-3 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+                              {formatVND(sc.totalFamilyNet)}
+                            </td>
+                            <td className="p-3 text-center">
+                              {isBest ? (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">
+                                  TỐI ƯU NHẤT
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">Bình thường</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
