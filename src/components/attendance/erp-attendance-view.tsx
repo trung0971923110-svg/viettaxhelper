@@ -2639,9 +2639,9 @@ export default function ErpAttendanceView({
     }
 
     return deduped.sort((a, b) => {
-      const dateCmp = b.date.localeCompare(a.date);
+      const dateCmp = a.date.localeCompare(b.date);
       if (dateCmp !== 0) return dateCmp;
-      return b.time.localeCompare(a.time);
+      return a.time.localeCompare(b.time);
     });
   }, [rawPunchLogs, rawFromDate, rawToDate, rawDeptFilter, rawDeviceFilter, rawStatusFilter, rawSearchQuery, treeSelectedEmp, treeSelectedDept, isAdmin, user]);
 
@@ -2886,7 +2886,7 @@ export default function ErpAttendanceView({
     }
 
     return dailyRows.sort((a, b) => {
-      const dateCmp = b.date.localeCompare(a.date);
+      const dateCmp = a.date.localeCompare(b.date);
       if (dateCmp !== 0) return dateCmp;
       return a.employeeCode.localeCompare(b.employeeCode);
     });
