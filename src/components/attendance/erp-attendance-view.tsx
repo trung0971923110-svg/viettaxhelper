@@ -59,6 +59,7 @@ import {
   Calendar as CalendarIcon,
   Filter as FilterIcon,
   Pencil,
+  Cpu,
 } from "lucide-react";
 import AttendanceEmployeeTree, { AttendanceDepartmentItem } from "./attendance-employee-tree";
 import { formatFullName } from "@/lib/utils/name-formatter";
@@ -11093,11 +11094,24 @@ export default function ErpAttendanceView({
                     {rawLogDetailModal.verifyType || "Mã QR Động"}
                   </span>
                 </div>
-                <div className="flex justify-between py-1.5">
+                <div className="flex justify-between items-center py-1.5">
                   <span className="text-slate-500">Nguồn dữ liệu:</span>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                    {rawLogDetailModal.source || "machine"}
-                  </span>
+                  {rawLogDetailModal.source === "manual" ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-2xs">
+                      <Pencil size={11} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>Hiệu chỉnh thủ công (Manual)</span>
+                    </span>
+                  ) : rawLogDetailModal.source === "web" ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-2xs">
+                      <MonitorIcon className="w-3 h-3 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span>Cổng Web (Portal)</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/90 dark:border-slate-700 shadow-2xs">
+                      <Cpu size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>Thiết bị phần cứng (Machine)</span>
+                    </span>
+                  )}
                 </div>
                 <div className="flex justify-between py-1.5">
                   <span className="text-slate-500">Ghi chú nghiệp vụ:</span>
