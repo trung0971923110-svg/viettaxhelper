@@ -49,6 +49,10 @@ export default function CurrencyInput({
     }
   };
 
+  const hasCustomHeight = className.includes("h-") || className.includes("py-");
+  const hasCustomTextSize = className.includes("text-");
+  const hasCustomFontWeight = className.includes("font-");
+
   return (
     <div className="relative w-full">
       <input
@@ -60,7 +64,13 @@ export default function CurrencyInput({
         onChange={handleChange}
         onBlur={handleBlur}
         placeholder={placeholder}
-        className={`w-full pl-4 pr-11 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-600 rounded-xl font-mono tabular-nums text-sm font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-900 ${className}`}
+        className={`w-full pl-4 pr-11 ${
+          hasCustomHeight ? "" : "py-2.5"
+        } bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-600 rounded-xl font-mono tabular-nums ${
+          hasCustomTextSize ? "" : "text-sm"
+        } ${
+          hasCustomFontWeight ? "" : "font-semibold"
+        } transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-900 ${className}`}
       />
       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none select-none tracking-wider">
         VNĐ

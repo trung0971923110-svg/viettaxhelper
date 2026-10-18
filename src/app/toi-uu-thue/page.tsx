@@ -9,6 +9,7 @@ import {
   FileText,
   Sparkle as Sparkles,
   ArrowRight,
+  ArrowCounterClockwise,
   TrendDown as TrendingDown,
   CurrencyDollar as DollarSign,
   ForkKnife as Utensils,
@@ -1903,10 +1904,11 @@ export default function TaxOptimizationPage() {
                     setResInput(RESTRUCTURE_PRESETS.ZERO);
                     setSelectedResPreset("CUSTOM");
                   }}
-                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <span>↺ Xóa trắng (0 đ)</span>
+                  <ArrowCounterClockwise size={12} weight="bold" />
+                  <span>Xóa trắng (0 đ)</span>
                 </button>
               </div>
 
@@ -1983,6 +1985,7 @@ export default function TaxOptimizationPage() {
                       setResInput({ ...resInput, baseSalary: val });
                       setSelectedResPreset("CUSTOM");
                     }}
+                    className="h-11 text-base font-semibold tracking-wide"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
                     Mức lương dùng làm căn cứ trích đóng BHXH, BHYT, BHTN
@@ -2611,10 +2614,11 @@ export default function TaxOptimizationPage() {
                     setFamInput(FAMILY_PRESETS.ZERO);
                     setSelectedFamPreset("CUSTOM");
                   }}
-                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <span>↺ Xóa trắng (0 đ)</span>
+                  <ArrowCounterClockwise size={12} weight="bold" />
+                  <span>Xóa trắng (0 đ)</span>
                 </button>
               </div>
             </div>
@@ -3001,10 +3005,11 @@ export default function TaxOptimizationPage() {
                     setEqInput(EQUALIZER_PRESETS.ZERO);
                     setSelectedEqPreset("CUSTOM");
                   }}
-                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Đặt lại tất cả các ô về 0 đ để tự điền từ đầu"
                 >
-                  <span>↺ Xóa trắng (0 đ)</span>
+                  <ArrowCounterClockwise size={12} weight="bold" />
+                  <span>Xóa trắng (0 đ)</span>
                 </button>
               </div>
 
