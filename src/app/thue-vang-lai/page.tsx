@@ -355,20 +355,81 @@ NGƯỜI LÀM CAM KẾT
           {/* Checkbox Mẫu Cam kết 08/CK-TNCN (Chỉ áp dụng cá nhân cư trú) */}
           {residencyStatus === "resident" && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={hasCommitment08}
-                  onChange={(e) => setHasCommitment08(e.target.checked)}
-                  className="rounded mt-0.5 text-amber-600 focus:ring-amber-500"
-                />
-                <div className="text-xs">
-                  <span className="font-bold text-amber-900 dark:text-amber-200 block">
-                    Có Bản Cam Kết Mẫu 08/CK-TNCN
-                  </span>
-                  <span className="text-[11px] text-amber-700/80 dark:text-amber-300/80 leading-relaxed block mt-0.5">
-                    Cá nhân có MST, chỉ có duy nhất thu nhập tại đây và ước tính cả năm dưới 132 triệu. Doanh nghiệp tạm thời KHÔNG khấu trừ 10%.
-                  </span>
+              <label
+                className={`block relative p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none ${
+                  hasCommitment08
+                    ? "bg-amber-50/90 dark:bg-amber-950/40 border-amber-500 dark:border-amber-500 shadow-md ring-2 ring-amber-500/20"
+                    : "bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/70 hover:border-amber-300 hover:bg-amber-50/70"
+                }`}
+              >
+                {/* Header card với Badge trạng thái */}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${
+                        hasCommitment08
+                          ? "bg-amber-500 text-white shadow-xs"
+                          : "bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200"
+                      }`}
+                    >
+                      <FileText size={14} weight="bold" />
+                    </div>
+                    <span className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                      Bản Cam Kết Mẫu 08/CK-TNCN
+                    </span>
+                  </div>
+
+                  {/* Badge điều kiện / trạng thái */}
+                  {hasCommitment08 ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-2xs">
+                      <CheckCircle size={12} weight="fill" />
+                      MIỄN TRỪ 10%
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+                      Điều kiện miễn trừ
+                    </span>
+                  )}
+                </div>
+
+                {/* Nội dung tương tác */}
+                <div className="flex items-start gap-3">
+                  <div className="pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={hasCommitment08}
+                      onChange={(e) => setHasCommitment08(e.target.checked)}
+                      className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-amber-300 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="text-xs space-y-1.5 flex-1 min-w-0">
+                    <p className="text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+                      Cá nhân có <strong>Mã số thuế</strong>, chỉ có duy nhất thu nhập tại đây và ước tính tổng thu nhập cả năm <strong>dưới 132 triệu</strong> (sau khi trừ gia cảnh).
+                    </p>
+
+                    {hasCommitment08 ? (
+                      <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-300 dark:border-amber-700/80 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
+                        <span>✓ Doanh nghiệp tạm thời KHÔNG khấu trừ 10%</span>
+                        <span className="font-mono font-bold text-xs">Thuế: 0 đ</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                        <span>Tích chọn nếu CTV đã nộp bản cam kết hợp lệ</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowCommitmentModal(true);
+                          }}
+                          className="font-bold underline hover:text-amber-950 dark:hover:text-amber-100 cursor-pointer"
+                        >
+                          Xem mẫu 08
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </label>
             </div>
