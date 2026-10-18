@@ -28,6 +28,7 @@ import {
   X,
   Receipt,
   CaretDown,
+  CaretUp,
   User,
   Folder,
   Plus,
@@ -283,6 +284,8 @@ export default function BatchPayrollPage() {
   // Cấu hình Chính Sách Phụ Cấp & Phúc Lợi Doanh Nghiệp (Khúc giữa)
   const [companyAllowances, setCompanyAllowances] = useState<CompanyAllowanceSetting[]>(DEFAULT_COMPANY_ALLOWANCES);
   const companyAllowancesRef = useRef<CompanyAllowanceSetting[]>(DEFAULT_COMPANY_ALLOWANCES);
+  // Trạng thái gập/mở rộng khung cấu hình phụ cấp (mặc định gập để ưu tiên 70%+ chiều cao cho bảng lương)
+  const [isAllowanceConfigExpanded, setIsAllowanceConfigExpanded] = useState<boolean>(false);
 
   useEffect(() => {
     companyAllowancesRef.current = companyAllowances;
@@ -1364,180 +1367,215 @@ export default function BatchPayrollPage() {
           </div>
 
           {/* BƯỚC 3.5: CẤU HÌNH CHÍNH SÁCH PHỤ CẤP & PHÚC LỢI DOANH NGHIỆP (KHÚC GIỮA) */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
-            {/* HEADER KHỐI PHỤ CẤP */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-xs">
-                  <Sliders size={20} weight="bold" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                      Chính Sách Phụ Cấp &amp; Phúc Lợi Doanh Nghiệp
-                    </h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      Áp dụng hàng loạt
+          {!isAllowanceConfigExpanded ? (
+            /* THANH TÓM TẮT CHÍNH SÁCH PHỤ CẤP (DẠNG THU GỌN - MẶC ĐỊNH) */
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:px-4 shadow-xs transition-all hover:border-emerald-300 dark:hover:border-emerald-700/80">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div 
+                  className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none flex-1"
+                  onClick={() => setIsAllowanceConfigExpanded(true)}
+                  title="Bấm để mở rộng tùy chỉnh chính sách phụ cấp"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
+                    <Sliders size={16} weight="bold" />
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                      Chính sách phụ cấp:
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                      Đang áp dụng {companyAllowances.filter((a) => a.enabled).length}/{companyAllowances.length} mục
+                    </span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      ({companyAllowances.filter((a) => a.enabled).map((a) => a.shortName.split("/")[0].trim()).join(", ")})
+                    </span>
+                    <span className="hidden md:inline-block text-xs text-slate-400 dark:text-slate-500">•</span>
+                    <span className="hidden md:inline-block text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      Tổng ~{formatVND(companyAllowances.filter((a) => a.enabled).reduce((s, a) => s + (a.amount || 0), 0))}/người
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    Bật/tắt ô kiểm và tùy chỉnh số tiền từng phụ cấp (Cơm trưa, Xăng xe, Điện thoại, Trang phục, Chuyên cần, Trách nhiệm). Khi bật, ô nhập sáng lên và tự động tính lại bảng lương thời gian thực.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center shrink-0">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  <span className="text-slate-400">Đang bật:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
-                    {companyAllowances.filter((a) => a.enabled).length} / {companyAllowances.length}
-                  </span>
-                  <span>mục</span>
                 </div>
 
-                {isElevated ? (
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  {isElevated && (
+                    <button
+                      type="button"
+                      onClick={handleResetAllowances}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
+                      title="Khôi phục về mức phụ cấp chuẩn quy định của pháp luật"
+                    >
+                      <ArrowsCounterClockwise size={13} weight="bold" />
+                      <span className="hidden lg:inline">Khôi phục chuẩn</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleResetAllowances}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
-                    title="Khôi phục về mức phụ cấp chuẩn quy định của pháp luật"
+                    onClick={() => setIsAllowanceConfigExpanded(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs"
                   >
-                    <ArrowsCounterClockwise size={14} weight="bold" />
-                    <span>Khôi phục mức chuẩn</span>
+                    <Sliders size={14} weight="bold" />
+                    <span>Tùy chỉnh phụ cấp</span>
+                    <CaretDown size={14} weight="bold" />
                   </button>
-                ) : (
-                  <span className="text-[11px] font-medium text-slate-400 italic bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl">
-                    Chế độ xem nhân sự (Chỉ Admin / Kế toán có quyền sửa)
-                  </span>
-                )}
+                </div>
               </div>
             </div>
-
-            {/* DANH SÁCH 6 THẺ PHỤ CẤP: DẠNG CHECKBOX + INPUT SỐ TIỀN */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
-              {companyAllowances.map((item) => {
-                const isChecked = item.enabled;
-                const IconComponent = getAllowanceIcon(item.code);
-
-                return (
-                  <div
-                    key={item.code}
-                    className={`relative p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between ${
-                      isChecked
-                        ? "bg-white dark:bg-slate-800/90 border-emerald-300 dark:border-emerald-700/80 shadow-xs ring-1 ring-emerald-500/15 opacity-100"
-                        : "bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-50 grayscale-[25%] hover:opacity-70"
-                    }`}
-                  >
-                    {/* HÀNG TRÊN: Ô CHECKBOX + ICON + TÊN + PHÂN LOẠI THUẾ */}
-                    <div className="flex items-start gap-2.5">
-                      <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0 select-none">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          disabled={!isElevated}
-                          onChange={() => handleToggleAllowance(item.code)}
-                          className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 size-4.5 cursor-pointer disabled:cursor-not-allowed accent-emerald-600"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`p-1 rounded-lg ${
-                                  isChecked
-                                    ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
-                                    : "bg-slate-200/60 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-                                }`}
-                              >
-                                <IconComponent size={14} weight="bold" />
-                              </span>
-                              <span
-                                className={`text-xs font-bold truncate ${
-                                  isChecked
-                                    ? "text-slate-900 dark:text-white"
-                                    : "text-slate-500 dark:text-slate-400"
-                                }`}
-                              >
-                                {item.shortName}
-                              </span>
-                            </div>
-
-                            {/* BADGE PHÂN LOẠI THUẾ & BẢO HIỂM */}
-                            {item.category === "tax_exempt" ? (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 shrink-0">
-                                Miễn thuế
-                              </span>
-                            ) : item.isInsuranceSubject ? (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 shrink-0">
-                                Chịu thuế + BHXH
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40 shrink-0">
-                                Chịu thuế
-                              </span>
-                            )}
-                          </div>
-
-                          <p
-                            className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-1"
-                            title={item.legalBasis}
-                          >
-                            {item.taxLimitNote}
-                          </p>
-                        </div>
-                      </label>
+          ) : (
+            /* KHUNG CẤU HÌNH MỞ RỘNG (KHI BẤM TÙY CHỈNH) */
+            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-150">
+              {/* HEADER KHỐI PHỤ CẤP */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-xs">
+                    <Sliders size={18} weight="bold" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                        Chính Sách Phụ Cấp &amp; Phúc Lợi Doanh Nghiệp
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        Áp dụng hàng loạt
+                      </span>
                     </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Bật/tắt ô kiểm để áp dụng hoặc sửa số tiền phụ cấp cho toàn bộ nhân sự theo thời gian thực.
+                    </p>
+                  </div>
+                </div>
 
-                    {/* HÀNG GIỮA: Ô NHẬP SỐ TIỀN PHỤ CẤP (CURRENCY INPUT) */}
-                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                      <div className="flex items-center justify-between gap-1 text-[11px] mb-1.5">
-                        <span className="text-slate-500 dark:text-slate-400 font-medium">
-                          Mức chi trả / người / tháng:
-                        </span>
-                        {isChecked ? (
-                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                            {item.amount > 0 ? "✓ Đang kích hoạt" : "0 đ (Chưa nhập)"}
+                <div className="flex items-center gap-2 flex-wrap self-start sm:self-center shrink-0">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <span className="text-slate-400">Đang bật:</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
+                      {companyAllowances.filter((a) => a.enabled).length} / {companyAllowances.length}
+                    </span>
+                    <span>mục</span>
+                  </div>
+
+                  {isElevated && (
+                    <button
+                      type="button"
+                      onClick={handleResetAllowances}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
+                      title="Khôi phục về mức phụ cấp chuẩn quy định của pháp luật"
+                    >
+                      <ArrowsCounterClockwise size={14} weight="bold" />
+                      <span>Khôi phục mức chuẩn</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAllowanceConfigExpanded(false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                    title="Thu gọn khung chính sách để trả lại 70%+ không gian cho bảng lương"
+                  >
+                    <span>Thu gọn</span>
+                    <CaretUp size={14} weight="bold" />
+                  </button>
+                </div>
+              </div>
+
+              {/* DANH SÁCH 6 THẺ PHỤ CẤP TINH GỌN (BỎ ĐIỀU LUẬT RƯỜM RÀ) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3.5">
+                {companyAllowances.map((item) => {
+                  const isChecked = item.enabled;
+                  const IconComponent = getAllowanceIcon(item.code);
+
+                  return (
+                    <div
+                      key={item.code}
+                      className={`relative p-3 rounded-2xl border transition-all duration-200 flex flex-col justify-between ${
+                        isChecked
+                          ? "bg-white dark:bg-slate-800/90 border-emerald-300 dark:border-emerald-700/80 shadow-2xs ring-1 ring-emerald-500/15 opacity-100"
+                          : "bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-50 grayscale-[25%] hover:opacity-75"
+                      }`}
+                    >
+                      {/* HÀNG TRÊN: Ô KIỂM + ICON + TÊN + BADGE THUẾ */}
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0 select-none">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            disabled={!isElevated}
+                            onChange={() => handleToggleAllowance(item.code)}
+                            className="rounded text-emerald-600 focus:ring-emerald-500 size-4 cursor-pointer disabled:cursor-not-allowed accent-emerald-600"
+                          />
+                          <span
+                            className={`p-1 rounded-lg shrink-0 ${
+                              isChecked
+                                ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                : "bg-slate-200/60 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                            }`}
+                          >
+                            <IconComponent size={14} weight="bold" />
+                          </span>
+                          <span
+                            className={`text-xs font-bold truncate ${
+                              isChecked
+                                ? "text-slate-900 dark:text-white"
+                                : "text-slate-500 dark:text-slate-400"
+                            }`}
+                          >
+                            {item.shortName}
+                          </span>
+                        </label>
+
+                        {/* BADGE PHÂN LOẠI THUẾ & BẢO HIỂM TINH GỌN */}
+                        {item.category === "tax_exempt" ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 shrink-0">
+                            Miễn thuế
+                          </span>
+                        ) : item.isInsuranceSubject ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 shrink-0">
+                            Chịu thuế + BH
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                            Không áp dụng (0 đ)
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40 shrink-0">
+                            Chịu thuế
                           </span>
                         )}
                       </div>
 
-                      <CurrencyInput
-                        value={isChecked ? item.amount : 0}
-                        onChange={(val) => handleChangeAllowanceAmount(item.code, val)}
-                        disabled={!isChecked || !isElevated}
-                        placeholder={isChecked ? "0" : "0"}
-                        className={
-                          isChecked
-                            ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white font-mono font-bold"
-                            : "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 font-mono"
-                        }
-                      />
-                    </div>
+                      {/* HÀNG DƯỚI: Ô NHẬP TIỀN + PHỤ CHÚ HẠN MỨC (KHÔNG CÒN VĂN BẢN ĐIỀU LUẬT DÀI DÒNG) */}
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <CurrencyInput
+                            value={isChecked ? item.amount : 0}
+                            onChange={(val) => handleChangeAllowanceAmount(item.code, val)}
+                            disabled={!isChecked || !isElevated}
+                            placeholder="0"
+                            className={
+                              isChecked
+                                ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white font-mono font-bold text-xs py-1.5"
+                                : "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 font-mono text-xs py-1.5"
+                            }
+                          />
+                        </div>
 
-                    {/* HÀNG DƯỚI: CĂN CỨ PHÁP LÝ & NÚT VỀ CHUẨN */}
-                    <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
-                      <span className="truncate" title={item.legalBasis}>
-                        Căn cứ: {item.legalBasis}
-                      </span>
-                      {isChecked && isElevated && item.amount !== item.defaultAmount && (
-                        <button
-                          type="button"
-                          onClick={() => handleChangeAllowanceAmount(item.code, item.defaultAmount)}
-                          className="text-emerald-600 dark:text-emerald-400 hover:underline shrink-0 font-semibold cursor-pointer ml-1"
-                          title={`Đặt lại mức chuẩn: ${formatVND(item.defaultAmount)}`}
-                        >
-                          Về chuẩn ({Math.round(item.defaultAmount / 1000)}k)
-                        </button>
-                      )}
+                        {isChecked && isElevated && item.amount !== item.defaultAmount && (
+                          <button
+                            type="button"
+                            onClick={() => handleChangeAllowanceAmount(item.code, item.defaultAmount)}
+                            className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline shrink-0 font-semibold cursor-pointer px-1.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800"
+                            title={`Đặt lại mức chuẩn: ${formatVND(item.defaultAmount)}`}
+                          >
+                            Chuẩn ({Math.round(item.defaultAmount / 1000)}k)
+                          </button>
+                        )}
+                      </div>
+
+                      {/* GHI CHÚ HẠN MỨC NGẮN GỌN (BỎ HẲN ĐIỀU KHOẢN LUẬT THEO YÊU CẦU) */}
+                      <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                        <span className="truncate">{item.taxLimitNote}</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* BƯỚC 4: BẢNG XEM TRƯỚC CHI TIẾT ĐẦY ĐỦ GROSS - NET */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm overflow-hidden">
