@@ -305,6 +305,8 @@ export interface ErpAbsenceType {
   symbol: string; // Ký hiệu chấm công
   description: string;
   color?: string;
+  maxDaysPerYear?: number | null; // Số ngày hưởng tối đa trong năm (ví dụ: 12 ngày cho phép năm, null nếu không giới hạn)
+  allowHalfDay?: boolean; // Cho phép nghỉ nửa ngày (0.5 công) (Mặc định: true)
 }
 
 // 5. Chấm công vắng (Đơn / Bản ghi nghỉ vắng)
@@ -601,6 +603,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 100,
     symbol: "P",
     description: "Nghỉ phép năm hưởng 100% lương theo Luật Lao Động",
+    maxDaysPerYear: 12,
+    allowHalfDay: true,
     color: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
   },
   {
@@ -613,6 +617,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 100,
     symbol: "CT",
     description: "Nghỉ công tác bên ngoài theo điều động hưởng 100% lương",
+    maxDaysPerYear: null,
+    allowHalfDay: true,
     color: "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800",
   },
   {
@@ -625,6 +631,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 0,
     symbol: "CO",
     description: "Nghỉ chăm sóc con ốm do cơ quan BHXH chi trả trợ cấp",
+    maxDaysPerYear: 20,
+    allowHalfDay: true,
     color: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
   },
   {
@@ -637,6 +645,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 0,
     symbol: "OM",
     description: "Nghỉ ốm đau có xác nhận y tế, BHXH chi trả chế độ ốm đau (75%)",
+    maxDaysPerYear: 30,
+    allowHalfDay: true,
     color: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
   },
   {
@@ -649,6 +659,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 0,
     symbol: "TS",
     description: "Nghỉ chế độ thai sản theo quy định BHXH chi trả",
+    maxDaysPerYear: 180,
+    allowHalfDay: false,
     color: "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800",
   },
   {
@@ -661,6 +673,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 100,
     symbol: "R",
     description: "Việc riêng có lương (Hiếu, Hỉ theo Điều 115 BLLĐ)",
+    maxDaysPerYear: 3,
+    allowHalfDay: true,
     color: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800",
   },
   {
@@ -673,6 +687,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 0,
     symbol: "RO",
     description: "Việc riêng không hưởng lương theo thỏa thuận",
+    maxDaysPerYear: null,
+    allowHalfDay: true,
     color: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
   },
   {
@@ -685,6 +701,8 @@ const DEFAULT_ABSENCE_TYPES: ErpAbsenceType[] = [
     salaryRate: 100,
     symbol: "K",
     description: "Nghỉ khác / Nghỉ bù được lãnh đạo phê duyệt hưởng lương",
+    maxDaysPerYear: null,
+    allowHalfDay: true,
     color: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   },
 ];
@@ -1221,6 +1239,26 @@ export default function ErpAttendanceView({
                 : item.hasSocialInsurance !== undefined
                 ? item.hasSocialInsurance
                 : false,
+              maxDaysPerYear:
+                item.maxDaysPerYear !== undefined
+                  ? item.maxDaysPerYear
+                  : code === "P"
+                  ? 12
+                  : code === "CO"
+                  ? 20
+                  : code === "OM"
+                  ? 30
+                  : code === "TS"
+                  ? 180
+                  : code === "R"
+                  ? 3
+                  : null,
+              allowHalfDay:
+                item.allowHalfDay !== undefined
+                  ? item.allowHalfDay
+                  : code === "TS"
+                  ? false
+                  : true,
             };
           });
           normalized.sort((a, b) => {
@@ -1992,6 +2030,8 @@ export default function ErpAttendanceView({
   const [absModalDesc, setAbsModalDesc] = useState<string>("");
   const [absModalAddToTotal, setAbsModalAddToTotal] = useState<boolean>(true);
   const [absModalHasBhxh, setAbsModalHasBhxh] = useState<boolean>(false);
+  const [absModalMaxDays, setAbsModalMaxDays] = useState<number | string>(12);
+  const [absModalAllowHalfDay, setAbsModalAllowHalfDay] = useState<boolean>(true);
 
   // Modal xác nhận xóa loại nghỉ
   const [isAbsDeleteModalOpen, setIsAbsDeleteModalOpen] = useState<boolean>(false);
@@ -2062,6 +2102,9 @@ export default function ErpAttendanceView({
     const abs = absenceTypes.find((a) => a.code === code);
     if (abs) {
       setLeaveIsPaid(abs.addToTotalWork ?? false);
+      if (abs.allowHalfDay === false && leaveSession !== "Cả ngày") {
+        setLeaveSession("Cả ngày");
+      }
     } else if (code === "RO" || code === "R0" || code === "KL" || code === "OM" || code === "CO" || code === "TS") {
       setLeaveIsPaid(false);
     } else {
@@ -4498,6 +4541,8 @@ export default function ErpAttendanceView({
     setAbsModalDesc("");
     setAbsModalAddToTotal(true);
     setAbsModalHasBhxh(false);
+    setAbsModalMaxDays(12);
+    setAbsModalAllowHalfDay(true);
     setIsAbsModalOpen(true);
   };
 
@@ -4512,6 +4557,14 @@ export default function ErpAttendanceView({
     const isBhxhPaid = !isCompanyPaid && Boolean(t.hasSocialInsurance);
     setAbsModalAddToTotal(isCompanyPaid);
     setAbsModalHasBhxh(isBhxhPaid);
+    setAbsModalMaxDays(
+      t.maxDaysPerYear !== undefined && t.maxDaysPerYear !== null
+        ? t.maxDaysPerYear
+        : t.code === "P"
+        ? 12
+        : ""
+    );
+    setAbsModalAllowHalfDay(t.allowHalfDay !== false);
     setIsAbsModalOpen(true);
   };
 
@@ -4550,6 +4603,11 @@ export default function ErpAttendanceView({
       return;
     }
 
+    const parsedMaxDays =
+      absModalMaxDays === "" || absModalMaxDays === null || isNaN(Number(absModalMaxDays))
+        ? null
+        : Math.max(0, Number(absModalMaxDays));
+
     if (absModalMode === "create") {
       if (absenceTypes.some((a) => a.code.toUpperCase() === trimmedCode)) {
         showToast(`Mã ký hiệu [${trimmedCode}] đã tồn tại trong danh mục!`, "error");
@@ -4566,6 +4624,8 @@ export default function ErpAttendanceView({
         addToTotalWork: absModalAddToTotal,
         hasSocialInsurance: absModalHasBhxh,
         salaryRate: absModalAddToTotal ? 100 : 0,
+        maxDaysPerYear: parsedMaxDays,
+        allowHalfDay: absModalAllowHalfDay,
         color: absModalAddToTotal
           ? "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800"
           : absModalHasBhxh
@@ -4591,6 +4651,8 @@ export default function ErpAttendanceView({
               addToTotalWork: absModalAddToTotal,
               hasSocialInsurance: absModalHasBhxh,
               salaryRate: absModalAddToTotal ? 100 : 0,
+              maxDaysPerYear: parsedMaxDays,
+              allowHalfDay: absModalAllowHalfDay,
             }
           : item
       );
@@ -8851,13 +8913,16 @@ export default function ErpAttendanceView({
                       <th className="py-2.5 px-4 border-r border-slate-200/80 dark:border-slate-800">
                         TÊN LOẠI NGHỈ VẮNG
                       </th>
-                      <th className="w-48 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
-                        HƯỞNG LƯƠNG DN
+                      <th className="w-36 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
+                        HẠN MỨC / NĂM
                       </th>
                       <th className="w-44 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
+                        HƯỞNG LƯƠNG DN
+                      </th>
+                      <th className="w-40 py-2.5 px-4 text-center border-r border-slate-200/80 dark:border-slate-800">
                         CHẾ ĐỘ BHXH
                       </th>
-                      <th className="w-32 py-2.5 px-4 text-center">
+                      <th className="w-28 py-2.5 px-4 text-center">
                         THAO TÁC
                       </th>
                     </tr>
@@ -8899,6 +8964,16 @@ export default function ErpAttendanceView({
                                   {t.description}
                                 </div>
                               )}
+                            </div>
+                          </td>
+
+                          {/* HẠN MỨC / NĂM */}
+                          <td className="py-3 px-4 text-center border-r border-slate-100 dark:border-slate-800/80 whitespace-nowrap">
+                            <div className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+                              {t.maxDaysPerYear !== null && t.maxDaysPerYear !== undefined ? `${t.maxDaysPerYear} ngày` : "Không giới hạn"}
+                            </div>
+                            <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                              {t.allowHalfDay !== false ? "Hỗ trợ 0.5 công" : "Chỉ cả ngày"}
                             </div>
                           </td>
 
@@ -9086,6 +9161,85 @@ export default function ErpAttendanceView({
                         onChange={(e) => setAbsModalDesc(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 shadow-2xs resize-none"
                       />
+                    </div>
+
+                    {/* HẠN MỨC & QUY TẮC ĐĂNG KÝ (LEAVE QUOTA & SESSION RULES) */}
+                    <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-750 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                          Hạn mức &amp; Quy tắc đăng ký nghỉ
+                        </span>
+                        {absModalCode === "P" && (
+                          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">
+                            Chuẩn BLLĐ: 12 ngày/năm
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                        {/* 1. Số ngày hưởng tối đa trong năm */}
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Số ngày hưởng tối đa / năm
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min="0"
+                              max="365"
+                              step="0.5"
+                              placeholder="Không giới hạn"
+                              value={absModalMaxDays}
+                              onChange={(e) => setAbsModalMaxDays(e.target.value)}
+                              className="w-full px-3 py-2 pr-20 rounded-xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-xs font-bold font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 shadow-2xs"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-400 pointer-events-none">
+                              ngày / năm
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
+                            Căn cứ tính Quỹ phép còn lại (Leave Balance)
+                          </span>
+                        </div>
+
+                        {/* 2. Cho phép nghỉ nửa ngày (0.5 công) */}
+                        <div
+                          role="switch"
+                          aria-checked={absModalAllowHalfDay}
+                          tabIndex={0}
+                          onClick={() => setAbsModalAllowHalfDay(!absModalAllowHalfDay)}
+                          onKeyDown={(e) => {
+                            if (e.key === " " || e.key === "Enter") {
+                              setAbsModalAllowHalfDay(!absModalAllowHalfDay);
+                            }
+                          }}
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer select-none transition-all ${
+                            absModalAllowHalfDay
+                              ? "bg-white dark:bg-slate-850 border-teal-500/50 dark:border-teal-600/50 shadow-2xs ring-1 ring-teal-500/20"
+                              : "bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <div className="min-w-0 pr-1">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                              Cho phép nghỉ nửa ngày
+                            </span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 block">
+                              Áp dụng 0.5 công (Sáng / Chiều)
+                            </span>
+                          </div>
+                          <span
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                              absModalAllowHalfDay ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                                absModalAllowHalfDay ? "translate-x-4" : "translate-x-0"
+                              }`}
+                            />
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* CƠ CHẾ CHI TRẢ & CHẾ ĐỘ CÔNG (RADIO CARD GROUP - LOẠI TRỪ LẪN NHAU / MUTUAL EXCLUSION) */}
@@ -9988,6 +10142,75 @@ export default function ErpAttendanceView({
                           </select>
                         </div>
 
+                        {/* WIDGET QUỸ PHÉP NĂM & HẠN MỨC (LEAVE BALANCE WIDGET) */}
+                        {(() => {
+                          const currentAbs = absenceTypes.find((a) => a.code === leaveAbsCode);
+                          if (!currentAbs) return null;
+
+                          const currentEmp = !isAdmin && user
+                            ? employees.find((e) => e.id === user.id || (user.employee_code && e.employee_code === user.employee_code))
+                            : employees.find((e) => e.id === leaveEmpId) || employees.filter((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin")[0];
+
+                          const currentYear = new Date().getFullYear();
+                          const usedDays = absenceRecords
+                            .filter((r) => {
+                              const isEmp = r.employeeId === currentEmp?.id || (currentEmp?.employee_code && r.employeeCode === currentEmp.employee_code);
+                              const isType = r.absenceTypeCode === currentAbs.code;
+                              const isYear = r.fromDate?.startsWith(String(currentYear));
+                              return isEmp && isType && isYear && (r.status === "Đã duyệt" || r.status === "Chờ duyệt");
+                            })
+                            .reduce((sum, r) => sum + (Number(r.daysCount) || 1), 0);
+
+                          const maxDays = currentAbs.maxDaysPerYear;
+                          const remaining = maxDays !== null && maxDays !== undefined ? Math.max(0, maxDays - usedDays) : null;
+                          const allowHalf = currentAbs.allowHalfDay !== false;
+
+                          return (
+                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                  Quỹ phép &amp; Hạn mức [{currentYear}]
+                                </span>
+                                {maxDays !== null && maxDays !== undefined ? (
+                                  <span
+                                    className={`px-2 py-0.5 rounded font-mono font-bold text-[11px] ${
+                                      remaining !== null && remaining <= 0
+                                        ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                        : remaining !== null && remaining <= 2
+                                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    }`}
+                                  >
+                                    Còn lại: {remaining} ngày
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded font-medium text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    Không giới hạn
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                                <span>
+                                  Hạn mức: <strong className="font-mono text-slate-700 dark:text-slate-200">{maxDays !== null && maxDays !== undefined ? `${maxDays} ngày/năm` : "Không giới hạn"}</strong>
+                                </span>
+                                <span>
+                                  Đã dùng: <strong className="font-mono text-slate-700 dark:text-slate-200">{usedDays} ngày</strong>
+                                </span>
+                                <span>
+                                  Nghỉ 0.5 công: <strong className={allowHalf ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>{allowHalf ? "Cho phép" : "Không hỗ trợ"}</strong>
+                                </span>
+                              </div>
+
+                              {maxDays !== null && maxDays !== undefined && remaining !== null && remaining <= 0 && (
+                                <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200 dark:border-rose-800/60">
+                                  ⚠️ Nhân viên đã dùng hết hạn mức {maxDays} ngày/năm. Đơn xin nghỉ tiếp theo có thể cần phê duyệt đặc biệt.
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                         <div>
                           <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chế độ lương & tính công:</label>
                           <select
@@ -10029,9 +10252,28 @@ export default function ErpAttendanceView({
                             className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs transition-all cursor-pointer"
                           >
                             <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
-                            <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
-                            <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
+                            {(() => {
+                              const abs = absenceTypes.find((a) => a.code === leaveAbsCode);
+                              if (abs?.allowHalfDay === false) return null;
+                              return (
+                                <>
+                                  <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
+                                  <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
+                                </>
+                              );
+                            })()}
                           </select>
+                          {(() => {
+                            const abs = absenceTypes.find((a) => a.code === leaveAbsCode);
+                            if (abs?.allowHalfDay === false) {
+                              return (
+                                <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 block">
+                                  * Loại nghỉ này quy định chỉ áp dụng cho nguyên ngày (không hỗ trợ 0.5 công).
+                                </span>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
 
                         <div>
