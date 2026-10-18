@@ -1722,14 +1722,9 @@ export default function BatchPayrollPage() {
                         {!isAllowanceColumnExpanded ? (
                           <td className="px-2.5 py-2.5 text-right pr-3 min-w-[145px] font-mono tabular-nums text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                             {(emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances)) > 0 ? (
-                              <div>
-                                <span className="font-semibold text-slate-900 dark:text-white">
-                                  {formatVND(emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances))}
-                                </span>
-                                <div className="text-[10px] text-slate-400 font-sans tracking-tight">
-                                  Miễn: {Math.round(emp.nonTaxableAllowances / 1000)}k • Chịu: {Math.round(emp.taxableAllowances / 1000)}k
-                                </div>
-                              </div>
+                              <span className="font-semibold text-slate-900 dark:text-white">
+                                {formatVND(emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances))}
+                              </span>
                             ) : (
                               <span className="text-slate-300 dark:text-slate-600">-</span>
                             )}
