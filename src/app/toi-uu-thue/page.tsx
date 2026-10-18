@@ -1094,7 +1094,7 @@ export default function TaxOptimizationPage() {
                             {item.dependentName}
                           </p>
                           {item.notes && (
-                            <p className="text-[10px] text-slate-400 mt-0.5">{item.notes}</p>
+                            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">{item.notes}</p>
                           )}
                         </td>
                         <td className="py-3 px-4">
@@ -1102,12 +1102,14 @@ export default function TaxOptimizationPage() {
                             {item.relationship}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-[11px]">
-                          <p className="text-slate-700 dark:text-slate-300">{item.birthDate}</p>
-                          <p className="text-slate-400 font-bold">{item.idNumber}</p>
+                        <td className="py-3 px-4">
+                          <p className="text-xs font-mono font-medium text-slate-700 dark:text-slate-200">{item.birthDate}</p>
+                          <p className="text-xs font-mono font-medium text-slate-700 dark:text-slate-200 mt-0.5">{item.idNumber}</p>
                         </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                          {item.startDate}
+                        <td className="py-3 px-4">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-mono font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                            {item.startDate}
+                          </span>
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex flex-col gap-1 items-start">
