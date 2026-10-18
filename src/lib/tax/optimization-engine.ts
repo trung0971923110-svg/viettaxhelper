@@ -305,6 +305,8 @@ export interface AnnualEqualizerInput {
   thirteenthMonthBonus: number; // Thưởng tháng 13 (thường chi vào tháng 12 hoặc Tết)
   performanceBonus: number; // Thưởng KPI / Dự án đột biến trong năm
   bonusMonth: number; // Tháng nhận thưởng lớn (1-12)
+  secondaryIncome?: number; // Thu nhập từ nguồn thứ hai / nghề tay trái / vãng lai trong năm
+  secondaryTaxWithheld?: number; // Thuế đã tạm khấu trừ tại nguồn thứ 2 (mặc định 10% theo TT 111/2013)
 }
 
 export interface AnnualEqualizerResult {
@@ -313,9 +315,11 @@ export interface AnnualEqualizerResult {
   totalAnnualGross: number;
   totalAnnualTaxPaidMonthly: number; // Tổng số thuế đã bị trừ tạm tính 12 tháng
   annualOfficialTaxOwed: number; // Số thuế thực tế phải nộp khi quyết toán cả năm
-  taxRefundOrDue: number; // Nếu > 0 là ĐƯỢC HOÀN THUẾ, nếu < 0 là nộp thêm
+  taxRefundOrDue: number; // Nếu isRefund = true là ĐƯỢC HOÀN THUẾ, nếu false là PHẢI NỘP THÊM
   isRefund: boolean;
   advice: string;
+  secondaryIncome?: number;
+  secondaryTaxWithheld?: number;
 }
 
 export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqualizerResult {
@@ -349,6 +353,16 @@ export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqu
     monthlyTaxesPaid.push(monthResult.taxAmount);
     totalAnnualTaxPaidMonthly += monthResult.taxAmount;
   }
+
+  // Thu nhập từ nguồn thứ hai / việc ngoài vãng lai (nếu có)
+  const secondaryIncome = Math.max(0, input.secondaryIncome || 0);
+  const secondaryTaxWithheld =
+    input.secondaryTaxWithheld !== undefined
+      ? Math.max(0, input.secondaryTaxWithheld)
+      : Math.round(secondaryIncome * 0.1); // Thông tư 111/2013: tạm khấu trừ 10% tại nguồn
+
+  totalAnnualGross += secondaryIncome;
+  totalAnnualTaxPaidMonthly += secondaryTaxWithheld;
 
   // TÍNH QUYẾT TOÁN CẢ NĂM (Lũy kế 12 tháng)
   // Tổng bảo hiểm nộp trong 12 tháng (tính theo mức lương đóng bảo hiểm thực tế từng tháng)
@@ -384,11 +398,15 @@ export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqu
   const isRefund = diff > 0;
 
   let advice = '';
-  if (isRefund && diff > 100000) {
+  if (diff > 100000) {
     advice = `Do tháng ${input.bonusMonth} có tiền thưởng đột biến bị khấu trừ ở bậc thuế cao (lũy tiến nhảy vọt), khi tính bình quân quyết toán cả năm bạn được san phẳng thu nhập. Bạn có quyền làm thủ tục HOÀN THUẾ hoặc bù trừ vào kỳ tính thuế năm sau!`;
   } else if (diff < -100000) {
-    advice =
-      'Bạn có thể phải nộp thêm một khoản nhỏ do biến động mức đóng hoặc thay đổi thời điểm đăng ký người phụ thuộc.';
+    if (secondaryIncome > 0) {
+      advice = `Do có thêm nguồn thu nhập thứ hai (${secondaryIncome.toLocaleString('vi-VN')} ₫ chỉ bị tạm khấu trừ 10% tại nguồn), khi quyết toán tổng thu nhập bị đẩy lên bậc thuế lũy tiến cao hơn. Bạn cần chuẩn bị nộp bổ sung trước hạn quyết toán 31/03.`;
+    } else {
+      advice =
+        'Do biến động thu nhập hoặc số thuế tạm khấu trừ trong năm chưa đủ so với biểu lũy tiến cả năm, bạn dự kiến phải nộp thêm vào ngân sách nhà nước.';
+    }
   } else {
     advice =
       'Số thuế tạm nộp hàng tháng khớp chuẩn xác với nghĩa vụ thuế quyết toán năm. Không phát sinh số thuế thừa thiếu đáng kể.';
@@ -403,6 +421,8 @@ export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqu
     taxRefundOrDue: Math.abs(Math.round(diff)),
     isRefund,
     advice,
+    secondaryIncome,
+    secondaryTaxWithheld,
   };
 }
 

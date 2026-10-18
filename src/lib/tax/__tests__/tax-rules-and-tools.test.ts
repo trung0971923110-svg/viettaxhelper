@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import Decimal from "decimal.js";
 import { TAX_RULES } from "@/constants/taxRules";
 import { grossToNetDecimal, netToGrossDecimal } from "@/lib/tax/tax-engine-decimal";
+import { calculateAnnualEqualizer } from "@/lib/tax/optimization-engine";
 
 describe("Vietnam Tax Rules & Core Tax Tools Engine", () => {
   describe("1. Centralized Tax Rules Constants Validation", () => {
@@ -102,4 +103,58 @@ describe("Vietnam Tax Rules & Core Tax Tools Engine", () => {
       expect(net).toBe(8_000_000);
     });
   });
+
+  describe("4. Annual Tax Equalizer & Year-End Settlement Dynamic States", () => {
+    it("should calculate tax refund when bonus creates bracket spike (isRefund = true)", () => {
+      const result = calculateAnnualEqualizer({
+        baseMonthlySalary: 35_000_000,
+        region: "I",
+        dependents: 1,
+        period: "H1_2026",
+        thirteenthMonthBonus: 35_000_000,
+        performanceBonus: 0,
+        bonusMonth: 12,
+      });
+
+      expect(result.isRefund).toBe(true);
+      expect(result.taxRefundOrDue).toBeGreaterThan(0);
+      expect(result.totalAnnualTaxPaidMonthly).toBeGreaterThan(result.annualOfficialTaxOwed);
+      expect(result.advice).toContain("HOÀN THUẾ");
+    });
+
+    it("should calculate exact zero difference for uniform income (taxRefundOrDue === 0)", () => {
+      const result = calculateAnnualEqualizer({
+        baseMonthlySalary: 35_000_000,
+        region: "I",
+        dependents: 1,
+        period: "H1_2026",
+        thirteenthMonthBonus: 0,
+        performanceBonus: 0,
+        bonusMonth: 12,
+      });
+
+      expect(result.taxRefundOrDue).toBe(0);
+      expect(result.totalAnnualTaxPaidMonthly).toBe(result.annualOfficialTaxOwed);
+    });
+
+    it("should calculate additional tax due when secondary income pushes into higher bracket (isRefund = false)", () => {
+      const result = calculateAnnualEqualizer({
+        baseMonthlySalary: 35_000_000,
+        region: "I",
+        dependents: 1,
+        period: "H1_2026",
+        thirteenthMonthBonus: 0,
+        performanceBonus: 0,
+        bonusMonth: 12,
+        secondaryIncome: 60_000_000,
+        secondaryTaxWithheld: 6_000_000, // 10% withheld
+      });
+
+      expect(result.isRefund).toBe(false);
+      expect(result.taxRefundOrDue).toBeGreaterThan(0);
+      expect(result.totalAnnualTaxPaidMonthly).toBeLessThan(result.annualOfficialTaxOwed);
+      expect(result.advice).toContain("31/03");
+    });
+  });
 });
+

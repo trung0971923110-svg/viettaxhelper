@@ -45,6 +45,7 @@ import {
   FilePdf,
   ChartBar,
   Table,
+  Briefcase,
 } from "@phosphor-icons/react";
 import Decimal from "decimal.js";
 import CurrencyInput from "@/components/shared/currency-input";
@@ -519,6 +520,8 @@ export default function TaxOptimizationPage() {
         thirteenthMonthBonus: 35000000,
         performanceBonus: 0,
         bonusMonth: 12,
+        secondaryIncome: 0,
+        secondaryTaxWithheld: 0,
       },
       BONUS_3M: {
         baseMonthlySalary: 35000000,
@@ -528,6 +531,8 @@ export default function TaxOptimizationPage() {
         thirteenthMonthBonus: 35000000,
         performanceBonus: 70000000,
         bonusMonth: 12,
+        secondaryIncome: 0,
+        secondaryTaxWithheld: 0,
       },
       EVEN_12M: {
         baseMonthlySalary: 35000000,
@@ -537,6 +542,8 @@ export default function TaxOptimizationPage() {
         thirteenthMonthBonus: 0,
         performanceBonus: 0,
         bonusMonth: 12,
+        secondaryIncome: 0,
+        secondaryTaxWithheld: 0,
       },
       ZERO: {
         baseMonthlySalary: 0,
@@ -546,6 +553,8 @@ export default function TaxOptimizationPage() {
         thirteenthMonthBonus: 0,
         performanceBonus: 0,
         bonusMonth: 12,
+        secondaryIncome: 0,
+        secondaryTaxWithheld: 0,
       },
     }),
     []
@@ -3505,6 +3514,74 @@ export default function TaxOptimizationPage() {
                     </select>
                   </div>
                 </div>
+
+                {/* NGUỒN THU NHẬP THỨ HAI / VÃNG LAI (MÔ PHỎNG NỘP THÊM THUẾ) */}
+                <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 rounded-2xl border border-rose-200 dark:border-rose-900/50 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+                      <Briefcase size={14} className="text-rose-600 dark:text-rose-400" />
+                      <span>NGUỒN THU NHẬP THỨ 2 / VÃNG LAI (NẾU CÓ)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const isCurrentlyActive = (eqInput.secondaryIncome || 0) > 0;
+                        const nextIncome = isCurrentlyActive ? 0 : 60000000;
+                        setEqInput({
+                          ...eqInput,
+                          secondaryIncome: nextIncome,
+                          secondaryTaxWithheld: Math.round(nextIncome * 0.1),
+                        });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
+                      className="text-[10px] font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                      title="Nạp nhanh 60 triệu vãng lai để mô phỏng kịch bản nộp thêm thuế cuối năm"
+                    >
+                      {(eqInput.secondaryIncome || 0) > 0
+                        ? "✕ Xóa thu nhập ngoài"
+                        : "+ Nạp thử 60Tr (Nộp thêm)"}
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Thu nhập ngoài / Freelance / Part-time cả năm (Gross)
+                    </label>
+                    <CurrencyInput
+                      value={eqInput.secondaryIncome || 0}
+                      onChange={(val) => {
+                        setEqInput({
+                          ...eqInput,
+                          secondaryIncome: val,
+                          secondaryTaxWithheld: Math.round(val * 0.1),
+                        });
+                        setSelectedEqPreset("CUSTOM");
+                      }}
+                      placeholder="0 đ (nếu chỉ có thu nhập 1 nơi)"
+                    />
+                  </div>
+
+                  {(eqInput.secondaryIncome || 0) > 0 && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          Thuế đã tạm khấu trừ tại nguồn thứ 2 (VNĐ)
+                        </label>
+                        <span className="text-[10px] text-slate-400">Mặc định 10% (TT 111/2013)</span>
+                      </div>
+                      <CurrencyInput
+                        value={eqInput.secondaryTaxWithheld ?? Math.round((eqInput.secondaryIncome || 0) * 0.1)}
+                        onChange={(val) => {
+                          setEqInput({ ...eqInput, secondaryTaxWithheld: val });
+                          setSelectedEqPreset("CUSTOM");
+                        }}
+                      />
+                      <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-1 leading-tight">
+                        💡 Nguồn thứ hai tạm khấu trừ 10% tại nguồn. Khi quyết toán tổng thu nhập, biểu thuế lũy tiến tăng bậc nên thường làm phát sinh số thuế <strong>phải nộp thêm</strong>.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="pt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -3529,37 +3606,64 @@ export default function TaxOptimizationPage() {
 
           {/* CỘT HIỂN THỊ KẾT QUẢ HOÀN THUẾ / NỘP THÊM */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            {/* THẺ HOÀN THUẾ NỔI BẬT */}
+            {/* THẺ HOÀN THUẾ / PHẢI NỘP THÊM NỔI BẬT */}
             <div
-              className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl ${
-                eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+              className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl transition-all duration-300 ${
+                eqResult.taxRefundOrDue === 0
                   ? "bg-gradient-to-br from-emerald-600 to-teal-700"
-                  : "bg-gradient-to-br from-amber-600 to-orange-700"
+                  : eqResult.isRefund
+                  ? "bg-gradient-to-br from-emerald-600 via-teal-600 to-teal-700"
+                  : "bg-gradient-to-br from-rose-600 via-rose-700 to-amber-700"
               }`}
             >
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold">
-                {eqResult.taxRefundOrDue === 0 ? (
-                  <>
-                    <CheckCircle size={13} className="text-emerald-200" />
-                    <span>CÂN BẰNG 100% — KHỚP NGHĨA VỤ THUẾ</span>
-                  </>
-                ) : eqResult.isRefund ? (
-                  <>
-                    <Sparkles size={13} className="text-emerald-200" />
-                    <span>DỰ KIẾN ĐƯỢC HOÀN THUẾ</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle size={13} className="text-amber-200" />
-                    <span>CẦN NỘP BỔ SUNG</span>
-                  </>
-                )}
-              </span>
-              <h3 className="text-3xl sm:text-4xl font-black mt-2 font-mono tabular-nums">
-                {formatVND(eqResult.taxRefundOrDue)}
-              </h3>
-              <p className="text-xs sm:text-sm text-emerald-100 mt-2 leading-relaxed">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold">
+                  {eqResult.taxRefundOrDue === 0 ? (
+                    <>
+                      <CheckCircle size={14} className="text-emerald-200" />
+                      <span>CÂN BẰNG 100% — KHỚP NGHĨA VỤ THUẾ</span>
+                    </>
+                  ) : eqResult.isRefund ? (
+                    <>
+                      <span className="text-sm">🎉</span>
+                      <span>DỰ KIẾN ĐƯỢC HOÀN THUẾ</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm">⚠️</span>
+                      <span>DỰ KIẾN PHẢI NỘP THÊM</span>
+                    </>
+                  )}
+                </span>
+
+                <span className="text-[11px] font-semibold text-white/85 px-2.5 py-0.5 rounded-md bg-black/15">
+                  {eqResult.taxRefundOrDue === 0
+                    ? "Không phát sinh chênh lệch thuế"
+                    : eqResult.isRefund
+                    ? "Quyết toán hoàn tiền qua eTax Mobile"
+                    : "Hạn nộp: Trước ngày 31/03"}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-baseline gap-2">
+                <h3 className="text-3xl sm:text-4xl font-black font-mono tabular-nums tracking-tight">
+                  {eqResult.taxRefundOrDue === 0
+                    ? "0 ₫"
+                    : `${eqResult.isRefund ? "+" : "-"}${formatVND(eqResult.taxRefundOrDue)}`}
+                </h3>
+              </div>
+
+              <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${
+                eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                  ? "text-emerald-100"
+                  : "text-rose-100"
+              }`}>
                 {eqResult.advice}
+                {!eqResult.isRefund && eqResult.taxRefundOrDue > 0 && (
+                  <span className="block mt-1.5 font-bold text-amber-200">
+                    ⚠️ Lưu ý quan trọng: Cần chuẩn bị ngân sách trước ngày 31/03 để quyết toán đúng hạn luật định.
+                  </span>
+                )}
               </p>
             </div>
 
@@ -3573,15 +3677,25 @@ export default function TaxOptimizationPage() {
                   {formatVND(eqResult.totalAnnualTaxPaidMonthly)}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Bị trừ theo biểu thuế từng tháng (tháng có thưởng bị nhảy bậc cao)
+                  {(eqInput.secondaryIncome || 0) > 0
+                    ? "Bao gồm tạm tính 12 tháng tại công ty chính + tạm khấu trừ 10% nguồn ngoài"
+                    : "Bị trừ theo biểu thuế từng tháng (tháng có thưởng bị nhảy bậc cao)"}
                 </p>
               </div>
 
               <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-2">
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block">
+                <span className={`text-[11px] font-bold block ${
+                  eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}>
                   THUẾ THỰC TẾ QUYẾT TOÁN CẢ NĂM
                 </span>
-                <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                <p className={`text-2xl font-extrabold font-mono tabular-nums ${
+                  eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}>
                   {formatVND(eqResult.annualOfficialTaxOwed)}
                 </p>
                 <p className="text-[11px] text-slate-500">
@@ -3674,7 +3788,8 @@ export default function TaxOptimizationPage() {
 
                         {/* 12 Month Columns */}
                         {eqResult.monthlyIncomes.map((inc, i) => {
-                          const isBonus = i + 1 === eqInput.bonusMonth;
+                          const hasBonus = ((eqInput.thirteenthMonthBonus || 0) > 0 || (eqInput.performanceBonus || 0) > 0);
+                          const isBonus = (i + 1 === eqInput.bonusMonth) && hasBonus;
                           const tax = eqResult.monthlyTaxesPaid[i];
                           const heightPercent = Math.max(14, Math.min(100, Math.round((tax / maxTax) * 100)));
 
@@ -3739,7 +3854,11 @@ export default function TaxOptimizationPage() {
                       {/* Quick Insights Strip below chart */}
                       <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-700">
                         <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
-                          <span className="text-[10px] font-bold text-slate-400 block uppercase">11 Tháng Thường</span>
+                          <span className="text-[10px] font-bold text-slate-400 block uppercase">
+                            {((eqInput.thirteenthMonthBonus || 0) > 0 || (eqInput.performanceBonus || 0) > 0)
+                              ? "11 Tháng Thường"
+                              : "12 Tháng Đều Đặn"}
+                          </span>
                           <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono tabular-nums mt-0.5">
                             {formatVND(eqInput.baseMonthlySalary)}/tháng
                           </p>
@@ -3748,28 +3867,63 @@ export default function TaxOptimizationPage() {
                           </p>
                         </div>
 
-                        <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
-                          <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block uppercase flex items-center gap-1">
-                            <Gift size={11} weight="fill" />
-                            <span>Tháng {eqInput.bonusMonth} (Thưởng Tết)</span>
-                          </span>
-                          <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200 font-mono tabular-nums mt-0.5">
-                            {formatVND(eqResult.monthlyIncomes[eqInput.bonusMonth - 1])}
-                          </p>
-                          <p className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold mt-0.5">
-                            Thuế vọt: {formatVND(eqResult.monthlyTaxesPaid[eqInput.bonusMonth - 1])} (Nhảy bậc)
-                          </p>
-                        </div>
+                        {((eqInput.thirteenthMonthBonus || 0) > 0 || (eqInput.performanceBonus || 0) > 0) ? (
+                          <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block uppercase flex items-center gap-1">
+                              <Gift size={11} weight="fill" />
+                              <span>Tháng {eqInput.bonusMonth} (Thưởng Tết)</span>
+                            </span>
+                            <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200 font-mono tabular-nums mt-0.5">
+                              {formatVND(eqResult.monthlyIncomes[eqInput.bonusMonth - 1])}
+                            </p>
+                            <p className="text-[10px] text-amber-700 dark:text-amber-300 font-mono font-bold mt-0.5">
+                              Thuế vọt: {formatVND(eqResult.monthlyTaxesPaid[eqInput.bonusMonth - 1])} (Nhảy bậc)
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
+                            <span className="text-[10px] font-bold text-slate-400 block uppercase flex items-center gap-1">
+                              <CheckCircle size={11} />
+                              <span>Khoản Thưởng Trong Năm</span>
+                            </span>
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono tabular-nums mt-0.5">
+                              Không có thưởng đột biến
+                            </p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">
+                              Thu nhập 12 tháng đều đặn 100%
+                            </p>
+                          </div>
+                        )}
 
-                        <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 block uppercase">
-                            {eqResult.taxRefundOrDue === 0 ? "Khớp Quyết Toán" : eqResult.isRefund ? "Được Hoàn Trả" : "Nộp Bổ Sung"}
+                        <div className={`p-2.5 rounded-xl border ${
+                          eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                            ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800"
+                            : "bg-rose-50/80 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800"
+                        }`}>
+                          <span className={`text-[10px] font-bold block uppercase ${
+                            eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-700 dark:text-rose-400"
+                          }`}>
+                            {eqResult.taxRefundOrDue === 0 ? "Khớp Quyết Toán" : eqResult.isRefund ? "Được Hoàn Trả" : "Phải Nộp Thêm"}
                           </span>
-                          <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 font-mono tabular-nums mt-0.5">
+                          <p className={`text-xs font-extrabold font-mono tabular-nums mt-0.5 ${
+                            eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-rose-700 dark:text-rose-300"
+                          }`}>
                             {eqResult.taxRefundOrDue === 0 ? "0 ₫" : `${eqResult.isRefund ? "+" : "-"}${formatVND(eqResult.taxRefundOrDue)}`}
                           </p>
-                          <p className="text-[10px] text-emerald-600/90 dark:text-emerald-400/90 mt-0.5">
-                            {eqResult.taxRefundOrDue === 0 ? "Thu nhập đều đặn, không lệch thuế" : eqResult.isRefund ? "San phẳng 12 tháng hoàn tiền" : "Quyết toán theo luật"}
+                          <p className={`text-[10px] mt-0.5 ${
+                            eqResult.taxRefundOrDue === 0 || eqResult.isRefund
+                              ? "text-emerald-600/90 dark:text-emerald-400/90"
+                              : "text-rose-600/90 dark:text-rose-400/90"
+                          }`}>
+                            {eqResult.taxRefundOrDue === 0
+                              ? "Thu nhập đều đặn, không lệch thuế"
+                              : eqResult.isRefund
+                              ? "San phẳng 12 tháng hoàn tiền"
+                              : "Cần nộp trước ngày 31/03"}
                           </p>
                         </div>
                       </div>
