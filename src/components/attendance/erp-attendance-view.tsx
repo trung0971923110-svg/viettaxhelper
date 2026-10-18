@@ -4451,15 +4451,17 @@ export default function ErpAttendanceView({
   // CÁC THAO TÁC TAB KHAI BÁO LOẠI NGHỈ VẮNG (Hiện đại: Thêm, Sửa, Xóa, Lưu tất cả)
   // =========================================================================
   const handleToggleAddToTotalWork = (id: string) => {
-    const next = absenceTypes.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            addToTotalWork: !item.addToTotalWork,
-            salaryRate: !item.addToTotalWork ? 100 : 0,
-          }
-        : item
-    );
+    const next = absenceTypes.map((item) => {
+      if (item.id !== id) return item;
+      const willBeCompanyPaid = !item.addToTotalWork;
+      return {
+        ...item,
+        addToTotalWork: willBeCompanyPaid,
+        salaryRate: willBeCompanyPaid ? 100 : 0,
+        // Loại trừ lẫn nhau: Khi bật hưởng lương DN, tự động tắt hưởng BHXH
+        hasSocialInsurance: willBeCompanyPaid ? false : item.hasSocialInsurance,
+      };
+    });
     setAbsenceTypes(next);
     try {
       localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
@@ -4469,14 +4471,17 @@ export default function ErpAttendanceView({
   };
 
   const handleToggleSocialInsurance = (id: string) => {
-    const next = absenceTypes.map((item) =>
-      item.id === id
-        ? {
-            ...item,
-            hasSocialInsurance: !item.hasSocialInsurance,
-          }
-        : item
-    );
+    const next = absenceTypes.map((item) => {
+      if (item.id !== id) return item;
+      const willBeBhxh = !item.hasSocialInsurance;
+      return {
+        ...item,
+        hasSocialInsurance: willBeBhxh,
+        // Loại trừ lẫn nhau: Khi bật hưởng BHXH, tự động tắt hưởng lương DN
+        addToTotalWork: willBeBhxh ? false : item.addToTotalWork,
+        salaryRate: willBeBhxh ? 0 : item.salaryRate,
+      };
+    });
     setAbsenceTypes(next);
     try {
       localStorage.setItem(STORAGE_KEY_ABSENCE_TYPES, JSON.stringify(next));
@@ -4502,8 +4507,11 @@ export default function ErpAttendanceView({
     setAbsModalCode(t.code);
     setAbsModalName(t.name);
     setAbsModalDesc(t.description || "");
-    setAbsModalAddToTotal(t.addToTotalWork ?? true);
-    setAbsModalHasBhxh(t.hasSocialInsurance ?? false);
+    // Chuẩn hóa loại trừ lẫn nhau: 100% DN hoặc BHXH hoặc Không lương
+    const isCompanyPaid = Boolean(t.addToTotalWork);
+    const isBhxhPaid = !isCompanyPaid && Boolean(t.hasSocialInsurance);
+    setAbsModalAddToTotal(isCompanyPaid);
+    setAbsModalHasBhxh(isBhxhPaid);
     setIsAbsModalOpen(true);
   };
 
@@ -9080,58 +9088,158 @@ export default function ErpAttendanceView({
                       />
                     </div>
 
-                    <div className="space-y-2.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <div
-                        role="switch"
-                        aria-checked={absModalAddToTotal}
-                        onClick={() => setAbsModalAddToTotal(!absModalAddToTotal)}
-                        className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors"
-                      >
-                        <span
-                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out mt-0.5 ${
-                            absModalAddToTotal ? "bg-emerald-600" : "bg-slate-200 dark:bg-slate-700"
-                          }`}
-                        >
-                          <span
-                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                              absModalAddToTotal ? "translate-x-4" : "translate-x-0"
-                            }`}
-                          />
-                        </span>
-                        <div className="text-xs flex-1 min-w-0">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">
-                            Hưởng 100% lương doanh nghiệp (Cộng vào tổng công)
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                            Khi duyệt đơn, hệ thống tự động cộng công làm việc tính lương (áp dụng cho Phép năm, Công tác, Việc riêng có lương...).
-                          </span>
-                        </div>
-                      </div>
+                    {/* CƠ CHẾ CHI TRẢ & CHẾ ĐỘ CÔNG (RADIO CARD GROUP - LOẠI TRỪ LẪN NHAU / MUTUAL EXCLUSION) */}
+                    <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                        Cơ chế chi trả &amp; Chế độ tính công <span className="text-rose-500">*</span>
+                      </label>
 
-                      <div
-                        role="switch"
-                        aria-checked={absModalHasBhxh}
-                        onClick={() => setAbsModalHasBhxh(!absModalHasBhxh)}
-                        className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 cursor-pointer select-none transition-colors"
-                      >
-                        <span
-                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out mt-0.5 ${
-                            absModalHasBhxh ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
+                      <div className="space-y-2" role="radiogroup" aria-label="Cơ chế chi trả loại nghỉ">
+                        {/* 1. Doanh nghiệp trả lương (Hưởng 100% lương) */}
+                        <div
+                          role="radio"
+                          aria-checked={absModalAddToTotal && !absModalHasBhxh}
+                          tabIndex={0}
+                          onClick={() => {
+                            setAbsModalAddToTotal(true);
+                            setAbsModalHasBhxh(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === " " || e.key === "Enter") {
+                              setAbsModalAddToTotal(true);
+                              setAbsModalHasBhxh(false);
+                            }
+                          }}
+                          className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                            absModalAddToTotal && !absModalHasBhxh
+                              ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600 shadow-2xs ring-1 ring-emerald-500/20"
+                              : "bg-white dark:bg-slate-850/60 border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-800/60"
                           }`}
                         >
-                          <span
-                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                              absModalHasBhxh ? "translate-x-4" : "translate-x-0"
-                            }`}
-                          />
-                        </span>
-                        <div className="text-xs flex-1 min-w-0">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">
-                            Chế độ Bảo hiểm Xã hội (BHXH) chi trả
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                            Do quỹ BHXH chi trả trợ cấp (Ốm đau 75%, Con ốm, Thai sản). Doanh nghiệp không cộng vào công làm việc để tránh trả lương trùng lặp.
-                          </span>
+                          <div className="pt-0.5">
+                            <div
+                              className={`size-4 rounded-full border flex items-center justify-center transition-colors ${
+                                absModalAddToTotal && !absModalHasBhxh
+                                  ? "border-emerald-600 bg-emerald-600"
+                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                              }`}
+                            >
+                              {absModalAddToTotal && !absModalHasBhxh && (
+                                <div className="size-1.5 rounded-full bg-white" />
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-xs flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900 dark:text-slate-100">
+                                Doanh nghiệp trả lương (Hưởng 100% lương)
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+                                + Cộng vào tổng công
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block leading-relaxed">
+                              Khi duyệt đơn, hệ thống tự động cộng công làm việc tính đủ 100% lương (áp dụng cho: Phép năm, Công tác, Việc riêng có lương theo Điều 115 BLLĐ...).
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* 2. Bảo hiểm Xã hội (BHXH) chi trả */}
+                        <div
+                          role="radio"
+                          aria-checked={!absModalAddToTotal && absModalHasBhxh}
+                          tabIndex={0}
+                          onClick={() => {
+                            setAbsModalAddToTotal(false);
+                            setAbsModalHasBhxh(true);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === " " || e.key === "Enter") {
+                              setAbsModalAddToTotal(false);
+                              setAbsModalHasBhxh(true);
+                            }
+                          }}
+                          className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                            !absModalAddToTotal && absModalHasBhxh
+                              ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600 shadow-2xs ring-1 ring-blue-500/20"
+                              : "bg-white dark:bg-slate-850/60 border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          <div className="pt-0.5">
+                            <div
+                              className={`size-4 rounded-full border flex items-center justify-center transition-colors ${
+                                !absModalAddToTotal && absModalHasBhxh
+                                  ? "border-blue-600 bg-blue-600"
+                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                              }`}
+                            >
+                              {!absModalAddToTotal && absModalHasBhxh && (
+                                <div className="size-1.5 rounded-full bg-white" />
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-xs flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900 dark:text-slate-100">
+                                Bảo hiểm Xã hội (BHXH) chi trả
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300">
+                                Trợ cấp từ Quỹ BHXH
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block leading-relaxed">
+                              Do cơ quan BHXH chi trả trợ cấp trực tiếp (Ốm đau 75%, Con ốm, Thai sản). Doanh nghiệp không cộng vào công làm việc để tránh chi trả trùng lặp.
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* 3. Nghỉ không hưởng lương (Trừ công - RO) */}
+                        <div
+                          role="radio"
+                          aria-checked={!absModalAddToTotal && !absModalHasBhxh}
+                          tabIndex={0}
+                          onClick={() => {
+                            setAbsModalAddToTotal(false);
+                            setAbsModalHasBhxh(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === " " || e.key === "Enter") {
+                              setAbsModalAddToTotal(false);
+                              setAbsModalHasBhxh(false);
+                            }
+                          }}
+                          className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                            !absModalAddToTotal && !absModalHasBhxh
+                              ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-400 dark:border-rose-600 shadow-2xs ring-1 ring-rose-500/20"
+                              : "bg-white dark:bg-slate-850/60 border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          }`}
+                        >
+                          <div className="pt-0.5">
+                            <div
+                              className={`size-4 rounded-full border flex items-center justify-center transition-colors ${
+                                !absModalAddToTotal && !absModalHasBhxh
+                                  ? "border-rose-600 bg-rose-600"
+                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                              }`}
+                            >
+                              {!absModalAddToTotal && !absModalHasBhxh && (
+                                <div className="size-1.5 rounded-full bg-white" />
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-xs flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900 dark:text-slate-100">
+                                Nghỉ không hưởng lương (Trừ công - RO)
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300">
+                                Trừ ngày công
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block leading-relaxed">
+                              Không cộng công tính lương và không hưởng trợ cấp BHXH (áp dụng cho: Nghỉ không lương, Việc riêng không lương, Vắng không phép...).
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
