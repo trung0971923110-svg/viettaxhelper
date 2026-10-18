@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { Smartphone } from "lucide-react";
 import {
   ShieldCheck,
   UsersThree as Users,
@@ -3665,6 +3666,50 @@ export default function TaxOptimizationPage() {
                   </span>
                 )}
               </p>
+
+              {/* CỤM NÚT HÀNH ĐỘNG NHANH CHUYỂN ĐỔI (CONVERSION ACTIONS) */}
+              {eqResult.isRefund && eqResult.taxRefundOrDue > 0 && (
+                <div className="mt-5 pt-4 border-t border-white/20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const uqTemplate = OFFICIAL_TAX_TEMPLATES.find(
+                        (t) => t.id === "mau-08-uq-qtt" || t.id === "mau-02-uq-qtt"
+                      );
+                      if (uqTemplate) {
+                        handleDownloadDoc(uqTemplate.downloadFileName, uqTemplate.rawText);
+                      }
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-bold transition-all shadow-sm hover:shadow active:scale-[0.99] cursor-pointer"
+                    title="Tải văn bản Word mẫu 08/UQ-QTT-TNCN chuẩn Thông tư 80/2021/TT-BTC"
+                  >
+                    <FileText size={16} weight="bold" className="text-emerald-700 shrink-0" />
+                    <span>Tải mẫu Giấy ủy quyền quyết toán (Mẫu 08/UQ-QTT-TNCN)</span>
+                  </button>
+
+                  <Link
+                    href="/huong-dan/quyet-toan"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-all border border-white/30 backdrop-blur active:scale-[0.99] cursor-pointer text-center"
+                    title="Xem quy trình 4 bước tự quyết toán online nhận tiền hoàn thuế về tài khoản"
+                  >
+                    <Smartphone size={16} className="shrink-0" />
+                    <span>Hướng dẫn tự quyết toán online trên eTax Mobile</span>
+                  </Link>
+                </div>
+              )}
+
+              {!eqResult.isRefund && eqResult.taxRefundOrDue > 0 && (
+                <div className="mt-5 pt-4 border-t border-white/20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <Link
+                    href="/huong-dan/quyet-toan"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white text-rose-800 hover:bg-rose-50 text-xs font-bold transition-all shadow-sm hover:shadow active:scale-[0.99] cursor-pointer text-center"
+                    title="Xem quy trình và mốc thời gian nộp thuế bổ sung trước 31/03"
+                  >
+                    <Smartphone size={16} className="text-rose-700 shrink-0" />
+                    <span>Hướng dẫn nộp thuế bổ sung trên eTax Mobile</span>
+                  </Link>
+                </div>
+              )}
             </div>
 
             {/* SO SÁNH 2 SỐ LIỆU QUYẾT TOÁN */}

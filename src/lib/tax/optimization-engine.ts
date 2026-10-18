@@ -514,19 +514,19 @@ Nếu có bất kỳ sai phạm nào, tôi xin chịu hoàn toàn trách nhiệm
                                                              (Ký và ghi rõ họ tên)`,
   },
   {
-    id: 'mau-02-uq-qtt',
-    code: 'Mẫu 02/UQ-QTT-TNCN',
+    id: 'mau-08-uq-qtt',
+    code: 'Mẫu 08/UQ-QTT-TNCN',
     title: 'Giấy ủy quyền quyết toán thuế TNCN cho Doanh nghiệp',
     category: 'Quyết toán thuế',
     description:
-      'Dành cho cá nhân chỉ có duy nhất 1 nguồn thu nhập tại doanh nghiệp ký HĐLĐ từ 3 tháng trở lên để ủy quyền cho công ty quyết toán thuế thay.',
-    downloadFileName: 'Mau_02_UQ_QTT_TNCN_Giay_Uy_Quyen.doc',
+      'Ban hành kèm Thông tư 80/2021/TT-BTC dành cho cá nhân chỉ có thu nhập tại 1 doanh nghiệp (hoặc có thu nhập vãng lai ≤ 10Tr/tháng đã khấu trừ 10%) ủy quyền cho công ty quyết toán thay.',
+    downloadFileName: 'Mau_08_UQ_QTT_TNCN_Giay_Uy_Quyen.doc',
     rawText: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
 Độc lập - Tự do - Hạnh phúc
 -----------------
 
 GIẤY ỦY QUYỀN QUYẾT TOÁN THUẾ THU NHẬP CÁ NHÂN
-[Mẫu số: 02/UQ-QTT-TNCN theo Thông tư 80/2021/TT-BTC]
+[Mẫu số: 08/UQ-QTT-TNCN ban hành kèm theo Thông tư 80/2021/TT-BTC]
 
 Kính gửi: .............................................................. (Tên doanh nghiệp chi trả thu nhập)
 
