@@ -352,86 +352,109 @@ NGƯỜI LÀM CAM KẾT
             </div>
           </div>
 
-          {/* Checkbox Mẫu Cam kết 08/CK-TNCN (Chỉ áp dụng cá nhân cư trú) */}
+          {/* CÔNG TẮC VÀNG: ALERT CARD TƯƠNG TÁC MẪU CAM KẾT 08/CK-TNCN */}
           {residencyStatus === "resident" && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label
-                className={`block relative p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none ${
+              <div
+                className={`relative rounded-2xl border-2 transition-all overflow-hidden ${
                   hasCommitment08
-                    ? "bg-amber-50/90 dark:bg-amber-950/40 border-amber-500 dark:border-amber-500 shadow-md ring-2 ring-amber-500/20"
-                    : "bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/70 hover:border-amber-300 hover:bg-amber-50/70"
+                    ? "bg-gradient-to-b from-amber-50/90 to-amber-100/70 dark:from-amber-950/40 dark:to-amber-900/30 border-amber-500 dark:border-amber-500 ring-2 ring-amber-500/25 shadow-md"
+                    : "bg-amber-50/50 dark:bg-amber-950/25 border-amber-300/80 dark:border-amber-800/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs"
                 }`}
               >
-                {/* Header card với Badge trạng thái */}
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2">
+                {/* Phần thân trên: Tiêu đề + Công tắc gạt (Golden Switch) */}
+                <div
+                  onClick={() => setHasCommitment08(!hasCommitment08)}
+                  className="p-3.5 pb-2.5 flex items-center justify-between gap-3 cursor-pointer select-none"
+                >
+                  <div className="flex items-start gap-2.5">
                     <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         hasCommitment08
                           ? "bg-amber-500 text-white shadow-xs"
-                          : "bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200"
+                          : "bg-amber-200/90 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200"
                       }`}
                     >
-                      <FileText size={14} weight="bold" />
+                      <ShieldCheck size={18} weight={hasCommitment08 ? "fill" : "bold"} />
                     </div>
-                    <span className="text-xs font-bold text-amber-950 dark:text-amber-100">
-                      Bản Cam Kết Mẫu 08/CK-TNCN
-                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                          Bản Cam Kết Mẫu 08/CK-TNCN
+                        </span>
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                            hasCommitment08
+                              ? "bg-emerald-600 text-white"
+                              : "bg-amber-200/90 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200"
+                          }`}
+                        >
+                          {hasCommitment08 ? "MIỄN TRỪ 10%" : "ĐIỀU KIỆN"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 font-medium mt-0.5">
+                        Phương án tạm thời không khấu trừ thuế TNCN 10%
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Badge điều kiện / trạng thái */}
+                  {/* Công tắc gạt (Interactive Toggle Switch) */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hasCommitment08}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHasCommitment08(!hasCommitment08);
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500/30 ${
+                        hasCommitment08 ? "bg-amber-500" : "bg-slate-300 dark:bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          hasCommitment08 ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Phần thân dưới: Diễn giải điều kiện & Trạng thái tác động tài chính */}
+                <div className="px-3.5 pb-3 space-y-2">
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-amber-200/70 dark:border-amber-900/50">
+                    ⚖️ <strong>Điều kiện luật định:</strong> Cá nhân đã được cấp MST, chỉ có duy nhất nguồn thu nhập tại đây và ước tính tổng thu nhập cả năm dưới <strong>132.000.000 đ</strong> (dưới mức chịu thuế).
+                  </p>
+
                   {hasCommitment08 ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-2xs">
-                      <CheckCircle size={12} weight="fill" />
-                      MIỄN TRỪ 10%
-                    </span>
+                    <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold">
+                      <span className="flex items-center gap-1.5">
+                        <CheckCircle size={14} weight="fill" className="text-emerald-600" />
+                        Đã áp dụng: Khấu trừ 0 đ (CTV nhận đủ 100%)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCommitmentModal(true)}
+                        className="text-[10px] underline font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 cursor-pointer"
+                      >
+                        Xem mẫu 08
+                      </button>
+                    </div>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
-                      Điều kiện miễn trừ
-                    </span>
+                    <div className="flex items-center justify-between text-[11px] text-amber-900/80 dark:text-amber-300/80 pt-0.5">
+                      <span>Gạt công tắc để áp dụng miễn trừ thuế tạm nộp</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCommitmentModal(true)}
+                        className="font-bold underline text-amber-800 dark:text-amber-300 hover:text-amber-950 cursor-pointer"
+                      >
+                        Xem trước Mẫu 08
+                      </button>
+                    </div>
                   )}
                 </div>
-
-                {/* Nội dung tương tác */}
-                <div className="flex items-start gap-3">
-                  <div className="pt-0.5">
-                    <input
-                      type="checkbox"
-                      checked={hasCommitment08}
-                      onChange={(e) => setHasCommitment08(e.target.checked)}
-                      className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-amber-300 cursor-pointer"
-                    />
-                  </div>
-
-                  <div className="text-xs space-y-1.5 flex-1 min-w-0">
-                    <p className="text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/90">
-                      Cá nhân có <strong>Mã số thuế</strong>, chỉ có duy nhất thu nhập tại đây và ước tính tổng thu nhập cả năm <strong>dưới 132 triệu</strong> (sau khi trừ gia cảnh).
-                    </p>
-
-                    {hasCommitment08 ? (
-                      <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-300 dark:border-amber-700/80 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
-                        <span>✓ Doanh nghiệp tạm thời KHÔNG khấu trừ 10%</span>
-                        <span className="font-mono font-bold text-xs">Thuế: 0 đ</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between text-[11px] text-amber-800/80 dark:text-amber-300/80">
-                        <span>Tích chọn nếu CTV đã nộp bản cam kết hợp lệ</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setShowCommitmentModal(true);
-                          }}
-                          className="font-bold underline hover:text-amber-950 dark:hover:text-amber-100 cursor-pointer"
-                        >
-                          Xem mẫu 08
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </label>
+              </div>
             </div>
           )}
 
