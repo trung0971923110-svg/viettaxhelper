@@ -1915,7 +1915,7 @@ export default function TaxOptimizationPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                     <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400" />
-                    <span>Gói Benchmark Mẫu (Tránh Bẫy Zero-State):</span>
+                    <span>Gợi ý mức thu nhập tham chiếu:</span>
                   </span>
                   <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline">
                     Click để nạp ngay cấu trúc lương tối ưu
@@ -2624,7 +2624,7 @@ export default function TaxOptimizationPage() {
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                   <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400" />
-                  <span>Kịch Bản Cặp Đôi Mẫu (Tránh Bẫy Zero-State):</span>
+                  <span>Gợi ý kịch bản gia đình tham chiếu:</span>
                 </span>
                 <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline">
                   Click để nạp ngay kịch bản lương 2 vợ chồng & con cái
