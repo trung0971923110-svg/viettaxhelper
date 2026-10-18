@@ -32,7 +32,15 @@ import {
   Folder,
   Plus,
   Minus,
+  ForkKnife,
+  GasPump,
+  PhoneCall,
+  TShirt,
+  Briefcase,
+  Sliders,
+  ArrowsCounterClockwise,
 } from "@phosphor-icons/react";
+import CurrencyInput from "@/components/shared/currency-input";
 import {
   RawEmployeeRow,
   ValidationError,
@@ -55,6 +63,146 @@ import TermHelp from "@/components/shared/term-help";
 import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
 import Link from "next/link";
 import { useAuth } from "@/hooks/use-auth";
+
+export interface CompanyAllowanceSetting {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  category: "tax_exempt" | "taxable";
+  defaultAmount: number;
+  amount: number;
+  enabled: boolean;
+  legalBasis: string;
+  taxLimitNote: string;
+  isInsuranceSubject?: boolean;
+}
+
+export const DEFAULT_COMPANY_ALLOWANCES: CompanyAllowanceSetting[] = [
+  {
+    id: "alw_meal",
+    code: "MEAL",
+    name: "Tiền Ăn Trưa / Ăn Giữa Ca",
+    shortName: "Ăn trưa / Cơm ca",
+    category: "tax_exempt",
+    defaultAmount: 730000,
+    amount: 730000,
+    enabled: true,
+    legalBasis: "Khoản 4 Điều 22 Thông tư 26/2015/TT-BTC",
+    taxLimitNote: "Miễn thuế tối đa 730.000 đ/tháng",
+  },
+  {
+    id: "alw_transport",
+    code: "TRANSPORT",
+    name: "Phụ Cấp Xăng Xe / Đi Lại",
+    shortName: "Xăng xe / Đi lại",
+    category: "tax_exempt",
+    defaultAmount: 500000,
+    amount: 500000,
+    enabled: true,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    taxLimitNote: "Khoán chi công tác phí miễn thuế",
+  },
+  {
+    id: "alw_phone",
+    code: "PHONE",
+    name: "Phụ Cấp Điện Thoại / Liên Lạc",
+    shortName: "Điện thoại liên lạc",
+    category: "tax_exempt",
+    defaultAmount: 300000,
+    amount: 300000,
+    enabled: true,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    taxLimitNote: "Khoán chi công việc miễn thuế",
+  },
+  {
+    id: "alw_uniform",
+    code: "UNIFORM",
+    name: "Phụ Cấp Trang Phục",
+    shortName: "Trang phục / Đồng phục",
+    category: "tax_exempt",
+    defaultAmount: 416000,
+    amount: 416000,
+    enabled: false,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    taxLimitNote: "Miễn tối đa 5.000.000 đ/năm (~416k/tháng)",
+  },
+  {
+    id: "alw_attendance",
+    code: "ATTENDANCE",
+    name: "Phụ Cấp Chuyên Cần",
+    shortName: "Chuyên cần / Điểm danh",
+    category: "taxable",
+    defaultAmount: 500000,
+    amount: 500000,
+    enabled: true,
+    legalBasis: "Khoản 2 Điều 2 Thông tư 111/2013/TT-BTC",
+    taxLimitNote: "Chịu thuế TNCN 100%, không trích BHXH",
+  },
+  {
+    id: "alw_responsibility",
+    code: "RESPONSIBILITY",
+    name: "Phụ Cấp Trách Nhiệm / Chức Vụ",
+    shortName: "Trách nhiệm / Chức vụ",
+    category: "taxable",
+    defaultAmount: 1000000,
+    amount: 1000000,
+    enabled: false,
+    legalBasis: "Điểm b Khoản 1 Điều 30 TT 59/2015/TT-BLĐTBXH",
+    taxLimitNote: "Chịu thuế TNCN & trích nộp BHXH",
+    isInsuranceSubject: true,
+  },
+];
+
+function applyAllowancesToEmployees(
+  employees: RawEmployeeRow[],
+  allowances: CompanyAllowanceSetting[]
+): RawEmployeeRow[] {
+  const activeAllowances = allowances.filter((a) => a.enabled && a.amount > 0);
+  const companyCodes = new Set(allowances.map((a) => a.code));
+
+  return employees.map((emp) => {
+    // Giữ lại phụ cấp riêng không nằm trong danh mục công ty chuẩn
+    const existingCustomItems = (emp.allowanceItems || []).filter(
+      (item) => !companyCodes.has(item.code)
+    );
+
+    // Gán các phụ cấp công ty đang bật
+    const updatedItems = [
+      ...existingCustomItems,
+      ...activeAllowances.map((a) => ({
+        code: a.code,
+        amount: a.amount,
+        customName: a.name,
+        note: a.legalBasis,
+      })),
+    ];
+
+    return {
+      ...emp,
+      allowanceItems: updatedItems,
+    };
+  });
+}
+
+function getAllowanceIcon(code: string) {
+  switch (code) {
+    case "MEAL":
+      return ForkKnife;
+    case "TRANSPORT":
+      return GasPump;
+    case "PHONE":
+      return PhoneCall;
+    case "UNIFORM":
+      return TShirt;
+    case "ATTENDANCE":
+      return CalendarCheck;
+    case "RESPONSIBILITY":
+      return Briefcase;
+    default:
+      return ShieldCheck;
+  }
+}
 
 export default function BatchPayrollPage() {
   const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
@@ -130,6 +278,69 @@ export default function BatchPayrollPage() {
   // Dropdown Thao tác Excel (Tải mẫu, Tải file khác, Xuất file báo cáo)
   const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState(false);
   const excelDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Cấu hình Chính Sách Phụ Cấp & Phúc Lợi Doanh Nghiệp (Khúc giữa)
+  const [companyAllowances, setCompanyAllowances] = useState<CompanyAllowanceSetting[]>(DEFAULT_COMPANY_ALLOWANCES);
+  const companyAllowancesRef = useRef<CompanyAllowanceSetting[]>(DEFAULT_COMPANY_ALLOWANCES);
+
+  useEffect(() => {
+    companyAllowancesRef.current = companyAllowances;
+  }, [companyAllowances]);
+
+  // Áp dụng phụ cấp và tính toán lại toàn bộ bảng lương tức thì (Live Reactive Decimal.js)
+  const applyAndRecalculate = useCallback(
+    async (
+      newAllowances: CompanyAllowanceSetting[],
+      currentRaw: RawEmployeeRow[]
+    ) => {
+      const updatedEmployees = applyAllowancesToEmployees(currentRaw, newAllowances);
+      setRawEmployees(updatedEmployees);
+      if (updatedEmployees.length > 0) {
+        const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(updatedEmployees, period);
+        setCalculatedList(cList);
+        setSummary(cSum);
+        if (selectedEmployeeForPayslip) {
+          const fresh = cList.find((c) => c.employeeCode === selectedEmployeeForPayslip.employeeCode);
+          if (fresh) setSelectedEmployeeForPayslip(fresh);
+        }
+      }
+    },
+    [period, selectedEmployeeForPayslip]
+  );
+
+  const handleToggleAllowance = useCallback(
+    async (code: string) => {
+      if (!isElevated) return;
+      const next = companyAllowances.map((item) =>
+        item.code === code ? { ...item, enabled: !item.enabled } : item
+      );
+      setCompanyAllowances(next);
+      companyAllowancesRef.current = next;
+      await applyAndRecalculate(next, rawEmployees);
+    },
+    [isElevated, companyAllowances, rawEmployees, applyAndRecalculate]
+  );
+
+  const handleChangeAllowanceAmount = useCallback(
+    async (code: string, newAmount: number) => {
+      if (!isElevated) return;
+      const next = companyAllowances.map((item) =>
+        item.code === code ? { ...item, amount: Math.max(0, newAmount) } : item
+      );
+      setCompanyAllowances(next);
+      companyAllowancesRef.current = next;
+      await applyAndRecalculate(next, rawEmployees);
+    },
+    [isElevated, companyAllowances, rawEmployees, applyAndRecalculate]
+  );
+
+  const handleResetAllowances = useCallback(async () => {
+    if (!isElevated) return;
+    const next = DEFAULT_COMPANY_ALLOWANCES;
+    setCompanyAllowances(next);
+    companyAllowancesRef.current = next;
+    await applyAndRecalculate(next, rawEmployees);
+  }, [isElevated, rawEmployees, applyAndRecalculate]);
 
   // Đóng dropdown khi click bên ngoài
   useEffect(() => {
@@ -227,20 +438,22 @@ export default function BatchPayrollPage() {
         throw new Error(data.message || "Không thể trích xuất dữ liệu từ hệ thống ERP");
       }
 
-      setRawEmployees(data.rawEmployees);
+      const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current);
+      setRawEmployees(rawWithAllowances);
       setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
-      setFileSize(`${data.rawEmployees.length} nhân sự`);
+      setFileSize(`${rawWithAllowances.length} nhân sự`);
       
-      // Gán trực tiếp kết quả tính toán siêu tốc từ Rule Engine (Decimal.js)
-      setCalculatedList(data.calculatedList);
-      setSummary(data.summary);
+      // Gán trực tiếp kết quả tính toán siêu tốc từ Rule Engine (Decimal.js) kết hợp chính sách phụ cấp
+      const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
+      setCalculatedList(cList);
+      setSummary(cSum);
       setValidationErrors([]);
       setLastSyncedAt(new Date());
 
       if (!silent) {
         setSyncMessage({
           type: "success",
-          text: `Đã tự động trích xuất và tính toán bảng lương cho ${data.rawEmployees.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
+          text: `Đã tự động trích xuất và tính toán bảng lương cho ${rawWithAllowances.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
         });
       }
     } catch (err: unknown) {
@@ -319,14 +532,17 @@ export default function BatchPayrollPage() {
       ...emp,
       rowNumber: index + 3,
     }));
-    setRawEmployees(formattedSample);
+    const sampleWithAllowances = applyAllowancesToEmployees(formattedSample, companyAllowancesRef.current);
+    setRawEmployees(sampleWithAllowances);
     setDataSource("custom_file");
     setFileName("Du_Lieu_Mau_Doanh_Nghiep.xlsx");
     setFileSize("14.5 KB");
-    const errors = validatePayrollData(formattedSample);
+    const errors = validatePayrollData(sampleWithAllowances);
     setValidationErrors(errors);
-    setCalculatedList([]);
-    setSummary(null);
+    calculatePayrollBatchAsync(sampleWithAllowances, period).then(({ calculatedList: cList, summary: cSum }) => {
+      setCalculatedList(cList);
+      setSummary(cSum);
+    });
   };
 
   // 3. Xử lý khi upload file (Tự động tính toán bảng lương ngay lập tức)
@@ -338,16 +554,17 @@ export default function BatchPayrollPage() {
       setFileName(file.name);
       setFileSize((file.size / 1024).toFixed(1) + " KB");
       const rows = await parsePayrollExcel(file);
-      setRawEmployees(rows);
+      const rowsWithAllowances = applyAllowancesToEmployees(rows, companyAllowancesRef.current);
+      setRawEmployees(rowsWithAllowances);
       setDataSource("custom_file");
       
-      const errors = validatePayrollData(rows);
+      const errors = validatePayrollData(rowsWithAllowances);
       setValidationErrors(errors);
       
       // Tự động tính toán tức thì ngay khi nạp file
       setIsProcessing(true);
       const { calculatedList: resultList, summary: resultSummary } =
-        await calculatePayrollBatchAsync(rows, period, (percent) => {
+        await calculatePayrollBatchAsync(rowsWithAllowances, period, (percent) => {
           setProgress(percent);
         });
       setCalculatedList(resultList);
@@ -1142,6 +1359,182 @@ export default function BatchPayrollPage() {
               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block">
                 BH: {formatVND(activeSummary.totalEmployerInsurance)}
               </span>
+            </div>
+          </div>
+
+          {/* BƯỚC 3.5: CẤU HÌNH CHÍNH SÁCH PHỤ CẤP & PHÚC LỢI DOANH NGHIỆP (KHÚC GIỮA) */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
+            {/* HEADER KHỐI PHỤ CẤP */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-xs">
+                  <Sliders size={20} weight="bold" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      Chính Sách Phụ Cấp &amp; Phúc Lợi Doanh Nghiệp
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Áp dụng hàng loạt
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Bật/tắt ô kiểm và tùy chỉnh số tiền từng phụ cấp (Cơm trưa, Xăng xe, Điện thoại, Trang phục, Chuyên cần, Trách nhiệm). Khi bật, ô nhập sáng lên và tự động tính lại bảng lương thời gian thực.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap self-start md:self-center shrink-0">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <span className="text-slate-400">Đang bật:</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
+                    {companyAllowances.filter((a) => a.enabled).length} / {companyAllowances.length}
+                  </span>
+                  <span>mục</span>
+                </div>
+
+                {isElevated ? (
+                  <button
+                    type="button"
+                    onClick={handleResetAllowances}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-2xs"
+                    title="Khôi phục về mức phụ cấp chuẩn quy định của pháp luật"
+                  >
+                    <ArrowsCounterClockwise size={14} weight="bold" />
+                    <span>Khôi phục mức chuẩn</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-medium text-slate-400 italic bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl">
+                    Chế độ xem nhân sự (Chỉ Admin / Kế toán có quyền sửa)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* DANH SÁCH 6 THẺ PHỤ CẤP: DẠNG CHECKBOX + INPUT SỐ TIỀN */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
+              {companyAllowances.map((item) => {
+                const isChecked = item.enabled;
+                const IconComponent = getAllowanceIcon(item.code);
+
+                return (
+                  <div
+                    key={item.code}
+                    className={`relative p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between ${
+                      isChecked
+                        ? "bg-white dark:bg-slate-800/90 border-emerald-300 dark:border-emerald-700/80 shadow-xs ring-1 ring-emerald-500/15 opacity-100"
+                        : "bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 opacity-50 grayscale-[25%] hover:opacity-70"
+                    }`}
+                  >
+                    {/* HÀNG TRÊN: Ô CHECKBOX + ICON + TÊN + PHÂN LOẠI THUẾ */}
+                    <div className="flex items-start gap-2.5">
+                      <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0 select-none">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={!isElevated}
+                          onChange={() => handleToggleAllowance(item.code)}
+                          className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 size-4.5 cursor-pointer disabled:cursor-not-allowed accent-emerald-600"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`p-1 rounded-lg ${
+                                  isChecked
+                                    ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                    : "bg-slate-200/60 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                                }`}
+                              >
+                                <IconComponent size={14} weight="bold" />
+                              </span>
+                              <span
+                                className={`text-xs font-bold truncate ${
+                                  isChecked
+                                    ? "text-slate-900 dark:text-white"
+                                    : "text-slate-500 dark:text-slate-400"
+                                }`}
+                              >
+                                {item.shortName}
+                              </span>
+                            </div>
+
+                            {/* BADGE PHÂN LOẠI THUẾ & BẢO HIỂM */}
+                            {item.category === "tax_exempt" ? (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40 shrink-0">
+                                Miễn thuế
+                              </span>
+                            ) : item.isInsuranceSubject ? (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 shrink-0">
+                                Chịu thuế + BHXH
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/60 dark:border-purple-800/40 shrink-0">
+                                Chịu thuế
+                              </span>
+                            )}
+                          </div>
+
+                          <p
+                            className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-1"
+                            title={item.legalBasis}
+                          >
+                            {item.taxLimitNote}
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* HÀNG GIỮA: Ô NHẬP SỐ TIỀN PHỤ CẤP (CURRENCY INPUT) */}
+                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-1 text-[11px] mb-1.5">
+                        <span className="text-slate-500 dark:text-slate-400 font-medium">
+                          Mức chi trả / người / tháng:
+                        </span>
+                        {isChecked ? (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            {item.amount > 0 ? "✓ Đang kích hoạt" : "0 đ (Chưa nhập)"}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                            Không áp dụng (0 đ)
+                          </span>
+                        )}
+                      </div>
+
+                      <CurrencyInput
+                        value={isChecked ? item.amount : 0}
+                        onChange={(val) => handleChangeAllowanceAmount(item.code, val)}
+                        disabled={!isChecked || !isElevated}
+                        placeholder={isChecked ? "0" : "0"}
+                        className={
+                          isChecked
+                            ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700 text-slate-900 dark:text-white font-mono font-bold"
+                            : "bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 font-mono"
+                        }
+                      />
+                    </div>
+
+                    {/* HÀNG DƯỚI: CĂN CỨ PHÁP LÝ & NÚT VỀ CHUẨN */}
+                    <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                      <span className="truncate" title={item.legalBasis}>
+                        Căn cứ: {item.legalBasis}
+                      </span>
+                      {isChecked && isElevated && item.amount !== item.defaultAmount && (
+                        <button
+                          type="button"
+                          onClick={() => handleChangeAllowanceAmount(item.code, item.defaultAmount)}
+                          className="text-emerald-600 dark:text-emerald-400 hover:underline shrink-0 font-semibold cursor-pointer ml-1"
+                          title={`Đặt lại mức chuẩn: ${formatVND(item.defaultAmount)}`}
+                        >
+                          Về chuẩn ({Math.round(item.defaultAmount / 1000)}k)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
