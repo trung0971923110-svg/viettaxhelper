@@ -21,6 +21,7 @@ import {
 import { TAX_RULES } from "@/constants/taxRules";
 import { formatVND } from "@/lib/utils/currency-formatter";
 import Decimal from "decimal.js";
+import CurrencyInput from "@/components/shared/currency-input";
 
 export default function CasualTaxPage() {
   const [contractAmount, setContractAmount] = useState<number>(5_000_000);
@@ -239,20 +240,13 @@ NGƯỜI LÀM CAM KẾT
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               {paymentType === "gross" ? "Số tiền thỏa thuận trước thuế (Gross):" : "Số tiền thực nhận thỏa thuận (Net):"}
             </label>
-            <div className="relative">
-              <input
-                type="number"
-                step="500000"
-                min="0"
-                value={contractAmount || ""}
-                onChange={(e) => setContractAmount(Number(e.target.value) || 0)}
-                placeholder="5000000"
-                className="w-full h-11 px-3.5 pr-12 text-base font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
-              />
-              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                đ
-              </span>
-            </div>
+            <CurrencyInput
+              value={contractAmount}
+              onChange={setContractAmount}
+              placeholder="5.000.000"
+              suffix="đ"
+              className="h-11 px-3.5 pr-12 text-base font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs"
+            />
 
             <div className="flex flex-wrap gap-1.5 mt-2">
               {[1_500_000, 3_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000].map((v) => (
