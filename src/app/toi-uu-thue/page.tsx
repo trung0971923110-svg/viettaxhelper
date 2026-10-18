@@ -33,6 +33,7 @@ import {
   Gift,
   Warning as AlertTriangle,
   Plus,
+  Minus,
   Trash,
   UsersThree,
   CheckCircle,
@@ -2978,20 +2979,57 @@ export default function TaxOptimizationPage() {
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Tổng số NPT gia đình cần đăng ký
                   </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={famInput.totalDependents}
-                    onChange={(e) => {
-                      setFamInput({
-                        ...famInput,
-                        totalDependents: Math.max(1, parseInt(e.target.value) || 1),
-                      });
-                      setSelectedFamPreset("CUSTOM");
-                    }}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-lg font-bold text-center font-mono tabular-nums text-emerald-600 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Giảm số người phụ thuộc"
+                      disabled={famInput.totalDependents <= 1}
+                      onClick={() => {
+                        const newVal = Math.max(1, famInput.totalDependents - 1);
+                        setFamInput({
+                          ...famInput,
+                          totalDependents: newVal,
+                        });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
+                      className="w-10 h-10 sm:w-11 sm:h-11 flex-shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-emerald-100 dark:hover:bg-slate-700 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 transition-all shadow-xs cursor-pointer"
+                      title="Giảm 1 người phụ thuộc"
+                    >
+                      <Minus size={18} weight="bold" />
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={famInput.totalDependents}
+                      onChange={(e) => {
+                        const val = Math.min(10, Math.max(1, parseInt(e.target.value) || 1));
+                        setFamInput({
+                          ...famInput,
+                          totalDependents: val,
+                        });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
+                      className="flex-1 h-10 sm:h-11 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xl font-bold text-center font-mono tabular-nums text-emerald-600 dark:text-emerald-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Tăng số người phụ thuộc"
+                      disabled={famInput.totalDependents >= 10}
+                      onClick={() => {
+                        const newVal = Math.min(10, famInput.totalDependents + 1);
+                        setFamInput({
+                          ...famInput,
+                          totalDependents: newVal,
+                        });
+                        setSelectedFamPreset("CUSTOM");
+                      }}
+                      className="w-10 h-10 sm:w-11 sm:h-11 flex-shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 font-bold hover:bg-emerald-100 dark:hover:bg-slate-700 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 transition-all shadow-xs cursor-pointer"
+                      title="Tăng 1 người phụ thuộc"
+                    >
+                      <Plus size={18} weight="bold" />
+                    </button>
+                  </div>
                   <p className="text-[11px] text-slate-400 mt-2">
                     Bao gồm con chung, con riêng, cha mẹ già hết tuổi lao động...
                   </p>
