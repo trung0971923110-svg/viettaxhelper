@@ -3008,107 +3008,165 @@ export default function TaxOptimizationPage() {
             </div>
           </div>
 
-          {/* SO SÁNH 3 KỊCH BẢN CHÍNH */}
-          <div className="grid md:grid-cols-3 gap-4">
-            {/* Kịch bản 1: Toàn bộ cho Chồng */}
-            <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
-              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-2">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Kịch bản A: Chồng nhận hết
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 rounded font-mono tabular-nums">
-                  {famInput.totalDependents} NPT
-                </span>
-              </div>
-              <div className="flex flex-col gap-2 text-xs">
-                <div className="flex justify-between text-slate-500">
-                  <span>Thuế Chồng nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.husbandOnlyScenario.husbandTax)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-500">
-                  <span>Thuế Vợ nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.husbandOnlyScenario.wifeTax)}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between font-bold">
-                  <span>Tổng thuế gia đình:</span>
-                  <span className="text-red-600 dark:text-red-400 font-mono tabular-nums">
-                    {formatVND(famResult.husbandOnlyScenario.totalFamilyTax)}/tháng
-                  </span>
-                </div>
-              </div>
-            </div>
+          {/* SO SÁNH CÁC PHƯƠNG ÁN PHÂN BỔ */}
+          {(() => {
+            // Khi có <= 3 phương án (ví dụ 1 con = 2 PA, 2 con = 3 PA):
+            // Hiển thị trực tiếp toàn bộ các phương án tương ứng 1-1 với Bảng ma trận
+            // Khi có > 3 phương án (3 con = 4 PA, 4 con = 5 PA):
+            // Hiển thị 3 phương án đại diện rõ ràng: Chồng nhận hết, Chia đều, Vợ nhận hết
+            const displayedScenarios =
+              famResult.allScenarios.length <= 3
+                ? famResult.allScenarios.map((sc, idx) => ({
+                    ...sc,
+                    planName: `Phương án ${idx + 1}`,
+                    subTitle:
+                      idx === 0
+                        ? "Chồng nhận hết"
+                        : idx === famResult.allScenarios.length - 1
+                        ? "Vợ nhận hết"
+                        : "Chia đều",
+                  }))
+                : [
+                    {
+                      ...famResult.husbandOnlyScenario,
+                      planName: "Phương án 1",
+                      subTitle: "Chồng nhận hết",
+                    },
+                    {
+                      ...famResult.equalSplitScenario,
+                      planName: `Phương án ${Math.floor(famResult.allScenarios.length / 2) + 1}`,
+                      subTitle: "Phân bổ cân bằng",
+                    },
+                    {
+                      ...famResult.wifeOnlyScenario,
+                      planName: `Phương án ${famResult.allScenarios.length}`,
+                      subTitle: "Vợ nhận hết",
+                    },
+                  ];
 
-            {/* Kịch bản 2: Toàn bộ cho Vợ */}
-            <div className="p-5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
-              <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-2">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Kịch bản B: Vợ nhận hết
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 rounded font-mono tabular-nums">
-                  {famInput.totalDependents} NPT
-                </span>
-              </div>
-              <div className="flex flex-col gap-2 text-xs">
-                <div className="flex justify-between text-slate-500">
-                  <span>Thuế Chồng nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.wifeOnlyScenario.husbandTax)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-500">
-                  <span>Thuế Vợ nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.wifeOnlyScenario.wifeTax)}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-between font-bold">
-                  <span>Tổng thuế gia đình:</span>
-                  <span className="text-red-600 dark:text-red-400 font-mono tabular-nums">
-                    {formatVND(famResult.wifeOnlyScenario.totalFamilyTax)}/tháng
-                  </span>
-                </div>
-              </div>
-            </div>
+            return (
+              <div
+                className={`grid ${
+                  displayedScenarios.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"
+                } gap-4`}
+              >
+                {displayedScenarios.map((sc, idx) => {
+                  const isBest =
+                    sc.husbandDependents === famResult.optimalScenario.husbandDependents &&
+                    sc.wifeDependents === famResult.optimalScenario.wifeDependents;
+                  const isWorst =
+                    sc.totalFamilyTax === famResult.worstScenario.totalFamilyTax && !isBest;
+                  const taxDiff = sc.totalFamilyTax - famResult.optimalScenario.totalFamilyTax;
 
-            {/* Kịch bản 3: Tối ưu thông minh */}
-            <div className="p-5 bg-emerald-50 dark:bg-emerald-950/40 rounded-3xl border-2 border-emerald-500 shadow-md flex flex-col gap-3 relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-extrabold px-3 py-0.5 rounded-bl-lg">
-                TỐT NHẤT
+                  return (
+                    <div
+                      key={idx}
+                      className={`p-5 rounded-3xl transition-all relative overflow-hidden flex flex-col gap-3 ${
+                        isBest
+                          ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-2 border-emerald-500 shadow-md ring-1 ring-emerald-500/20"
+                          : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs hover:border-slate-300 dark:hover:border-slate-600"
+                      }`}
+                    >
+                      {/* Badge định vị kịch bản */}
+                      {isBest ? (
+                        <div className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-3 py-0.5 rounded-bl-lg shadow-2xs">
+                          TỐI ƯU NHẤT
+                        </div>
+                      ) : isWorst ? (
+                        <div className="absolute top-0 right-0 bg-rose-500 text-white text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-bl-lg shadow-2xs">
+                          Kém nhất
+                        </div>
+                      ) : null}
+
+                      {/* Header phương án */}
+                      <div
+                        className={`flex justify-between items-center border-b pb-2 ${
+                          isBest
+                            ? "border-emerald-200 dark:border-emerald-800"
+                            : "border-slate-100 dark:border-slate-700"
+                        }`}
+                      >
+                        <div>
+                          <span
+                            className={`text-xs font-bold ${
+                              isBest
+                                ? "text-emerald-900 dark:text-emerald-300"
+                                : "text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {sc.planName}
+                          </span>
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5 font-normal">
+                            ({sc.subTitle})
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold tabular-nums ${
+                            isBest
+                              ? "bg-emerald-200/80 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200"
+                              : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400"
+                          }`}
+                        >
+                          Chồng {sc.husbandDependents} - Vợ {sc.wifeDependents}
+                        </span>
+                      </div>
+
+                      {/* Chi tiết thuế nộp */}
+                      <div className="flex flex-col gap-2 text-xs">
+                        <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                          <span>Thuế Chồng nộp:</span>
+                          <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                            {formatVND(sc.husbandTax)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                          <span>Thuế Vợ nộp:</span>
+                          <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                            {formatVND(sc.wifeTax)}
+                          </span>
+                        </div>
+
+                        {/* Tổng thuế gia đình */}
+                        <div
+                          className={`pt-2 border-t flex justify-between items-baseline ${
+                            isBest
+                              ? "border-emerald-200 dark:border-emerald-800"
+                              : "border-slate-100 dark:border-slate-700"
+                          }`}
+                        >
+                          <span
+                            className={`font-bold ${
+                              isBest
+                                ? "text-emerald-900 dark:text-emerald-200"
+                                : "text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            Tổng thuế gia đình:
+                          </span>
+                          <div className="text-right">
+                            <span
+                              className={`font-mono tabular-nums ${
+                                isBest
+                                  ? "text-emerald-600 dark:text-emerald-400 text-sm font-extrabold"
+                                  : "text-red-600 dark:text-red-400 font-bold"
+                              }`}
+                            >
+                              {formatVND(sc.totalFamilyTax)}/tháng
+                            </span>
+                            {!isBest && taxDiff > 0 && (
+                              <p className="text-[10px] text-rose-500 dark:text-rose-400 font-normal mt-0.5 font-mono tabular-nums">
+                                (+{formatVND(taxDiff)}/tháng)
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex justify-between items-center border-b border-emerald-200 dark:border-emerald-800 pb-2">
-                <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  Kịch bản C: Phân bổ tối ưu
-                </span>
-                <span className="text-[10px] px-2 py-0.5 bg-emerald-200 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 rounded font-bold font-mono tabular-nums">
-                  {famResult.optimalScenario.husbandDependents} - {famResult.optimalScenario.wifeDependents}
-                </span>
-              </div>
-              <div className="flex flex-col gap-2 text-xs">
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>Thuế Chồng nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.optimalScenario.husbandTax)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>Thuế Vợ nộp:</span>
-                  <span className="font-semibold font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                    {formatVND(famResult.optimalScenario.wifeTax)}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800 flex justify-between font-extrabold">
-                  <span className="text-emerald-900 dark:text-emerald-200">Tổng thuế gia đình:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 text-sm font-mono tabular-nums">
-                    {formatVND(famResult.optimalScenario.totalFamilyTax)}/tháng
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* BẢNG TẤT CẢ KỊCH BẢN PHÂN BỔ */}
           <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">

@@ -200,6 +200,7 @@ export interface FamilyScenario {
 
 export interface FamilyOptimizerResult {
   optimalScenario: FamilyScenario;
+  worstScenario: FamilyScenario;
   husbandOnlyScenario: FamilyScenario;
   wifeOnlyScenario: FamilyScenario;
   equalSplitScenario: FamilyScenario;
@@ -228,7 +229,7 @@ export function optimizeFamilyTax(input: FamilyOptimizerInput): FamilyOptimizerR
 
   const scenarios: FamilyScenario[] = [];
 
-  for (let k = 0; k <= totalNPT; k++) {
+  for (let k = totalNPT; k >= 0; k--) {
     const husbandDeps = k;
     const wifeDeps = totalNPT - k;
 
@@ -283,6 +284,7 @@ export function optimizeFamilyTax(input: FamilyOptimizerInput): FamilyOptimizerR
 
   return {
     optimalScenario,
+    worstScenario,
     husbandOnlyScenario,
     wifeOnlyScenario,
     equalSplitScenario,
