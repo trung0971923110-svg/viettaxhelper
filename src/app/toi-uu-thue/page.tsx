@@ -1052,7 +1052,7 @@ export default function TaxOptimizationPage() {
                     <th className="py-3 px-4">Ngày sinh &amp; CCCD</th>
                     <th className="py-3 px-4">Bắt đầu giảm trừ</th>
                     <th className="py-3 px-4">Trạng thái hồ sơ</th>
-                    <th className="py-3 px-4 text-right w-[180px] min-w-[180px]">Thao tác</th>
+                    <th className="py-3 px-4 text-right w-[90px] min-w-[90px]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1113,19 +1113,47 @@ export default function TaxOptimizationPage() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex flex-col gap-1 items-start">
-                            {item.status === "ACTIVE" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                <CheckCircle size={10} /> Đang hiệu lực
-                              </span>
-                            ) : item.documentsStatus === "SUBMITTED" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                <Clock size={10} /> Chờ duyệt
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                <AlertCircle size={10} /> Chờ bổ sung
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {item.status === "ACTIVE" ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                  <CheckCircle size={10} /> Đang hiệu lực
+                                </span>
+                              ) : item.documentsStatus === "SUBMITTED" ? (
+                                <>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                    <Clock size={10} /> Chờ duyệt
+                                  </span>
+                                  {isAdminOrAccountant && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApproveDocs(item.id)}
+                                      className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[10px] font-bold inline-flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                                      title="Đã nộp đủ hồ sơ - Bấm duyệt để kích hoạt giảm trừ"
+                                    >
+                                      <Check size={11} weight="bold" />
+                                      <span>Duyệt</span>
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                                <>
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                    <AlertCircle size={10} /> Chờ bổ sung
+                                  </span>
+                                  {isAdminOrAccountant && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemindDocs(item)}
+                                      className="px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-[10px] font-bold inline-flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                                      title="Hồ sơ còn thiếu giấy tờ - Gửi thông báo nhắc nhân sự nộp bổ sung"
+                                    >
+                                      <Bell size={11} weight="bold" />
+                                      <span>Nhắc nộp</span>
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
                             <span
                               className={`text-[10px] ${
                                 item.documentsStatus === "VERIFIED"
@@ -1143,55 +1171,26 @@ export default function TaxOptimizationPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-right w-[180px] min-w-[180px]">
-                          <div className="flex items-center justify-end gap-2">
-                            {/* Khối nút hành động trạng thái (Nhắc nộp / Duyệt) */}
-                            {isAdminOrAccountant && item.status === "PENDING_DOCS" && (
-                              <div className="shrink-0">
-                                {item.documentsStatus === "SUBMITTED" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleApproveDocs(item.id)}
-                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                                    title="Đã nộp đủ hồ sơ - Bấm duyệt để kích hoạt giảm trừ"
-                                  >
-                                    <Check size={12} weight="bold" />
-                                    <span>Duyệt</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemindDocs(item)}
-                                    className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                                    title="Hồ sơ còn thiếu giấy tờ - Gửi thông báo nhắc nhân sự nộp bổ sung"
-                                  >
-                                    <Bell size={12} weight="bold" />
-                                    <span>Nhắc nộp</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
+                        <td className="py-3 px-4 text-right w-[90px] min-w-[90px]">
+                          {/* Cụm icon thao tác tiện ích cố định (Xem chi tiết hồ sơ & Xóa) */}
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setViewingDependent(item)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                              title="Xem chi tiết hồ sơ & chứng từ"
+                            >
+                              <FileText size={15} />
+                            </button>
 
-                            {/* Cụm icon thao tác tiện ích cố định (Xem chi tiết hồ sơ & Xóa) */}
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setViewingDependent(item)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                                title="Xem chi tiết hồ sơ & chứng từ"
-                              >
-                                <FileText size={15} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteDependent(item.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                title="Xóa người phụ thuộc"
-                              >
-                                <Trash size={15} />
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDependent(item.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Xóa người phụ thuộc"
+                            >
+                              <Trash size={15} />
+                            </button>
                           </div>
                         </td>
                       </tr>
