@@ -36,8 +36,8 @@ import {
   RealtimeTaxTicker,
   NewsCategory,
   LegalDocCategory,
-} from "@/types/tax-news";
-import { useAIChatStore } from "@/lib/store/ai-chat-store";
+} from "@/types/tin-tuc-thue";
+import { useAIChatStore } from "@/lib/kho-du-lieu/kho-tro-chuyen-ai";
 
 export default function RealtimeTaxInfoPage() {
   const [activeTab, setActiveTab] = useState<"news" | "docs">("news");
@@ -79,7 +79,7 @@ export default function RealtimeTaxInfoPage() {
       if (keyword) params.append("keyword", keyword);
       params.append("_t", Date.now().toString()); // Tránh cache trình duyệt
 
-      const res = await fetch(`/api/tax-news?${params.toString()}`, {
+      const res = await fetch(`/api/tin-tuc-thue?${params.toString()}`, {
         cache: "no-store",
       });
       const data = await res.json();

@@ -1,4 +1,4 @@
-import { supabase, saveSalaryRecord, getSalaryHistory } from "../src/lib/supabaseClient";
+import { supabase, saveSalaryRecord, getSalaryHistory } from "../src/lib/ket-noi-supabase";
 
 console.log("==========================================");
 console.log("   KIỂM THỬ KHỞI TẠO SUPABASE CLIENT      ");

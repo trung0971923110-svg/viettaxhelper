@@ -42,29 +42,29 @@ import {
   ArrowsCounterClockwise,
 } from "@phosphor-icons/react";
 import { Clock, Timer } from "lucide-react";
-import CurrencyInput from "@/components/shared/currency-input";
+import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
 import {
   RawEmployeeRow,
   ValidationError,
   CalculatedEmployeePayroll,
   PayrollBatchSummary,
-} from "@/types/batch-payroll";
-import { Period } from "@/types/salary";
-import { CompanyEmployee } from "@/types/attendance";
-import AttendanceEmployeeTree from "@/components/attendance/attendance-employee-tree";
-import { formatFullName } from "@/lib/utils/name-formatter";
+} from "@/types/bang-luong-hang-loat";
+import { Period } from "@/types/tien-luong";
+import { CompanyEmployee } from "@/types/cham-cong";
+import AttendanceEmployeeTree from "@/components/cham-cong/cay-nhan-vien-cham-cong";
+import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
 import {
   downloadPayrollTemplate,
   parsePayrollExcel,
   validatePayrollData,
   exportPayrollExcel,
   SAMPLE_EMPLOYEES_DATA,
-} from "@/lib/excel/excel-payroll";
-import { calculatePayrollBatchAsync } from "@/lib/tax/batch-payroll-engine";
-import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
-import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
+} from "@/lib/excel/bang-luong-excel";
+import { calculatePayrollBatchAsync } from "@/lib/tinh-thue/dong-co-bang-luong-hang-loat";
+import { formatVND, formatDeductionVND } from "@/lib/tien-ich/dinh-dang-tien-te";
+import MonthCalendarPicker from "@/components/dung-chung/chon-thang-lich";
 import Link from "next/link";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/dung-xac-thuc";
 
 export interface CompanyAllowanceSetting {
   id: string;
@@ -156,7 +156,7 @@ export const DEFAULT_COMPANY_ALLOWANCES: CompanyAllowanceSetting[] = [
   },
 ];
 
-import { isManagerOrAbove } from "@/lib/tax/allowance-calculator";
+import { isManagerOrAbove } from "@/lib/tinh-thue/tinh-phu-cap";
 export { isManagerOrAbove };
 
 function applyAllowancesToEmployees(
@@ -386,7 +386,7 @@ export default function BatchPayrollPage() {
 
   const fetchCompanyEmployees = useCallback(async () => {
     try {
-      const res = await fetch("/api/employees");
+      const res = await fetch("/api/nhan-vien");
       const data = await res.json();
       if (data?.employees && Array.isArray(data.employees)) {
         setCompanyEmployees(data.employees);
@@ -449,7 +449,7 @@ export default function BatchPayrollPage() {
       setSyncMessage(null);
     }
     try {
-      const res = await fetch("/api/payroll/generate-from-attendance", {
+      const res = await fetch("/api/bang-luong/tao-tu-cham-cong", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

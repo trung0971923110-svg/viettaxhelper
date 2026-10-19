@@ -24,8 +24,8 @@ import {
   CaretRight,
   Sparkle,
 } from "@phosphor-icons/react";
-import { useAuth } from "@/hooks/use-auth";
-import { CompanyAnnouncement } from "@/lib/services/announcement-service";
+import { useAuth } from "@/hooks/dung-xac-thuc";
+import { CompanyAnnouncement } from "@/lib/dich-vu/dich-vu-thong-bao";
 
 interface EventItem {
   id: string;
@@ -82,7 +82,7 @@ export default function AnnouncementsPage() {
   const fetchAnnouncements = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/announcements", { cache: "no-store" });
+      const res = await fetch("/api/thong-bao", { cache: "no-store" });
       const data = await res.json();
       if (res.ok && data.success) {
         setAnnouncements(data.announcements || []);
@@ -132,7 +132,7 @@ export default function AnnouncementsPage() {
     try {
       setIsSubmitting(true);
       if (editingId) {
-        const res = await fetch("/api/announcements", {
+        const res = await fetch("/api/thong-bao", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -147,7 +147,7 @@ export default function AnnouncementsPage() {
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.message || "Lỗi khi cập nhật");
       } else {
-        const res = await fetch("/api/announcements", {
+        const res = await fetch("/api/thong-bao", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -179,7 +179,7 @@ export default function AnnouncementsPage() {
     if (!confirm("Bạn có chắc chắn muốn xóa bài thông báo này không?")) return;
 
     try {
-      const res = await fetch(`/api/announcements?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/thong-bao?id=${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || "Lỗi khi xóa");
       await fetchAnnouncements();

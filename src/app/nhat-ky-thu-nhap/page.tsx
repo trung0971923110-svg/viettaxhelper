@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import CurrencyInput from "@/components/shared/currency-input";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
+import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
 import { FloppyDisk as Save, DownloadSimple as Download, IconContext } from "@phosphor-icons/react";
 
 interface JournalEntry {

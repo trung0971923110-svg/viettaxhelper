@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleNotch as Loader2 } from "@phosphor-icons/react";
-import ErpManagementView from "@/components/management/erp-management-view";
-import { CompanyEmployee, Department } from "@/types/attendance";
+import ErpManagementView from "@/components/quan-ly/giao-dien-quan-ly-erp";
+import { CompanyEmployee, Department } from "@/types/cham-cong";
 
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/dung-xac-thuc";
 
 export default function QuanLyPage() {
   return (
@@ -81,8 +81,8 @@ function QuanLyContent() {
   const loadData = useCallback(async () => {
     try {
       const [empRes, deptRes] = await Promise.all([
-        fetch("/api/employees"),
-        fetch("/api/departments"),
+        fetch("/api/nhan-vien"),
+        fetch("/api/phong-ban"),
       ]);
 
       if (empRes.ok) {
@@ -126,13 +126,13 @@ function QuanLyContent() {
     try {
       const isExisting = employees.some((e) => e.id === empData.id);
       if (isExisting && empData.id) {
-        await fetch(`/api/employees?id=${empData.id}`, {
+        await fetch(`/api/nhan-vien?id=${empData.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(empData),
         });
       } else if (isElevated) {
-        await fetch("/api/employees", {
+        await fetch("/api/nhan-vien", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(empData),
@@ -150,7 +150,7 @@ function QuanLyContent() {
       return;
     }
     try {
-      await fetch(`/api/employees?id=${empId}`, {
+      await fetch(`/api/nhan-vien?id=${empId}`, {
         method: "DELETE",
       });
       await loadData();

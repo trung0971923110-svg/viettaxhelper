@@ -1,5 +1,2 @@
-import AdminOrganizationPage from "../organization/page";
-
-export default function EmployeesPage() {
-  return <AdminOrganizationPage />;
-}
+import EmployeesPage from "@/app/quan-tri/nhan-vien/page";
+export default EmployeesPage;

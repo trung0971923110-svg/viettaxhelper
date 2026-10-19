@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { decodeSessionCookie } from "@/lib/auth/session";
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 
 /**
  * Danh sách các đường dẫn công khai (không bắt buộc đăng nhập)
@@ -12,6 +12,10 @@ const PUBLIC_PATHS = [
   "/api/auth/forgot-password",
   "/api/auth/me",
   "/api/auth/logout",
+  "/api/xac-thuc/dang-nhap",
+  "/api/xac-thuc/quen-mat-khau",
+  "/api/xac-thuc/thong-tin-ca-nhan",
+  "/api/xac-thuc/dang-xuat",
 ];
 
 function isPublicPath(pathname: string): boolean {

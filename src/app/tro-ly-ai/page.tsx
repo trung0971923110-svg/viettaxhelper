@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
+import { formatVND, formatDeductionVND } from "@/lib/tien-ich/dinh-dang-tien-te";
 import {
   Robot as Bot,
   Sparkle as Sparkles,
@@ -18,9 +18,9 @@ import {
   Scales as Scale,
   CheckCircle as CheckCircle2,
 } from "@phosphor-icons/react";
-import { useAIChatStore } from "@/lib/store/ai-chat-store";
-import { FormattedMarkdown } from "@/components/shared/formatted-markdown";
-import { OFFICIAL_LEGAL_DISCLAIMER } from "@/lib/ai/guardrails";
+import { useAIChatStore } from "@/lib/kho-du-lieu/kho-tro-chuyen-ai";
+import { FormattedMarkdown } from "@/components/dung-chung/dinh-dang-markdown";
+import { OFFICIAL_LEGAL_DISCLAIMER } from "@/lib/tri-tue-nhan-tao/hang-rao-bao-ve";
 
 interface Message {
   role: "user" | "assistant";
@@ -125,7 +125,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      const res = await fetch("/api/ai/chat", {
+      const res = await fetch("/api/tri-tue-nhan-tao/tro-chuyen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: query, history }),
@@ -182,7 +182,7 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       const formData = new FormData();
       formData.append("file", selectedFile);
 
-      const res = await fetch("/api/ai/scan-payslip", {
+      const res = await fetch("/api/tri-tue-nhan-tao/quet-phieu-luong", {
         method: "POST",
         body: formData,
       });

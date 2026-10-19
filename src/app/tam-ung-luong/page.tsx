@@ -33,10 +33,10 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { Decimal } from "decimal.js";
-import { formatVND } from "@/lib/utils/currency-formatter";
-import { useAuth } from "@/hooks/use-auth";
-import TermHelp from "@/components/shared/term-help";
-import { SalaryAdvanceRequest, SalaryAdvanceAuditLog, CompanyEmployee } from "@/types/attendance";
+import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
+import { useAuth } from "@/hooks/dung-xac-thuc";
+import TermHelp from "@/components/dung-chung/giai-thich-thuat-ngu";
+import { SalaryAdvanceRequest, SalaryAdvanceAuditLog, CompanyEmployee } from "@/types/cham-cong";
 import Link from "next/link";
 
 // Lý do từ chối mẫu theo chuẩn nghiệp vụ
@@ -230,9 +230,9 @@ export default function SalaryAdvanceManagementPage() {
     try {
       setRefreshing(true);
       const [advRes, empRes, attRes] = await Promise.all([
-        fetch("/api/payroll/advances", { cache: "no-store" }),
-        fetch("/api/employees", { cache: "no-store" }),
-        fetch(`/api/attendance/calculate?month=${currentMonthStr}`, { cache: "no-store" }),
+        fetch("/api/tam-ung", { cache: "no-store" }),
+        fetch("/api/nhan-vien", { cache: "no-store" }),
+        fetch(`/api/cham-cong/tinh-toan?month=${currentMonthStr}`, { cache: "no-store" }),
       ]);
 
       const advData = await advRes.json().catch(() => null);
@@ -513,7 +513,7 @@ export default function SalaryAdvanceManagementPage() {
       };
 
       // Thử gọi endpoint RESTful PATCH /api/payroll/advances/[id]
-      let res = await fetch(`/api/payroll/advances/${editingAdvance.id}`, {
+      let res = await fetch(`/api/tam-ung/${editingAdvance.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -521,7 +521,7 @@ export default function SalaryAdvanceManagementPage() {
 
       // Fallback về /api/payroll/advances nếu endpoint con lỗi
       if (!res.ok) {
-        res = await fetch("/api/payroll/advances", {
+        res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -554,7 +554,7 @@ export default function SalaryAdvanceManagementPage() {
     try {
       setIsDeleting(true);
       setActionErrorMessage(null);
-      let res = await fetch(`/api/payroll/advances/${adv.id}`, {
+      let res = await fetch(`/api/tam-ung/${adv.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -567,7 +567,7 @@ export default function SalaryAdvanceManagementPage() {
       });
 
       if (!res.ok) {
-        res = await fetch("/api/payroll/advances", {
+        res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -611,12 +611,12 @@ export default function SalaryAdvanceManagementPage() {
       setIsDeleting(true);
       setActionErrorMessage(null);
 
-      let res = await fetch(`/api/payroll/advances/${deletingAdvance.id}`, {
+      let res = await fetch(`/api/tam-ung/${deletingAdvance.id}`, {
         method: "DELETE",
       });
 
       if (!res.ok) {
-        res = await fetch("/api/payroll/advances", {
+        res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "delete", id: deletingAdvance.id }),
@@ -664,7 +664,7 @@ export default function SalaryAdvanceManagementPage() {
       setCreating(true);
       setActionErrorMessage(null);
 
-      const res = await fetch("/api/payroll/advances", {
+      const res = await fetch("/api/tam-ung", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -789,14 +789,14 @@ export default function SalaryAdvanceManagementPage() {
         audit_note: `Admin giải ngân thành công qua VietQR 24/7 số tiền ${formatVND(amt)}`,
       };
 
-      let res = await fetch(`/api/payroll/advances/${adv.id}`, {
+      let res = await fetch(`/api/tam-ung/${adv.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        res = await fetch("/api/payroll/advances", {
+        res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),

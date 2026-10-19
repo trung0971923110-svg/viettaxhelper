@@ -50,13 +50,13 @@ import {
   Briefcase,
 } from "@phosphor-icons/react";
 import Decimal from "decimal.js";
-import CurrencyInput from "@/components/shared/currency-input";
-import MonthCalendarPicker from "@/components/shared/month-calendar-picker";
-import RegionSelector from "@/components/shared/region-selector";
-import { Region, Period } from "@/types/salary";
-import { formatVND } from "@/lib/utils/currency-formatter";
-import { TAX_RULES } from "@/constants/taxRules";
-import { useAuth } from "@/hooks/use-auth";
+import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
+import MonthCalendarPicker from "@/components/dung-chung/chon-thang-lich";
+import RegionSelector from "@/components/dung-chung/chon-vung-luong";
+import { Region, Period } from "@/types/tien-luong";
+import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
+import { TAX_RULES } from "@/constants/quy-tac-thue";
+import { useAuth } from "@/hooks/dung-xac-thuc";
 import {
   calculateIncomeRestructure,
   optimizeFamilyTax,
@@ -68,7 +68,7 @@ import {
   FamilyOptimizerResult,
   AnnualEqualizerInput,
   AnnualEqualizerResult,
-} from "@/lib/tax/optimization-engine";
+} from "@/lib/tinh-thue/dong-co-toi-uu-thue";
 
 export interface DependentItem {
   id: string;

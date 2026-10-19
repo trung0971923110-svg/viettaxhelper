@@ -1,8 +1,8 @@
-import { grossToNet, netToGross, calculateSalary } from "../src/lib/tax/tax-engine";
-import { calculateAdvanceLimit } from "../src/lib/ewa/advance-limit";
-import { calculateAnnualForecast } from "../src/lib/forecast/annual-forecast";
-import { formatVND } from "../src/lib/utils/currency-formatter";
-import { MonthlyIncome } from "../src/types/forecast";
+import { grossToNet, netToGross, calculateSalary } from "../src/lib/tinh-thue/dong-co-tinh-thue";
+import { calculateAdvanceLimit } from "../src/lib/tam-ung-luong/han-muc-tam-ung";
+import { calculateAnnualForecast } from "../src/lib/du-bao/du-bao-nam";
+import { formatVND } from "../src/lib/tien-ich/dinh-dang-tien-te";
+import { MonthlyIncome } from "../src/types/du-bao-thue";
 
 console.log("=================================================");
 console.log("   KIỂM THỬ ĐỘNG CƠ TÍNH TOÁN VIETTAXHELPER      ");

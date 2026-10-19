@@ -17,10 +17,10 @@ import {
   Receipt,
   DownloadSimple,
 } from "@phosphor-icons/react";
-import { Region } from "@/types/salary";
-import { TAX_RULES } from "@/constants/taxRules";
-import { formatVND, formatDeductionVND } from "@/lib/utils/currency-formatter";
-import RegionSelector from "@/components/shared/region-selector";
+import { Region } from "@/types/tien-luong";
+import { TAX_RULES } from "@/constants/quy-tac-thue";
+import { formatVND, formatDeductionVND } from "@/lib/tien-ich/dinh-dang-tien-te";
+import RegionSelector from "@/components/dung-chung/chon-vung-luong";
 import {
   Share2,
   ChevronDown,
@@ -38,7 +38,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Decimal from "decimal.js";
-import { calculateAllowances } from "@/lib/tax/allowance-calculator";
+import { calculateAllowances } from "@/lib/tinh-thue/tinh-phu-cap";
 
 export default function TaxCalculatorGrossNetPage() {
   // Chế độ tính: "gross-to-net" (Gross ➔ Net) hoặc "net-to-gross" (Net ➔ Gross)

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import CurrencyInput from "@/components/shared/currency-input";
-import RegionSelector from "@/components/shared/region-selector";
-import { Region, Period } from "@/types/salary";
-import { MonthlyIncome, AnnualForecastResult } from "@/types/forecast";
-import { calculateAnnualForecast } from "@/lib/forecast/annual-forecast";
-import { formatVND } from "@/lib/utils/currency-formatter";
-import { TAX_RULES } from "@/constants/taxRules";
-import { useAuth } from "@/hooks/use-auth";
-import { CompanyEmployee } from "@/types/attendance";
+import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
+import RegionSelector from "@/components/dung-chung/chon-vung-luong";
+import { Region, Period } from "@/types/tien-luong";
+import { MonthlyIncome, AnnualForecastResult } from "@/types/du-bao-thue";
+import { calculateAnnualForecast } from "@/lib/du-bao/du-bao-nam";
+import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
+import { TAX_RULES } from "@/constants/quy-tac-thue";
+import { useAuth } from "@/hooks/dung-xac-thuc";
+import { CompanyEmployee } from "@/types/cham-cong";
 import {
   LineChart,
   Line,
@@ -72,7 +72,7 @@ export default function TaxForecastPage() {
   // Tải danh sách nhân sự nếu là Admin/Accountant
   useEffect(() => {
     if (isElevated) {
-      fetch("/api/employees")
+      fetch("/api/nhan-vien")
         .then((r) => r.json())
         .then((d) => {
           if (d.employees && Array.isArray(d.employees)) {
@@ -162,7 +162,7 @@ export default function TaxForecastPage() {
     setIsSyncing(true);
     try {
       // Gọi API tổng hợp bảng lương thực tế
-      const res = await fetch("/api/payroll/generate-from-attendance?month=2026-10");
+      const res = await fetch("/api/bang-luong/tao-tu-cham-cong?month=2026-10");
       if (res.ok) {
         const data = await res.json();
         const details = data.detailResults || [];

@@ -3,9 +3,9 @@
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleNotch as Loader2 } from "@phosphor-icons/react";
-import ErpAttendanceView, { AttendanceTabType } from "@/components/attendance/erp-attendance-view";
-import { AttendanceRecord, CompanyEmployee } from "@/types/attendance";
-import { useAuth } from "@/hooks/use-auth";
+import ErpAttendanceView, { AttendanceTabType } from "@/components/cham-cong/giao-dien-cham-cong-erp";
+import { AttendanceRecord, CompanyEmployee } from "@/types/cham-cong";
+import { useAuth } from "@/hooks/dung-xac-thuc";
 
 export default function ChamCongPage() {
   return (
@@ -37,8 +37,8 @@ function ChamCongContent() {
     try {
       setLoading(true);
       const [empRes, attRes] = await Promise.all([
-        fetch("/api/employees"),
-        fetch("/api/attendance"),
+        fetch("/api/nhan-vien"),
+        fetch("/api/cham-cong"),
       ]);
 
       if (empRes.ok) {

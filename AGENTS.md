@@ -24,7 +24,7 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
   - Các khoản bảo hiểm bắt buộc theo luật Việt Nam: BHXH (8% NLĐ, 17.5% DN), BHYT (1.5% NLĐ, 3% DN), BHTN (1% NLĐ, 1% DN), BHTNLĐ (0.5% DN).
   - Thuế Thu nhập cá nhân (TNCN) biểu luỹ tiến 7 bậc (5%, 10%, 15%, 20%, 25%, 30%, 35%) theo luật hiện hành và các nghị quyết điều chỉnh mức giảm trừ gia cảnh (11tr/tháng cho bản thân, 4.4tr/tháng cho người phụ thuộc).
   - Tạm ứng lương EWA (Earned Wage Access) và số tiền thực lĩnh chuyển khoản cuối cùng (`finalTakeHome`).
-- **Thực thi**: Toàn bộ nghiệp vụ tính lương phải thông qua engine `src/lib/tax/tax-rule-engine.ts` sử dụng `Decimal` và các phương thức `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
+- **Thực thi**: Toàn bộ nghiệp vụ tính lương phải thông qua engine `src/lib/tinh-thue/dong-co-quy-tac-thue.ts` sử dụng `Decimal` và các phương thức `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
 
 ### 1.2. Kiến trúc Giao diện Phân tách: Mobile-First cho Nhân viên & Desktop cho Quản trị
 - **Giao diện Nhân viên (`role: EMPLOYEE`)**:

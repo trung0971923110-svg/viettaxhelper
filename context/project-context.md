@@ -18,7 +18,7 @@
   - Bảo hiểm bắt buộc VN: BHXH (8% NLĐ, 17.5% DN), BHYT (1.5% NLĐ, 3% DN), BHTN (1% NLĐ, 1% DN), BHTNLĐ (0.5% DN).
   - Thuế TNCN lũy tiến 7 bậc (giảm trừ bản thân 11tr, người phụ thuộc 4.4tr hoặc quy định mới theo engine).
   - Tạm ứng lương EWA (`advanceAmount`) và thực lĩnh (`finalTakeHome`).
-- **Thực thi:** Tập trung tại `src/lib/tax/tax-rule-engine.ts` với các phương thức `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
+- **Thực thi:** Tập trung tại `src/lib/tinh-thue/dong-co-quy-tac-thue.ts` với các phương thức `.plus()`, `.minus()`, `.times()`, `.dividedBy()`, `.round()`.
 
 ### 1.2. Chính sách Zero `any` TypeScript
 - Cấm hoàn toàn kiểu `any` trong toàn bộ `src/**/*.ts*`.
@@ -50,7 +50,7 @@
 - **Quy tắc hiển thị:**
   - Nếu số tiền `<= 0` (hoặc `-0` trong JavaScript float): Hiển thị trung tính `0 đ`.
   - Nếu số tiền `> 0`: Hiển thị kèm dấu trừ `-[Số tiền] đ` (ví dụ: `-1.260.000 đ`).
-- **Thực thi đồng bộ:** Bắt buộc sử dụng hàm tiện ích `formatDeductionVND(amount)` từ `@/lib/utils/currency-formatter` cho toàn bộ các mục giảm trừ, bảo hiểm NLĐ đóng, thuế TNCN phải nộp, và tạm ứng lương EWA across all screens (`/bang-luong-hang-loat`, `/tinh-thue-tncn`, `/tro-ly-ai`, `RealtimeSalaryHistory`).
+- **Thực thi đồng bộ:** Bắt buộc sử dụng hàm tiện ích `formatDeductionVND(amount)` từ `@/lib/tien-ich/dinh-dang-tien-te` cho toàn bộ các mục giảm trừ, bảo hiểm NLĐ đóng, thuế TNCN phải nộp, và tạm ứng lương EWA across all screens (`/bang-luong-hang-loat`, `/tinh-thue-tncn`, `/tro-ly-ai`, `RealtimeSalaryHistory`).
 
 ---
 

@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/layout/header";
-import Footer from "@/components/layout/footer";
-import MainContainer from "@/components/layout/main-container";
-import PWARegister from "@/components/shared/pwa-register";
-import AIChatBox from "@/components/shared/ai-chat-box";
-import MobileBottomNav from "@/components/mobile/mobile-bottom-nav";
+import Header from "@/components/bo-cuc/dau-trang";
+import Footer from "@/components/bo-cuc/chan-trang";
+import MainContainer from "@/components/bo-cuc/khung-chua-chinh";
+import PWARegister from "@/components/dung-chung/dang-ky-pwa";
+import AIChatBox from "@/components/dung-chung/hop-chat-ai";
+import MobileBottomNav from "@/components/di-dong/thanh-dieu-huong-duoi";
 
 const inter = Inter({ subsets: ["latin", "vietnamese"], display: "swap" });
 

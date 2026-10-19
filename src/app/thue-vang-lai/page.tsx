@@ -19,10 +19,10 @@ import {
   Building,
   ClipboardText,
 } from "@phosphor-icons/react";
-import { TAX_RULES } from "@/constants/taxRules";
-import { formatVND } from "@/lib/utils/currency-formatter";
+import { TAX_RULES } from "@/constants/quy-tac-thue";
+import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
 import Decimal from "decimal.js";
-import CurrencyInput from "@/components/shared/currency-input";
+import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
 
 export default function CasualTaxPage() {
   const [contractAmount, setContractAmount] = useState<number>(5_000_000);

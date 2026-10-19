@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import LoginPageContent from "./login-content";
+import LoginPageContent from "./noi-dung-dang-nhap";
 
 export default function DangNhapPage() {
   return (
