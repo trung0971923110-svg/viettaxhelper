@@ -20,6 +20,9 @@ import {
   IdentificationCard,
   Building,
   Info,
+  Phone,
+  Clock,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 
 interface VerifiedEmployee {
@@ -29,6 +32,8 @@ interface VerifiedEmployee {
   employeeCode: string;
   department: string;
   position?: string;
+  phone?: string;
+  phoneMasked?: string;
 }
 
 export default function LoginPageContent() {
@@ -48,12 +53,19 @@ export default function LoginPageContent() {
   const [rememberMe, setRememberMe] = useState(true);
 
   // State form Quên mật khẩu
-  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
   const [forgotIdentifier, setForgotIdentifier] = useState("");
   const [verifiedEmployee, setVerifiedEmployee] = useState<VerifiedEmployee | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
+
+  // State cho Bước 3 (Xác thực mã OTP 6 số từ điện thoại)
+  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [countdown, setCountdown] = useState<number>(60);
+  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
+  const [demoOtp, setDemoOtp] = useState<string | null>(null);
+  const [phoneMasked, setPhoneMasked] = useState<string>("033 *** **65");
 
   // Thông báo & loading
   const [loading, setLoading] = useState(false);
@@ -64,6 +76,7 @@ export default function LoginPageContent() {
   const usernameRef = useRef<HTMLInputElement>(null);
   const forgotIdentifierRef = useRef<HTMLInputElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
+  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // Validation cú pháp theo thời gian thực (Real-time Inline Validation) cho Mã NV / Email
   const identifierValidation = useMemo<{
@@ -165,6 +178,28 @@ export default function LoginPageContent() {
     };
   }, [forgotIdentifier]);
 
+  // Bộ đếm ngược 60 giây cho phiên mã OTP
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+    if (forgotStep === 3 && isTimerRunning && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            setIsTimerRunning(false);
+            setErrorMsg(
+              "Cập nhật mật khẩu thất bại. Đã quá thời gian chờ 60s, vui lòng gửi lại mã."
+            );
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [forgotStep, isTimerRunning, countdown]);
+
   useEffect(() => {
     setMounted(true);
     document.documentElement.classList.remove("dark");
@@ -259,6 +294,9 @@ export default function LoginPageContent() {
 
       if (res.ok && data.success && data.employee) {
         setVerifiedEmployee(data.employee);
+        if (data.employee.phoneMasked) {
+          setPhoneMasked(data.employee.phoneMasked);
+        }
         setForgotStep(2);
         setSuccessMsg("Đã tìm thấy thông tin tài khoản nhân viên. Vui lòng nhập mật khẩu mới.");
         setTimeout(() => newPasswordRef.current?.focus(), 200);
@@ -272,8 +310,8 @@ export default function LoginPageContent() {
     }
   };
 
-  // 3. Xử lý đặt lại mật khẩu mới (Bước 2)
-  const handleResetPassword = async (e: React.FormEvent) => {
+  // 3. Xử lý sau khi nhập mật khẩu mới: Gửi mã OTP 6 số (Chuyển sang Bước 3)
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!newPassword || newPassword.length < 6) {
@@ -294,17 +332,117 @@ export default function LoginPageContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "reset",
+          action: "send_otp",
           identifier: verifiedEmployee?.username || forgotIdentifier.trim(),
-          newPassword: newPassword.trim(),
-          confirmPassword: confirmPassword.trim(),
         }),
       });
 
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setSuccessMsg("Đặt lại mật khẩu thành công! Bạn có thể sử dụng mật khẩu mới để đăng nhập.");
+        if (data.phoneMasked) {
+          setPhoneMasked(data.phoneMasked);
+        }
+        if (data.otp) {
+          setDemoOtp(data.otp);
+        }
+        setOtpDigits(["", "", "", "", "", ""]);
+        setCountdown(60);
+        setIsTimerRunning(true);
+        setForgotStep(3);
+        setSuccessMsg(
+          `Mã OTP xác thực 6 số đã được gửi tới số điện thoại ${data.phoneMasked || phoneMasked}. Vui lòng nhập mã để hoàn tất!`
+        );
+        setTimeout(() => otpInputRefs.current[0]?.focus(), 250);
+      } else {
+        setErrorMsg(data.message || "Không thể gửi mã OTP xác thực. Vui lòng thử lại.");
+      }
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi kết nối máy chủ khi gửi mã OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 4. Xử lý gửi lại mã OTP (Reset đồng hồ đếm ngược 60 giây)
+  const handleResendOtp = async () => {
+    try {
+      setLoading(true);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_otp",
+          identifier: verifiedEmployee?.username || forgotIdentifier.trim(),
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        if (data.phoneMasked) {
+          setPhoneMasked(data.phoneMasked);
+        }
+        if (data.otp) {
+          setDemoOtp(data.otp);
+        }
+        setOtpDigits(["", "", "", "", "", ""]);
+        setCountdown(60);
+        setIsTimerRunning(true);
+        setSuccessMsg(
+          `Đã gửi lại mã OTP mới tới số ${data.phoneMasked || phoneMasked}. Thời gian hiệu lực: 60 giây.`
+        );
+        setTimeout(() => otpInputRefs.current[0]?.focus(), 200);
+      } else {
+        setErrorMsg(data.message || "Không thể gửi lại mã OTP. Vui lòng thử lại sau.");
+      }
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi kết nối khi gửi lại mã OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 5. Xử lý xác thực OTP 6 số và cập nhật mật khẩu mới (Bước 3)
+  const handleVerifyOtpAndReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (countdown <= 0) {
+      setErrorMsg("Cập nhật mật khẩu thất bại. Đã quá thời gian chờ 60s, vui lòng gửi lại mã.");
+      return;
+    }
+
+    const fullOtp = otpDigits.join("").trim();
+    if (fullOtp.length < 6) {
+      setErrorMsg("Vui lòng nhập đầy đủ 6 chữ số mã OTP xác thực.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset",
+          identifier: verifiedEmployee?.username || forgotIdentifier.trim(),
+          newPassword: newPassword.trim(),
+          confirmPassword: confirmPassword.trim(),
+          otp: fullOtp,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setIsTimerRunning(false);
+        setSuccessMsg("Cập nhật mật khẩu mới thành công! Bạn có thể sử dụng mật khẩu mới để đăng nhập.");
         if (verifiedEmployee?.username) {
           setUsername(verifiedEmployee.username);
         }
@@ -317,16 +455,51 @@ export default function LoginPageContent() {
           setVerifiedEmployee(null);
           setNewPassword("");
           setConfirmPassword("");
+          setOtpDigits(["", "", "", "", "", ""]);
+          setDemoOtp(null);
           setSuccessMsg("Đã cập nhật mật khẩu mới! Vui lòng nhập mật khẩu vừa tạo để đăng nhập.");
         }, 1500);
       } else {
-        setErrorMsg(data.message || "Không thể cập nhật mật khẩu mới. Vui lòng thử lại.");
+        setErrorMsg(data.message || "Cập nhật mật khẩu thất bại, gửi lại mã.");
       }
     } catch (err: unknown) {
-      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý đặt lại mật khẩu.");
+      setErrorMsg((err instanceof Error ? err.message : undefined) || "Lỗi xử lý xác thực OTP và đặt lại mật khẩu.");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Thao tác vi mô nhập mã OTP 6 số
+  const handleOtpChange = (index: number, val: string) => {
+    const cleanDigit = val.replace(/\D/g, "").slice(-1);
+    const updated = [...otpDigits];
+    updated[index] = cleanDigit;
+    setOtpDigits(updated);
+
+    if (cleanDigit && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+
+    const updated = [...otpDigits];
+    for (let i = 0; i < 6; i++) {
+      updated[i] = pasted[i] || "";
+    }
+    setOtpDigits(updated);
+
+    const nextIndex = Math.min(pasted.length, 5);
+    otpInputRefs.current[nextIndex]?.focus();
   };
 
   // Loading skeleton khi kiểm tra session khởi tạo
@@ -580,7 +753,9 @@ export default function LoginPageContent() {
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {forgotStep === 1
                       ? "Xác thực tài khoản nhân viên để đặt lại mật khẩu"
-                      : "Thiết lập mật khẩu mới cho tài khoản của bạn"}
+                      : forgotStep === 2
+                      ? "Thiết lập mật khẩu mới cho tài khoản của bạn"
+                      : "Nhập mã OTP 6 số từ điện thoại để hoàn tất cập nhật"}
                   </p>
                 </div>
 
@@ -680,7 +855,7 @@ export default function LoginPageContent() {
 
                 {/* BƯỚC 2: ĐẶT MẬT KHẨU MỚI CHO TÀI KHOẢN ĐÃ TÌM THẤY */}
                 {forgotStep === 2 && verifiedEmployee && (
-                  <form onSubmit={handleResetPassword} className="flex flex-col gap-4 animate-in fade-in-50">
+                  <form onSubmit={handleRequestOtp} className="flex flex-col gap-4 animate-in fade-in-50">
                     {/* THẺ THÔNG TIN NHÂN VIÊN ĐÃ XÁC NHẬN */}
                     <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/80">
                       <div className="flex items-center gap-3">
@@ -774,10 +949,193 @@ export default function LoginPageContent() {
                         {loading ? (
                           <>
                             <Loader2 size={16} className="animate-spin" />
-                            <span>Đang lưu...</span>
+                            <span>Đang xử lý...</span>
                           </>
                         ) : (
-                          <span>Cập nhật mật khẩu mới</span>
+                          <>
+                            <span>Cập nhật mật khẩu mới</span>
+                            <ArrowRight size={14} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* BƯỚC 3: NHẬP MÃ XÁC THỰC OTP 6 SỐ TỪ ĐIỆN THOẠI */}
+                {forgotStep === 3 && verifiedEmployee && (
+                  <form onSubmit={handleVerifyOtpAndReset} className="flex flex-col gap-4 animate-in fade-in-50">
+                    {/* THẺ THÔNG TIN SỐ ĐIỆN THOẠI NHẬN MÃ OTP */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/80">
+                      <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                          <Phone size={20} weight="fill" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-emerald-950 dark:text-emerald-200 truncate">
+                            Mã xác thực gửi về Điện thoại
+                          </p>
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
+                            <span>SĐT:</span>
+                            <strong className="font-mono tracking-wider">{phoneMasked}</strong>
+                            <span>•</span>
+                            <span className="truncate">{verifiedEmployee.fullName}</span>
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200/70 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+                          60s OTP
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* KHỐI 6 Ô NHẬP MÃ OTP */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Mã OTP 6 số <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                          Nhập từng chữ số
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-center gap-2 sm:gap-2.5">
+                        {otpDigits.map((digit, idx) => (
+                          <input
+                            key={idx}
+                            ref={(el) => {
+                              otpInputRefs.current[idx] = el;
+                            }}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={1}
+                            value={digit}
+                            onChange={(e) => handleOtpChange(idx, e.target.value)}
+                            onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                            onPaste={handleOtpPaste}
+                            aria-label={`Chữ số OTP thứ ${idx + 1}`}
+                            className={`size-11 sm:size-12 text-center text-lg sm:text-xl font-bold font-mono rounded-xl border bg-slate-50 dark:bg-slate-900/80 text-slate-900 dark:text-white focus:outline-none transition-all ${
+                              countdown <= 0
+                                ? "border-red-300 dark:border-red-800 bg-red-50/40 text-red-600 focus:ring-2 focus:ring-red-400"
+                                : digit
+                                ? "border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/20"
+                                : "border-slate-200 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/40"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* ĐỒNG HỒ ĐẾM NGƯỢC 60 GIÂY & NÚT GỬI LẠI MÃ */}
+                    <div className="flex items-center justify-between px-1 text-xs">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        <Clock
+                          size={15}
+                          className={
+                            countdown > 15
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : countdown > 0
+                              ? "text-amber-500 animate-pulse"
+                              : "text-red-500"
+                          }
+                        />
+                        <span className="text-slate-500 dark:text-slate-400">Thời gian chờ:</span>
+                        <span
+                          className={`font-mono font-bold ${
+                            countdown > 15
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : countdown > 0
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-red-600 dark:text-red-400"
+                          }`}
+                        >
+                          00:{countdown < 10 ? `0${countdown}` : countdown}s
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleResendOtp}
+                        disabled={loading}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        <ArrowClockwise size={13} className={loading ? "animate-spin" : ""} />
+                        <span>Gửi lại mã</span>
+                      </button>
+                    </div>
+
+                    {/* BÁO LỖI QUÁ HẠN 60 GIÂY */}
+                    {countdown <= 0 && (
+                      <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl text-xs text-red-600 dark:text-red-400 flex items-center justify-between gap-2 animate-in fade-in-50">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle size={16} className="shrink-0 text-red-600" />
+                          <span>Đã quá thời gian chờ 60s. Vui lòng gửi lại mã.</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleResendOtp}
+                          className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-xs shrink-0 cursor-pointer transition-colors"
+                        >
+                          Gửi lại mã
+                        </button>
+                      </div>
+                    )}
+
+                    {/* BANNER GIẢ LẬP TIN NHẮN SMS HỖ TRỢ KIỂM THỬ */}
+                    {demoOtp && (
+                      <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-[11px] text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Phone size={14} className="text-amber-600 shrink-0" />
+                          <span className="truncate">
+                            SMS giả lập: Mã OTP là{" "}
+                            <strong className="font-mono text-xs text-amber-800 dark:text-amber-300">
+                              {demoOtp}
+                            </strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOtpDigits(demoOtp.split(""));
+                            setTimeout(() => otpInputRefs.current[5]?.focus(), 50);
+                          }}
+                          className="shrink-0 px-2 py-1 bg-amber-200/80 hover:bg-amber-300 dark:bg-amber-900/60 dark:hover:bg-amber-800/60 text-amber-950 dark:text-amber-100 rounded-lg font-bold text-[10px] transition-colors cursor-pointer"
+                        >
+                          Điền nhanh
+                        </button>
+                      </div>
+                    )}
+
+                    {/* NÚT ĐIỀU HƯỚNG BƯỚC 3 */}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotStep(2);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                        }}
+                        className="py-3 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      >
+                        Quay lại
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={loading || otpDigits.join("").length < 6}
+                        className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Đang xác thực...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Xác nhận & Cập nhật</span>
+                            <ArrowRight size={14} />
+                          </>
                         )}
                       </button>
                     </div>
