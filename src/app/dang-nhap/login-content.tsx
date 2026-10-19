@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -64,6 +64,106 @@ export default function LoginPageContent() {
   const usernameRef = useRef<HTMLInputElement>(null);
   const forgotIdentifierRef = useRef<HTMLInputElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
+
+  // Validation cú pháp theo thời gian thực (Real-time Inline Validation) cho Mã NV / Email
+  const identifierValidation = useMemo<{
+    status: "idle" | "valid" | "warning";
+    message: string;
+    type: "email" | "code" | "admin" | "empty";
+  }>(() => {
+    const val = forgotIdentifier.trim();
+    if (!val) {
+      return { status: "idle", message: "", type: "empty" };
+    }
+
+    // 1. Trường hợp Email (chứa ký tự '@')
+    if (val.includes("@")) {
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (emailRegex.test(val)) {
+        return {
+          status: "valid",
+          message: "Định dạng Email hợp lệ (sẵn sàng xác thực)",
+          type: "email",
+        };
+      }
+      return {
+        status: "warning",
+        message: "Email chưa đúng định dạng chuẩn (Ví dụ: nhanvien@company.vn)",
+        type: "email",
+      };
+    }
+
+    // 2. Trường hợp Mã nhân sự / Tên đăng nhập
+    const upper = val.toUpperCase();
+
+    // Tài khoản Super Admin
+    if (upper === "ADMIN" || upper === "ADMIN01" || upper.startsWith("ADMIN")) {
+      return {
+        status: "valid",
+        message: "Tài khoản Quản trị viên (Super Admin) hợp lệ",
+        type: "admin",
+      };
+    }
+
+    // Tiền tố chuẩn: NV (Nhân viên), KT (Kế toán), TP (Trưởng phòng)
+    const validPrefixes = ["NV", "KT", "TP"];
+    const prefixMatch = validPrefixes.find((p) => upper.startsWith(p));
+
+    if (!prefixMatch) {
+      if (upper.length === 1 && ["N", "K", "T"].includes(upper)) {
+        return {
+          status: "warning",
+          message: `Đang nhập tiền tố... Gợi ý: ${upper === "N" ? "NV" : upper === "K" ? "KT" : "TP"} (Ví dụ: ${upper === "N" ? "NV004" : upper === "K" ? "KT001" : "TP001"})`,
+          type: "code",
+        };
+      }
+      return {
+        status: "warning",
+        message: "Mã nhân sự cần bắt đầu bằng tiền tố NV, KT hoặc TP (Ví dụ: NV004, KT001, TP001)",
+        type: "code",
+      };
+    }
+
+    // Kiểm tra phần số sau tiền tố
+    const suffix = upper.slice(2);
+    if (suffix.length === 0) {
+      return {
+        status: "warning",
+        message: `Tiền tố ${prefixMatch} hợp lệ. Vui lòng nhập tiếp 3 chữ số (Ví dụ: ${prefixMatch}004)`,
+        type: "code",
+      };
+    }
+
+    if (!/^\d+$/.test(suffix)) {
+      return {
+        status: "warning",
+        message: `Sau tiền tố ${prefixMatch} chỉ bao gồm chữ số (Ví dụ: ${prefixMatch}004)`,
+        type: "code",
+      };
+    }
+
+    if (suffix.length < 3) {
+      return {
+        status: "warning",
+        message: `Đang nhập mã: ${upper}... Vui lòng nhập đủ 3 chữ số (Ví dụ: ${prefixMatch}004)`,
+        type: "code",
+      };
+    }
+
+    if (suffix.length === 3) {
+      return {
+        status: "valid",
+        message: `Mã nhân sự ${upper} đúng định dạng ERP chuẩn`,
+        type: "code",
+      };
+    }
+
+    return {
+      status: "warning",
+      message: `Mã nhân sự chuẩn gồm tiền tố và 3 chữ số (Ví dụ: ${upper.slice(0, 5)})`,
+      type: "code",
+    };
+  }, [forgotIdentifier]);
 
   useEffect(() => {
     setMounted(true);
@@ -133,6 +233,11 @@ export default function LoginPageContent() {
 
     if (!forgotIdentifier.trim()) {
       setErrorMsg("Vui lòng nhập Tên đăng nhập, Mã nhân viên hoặc Email.");
+      return;
+    }
+
+    if (identifierValidation.status === "warning") {
+      setErrorMsg(identifierValidation.message);
       return;
     }
 
@@ -350,7 +455,9 @@ export default function LoginPageContent() {
                           setUsername(val.includes("@") ? val : val.toUpperCase());
                         }}
                         placeholder="Ví dụ: ADMIN, NV004 hoặc KT001"
-                        className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white uppercase placeholder:normal-case"
+                        className={`w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white placeholder:normal-case ${
+                          !username.includes("@") ? "uppercase" : "normal-case"
+                        }`}
                       />
                     </div>
                   </div>
@@ -481,9 +588,14 @@ export default function LoginPageContent() {
                 {forgotStep === 1 && (
                   <form onSubmit={handleVerifyAccount} className="flex flex-col gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                        Tên đăng nhập, Mã NV hoặc Email
-                      </label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Tên đăng nhập, Mã NV hoặc Email
+                        </label>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                          (e.g. KT001, NV001, TP001)
+                        </span>
+                      </div>
                       <div className="relative">
                         <User
                           className="absolute left-3.5 top-3.5 text-slate-400"
@@ -495,13 +607,51 @@ export default function LoginPageContent() {
                           required
                           value={forgotIdentifier}
                           onChange={(e) => {
-                            const val = e.target.value;
-                            setForgotIdentifier(val.includes("@") ? val : val.toUpperCase());
+                            const raw = e.target.value;
+                            setForgotIdentifier(raw.includes("@") ? raw : raw.toUpperCase());
                           }}
                           placeholder="Ví dụ: ADMIN, KT001 hoặc NV004"
-                          className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white uppercase placeholder:normal-case"
+                          className={`w-full pl-10 pr-10 py-3 bg-slate-50 dark:bg-slate-900/60 border rounded-2xl text-sm focus:outline-none transition-all font-medium text-slate-900 dark:text-white placeholder:normal-case ${
+                            !forgotIdentifier.includes("@") ? "uppercase" : "normal-case"
+                          } ${
+                            identifierValidation.status === "valid"
+                              ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 bg-emerald-50/20"
+                              : identifierValidation.status === "warning"
+                              ? "border-amber-400/80 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 bg-amber-50/20"
+                              : "border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-emerald-500/40"
+                          }`}
                         />
+                        {/* Biểu tượng trạng thái validation bên phải ô input */}
+                        {identifierValidation.status === "valid" && (
+                          <div className="absolute right-3.5 top-3.5 pointer-events-none text-emerald-500 animate-in fade-in zoom-in-75">
+                            <CheckCircle2 size={18} weight="fill" />
+                          </div>
+                        )}
+                        {identifierValidation.status === "warning" && (
+                          <div className="absolute right-3.5 top-3.5 pointer-events-none text-amber-500 animate-in fade-in zoom-in-75">
+                            <AlertCircle size={18} weight="fill" />
+                          </div>
+                        )}
                       </div>
+
+                      {/* DÒNG INLINE VALIDATION THEO THỜI GIAN THỰC */}
+                      {identifierValidation.status !== "idle" && (
+                        <div
+                          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-1.5 px-2.5 py-1 rounded-xl transition-all ${
+                            identifierValidation.status === "valid"
+                              ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60"
+                              : "text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60"
+                          }`}
+                        >
+                          {identifierValidation.status === "valid" ? (
+                            <CheckCircle2 size={14} weight="fill" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <AlertCircle size={14} weight="fill" className="shrink-0 text-amber-600 dark:text-amber-400" />
+                          )}
+                          <span>{identifierValidation.message}</span>
+                        </div>
+                      )}
+
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed flex items-start gap-1.5">
                         <Info size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
                         <span>Mã xác thực (OTP) hoặc liên kết đặt lại sẽ được gửi về Email/SĐT đã đăng ký trong hồ sơ nhân sự của mã này.</span>
@@ -510,8 +660,8 @@ export default function LoginPageContent() {
 
                     <button
                       type="submit"
-                      disabled={loading}
-                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 mt-1"
+                      disabled={loading || !forgotIdentifier.trim() || identifierValidation.status === "warning"}
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 mt-1"
                     >
                       {loading ? (
                         <>
