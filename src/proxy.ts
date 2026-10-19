@@ -2,106 +2,89 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decodeSessionCookie } from "@/lib/auth/session";
 
-interface SessionUser {
-  id?: string;
-  username: string;
-  role?: string;
-  [key: string]: unknown;
+/**
+ * Danh sách các đường dẫn công khai (không bắt buộc đăng nhập)
+ */
+const PUBLIC_PATHS = [
+  "/dang-nhap",
+  "/login",
+  "/api/auth/login",
+  "/api/auth/forgot-password",
+  "/api/auth/me",
+  "/api/auth/logout",
+];
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    return true;
+  }
+  // Bỏ qua tài nguyên tĩnh, manifest, icon và file hình ảnh
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/icons/") ||
+    pathname.startsWith("/images/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/manifest.json" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    /\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|css|js)$/i.test(pathname)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // 1. Cho phép các tệp tĩnh, favicon, assets, fonts và manifest đi qua
-  if (
-    pathname.startsWith("/_next") ||
-    pathname === "/favicon.ico" ||
-    pathname === "/manifest.json" ||
-    pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$/)
-  ) {
+  // 1. Cho phép truy cập không hạn chế vào các tài nguyên tĩnh và trang đăng nhập/auth
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  // 2. Kiểm tra cookie phiên đăng nhập công ty
-  const sessionCookie = request.cookies.get("company_session");
-  const currentUser: SessionUser | null = decodeSessionCookie(sessionCookie?.value);
+  // 2. Kiểm tra phiên đăng nhập từ cookie `company_session`
+  const sessionCookie = request.cookies.get("company_session")?.value;
+  const user = sessionCookie ? decodeSessionCookie(sessionCookie) : null;
 
-  const isAuthenticated = !!currentUser;
-  const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
-
-  // 3. Cho phép các API công khai của hệ thống xác thực (đăng nhập, đăng ký, đăng xuất, kiểm tra session, quên mật khẩu)
-  const isPublicAuthApi =
-    pathname.startsWith("/api/auth/login") ||
-    pathname.startsWith("/api/auth/register") ||
-    pathname.startsWith("/api/auth/logout") ||
-    pathname.startsWith("/api/auth/me") ||
-    pathname.startsWith("/api/auth/forgot-password");
-
-  if (isPublicAuthApi) {
+  // 3. Nếu đã đăng nhập hợp lệ -> Cho phép truy cập
+  if (user && (user.username || user.id)) {
     return NextResponse.next();
   }
 
-  // 4. Nếu người dùng CHƯA đăng nhập:
-  if (!isAuthenticated) {
-    // Nếu đang truy cập trang đăng nhập -> cho phép truy cập
-    if (isLoginPage) {
-      return NextResponse.next();
-    }
-
-    // Nếu là API request (không phải API auth) -> trả về 401 Unauthorized
-    if (pathname.startsWith("/api")) {
-      return NextResponse.json(
-        {
-          error: "Chưa đăng nhập",
-          message: "Hệ thống nội bộ VietTaxHelper yêu cầu đăng nhập tài khoản trước khi truy cập.",
-        },
-        { status: 401 }
-      );
-    }
-
-    // Bắt buộc chuyển hướng toàn bộ các trang web nội bộ sang trang /dang-nhap
-    const loginUrl = new URL("/dang-nhap", request.url);
-    if (pathname !== "/" && pathname !== "") {
-      loginUrl.searchParams.set("redirect", pathname + search);
-    } else {
-      loginUrl.searchParams.set("redirect", "/bang-luong-hang-loat");
-    }
-    return NextResponse.redirect(loginUrl);
+  // 4. Nếu CHƯA đăng nhập:
+  // - Nếu là yêu cầu API: Trả về lỗi 401 Unauthorized
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Yêu cầu đăng nhập. Bạn cần đăng nhập tài khoản nhân viên hoặc quản trị để truy cập hệ thống.",
+      },
+      { status: 401 }
+    );
   }
 
-  // 5. Nếu ĐÃ đăng nhập mà truy cập trang đăng nhập -> Chuyển về trang được yêu cầu hoặc trang Bảng lương
-  if (isLoginPage) {
-    const rawRedirect = request.nextUrl.searchParams.get("redirect") || "/bang-luong-hang-loat";
-    const redirectUrl = rawRedirect === "/" ? "/bang-luong-hang-loat" : rawRedirect;
-    return NextResponse.redirect(new URL(redirectUrl, request.url));
+  // - Nếu là trang giao diện: Tự động chuyển hướng về /dang-nhap kèm tham số redirect
+  const loginUrl = new URL("/dang-nhap", request.url);
+  const target = pathname + search;
+  if (target && target !== "/" && target !== "/dang-nhap" && target !== "/login") {
+    loginUrl.searchParams.set("redirect", target);
   }
 
-  // Nếu ĐÃ đăng nhập mà truy cập trang chủ / -> Chuyển thẳng về trang Bảng lương
-  if (pathname === "/" || pathname === "") {
-    return NextResponse.redirect(new URL("/bang-luong-hang-loat", request.url));
-  }
-
-  // 6. Kiểm tra phân quyền chi tiết cho khu vực quản trị cao cấp /admin (Bao gồm /admin/qr-kiosk phát mã QR chấm công - nhân viên không được truy cập)
-  const isAdminOrSuperAdmin =
-    currentUser?.role === "SUPER_ADMIN" ||
-    currentUser?.role === "ADMIN" ||
-    currentUser?.role === "admin";
-  if (pathname.startsWith("/admin")) {
-    if (!isAdminOrSuperAdmin) {
-      return NextResponse.redirect(new URL("/bang-luong-hang-loat", request.url));
-    }
-  }
-
-  return NextResponse.next();
+  return NextResponse.redirect(loginUrl);
 }
 
+// Hỗ trợ cả 2 chuẩn xuất của Next.js (proxy và middleware) để tương thích tối đa
+export const middleware = proxy;
 export default proxy;
 
 export const config = {
   matcher: [
     /*
-     * Áp dụng bảo vệ toàn bộ website nội bộ ngoại trừ các file tĩnh
+     * Áp dụng kiểm tra bảo mật cho toàn bộ hệ thống ngoại trừ:
+     * - _next/static (static chunks)
+     * - _next/image (image optimization files)
+     * - favicon.ico, manifest.json
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|robots.txt|sitemap.xml).*)",
   ],
 };
