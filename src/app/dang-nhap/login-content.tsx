@@ -406,7 +406,7 @@ export default function LoginPageContent() {
 
         {/* 2. KHỐI THẺ CHÍNH */}
         <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-6 sm:p-8">
+          <div className="p-6 sm:px-8 sm:py-6">
             {/* THÔNG BÁO LỖI HOẶC THÀNH CÔNG */}
             {errorMsg && (
               <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl text-xs text-red-600 dark:text-red-400 flex items-start gap-2 animate-in fade-in-50">
@@ -542,7 +542,7 @@ export default function LoginPageContent() {
                 </form>
 
                 {/* Ghi chú về tài khoản nội bộ cấp bởi Admin */}
-                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700/80 text-center space-y-1">
+                <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 text-center space-y-1">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Tài khoản và mật khẩu do Ban Quản trị (Admin) cấp và quản lý.
                   </p>
@@ -586,7 +586,7 @@ export default function LoginPageContent() {
 
                 {/* BƯỚC 1: NHẬP THÔNG TIN TÀI KHOẢN ĐỂ XÁC THỰC */}
                 {forgotStep === 1 && (
-                  <form onSubmit={handleVerifyAccount} className="flex flex-col gap-4">
+                  <form onSubmit={handleVerifyAccount} className="space-y-5">
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -637,7 +637,7 @@ export default function LoginPageContent() {
                       {/* DÒNG INLINE VALIDATION THEO THỜI GIAN THỰC */}
                       {identifierValidation.status !== "idle" && (
                         <div
-                          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-1.5 px-2.5 py-1 rounded-xl transition-all ${
+                          className={`flex items-center gap-1.5 text-[11px] font-semibold mt-2 px-2.5 py-1 rounded-xl transition-all ${
                             identifierValidation.status === "valid"
                               ? "text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60"
                               : "text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60"
@@ -652,7 +652,7 @@ export default function LoginPageContent() {
                         </div>
                       )}
 
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed flex items-start gap-1.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-relaxed flex items-start gap-1.5">
                         <Info size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
                         <span>Mã xác thực (OTP) hoặc liên kết đặt lại sẽ được gửi về Email/SĐT đã đăng ký trong hồ sơ nhân sự của mã này.</span>
                       </p>
@@ -661,7 +661,7 @@ export default function LoginPageContent() {
                     <button
                       type="submit"
                       disabled={loading || !forgotIdentifier.trim() || identifierValidation.status === "warning"}
-                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 mt-1"
+                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-2xl font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2"
                     >
                       {loading ? (
                         <>
@@ -787,7 +787,7 @@ export default function LoginPageContent() {
             )}
 
             {/* BẢO MẬT & ĐỒNG BỘ NỘI BỘ */}
-            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+            <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
               <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400" />
               <span>Đồng bộ bảo mật trực tiếp với cơ sở dữ liệu nội bộ</span>
             </div>
