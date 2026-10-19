@@ -19,6 +19,7 @@ import {
   Key,
   IdentificationCard,
   Building,
+  Info,
 } from "@phosphor-icons/react";
 
 interface VerifiedEmployee {
@@ -501,8 +502,9 @@ export default function LoginPageContent() {
                           className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500/40 focus:outline-none transition-all font-medium text-slate-900 dark:text-white uppercase placeholder:normal-case"
                         />
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-1.5">
-                        Nhập Tên đăng nhập hoặc Mã nhân viên (e.g. KT001, NV001) đã được Admin cấp.
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed flex items-start gap-1.5">
+                        <Info size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+                        <span>Mã xác thực (OTP) hoặc liên kết đặt lại sẽ được gửi về Email/SĐT đã đăng ký trong hồ sơ nhân sự của mã này.</span>
                       </p>
                     </div>
 
