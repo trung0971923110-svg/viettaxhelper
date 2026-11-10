@@ -37,6 +37,7 @@ interface PortalItem {
 export default function MobileEmployeePortal() {
   const { user, signOut, isAdmin, isSuperAdmin } = useAuth();
   const [currentDateStr, setCurrentDateStr] = useState("");
+  const [shiftTimeStr, setShiftTimeStr] = useState("Ca hành chính: 07:30 - 17:00");
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
 
   useEffect(() => {
@@ -56,6 +57,78 @@ export default function MobileEmployeePortal() {
     ).padStart(2, "0")}/${now.getFullYear()}`;
     setCurrentDateStr(`${dayName}, ${dateFormatted}`);
   }, []);
+
+  // Đồng bộ ca làm việc thực tế được phân công cho nhân viên từ hệ thống ERP
+  useEffect(() => {
+    const dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+    const now = new Date();
+    const dayKey = dayKeys[now.getDay()];
+
+    const resolveDisplayShift = (
+      shiftsList: Array<{ code?: string; name?: string; firstHalfStart?: string; secondHalfEnd?: string }>,
+      schedulesList?: Array<{ id?: string; code?: string; shifts?: Array<Record<string, string | undefined>> }>,
+      assignmentsList?: Array<{ employeeId?: string; employeeCode?: string; scheduleId?: string }>
+    ) => {
+      if (!Array.isArray(shiftsList) || shiftsList.length === 0) return;
+
+      let targetSchedule = schedulesList?.[0];
+      if (assignmentsList && user) {
+        const myAssignment = assignmentsList.find(
+          (a) =>
+            (a.employeeId && a.employeeId === user.id) ||
+            (a.employeeCode && a.employeeCode === user.employee_code)
+        );
+        if (myAssignment?.scheduleId && schedulesList) {
+          const found = schedulesList.find((s) => s.id === myAssignment.scheduleId);
+          if (found) targetSchedule = found;
+        }
+      }
+
+      let todayShiftCode = "HC";
+      if (targetSchedule?.shifts && Array.isArray(targetSchedule.shifts)) {
+        for (const row of targetSchedule.shifts) {
+          const codeInDay = row[dayKey];
+          if (codeInDay && codeInDay !== "OFF") {
+            todayShiftCode = codeInDay;
+            break;
+          }
+        }
+      }
+
+      const matchedShift =
+        shiftsList.find((s) => s.code === todayShiftCode) ||
+        shiftsList.find((s) => s.code === "HC") ||
+        shiftsList[0];
+
+      if (matchedShift?.firstHalfStart && matchedShift?.secondHalfEnd) {
+        const start = matchedShift.firstHalfStart.slice(0, 5);
+        const end = matchedShift.secondHalfEnd.slice(0, 5);
+        setShiftTimeStr(`Ca ${matchedShift.name || "hành chính"}: ${start} - ${end}`);
+      }
+    };
+
+    try {
+      const savedShifts = localStorage.getItem("erp_shifts_v2");
+      const savedSchedules = localStorage.getItem("erp_schedules_v2");
+      const savedAssignments = localStorage.getItem("erp_schedule_assignments_v2");
+      if (savedShifts) {
+        resolveDisplayShift(
+          JSON.parse(savedShifts),
+          savedSchedules ? JSON.parse(savedSchedules) : undefined,
+          savedAssignments ? JSON.parse(savedAssignments) : undefined
+        );
+      }
+    } catch {}
+
+    fetch("/api/cham-cong/ca-lam-viec")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.shifts)) {
+          resolveDisplayShift(data.shifts, data.schedules, data.assignments);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   // Danh sách các chức năng tiện ích di động cốt lõi
   const PORTAL_ITEMS: PortalItem[] = [
@@ -213,7 +286,7 @@ export default function MobileEmployeePortal() {
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                Ca hành chính: 08:00 - 17:00
+                {shiftTimeStr}
               </p>
               <p className="text-[10px] sm:text-[11px] text-blue-600 dark:text-blue-400 font-medium truncate mt-0.5">
                 {currentDateStr || "Hôm nay"}

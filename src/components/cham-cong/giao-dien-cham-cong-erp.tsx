@@ -54,7 +54,6 @@ import {
   Eye,
   Funnel,
   Suitcase,
-  Gear,
   ListBullets,
   LockKey,
   LockKeyOpen,
@@ -540,8 +539,8 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
     leaveTypeRef: "",
-    firstHalfStart: "08:00:00",
-    firstHalfEnd: "12:00:00",
+    firstHalfStart: "07:30:00",
+    firstHalfEnd: "11:30:00",
     firstHalfMinutes: 240,
     secondHalfStart: "13:00:00",
     secondHalfEnd: "17:00:00",
@@ -7997,21 +7996,6 @@ export default function ErpAttendanceView({
               >
                 <CalendarDots size={16} weight={activeTab === "sap-xep-lich-trinh" ? "fill" : "duotone"} className="text-indigo-600 dark:text-indigo-400" />
                 <span>Sắp xếp lịch trình</span>
-              </button>
-
-              {/* Lối tắt sang Cấu hình Hệ thống (Khai báo ca, lịch trình, ngày lễ, CSDL) */}
-              <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-1 shrink-0" />
-              <button
-                type="button"
-                onClick={() => { window.location.href = "/he-thong"; }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 shadow-2xs transition-all cursor-pointer whitespace-nowrap active:scale-95"
-                title="Mở phân hệ Cấu hình Hệ thống (Khai báo ca, Lịch trình, Ngày lễ, Nguồn dữ liệu)"
-              >
-                <Gear size={16} weight="duotone" className="text-indigo-600 dark:text-indigo-400" />
-                <span>Cấu hình Hệ thống</span>
-                <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-indigo-100 dark:bg-indigo-900/80 text-indigo-700 dark:text-indigo-300">
-                  5 mục
-                </span>
               </button>
             </>
           ) : (
