@@ -29,6 +29,7 @@ import {
   UserCheck,
   Megaphone,
   ClockCounterClockwise,
+  Gear,
 } from "@phosphor-icons/react";
 import { QrCode } from "lucide-react";
 import GuestModeToggle from "../dung-chung/chuyen-doi-che-do-khach";
@@ -169,6 +170,8 @@ export default function Header() {
       pathname.startsWith("/quan-ly") ||
       pathname.startsWith("/admin"));
 
+  const isSystemActive = canAccessManagement && pathname.startsWith("/he-thong");
+
   const isToolsActive = advancedTools.some((t) => isActive(t.href));
 
   const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
@@ -307,6 +310,31 @@ export default function Header() {
                 <span>Tài khoản &amp; Nhân sự</span>
                 <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 rounded-md">
                   Admin
+                </span>
+              </Link>
+            )}
+
+            {/* MỤC HỆ THỐNG ERP (Ca, Lịch trình, Ngày lễ & CSDL - DÀNH CHO ADMIN) */}
+            {canAccessManagement && (
+              <Link
+                href="/he-thong"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                  isSystemActive
+                    ? "text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200/70 dark:border-indigo-800/70 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Gear
+                  size={16}
+                  className={
+                    isSystemActive
+                      ? "text-indigo-600 dark:text-indigo-400"
+                      : "text-indigo-500/80 dark:text-indigo-400/80"
+                  }
+                />
+                <span>Hệ thống</span>
+                <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 rounded-md">
+                  ERP
                 </span>
               </Link>
             )}
@@ -468,6 +496,29 @@ export default function Header() {
                   </div>
                   <span className="px-2 py-0.5 text-[9px] font-extrabold uppercase rounded-full bg-purple-100 dark:bg-purple-900/80 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80">
                     {isSuperAdmin ? "SUPER_ADMIN" : "ADMIN"}
+                  </span>
+                </Link>
+
+                <Link
+                  href="/he-thong"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
+                    isActive("/he-thong")
+                      ? "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80 font-bold"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-indigo-100/70 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400">
+                      <Gear size={18} />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="leading-tight font-bold">Cấu hình Hệ thống</span>
+                      <span className="text-[10px] text-slate-400 font-normal">Khai báo ca, lịch trình, ngày lễ &amp; CSDL</span>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 text-[9px] font-extrabold uppercase rounded-full bg-indigo-100 dark:bg-indigo-900/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80">
+                    ERP
                   </span>
                 </Link>
               </div>
