@@ -2211,34 +2211,6 @@ export default function ErpManagementView({
           </div>
           <span>Nhân viên</span>
         </button>
-
-        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 shrink-0"></div>
-
-        {/* Nút 5: Khai báo ngày lễ */}
-        <button
-          type="button"
-          onClick={() => { window.location.href = "/he-thong?tab=khai-bao-ngay-le"; }}
-          className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
-        >
-          <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
-            <CalendarPlus size={16} weight="duotone" />
-          </div>
-          <span>Khai báo ngày lễ</span>
-        </button>
-
-        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 shrink-0"></div>
-
-        {/* Nút 6: Chọn dữ liệu */}
-        <button
-          type="button"
-          onClick={() => { window.location.href = "/he-thong?tab=nguon-du-lieu"; }}
-          className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
-        >
-          <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
-            <Database size={16} weight="duotone" />
-          </div>
-          <span>Nguồn dữ liệu</span>
-        </button>
       </div>
 
 
