@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # VietTaxHelper & ERP Enterprise Agent Guidelines
 
-Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ skill `./antigravity skills/` (bao gồm: `mattpocock-skills`, `ui-ux-pro-max-skill`, `shadcn`, `impeccable`, `anthropic-cybersecurity-skills`, `prisma`, `saving-workspace-context`, `AI_Contex_Memory`). Mọi Agent AI, Developer và Contributor tham gia dự án BẮT BUỘC phải tuân thủ nghiêm ngặt các quy tắc dưới đây.
+Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ kho kỹ năng chuẩn `.agents/skills/` (bao gồm: `mattpocock-skills`, `ui-ux-pro-max`, `shadcn`, `impeccable`, `anthropic-cybersecurity`, `prisma`, `saving-workspace-context`, `context-memory`). Mọi Agent AI, Developer và Contributor tham gia dự án BẮT BUỘC phải tuân thủ nghiêm ngặt các quy tắc dưới đây.
 
 ---
 
@@ -147,14 +147,31 @@ Tài liệu này tổng hợp toàn bộ các quy chuẩn cốt lõi từ bộ s
 
 ---
 
-## 8. NGUYÊN TẮC BẮT BUỘC LUÔN ÁP DỤNG SKILLS VÀO MỌI TÁC VỤ (CONTINUOUS SKILLS ENFORCEMENT)
+## 8. NGUYÊN TẮC BẮT BUỘC LUÔN ÁP DỤNG 26 SKILLS VÀO MỌI TÁC VỤ (CONTINUOUS SKILLS ENFORCEMENT)
 
 - **Cam kết thực thi vĩnh viễn (Iron Rule)**:
-  - Mọi yêu cầu từ người dùng (User Request) trong bất kỳ phiên làm việc nào ĐỀU BẮT BUỘC phải đối chiếu và áp dụng các kỹ năng tương ứng từ kho `./antigravity skills/` và hệ thống Agent Skills toàn cục:
-  1. **Khi lập trình Frontend / UI / UX**: Luôn kích hoạt các chuẩn từ `ui-ux-pro-max-skill`, `shadcn`, `taste-skill` (chống vỡ layout, responsive mobile-first 44x44px, độ tương phản WCAG AA, không dùng emoji thay icon, xử lý đầy đủ 4 trạng thái: Loading, Empty, Error, Success).
-  2. **Khi lập trình Logic, Tính toán, Domain**: Áp dụng quy chuẩn `mattpocock-skills` (Zero `any`, Discriminated Unions, Type Narrowing) và Luật tính lương tài chính bắt buộc dùng `decimal.js`.
+  - Mọi yêu cầu từ người dùng (User Request) trong bất kỳ phiên làm việc nào ĐỀU BẮT BUỘC phải đối chiếu và áp dụng các kỹ năng tương ứng từ kho `.agents/skills/` và hệ thống Agent Skills toàn cục:
+  1. **Khi lập trình Frontend / UI / UX**: Luôn kích hoạt các chuẩn từ `ui-ux-pro-max`, `shadcn`, `taste-skill`, `impeccable`, `minimalist-skill` (chống vỡ layout, responsive mobile-first 44x44px, độ tương phản WCAG 2.2 AA, không dùng emoji thay icon, xử lý đầy đủ 4 trạng thái: Loading, Empty, Error, Success, số tiền định dạng `tabular-nums font-mono`).
+  2. **Khi lập trình Logic, Tính toán & Domain**: Áp dụng quy chuẩn `mattpocock-skills` (Zero `any`, Discriminated Unions, Generics, Type Narrowing), `domain-modeling` (đồng bộ Glossary, ADR) và Luật tính lương tài chính bắt buộc dùng `decimal.js`.
   3. **Khi thiết kế luồng giải quyết bài toán phức tạp**: Áp dụng quy trình kỷ luật 5 bước của `cursor-memory-riper` (Research -> Innovate -> Plan -> Execute -> Review), không tự ý sửa đổi ngoài phạm vi kế hoạch.
-  4. **Khi thao tác Cơ sở dữ liệu, API & Supabase**: Áp dụng `prisma` và `supabase-agent-kit` (Index khóa ngoại, ACID transactions, server-side RBAC auth, chống IDOR).
-  5. **Khi hoàn thành tính năng mới**: Tự động lưu và cập nhật tri thức dự án thông qua `saving-workspace-context` và `context/project-context.md`.
+  4. **Khi thao tác Cơ sở dữ liệu, API & Supabase**: Áp dụng `prisma`, `supabase`, `supabase-postgres-best-practices`, `postgresql-table-design`, `dotnet-aspnetcore`, `dotnet-data` (Index khóa ngoại, ACID transactions, server-side RBAC auth, RLS policies, chống IDOR).
+  5. **Khi hoàn thành tính năng hoặc phiên làm việc**: Tự động lưu và cập nhật tri thức dự án thông qua `saving-workspace-context`, `context-memory` và `context/project-context.md`.
   6. **Khi sửa đổi giao diện hoặc logic bất kỳ**: Tuân thủ nghiêm ngặt `antigravityrules` (Chỉ sửa đúng phần tử được yêu cầu, giữ nguyên 100% typography/màu sắc/layout xung quanh, tối thiểu số dòng sửa đổi minimal diff).
+  7. **Khi bảo mật & xác thực**: Kích hoạt `anthropic-cybersecurity` (818 chuyên đề an ninh, RBAC server-side, phòng chống BOLA/IDOR, bảo vệ Dynamic QR Attendance Token chống Replay Attack).
+  8. **Khi gỡ lỗi, điều tra lỗi & kiểm thử**: Kích hoạt `systematic-debugging` (điều tra 5 tầng gốc rễ), `test-driven-development` (TDD Red-Green-Refactor), `api-testing` (schema contract validation) và `playwright-e2e-testing`.
+  9. **Khi tự động hóa & tương tác màn hình**: Áp dụng `gui-automation` và `jev-use` để kiểm thử giao diện thực tế và tương tác TypeSafe.
+  10. **Khi quản lý công việc tồn đọng**: Dùng `poll-github-work` để xếp hạng và giải quyết issues/PRs theo thứ tự ưu tiên.
+  11. **Khi nghiệm thu hoàn thành task**: Kích hoạt `verification-before-completion` (nghiệm thu có chứng cứ thực tế từ terminal log: `npx tsc --noEmit` exit 0, `npm test` passed, HTTP status code 200 trước khi xác nhận hoàn thành).
+
+---
+
+### Danh bạ 26 Kỹ năng Chuẩn hóa tại `.agents/skills/`:
+| Phân nhóm | Tên kỹ năng (.agents/skills/) | Phạm vi nghiệp vụ bắt buộc kích hoạt |
+| :--- | :--- | :--- |
+| **Giao diện & Trải nghiệm (UI/UX)** | `ui-ux-pro-max`<br>`impeccable`<br>`shadcn`<br>`taste-skill`<br>`minimalist-skill` | Thiết kế giao diện, WCAG 2.2 AA, touch target 44x44px, layout chống che khuất, design token, 4 lifecycle states, typography sắc nét. |
+| **Logic & Ngôn ngữ lập trình** | `mattpocock-skills`<br>`domain-modeling`<br>`antigravityrules` | Chuẩn TypeScript nghiêm ngặt (Zero any), mô hình hóa miền nghiệp vụ VN, bảo toàn 100% giao diện & minimal diff. |
+| **Kiến trúc, CSDL & Backend** | `prisma`<br>`supabase`<br>`supabase-postgres-best-practices`<br>`postgresql-table-design`<br>`dotnet-aspnetcore`<br>`dotnet-data` | Quản trị CSDL Postgres/Prisma/SQL Server, RLS, ACID transaction, tối ưu hóa index, Clean Architecture. |
+| **An ninh & Bảo mật** | `anthropic-cybersecurity` | Kiểm soát phân quyền RBAC server-side, chống IDOR, bảo vệ Dynamic QR Token chấm công, an toàn API theo OWASP. |
+| **Phương pháp luận & Bộ nhớ** | `cursor-memory-riper`<br>`context-memory`<br>`saving-workspace-context`<br>`poll-github-work` | Khung kỷ luật RIPER-5 (Plan First), bộ nhớ dài hạn 2 tầng, lưu tri thức dự án và sắp xếp thứ tự ưu tiên. |
+| **Kiểm thử & Nghiệm thu** | `systematic-debugging`<br>`test-driven-development`<br>`api-testing`<br>`playwright-e2e-testing`<br>`gui-automation`<br>`jev-use`<br>`verification-before-completion` | Tìm nguyên nhân gốc rễ 5 tầng, TDD, test API contract, test E2E browser, kiểm thử GUI thực tế, nghiệm thu có bằng chứng terminal log. |
 

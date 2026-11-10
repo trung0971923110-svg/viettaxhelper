@@ -19,6 +19,7 @@ export interface ShiftInfo {
   allowEarlyMinutes?: number;
   workHours?: number;
   workCoefficient?: number;
+  workType?: string;
   otStartTimeAfterShift?: string;
   minOtAfterShift?: number;
   singlePunchCounted?: boolean;
@@ -143,6 +144,27 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     workHours: 8.0,
     workCoefficient: 1.0,
     otStartTimeAfterShift: "02:30:00",
+    minOtAfterShift: 30,
+    singlePunchCounted: true,
+  },
+  {
+    id: "shift-cd",
+    code: "CD",
+    name: "Ca đêm",
+    category: "WORK",
+    shiftType: "Ca đêm",
+    firstHalfStart: "22:00:00",
+    firstHalfEnd: "02:00:00",
+    secondHalfStart: "02:00:00",
+    secondHalfEnd: "06:00:00",
+    detectStart: "20:00:00",
+    detectEnd: "08:00:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    breakTotalMinutes: 0,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+    otStartTimeAfterShift: "06:00:00",
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -376,7 +398,7 @@ export function detectShiftMismatch({
       return {
         type: "late_severe",
         severity: lateM >= 60 ? "error" : "warning",
-        title: "Vào quá muộn",
+        title: "Vào trễ ca",
         message: `Vào muộn ${lateM} phút so với giờ bắt đầu ca [${scheduledShiftCode}: ${s.firstHalfStart.slice(0, 5)}].`,
         details: `Giờ ca bắt đầu lúc ${s.firstHalfStart.slice(0, 5)}, nhân viên vào lúc ${timeIn}, trễ ${lateM} phút (vượt biên độ cho phép ${s.allowLateMinutes || 5} phút).`,
         scheduledShiftCode,
@@ -587,9 +609,22 @@ export function resolveEmployeeShift({
       timeOut,
       candidateShifts,
     });
+
+    // Tự động nhận diện nếu nhân viên tăng ca ngày nghỉ (trong ngày không xếp ca) thì x2
+    const hasPunch = Boolean(timeIn || timeOut);
+    const matchedShift = hasPunch
+      ? detectBestShift(timeIn, timeOut, candidateShifts, "HC")
+      : scheduledShiftObj;
+
     return {
-      shiftCode: scheduledShiftCode,
-      shiftObj: scheduledShiftObj,
+      shiftCode: isScheduledDayOff && hasPunch ? matchedShift.code : scheduledShiftCode,
+      shiftObj: isScheduledDayOff
+        ? {
+            ...(hasPunch ? matchedShift : scheduledShiftObj),
+            workCoefficient: 2.0, // Tự động mặc định x2 ngày nghỉ
+            workType: "Làm thêm ngày nghỉ (200%)",
+          }
+        : scheduledShiftObj,
       isDayOff: isScheduledDayOff,
       isPreScheduled: true,
       scheduleName,
@@ -604,7 +639,13 @@ export function resolveEmployeeShift({
   if (!timeIn && !timeOut) {
     return {
       shiftCode: scheduledShiftCode,
-      shiftObj: scheduledShiftObj,
+      shiftObj: isScheduledDayOff
+        ? {
+            ...scheduledShiftObj,
+            workCoefficient: 2.0, // Tự động mặc định x2 ngày nghỉ
+            workType: "Làm thêm ngày nghỉ (200%)",
+          }
+        : scheduledShiftObj,
       isDayOff: isScheduledDayOff,
       isPreScheduled: false,
       scheduleName,
@@ -618,7 +659,7 @@ export function resolveEmployeeShift({
   // CÓ GIỜ QUẸT THẺ TRONG CHẾ ĐỘ TỰ ĐỘNG: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
   const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
 
-  // Nếu lịch xếp ngày nghỉ tuần nhưng nhân viên có chấm công
+  // Nếu lịch xếp ngày nghỉ tuần nhưng nhân viên có chấm công -> Tự động x2
   if (isScheduledDayOff) {
     const mismatchError = detectShiftMismatch({
       scheduledShiftCode,
@@ -630,7 +671,11 @@ export function resolveEmployeeShift({
     });
     return {
       shiftCode: matchedShift.code,
-      shiftObj: matchedShift,
+      shiftObj: {
+        ...matchedShift,
+        workCoefficient: 2.0, // Tự động mặc định x2 ngày nghỉ
+        workType: "Làm thêm ngày nghỉ (200%)",
+      },
       isDayOff: false,
       isPreScheduled: false,
       scheduleName,

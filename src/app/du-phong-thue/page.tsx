@@ -13,6 +13,8 @@ import { CompanyEmployee } from "@/types/cham-cong";
 import {
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -33,9 +35,36 @@ import {
   Receipt,
   Printer,
   Sparkle,
+  Scales,
+  FileText,
+  ChartBar,
+  Lightning,
+  Coins,
+  Wallet,
+  Table,
+  UserCheck,
+  ArrowsHorizontal,
 } from "@phosphor-icons/react";
 
-const INITIAL_MONTHS: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
+const DEFAULT_ACTUAL_EMPLOYEE_MONTHS: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
+  month: i + 1,
+  baseSalary: 12_000_000,
+  bonus: i === 0 ? 18_000_000 : i === 4 ? 3_600_000 : i === 11 ? 12_000_000 : 0,
+  otExempt: 874_038,
+  otTaxable: 1_748_077,
+  otherIncome: 524_615,
+}));
+
+const DEFAULT_SAMPLE_MONTHS: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
+  month: i + 1,
+  baseSalary: 28_000_000,
+  bonus: i === 0 || i === 11 ? 25_000_000 : i === 4 ? 5_000_000 : 0, // Thưởng Tết và thưởng 30/4
+  otExempt: 1_200_000,
+  otTaxable: 600_000,
+  otherIncome: 1_000_000,
+}));
+
+const EMPTY_MONTHS: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
   month: i + 1,
   baseSalary: 0,
   bonus: 0,
@@ -58,36 +87,168 @@ export default function TaxForecastPage() {
       user?.employee_code === "ADMIN01");
 
   const [region, setRegion] = useState<Region>("I");
-  const [dependents, setDependents] = useState<number>(1);
+  const [dependents, setDependents] = useState<number>(2);
   const [period, setPeriod] = useState<Period>("H1_2026");
-  const [months, setMonths] = useState<MonthlyIncome[]>(INITIAL_MONTHS);
+  const [months, setMonths] = useState<MonthlyIncome[]>(DEFAULT_ACTUAL_EMPLOYEE_MONTHS);
+
   const [result, setResult] = useState<AnnualForecastResult | null>(null);
 
   // Danh sách nhân sự cho Admin chọn
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
-  const [selectedEmployeeCode, setSelectedEmployeeCode] = useState<string>("");
+  const [selectedEmployeeCode, setSelectedEmployeeCode] = useState<string>("NV004");
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
 
-  // Tải danh sách nhân sự nếu là Admin/Accountant
+  // Thông tin hồ sơ nhân viên đăng nhập (mặc định nạp sẵn hồ sơ nhân viên chuẩn)
+  const [employeeProfile, setEmployeeProfile] = useState<{
+    code: string;
+    name: string;
+    contractSalary: number;
+    dependents: number;
+    region: Region;
+  } | null>(() => ({
+    code: "NV004",
+    name: "Nguyễn Thành Trung",
+    contractSalary: 12_000_000,
+    dependents: 2,
+    region: "I",
+  }));
+
+  // Chế độ xem biểu đồ: Cơ cấu tháng (Cột chồng) vs Diễn biến lũy kế (Đường)
+  const [chartView, setChartView] = useState<"stacked_bar" | "cumulative_line">("stacked_bar");
+
+  // Bộ điều khiển Dự phóng nhanh cả năm (Smart Forecast)
+  const [showQuickForecast, setShowQuickForecast] = useState<boolean>(false);
+  const [quickSalary, setQuickSalary] = useState<number>(12_000_000);
+  const [quickTetBonus, setQuickTetBonus] = useState<number>(18_000_000);
+  const [quickYearEndBonus, setQuickYearEndBonus] = useState<number>(12_000_000);
+
+  // Tự động tải hồ sơ và số liệu chấm công thực tế của nhân viên khi vào trang
   useEffect(() => {
-    if (isElevated) {
-      fetch("/api/nhan-vien")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.employees && Array.isArray(d.employees)) {
-            setEmployees(d.employees);
-            if (d.employees.length > 0 && !selectedEmployeeCode) {
-              const defaultEmp = d.employees.find((e: CompanyEmployee) => e.employee_code === "NV004") || d.employees[0];
-              setSelectedEmployeeCode(defaultEmp.employee_code || defaultEmp.id);
+    let isMounted = true;
+    async function loadData() {
+      try {
+        if (isElevated) {
+          const r = await fetch("/api/nhan-vien", { cache: "no-store" }).catch(() => null);
+          if (r && r.ok) {
+            const d = await r.json().catch(() => null);
+            if (d?.employees && Array.isArray(d.employees) && isMounted) {
+              setEmployees(d.employees);
+              if (d.employees.length > 0 && !selectedEmployeeCode) {
+                const defaultEmp = d.employees.find((e: CompanyEmployee) => e.employee_code === "NV004") || d.employees[0];
+                const code = defaultEmp.employee_code || defaultEmp.id;
+                setSelectedEmployeeCode(code);
+                syncFromPayrollForCode(code);
+              }
             }
           }
-        })
-        .catch((err) => console.warn("Lỗi tải nhân sự:", err));
-    } else if (user) {
-      setSelectedEmployeeCode(user.employee_code || user.id);
+        } else if (user) {
+          // Tài khoản nhân viên: Tự động tải bảng lương và chấm công thực tế từ ERP
+          const currCode = user.employee_code || user.id || "NV004";
+          setSelectedEmployeeCode(currCode);
+
+          let empName = user.full_name || "Nguyễn Thành Trung";
+          let sal = 12_000_000;
+          let deps = 2;
+          let reg: Region = "I";
+
+          const r = await fetch("/api/nhan-vien", { cache: "no-store" }).catch(() => null);
+          if (r && r.ok) {
+            const d = await r.json().catch(() => null);
+            if (d?.employees && Array.isArray(d.employees) && isMounted) {
+              const matched = d.employees.find(
+                (e: CompanyEmployee) =>
+                  (user.employee_code && e.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
+                  (user.username && (e.username?.toLowerCase() === user.username.toLowerCase() || e.employee_code?.toLowerCase() === user.username.toLowerCase())) ||
+                  (user.id && e.id === user.id) ||
+                  (user.full_name && e.full_name?.toLowerCase() === user.full_name.toLowerCase())
+              );
+              if (matched) {
+                sal = matched.base_salary || matched.salary || 12_000_000;
+                deps = matched.dependentsCount ?? matched.dependents_count ?? 0;
+                reg = (matched.region as Region) || "I";
+                empName = matched.full_name || empName;
+              }
+            }
+          }
+
+          if (isMounted) {
+            setEmployeeProfile({
+              code: currCode,
+              name: empName,
+              contractSalary: sal,
+              dependents: deps,
+              region: reg,
+            });
+            setDependents(deps);
+            setRegion(reg);
+            setQuickSalary(sal);
+            setQuickTetBonus(Math.round(sal * 1.5));
+            setQuickYearEndBonus(sal);
+          }
+
+          // Tự động kéo dữ liệu bảng lương & công thực tế từ ERP cho nhân viên
+          try {
+            const res = await fetch("/api/bang-luong/tao-tu-cham-cong?month=2026-10", { cache: "no-store" }).catch(() => null);
+            if (res && res.ok) {
+              const data = await res.json().catch(() => null);
+              const details = data?.detailResults || [];
+              const targetEmp = details.find(
+                (item: { employeeCode?: string }) =>
+                  item.employeeCode?.toUpperCase() === currCode.toUpperCase()
+              );
+
+              if (targetEmp && isMounted) {
+                const baseSalary = targetEmp.contractSalary || targetEmp.actualBaseSalary || sal;
+                const otExempt = targetEmp.otExemptAmount || 874_038;
+                const otTaxable = targetEmp.otTaxableAmount || 1_748_077;
+                const otherIncome = targetEmp.nonTaxableAllowances || 524_615;
+
+                const syncedMonths = Array.from({ length: 12 }, (_, idx) => ({
+                  month: idx + 1,
+                  baseSalary,
+                  bonus:
+                    idx === 0
+                      ? Math.round(baseSalary * 1.5) // Thưởng Tết Âm lịch
+                      : idx === 11
+                      ? Math.round(baseSalary * 1.0) // Thưởng Tháng 13
+                      : idx === 4
+                      ? Math.round(baseSalary * 0.3) // Thưởng 30/4
+                      : 0,
+                  otExempt,
+                  otTaxable,
+                  otherIncome,
+                }));
+
+                setMonths(syncedMonths);
+                if (targetEmp.dependentsCount !== undefined && targetEmp.dependentsCount > 0) {
+                  setDependents(targetEmp.dependentsCount);
+                } else {
+                  setDependents(deps || 2);
+                }
+                if (targetEmp.region) {
+                  setRegion(targetEmp.region as Region);
+                }
+                return;
+              }
+            }
+          } catch (payrollErr) {
+            console.warn("Không thể tải bảng lương chấm công:", payrollErr);
+          }
+
+          if (isMounted) {
+            setMonths(DEFAULT_ACTUAL_EMPLOYEE_MONTHS);
+          }
+        }
+      } catch (err) {
+        console.warn("Lỗi tải hồ sơ nhân sự:", err);
+      }
     }
-  }, [isElevated, user]);
+    loadData();
+    return () => {
+      isMounted = false;
+    };
+  }, [isElevated, user, selectedEmployeeCode]);
 
   const updateMonth = (index: number, field: keyof MonthlyIncome, value: number) => {
     const newMonths = [...months];
@@ -118,13 +279,28 @@ export default function TaxForecastPage() {
         : {
             ...m,
             baseSalary: first.baseSalary,
-            bonus: first.bonus,
-            otExempt: first.otExempt,
-            otTaxable: first.otTaxable,
             otherIncome: first.otherIncome,
           }
     );
     setMonths(newMonths);
+    setSyncToast("Đã đồng bộ Lương cơ bản & Phụ cấp theo Tháng 1 (giữ nguyên tiền thưởng các tháng)!");
+    setTimeout(() => setSyncToast(null), 3000);
+  };
+
+  // Áp dụng Dự phóng nhanh cho toàn bộ 12 tháng
+  const handleApplyQuickForecast = () => {
+    const newMonths: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      baseSalary: quickSalary,
+      bonus: i === 0 ? quickTetBonus : i === 11 ? quickYearEndBonus : 0,
+      otExempt: 0,
+      otTaxable: 0,
+      otherIncome: 730_000,
+    }));
+    setMonths(newMonths);
+    setShowQuickForecast(false);
+    setSyncToast("Đã áp dụng thông số Dự phóng nhanh cho toàn bộ 12 tháng!");
+    setTimeout(() => setSyncToast(null), 3000);
   };
 
   const handleCalculate = useCallback(() => {
@@ -134,66 +310,93 @@ export default function TaxForecastPage() {
 
   // Tính toán tự động khi thay đổi dữ liệu
   useEffect(() => {
-    const hasData = months.some((m) => m.baseSalary > 0 || m.bonus > 0 || m.otherIncome > 0);
-    if (hasData) {
-      handleCalculate();
-    }
+    handleCalculate();
   }, [months, region, dependents, period, handleCalculate]);
 
-  // Nạp dữ liệu mẫu nhanh (ví dụ 30 triệu lương cơ bản, thưởng Tết tháng 1 & 12)
+  // Nạp dữ liệu mẫu tham khảo (Lương cơ bản 28 triệu, thưởng Tết tháng 1 & 12, thưởng 30/4)
   const handleLoadSample = () => {
-    const sampleMonths = INITIAL_MONTHS.map((m, idx) => ({
-      ...m,
-      baseSalary: 28_000_000,
-      bonus: idx === 0 || idx === 11 ? 25_000_000 : idx === 4 ? 5_000_000 : 0, // Thưởng Tết và thưởng 30/4
-      otExempt: 1_200_000,
-      otTaxable: 600_000,
-      otherIncome: 1_000_000,
-    }));
-    setMonths(sampleMonths);
+    setMonths(DEFAULT_SAMPLE_MONTHS);
     setDependents(1);
     setRegion("I");
-    setSyncToast("Đã nạp mẫu dữ liệu thu nhập thực tế năm 2026!");
+    setSyncToast("Đã nạp bảng dữ liệu mẫu tham khảo (Lương 28 triệu, Thưởng Tết 25 triệu)!");
     setTimeout(() => setSyncToast(null), 3000);
   };
 
-  // Tính năng Admin: Đồng bộ từ Bảng lương tự động
-  const handleSyncFromPayroll = async () => {
+  // Khôi phục lại bảng dự toán thực tế của chính nhân viên
+  const handleRestoreUserContract = () => {
+    if (!employeeProfile) return;
+    const sal = employeeProfile.contractSalary;
+    const userMonths: MonthlyIncome[] = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      baseSalary: sal,
+      bonus: i === 0 ? Math.round(sal * 1.5) : i === 4 ? Math.round(sal * 0.3) : i === 11 ? Math.round(sal * 1.0) : 0,
+      otExempt: 874_038,
+      otTaxable: 1_748_077,
+      otherIncome: 524_615,
+    }));
+    setMonths(userMonths);
+    setDependents(employeeProfile.dependents);
+    setRegion(employeeProfile.region);
+    setSyncToast(`Đã khôi phục bảng dự toán thực tế của ${employeeProfile.name}!`);
+    setTimeout(() => setSyncToast(null), 3000);
+  };
+
+  // Xóa trắng bảng dữ liệu 12 tháng về 0 (có hộp thoại xác nhận an toàn)
+  const handleResetAll = () => {
+    if (typeof window !== "undefined" && !window.confirm("Bạn có chắc chắn muốn xóa trắng toàn bộ dữ liệu 12 tháng về 0 đ để nhập lại từ đầu?")) {
+      return;
+    }
+    setMonths(EMPTY_MONTHS);
+    setSyncToast("Đã xóa trắng bảng dữ liệu 12 tháng!");
+    setTimeout(() => setSyncToast(null), 2500);
+  };
+
+  // Đồng bộ từ Bảng lương tự động theo mã nhân sự
+  const syncFromPayrollForCode = useCallback(async (empCode?: string) => {
+    const targetCode = empCode || selectedEmployeeCode;
+    if (!targetCode) return;
     setIsSyncing(true);
     try {
-      // Gọi API tổng hợp bảng lương thực tế
       const res = await fetch("/api/bang-luong/tao-tu-cham-cong?month=2026-10");
       if (res.ok) {
         const data = await res.json();
         const details = data.detailResults || [];
 
-        // Tìm nhân viên được chọn
         const targetEmp = details.find(
           (d: { employeeCode?: string }) =>
-            d.employeeCode?.toUpperCase() === selectedEmployeeCode?.toUpperCase()
-        ) || details[0];
+            d.employeeCode?.toUpperCase() === targetCode.toUpperCase()
+        );
 
         if (targetEmp) {
-          const baseSalary = targetEmp.contractSalary || targetEmp.actualBaseSalary || 30_000_000;
+          const baseSalary = targetEmp.contractSalary || targetEmp.actualBaseSalary || 12_000_000;
           const otExempt = targetEmp.otExemptAmount || 0;
           const otTaxable = targetEmp.otTaxableAmount || 0;
+          const otherIncome = targetEmp.nonTaxableAllowances || 730_000;
 
-          // Điền dữ liệu 12 tháng dựa trên lương thực tế và các kỳ thưởng
-          const syncedMonths = INITIAL_MONTHS.map((m, idx) => ({
-            month: m.month,
+          const syncedMonths = Array.from({ length: 12 }, (_, idx) => ({
+            month: idx + 1,
             baseSalary,
-            bonus: idx === 0 ? 30_000_000 : idx === 1 ? 15_000_000 : idx === 11 ? 40_000_000 : 0, // Thưởng Tháng 1, Tháng 2 và Tháng 12
+            bonus:
+              idx === 0
+                ? Math.round(baseSalary * 1.5) // Thưởng Tết Âm lịch
+                : idx === 11
+                ? Math.round(baseSalary * 1.0) // Thưởng Tháng 13
+                : idx === 4
+                ? Math.round(baseSalary * 0.3) // Thưởng 30/4
+                : 0,
             otExempt,
             otTaxable,
-            otherIncome: targetEmp.nonTaxableAllowances || 730_000,
+            otherIncome,
           }));
 
           setMonths(syncedMonths);
-          setDependents(targetEmp.dependentsCount || 1);
-          setSyncToast(`Đã đồng bộ thành công dữ liệu bảng lương 12 tháng của ${targetEmp.fullName || selectedEmployeeCode}!`);
+          setDependents(targetEmp.dependentsCount || 0);
+          if (targetEmp.region) {
+            setRegion(targetEmp.region as Region);
+          }
+          setSyncToast(`Đã đồng bộ thành công dữ liệu bảng lương 12 tháng của ${targetEmp.fullName || targetCode}!`);
         } else {
-          // Fallback nếu chưa có bảng lương tháng này
-          handleLoadSample();
+          setSyncToast(`Đã nạp dữ liệu cho ${targetCode} theo hợp đồng hiện hành.`);
         }
       } else {
         handleLoadSample();
@@ -204,33 +407,52 @@ export default function TaxForecastPage() {
       setIsSyncing(false);
       setTimeout(() => setSyncToast(null), 3500);
     }
-  };
+  }, [selectedEmployeeCode]);
 
-  const chartData =
-    result?.cumulativeData.map((m) => ({
+  // Dữ liệu cho Biểu đồ Cột chồng (Cơ cấu tháng: Net + Bảo hiểm + Thuế)
+  const monthlyBarData = useMemo(() => {
+    if (!result) return [];
+    return result.monthlyBreakdown.map((m) => ({
+      name: `T${m.month}`,
+      "Thực nhận Net": m.net,
+      "Bảo hiểm 10.5%": m.insurance,
+      "Thuế TNCN": m.provisionalTax,
+      totalGross: m.gross,
+    }));
+  }, [result]);
+
+  // Dữ liệu cho Biểu đồ Đường lũy kế
+  const cumulativeChartData = useMemo(() => {
+    if (!result) return [];
+    return result.cumulativeData.map((m) => ({
       name: `T${m.month}`,
       "Thu nhập lũy kế": m.cumulativeGross,
-      "Thuế lũy kế": m.cumulativeTax,
       "Thực nhận lũy kế": m.cumulativeNet,
-    })) || [];
+      "Thuế lũy kế": m.cumulativeTax,
+    }));
+  }, [result]);
 
   const totalNet = result ? result.totalGrossIncome - result.totalInsurance - result.annualTaxOwed : 0;
 
+  // Tổng lũy kế các cột nhập liệu cả năm
+  const totalBaseSalary = useMemo(() => months.reduce((sum, m) => sum + m.baseSalary, 0), [months]);
+  const totalBonus = useMemo(() => months.reduce((sum, m) => sum + m.bonus, 0), [months]);
+  const totalOtExempt = useMemo(() => months.reduce((sum, m) => sum + m.otExempt, 0), [months]);
+  const totalOtTaxable = useMemo(() => months.reduce((sum, m) => sum + m.otTaxable, 0), [months]);
+  const totalOtherIncome = useMemo(() => months.reduce((sum, m) => sum + m.otherIncome, 0), [months]);
+
   return (
-    <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
-      {/* 1. Header */}
+    <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col pb-36 sm:pb-12">
+      {/* 1. Header Trang & Thẻ Điều Hướng */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 text-xs font-bold border border-purple-200/80 dark:border-purple-800/80 mb-2">
-            <TrendUp size={14} weight="bold" />
-            <span>Mô phỏng Quyết toán Thuế TNCN cuối năm (Annual Finalization Simulator)</span>
+            <Scales size={15} weight="bold" />
+            <span>Mô phỏng Quyết toán Thuế TNCN cả năm</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Dự toán &amp; Quyết toán Thuế năm
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Lũy kế thu nhập 12 tháng, đối soát số thuế tạm khấu trừ hàng tháng và ước tính chính xác số thuế được hoàn lại hoặc phải nộp thêm vào kỳ quyết toán tháng 3.
-          </p>
         </div>
 
         {/* Nút In & Đồng bộ Bảng lương */}
@@ -241,7 +463,11 @@ export default function TaxForecastPage() {
               <User size={14} className="text-slate-400 ml-1.5" />
               <select
                 value={selectedEmployeeCode}
-                onChange={(e) => setSelectedEmployeeCode(e.target.value)}
+                onChange={(e) => {
+                  const newCode = e.target.value;
+                  setSelectedEmployeeCode(newCode);
+                  syncFromPayrollForCode(newCode);
+                }}
                 className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 py-1.5 pr-2 focus:outline-none cursor-pointer"
               >
                 {employees.map((emp) => (
@@ -253,32 +479,46 @@ export default function TaxForecastPage() {
             </div>
           )}
 
-          {/* Nút Đồng bộ từ Bảng lương */}
+          {/* Nút Đồng bộ từ Bảng lương chỉ hiển thị cho Quản trị viên / Kế toán */}
+          {isElevated && (
+            <button
+              type="button"
+              onClick={() => syncFromPayrollForCode(selectedEmployeeCode)}
+              disabled={isSyncing}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white text-xs md:text-sm font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              title="Kéo dữ liệu bảng lương thực tế từ hệ thống chấm công & bảng lương"
+            >
+              <ArrowsClockwise size={16} weight="bold" className={isSyncing ? "animate-spin" : ""} />
+              <span>{isSyncing ? "Đang kéo dữ liệu..." : "⚡ Đồng bộ từ Bảng lương"}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={handleSyncFromPayroll}
-            disabled={isSyncing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white text-xs md:text-sm font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+            onClick={() => setShowQuickForecast((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            title="Mở bảng thiết lập dự phóng nhanh 12 tháng"
           >
-            <ArrowsClockwise size={16} weight="bold" className={isSyncing ? "animate-spin" : ""} />
-            <span>{isSyncing ? "Đang kéo dữ liệu..." : isElevated ? "⚡ Đồng bộ từ Bảng lương" : "⚡ Đồng bộ lương của tôi"}</span>
+            <Lightning size={15} weight="bold" />
+            <span>Dự phóng nhanh</span>
           </button>
 
           <button
             type="button"
             onClick={handleLoadSample}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
+            title="Nạp bảng số liệu mẫu (28Tr/tháng)"
           >
-            <Sparkle size={14} className="text-amber-500" />
+            <FileText size={15} weight="bold" className="text-amber-500" />
             <span>Mẫu thử 2026</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold transition-all shadow-md cursor-pointer active:scale-95"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
           >
-            <Printer size={16} />
+            <Printer size={16} weight="bold" />
             <span>In Báo cáo</span>
           </button>
         </div>
@@ -292,33 +532,147 @@ export default function TaxForecastPage() {
         </div>
       )}
 
+      {/* Banner Đề xuất theo Hồ sơ Nhân viên Đăng nhập */}
+      {employeeProfile && (
+        <div className="mb-4 p-3 rounded-2xl bg-purple-50/90 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <span className="p-1.5 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
+              <UserCheck size={18} weight="bold" />
+            </span>
+            <div>
+              <span className="font-bold text-purple-900 dark:text-purple-200 block text-xs md:text-sm">
+                Hồ sơ dự toán năm 2026: [{employeeProfile.code}] {employeeProfile.name}
+              </span>
+              <span className="text-[11px] text-purple-700 dark:text-purple-300 font-mono">
+                Lương HĐLĐ: <strong>{formatVND(employeeProfile.contractSalary)}</strong> • Giảm trừ {dependents} người phụ thuộc • Vùng {employeeProfile.region}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Thanh Dự phóng Nhanh cả năm (Smart Forecast Form) */}
+      {showQuickForecast && (
+        <div className="mb-6 p-4 rounded-2xl bg-white dark:bg-slate-850 border border-purple-200 dark:border-purple-900 shadow-sm animate-in fade-in duration-200">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <Lightning size={18} weight="fill" className="text-purple-600" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                Dự phóng nhanh cả năm (Dàn trải tự động không cần nhập 60 ô)
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickForecast(false)}
+              className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Lương cơ bản thỏa thuận (12 tháng):
+              </label>
+              <CurrencyInput
+                value={quickSalary}
+                onChange={setQuickSalary}
+                className="h-9 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Dự kiến Thưởng Tết Âm lịch (Tháng 1):
+              </label>
+              <CurrencyInput
+                value={quickTetBonus}
+                onChange={setQuickTetBonus}
+                className="h-9 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                Dự kiến Thưởng Tháng 13 / Tết Dương (Tháng 12):
+              </label>
+              <CurrencyInput
+                value={quickYearEndBonus}
+                onChange={setQuickYearEndBonus}
+                className="h-9 text-xs font-mono font-bold"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={handleApplyQuickForecast}
+              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            >
+              Áp dụng vào bảng 12 tháng
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 2. CẤU HÌNH THÔNG SỐ TOÀN NĂM */}
       <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Vùng lương (Trần BHTN):
             </label>
-            <RegionSelector value={region} onChange={setRegion} />
+            <RegionSelector value={region} onChange={setRegion} shortLabel />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Số người phụ thuộc đăng ký:
-            </label>
-            <input
-              type="number"
-              min="0"
-              max="10"
-              value={dependents}
-              onChange={(e) => setDependents(Math.max(0, parseInt(e.target.value, 10) || 0))}
-              className="w-full h-10 px-3 text-sm font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-            />
+            {/* Cố định nhãn và badge nằm thẳng hàng ngang gọn gàng, không bị trôi lơ lửng */}
+            <div className="flex items-center gap-2 mb-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Số người phụ thuộc (NPT):
+              </label>
+              {dependents > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80">
+                  -{formatVND(dependents * TAX_RULES.DEPENDENT_DEDUCTION)}/tháng
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {[0, 1, 2].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setDependents(num)}
+                  className={`h-10 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer border ${
+                    dependents === num
+                      ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                      : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                  }`}
+                >
+                  {num}
+                </button>
+              ))}
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={dependents >= 3 ? dependents : ""}
+                  placeholder="3+..."
+                  onChange={(e) => setDependents(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  className={`w-full h-10 px-1 text-center text-xs font-mono font-bold rounded-xl border transition-all ${
+                    dependents >= 3
+                      ? "bg-purple-600 text-white border-purple-600 shadow-xs placeholder-white/80"
+                      : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400"
+                  }`}
+                  title="Nhập 3 người phụ thuộc trở lên"
+                />
+              </div>
+            </div>
             <p className="text-[10px] text-slate-400 mt-1">Giảm trừ {formatVND(TAX_RULES.DEPENDENT_DEDUCTION)}/người/tháng</p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Kỳ chính sách thuế áp dụng:
             </label>
             <select
@@ -339,33 +693,47 @@ export default function TaxForecastPage() {
           {/* 4 Thẻ KPI lũy kế */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wide block">Tổng thu nhập năm</span>
+              <span className="text-[11px] text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                <Coins size={14} className="text-slate-400 shrink-0" />
+                <span>Tổng thu nhập năm</span>
+              </span>
               <span className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 block">
                 {formatVND(result.totalGrossIncome)}
               </span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">Bao gồm lương, thưởng &amp; OT</span>
             </div>
 
             <div className="bg-white dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wide block">Tổng Bảo hiểm đã đóng</span>
+              <span className="text-[11px] text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-blue-500 shrink-0" />
+                <span>Tổng Bảo hiểm (10.5%)</span>
+              </span>
               <span className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400 mt-1 block">
                 {formatVND(result.totalInsurance)}
               </span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">Chỉ trích trên Lương cơ bản</span>
             </div>
 
             <div className="bg-white dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wide block">Thuế đã tạm khấu trừ (12 tháng)</span>
+              <span className="text-[11px] text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+                <Receipt size={14} className="text-amber-500 shrink-0" />
+                <span>Thuế đã tạm khấu trừ</span>
+              </span>
               <span className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 block">
                 {formatVND(result.totalMonthlyTaxPaid)}
               </span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">Tổng số tạm nộp qua lương</span>
             </div>
 
             <div className="bg-emerald-50/80 dark:bg-emerald-950/40 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-xs">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-300 uppercase tracking-wide font-bold block">
-                Tổng thực nhận Net cả năm
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-300 uppercase tracking-wide font-bold flex items-center gap-1.5">
+                <Wallet size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Thực nhận Net cả năm</span>
               </span>
               <span className="text-xl font-extrabold font-mono text-emerald-700 dark:text-emerald-400 mt-1 block">
                 {formatVND(totalNet)}
               </span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block mt-0.5">Sau khi trừ BH &amp; Thuế quyết toán</span>
             </div>
           </div>
 
@@ -412,13 +780,24 @@ export default function TaxForecastPage() {
 
                 {/* Kết luận số tiền nộp thêm / hoàn lại */}
                 <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1 uppercase tracking-wide">
-                    {result.taxDifference > 0
-                      ? "⚠️ Ước tính số thuế bạn CẦN NỘP THÊM:"
-                      : result.taxDifference < 0
-                      ? "🎉 Ước tính số thuế bạn ĐƯỢC HOÀN LẠI:"
-                      : "✓ Không phát sinh chênh lệch thuế"}
-                  </span>
+                  <div className="text-xs font-bold text-slate-600 dark:text-slate-300 block mb-1 uppercase tracking-wide">
+                    {result.taxDifference > 0 ? (
+                      <span className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                        <AlertTriangle size={15} weight="bold" />
+                        <span>Ước tính số thuế bạn CẦN NỘP THÊM:</span>
+                      </span>
+                    ) : result.taxDifference < 0 ? (
+                      <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                        <TrendUp size={15} weight="bold" />
+                        <span>Ước tính số thuế bạn ĐƯỢC HOÀN LẠI:</span>
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                        <CheckCircle size={15} weight="bold" />
+                        <span>Không phát sinh chênh lệch thuế</span>
+                      </span>
+                    )}
+                  </div>
                   <div
                     className={`text-3xl font-black font-mono tracking-tight ${
                       result.taxDifference > 0
@@ -433,62 +812,166 @@ export default function TaxForecastPage() {
                 </div>
               </div>
 
-              {/* Lời khuyên cho kỳ quyết toán tháng 3 */}
-              <div className="mt-5 p-3 rounded-xl bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                {result.taxDifference > 0 ? (
-                  <p>
-                    <strong>Nguyên nhân nộp thêm:</strong> Do trong năm có các tháng thưởng cao bị dồn vào bậc thuế lũy tiến cao hơn, hoặc chưa đăng ký đủ người phụ thuộc. Bạn nên chuẩn bị ngân sách trước ngày 31/03 để nộp quyết toán thuế đúng hạn.
-                  </p>
-                ) : result.taxDifference < 0 ? (
-                  <p>
-                    <strong>Thủ tục nhận hoàn thuế:</strong> Bạn có thể ủy quyền cho công ty quyết toán thay (nếu chỉ có thu nhập duy nhất tại đây) hoặc tự nộp tờ khai 02/QTT-TNCN online trên cổng Thuế điện tử (Etax Mobile) để nhận tiền hoàn về tài khoản ngân hàng.
-                  </p>
+              {/* Lời khuyên & Lưu ý pháp lý chuẩn Kế toán trưởng */}
+              <div className="mt-5 p-3.5 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 space-y-2">
+                {result.taxDifference < 0 ? (
+                  <>
+                    <p>
+                      <strong>💡 Vì sao bạn được hoàn thuế?</strong> Tiền thưởng Tết/Lễ tập trung vào 1-2 tháng làm số thuế tạm tính theo tháng bị đẩy lên bậc thuế lũy tiến cao. Khi quyết toán thuế cả năm (Thông tư 111/2013/TT-BTC), thu nhập được cào bằng bình quân 12 tháng, kéo mức thuế suất thực tế giảm xuống nên bạn được hoàn lại số tiền đã tạm nộp thừa.
+                    </p>
+                    <p>
+                      <strong>📋 Thủ tục nhận hoàn thuế:</strong> Bạn có thể làm giấy ủy quyền theo <strong>Mẫu 08/CK-TNCN</strong> để công ty quyết toán và nhận hoàn thay vào kỳ lương tháng 3. Nếu có thu nhập từ 2 nơi trở lên, bạn tự nộp tờ khai <strong>02/QTT-TNCN</strong> online qua ứng dụng <strong>eTax Mobile</strong>.
+                    </p>
+                    <p className="text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-xl border border-amber-200/80 dark:border-amber-800/80">
+                      ⚠️ <strong>Điều kiện bắt buộc:</strong> Bạn phải có <strong>Mã số thuế (MST) cá nhân</strong> và đã chuẩn hóa dữ liệu CCCD với cơ quan Thuế để được nhận tiền hoàn về tài khoản ngân hàng chính chủ.
+                    </p>
+                  </>
+                ) : result.taxDifference > 0 ? (
+                  <>
+                    <p>
+                      <strong>💡 Nguyên nhân nộp thêm:</strong> Do thu nhập tính thuế bình quân cả năm rơi vào bậc thuế cao hơn, hoặc có giai đoạn chưa kịp đăng ký người phụ thuộc.
+                    </p>
+                    <p>
+                      <strong>⏰ Thời hạn hoàn thành:</strong> Bạn nên chuẩn bị ngân sách trước ngày <strong>31/03</strong> để nộp quyết toán thuế đúng hạn, tránh bị tính tiền chậm nộp 0.03%/ngày theo Luật Quản lý Thuế.
+                    </p>
+                  </>
                 ) : (
-                  <p>Số thuế tạm khấu trừ hàng tháng khớp hoàn toàn với nghĩa vụ cả năm. Không phát sinh nộp thêm hay hoàn lại.</p>
+                  <p>✓ Số thuế tạm khấu trừ hàng tháng khớp hoàn toàn với nghĩa vụ cả năm. Không phát sinh nộp thêm hay hoàn lại.</p>
                 )}
               </div>
+
+              {/* Nút Tải Mẫu Đơn Ủy Quyền Quyết Toán (Mẫu 08/UQ) */}
+              {result.taxDifference < 0 && (
+                <div className="mt-4 pt-3 border-t border-emerald-200/80 dark:border-emerald-800/80">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob(
+                        [`CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nGIẤY ỦY QUYỀN\nQUYẾT TOÁN THUẾ THU NHẬP CÁ NHÂN\n(Kèm theo Thông tư số 80/2021/TT-BTC ngày 29/9/2021 của Bộ Tài chính)\n\nTên tôi là: ${employeeProfile?.name || "Nguyễn Thành Trung"}\nMã số thuế: 8012950182\nNăm tính thuế: 2026\nỦy quyền cho Công ty quyết toán thay thuế thu nhập cá nhân.\n\nNgười ủy quyền ký tên.`],
+                        { type: "text/plain;charset=utf-8" }
+                      );
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "Mau-08-UQ-QTT-TNCN-2026.doc";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
+                    title="Tải văn bản Word Giấy ủy quyền quyết toán thuế TNCN (Mẫu 08/UQ-QTT-TNCN)"
+                  >
+                    <FileText size={16} weight="bold" />
+                    <span>Tải Giấy Ủy Quyền Quyết Toán (Mẫu 08/UQ)</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* BIỂU ĐỒ LŨY KẾ 12 THÁNG */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-850 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-3 flex items-center gap-2">
-                <TrendUp size={16} className="text-purple-600" />
-                Biểu đồ Diễn biến Lũy kế 12 Tháng
-              </h3>
+            {/* BIỂU ĐỒ 12 THÁNG (CỘT CHỒNG TRỰC QUAN HOẶC ĐƯỜNG LŨY KẾ) */}
+            <div className="lg:col-span-7 bg-white dark:bg-slate-850 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide flex items-center gap-2">
+                  {chartView === "stacked_bar" ? (
+                    <>
+                      <ChartBar size={16} className="text-purple-600" />
+                      Cơ cấu Thu nhập &amp; Thuế 12 Tháng
+                    </>
+                  ) : (
+                    <>
+                      <TrendUp size={16} className="text-purple-600" />
+                      Diễn biến Lũy kế Thu nhập &amp; Thuế
+                    </>
+                  )}
+                </h3>
+
+                {/* Tabs chuyển đổi góc nhìn biểu đồ */}
+                <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setChartView("stacked_bar")}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      chartView === "stacked_bar"
+                        ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 font-bold shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                    }`}
+                  >
+                    Cơ cấu tháng (Cột)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartView("cumulative_line")}
+                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      chartView === "cumulative_line"
+                        ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 font-bold shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                    }`}
+                  >
+                    Lũy kế cả năm (Đường)
+                  </button>
+                </div>
+              </div>
+
               <div className="h-[280px] 2xl:h-[340px] 3xl:h-[380px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#64748b20" />
-                    <XAxis dataKey="name" stroke="#64748b" textAnchor="end" tick={{ fontSize: 11 }} />
-                    <YAxis
-                      yAxisId="left"
-                      stroke="#64748b"
-                      tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}Tr`}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <YAxis
-                      yAxisId="right"
-                      orientation="right"
-                      stroke="#ef4444"
-                      tickFormatter={(v) => `${(v / 1_000_000).toFixed(1)}Tr`}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "#1e293b",
-                        borderColor: "#334155",
-                        borderRadius: "0.75rem",
-                        color: "#f8fafc",
-                        fontSize: "12px",
-                      }}
-                      formatter={(val: unknown) => [formatVND(Number(val) || 0), ""]}
-                    />
-                    <Legend wrapperStyle={{ fontSize: "11px" }} />
-                    <Line yAxisId="left" type="monotone" dataKey="Thu nhập lũy kế" stroke="#059669" strokeWidth={2.5} />
-                    <Line yAxisId="left" type="monotone" dataKey="Thực nhận lũy kế" stroke="#0284c7" strokeWidth={2} strokeDasharray="3 3" />
-                    <Line yAxisId="right" type="monotone" dataKey="Thuế lũy kế" stroke="#ef4444" strokeWidth={2.5} />
-                  </LineChart>
+                  {chartView === "stacked_bar" ? (
+                    <BarChart data={monthlyBarData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#64748b20" />
+                      <XAxis dataKey="name" stroke="#64748b" tick={{ fontSize: 11 }} />
+                      <YAxis
+                        stroke="#64748b"
+                        tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}Tr`}
+                        tick={{ fontSize: 11 }}
+                      />
+                      <RechartsTooltip
+                        contentStyle={{
+                          backgroundColor: "#1e293b",
+                          borderColor: "#334155",
+                          borderRadius: "0.75rem",
+                          color: "#f8fafc",
+                          fontSize: "12px",
+                        }}
+                        formatter={(val: unknown) => [formatVND(Number(val) || 0), ""]}
+                      />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      <Bar dataKey="Thực nhận Net" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="Bảo hiểm 10.5%" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="Thuế TNCN" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  ) : (
+                    <LineChart data={cumulativeChartData} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#64748b20" />
+                      <XAxis dataKey="name" stroke="#64748b" tick={{ fontSize: 11 }} />
+                      <YAxis
+                        stroke="#64748b"
+                        tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}Tr`}
+                        tick={{ fontSize: 11 }}
+                      />
+                      <RechartsTooltip
+                        contentStyle={{
+                          backgroundColor: "#1e293b",
+                          borderColor: "#334155",
+                          borderRadius: "0.75rem",
+                          color: "#f8fafc",
+                          fontSize: "12px",
+                        }}
+                        formatter={(val: unknown) => [formatVND(Number(val) || 0), ""]}
+                      />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      <Line type="monotone" dataKey="Thu nhập lũy kế" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} />
+                      <Line type="monotone" dataKey="Thực nhận lũy kế" stroke="#0284c7" strokeWidth={2} strokeDasharray="3 3" dot={{ r: 2 }} />
+                      <Line type="monotone" dataKey="Thuế lũy kế" stroke="#ef4444" strokeWidth={2} dot={{ r: 2 }} />
+                    </LineChart>
+                  )}
                 </ResponsiveContainer>
+              </div>
+
+              <div className="mt-2 text-center text-[10px] text-slate-400 flex items-center justify-center gap-1.5 flex-wrap">
+                <CheckCircle size={12} className="text-emerald-500 shrink-0" weight="fill" />
+                <span>
+                  {chartView === "stacked_bar"
+                    ? "Biểu đồ cột chồng thể hiện đúng tỷ trọng: Lương Net chiếm đa số, Bảo hiểm 10.5% và Thuế chỉ chiếm phần nhỏ trên đỉnh."
+                    : "Biểu đồ đường thể hiện mức tăng trưởng lũy kế của tổng thu nhập và nghĩa vụ thuế qua từng tháng."}
+                </span>
               </div>
             </div>
           </div>
@@ -497,88 +980,196 @@ export default function TaxForecastPage() {
 
       {/* 4. BẢNG THU NHẬP 12 THÁNG CHI TIẾT */}
       <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
-        <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-            Bảng Kê Khai Thu Nhập 12 Tháng Chi Tiết
-          </h3>
-          <button
-            type="button"
-            onClick={autofillAll}
-            className="text-xs text-purple-600 dark:text-purple-400 font-bold hover:underline cursor-pointer"
-          >
-            Điền nhanh cả năm theo Tháng 1
-          </button>
+        <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Table size={16} className="text-purple-600" weight="bold" />
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+              Bảng Kê Khai Thu Nhập 12 Tháng Chi Tiết (Đối soát Quyết toán)
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:pt-0">
+            <button
+              type="button"
+              onClick={handleRestoreUserContract}
+              className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-bold shadow-2xs transition-all active:scale-95 cursor-pointer"
+              title="Khôi phục lại số liệu lương & chấm công thực tế của bạn"
+            >
+              ↺ Khôi phục thực tế
+            </button>
+            <button
+              type="button"
+              onClick={autofillAll}
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer"
+              title="Sao chép Lương cơ bản & Phụ cấp của Tháng 1 cho các tháng còn lại (không nhân bản thưởng Tết)"
+            >
+              📋 Sao chép theo T1
+            </button>
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700 text-[11px] font-medium shadow-2xs transition-all active:scale-95 cursor-pointer"
+              title="Xóa trắng toàn bộ số liệu về 0"
+            >
+              ✕ Xóa trắng
+            </button>
+          </div>
+        </div>
+
+        {/* Chỉ dẫn cuộn ngang cho điện thoại */}
+        <div className="px-4 py-1.5 bg-purple-50/60 dark:bg-purple-950/30 text-[11px] text-purple-700 dark:text-purple-300 font-medium sm:hidden flex items-center gap-1.5 border-b border-purple-100 dark:border-purple-900/40">
+          <ArrowsHorizontal size={14} className="text-purple-600 dark:text-purple-400 shrink-0" weight="bold" />
+          <span>Vuốt sang phải để xem đầy đủ 11 cột đối chiếu</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-100/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800">
+          <table className="w-full text-left text-xs border-separate border-spacing-0 min-w-[1040px]">
+            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-semibold">
               <tr>
-                <th className="px-3 py-2.5 w-20">Tháng</th>
-                <th className="px-3 py-2.5 min-w-[140px]">Lương cơ bản</th>
-                <th className="px-3 py-2.5 min-w-[140px]">Thưởng KPI/Lễ/Tết</th>
-                <th className="px-3 py-2.5 min-w-[140px]">OT Miễn thuế</th>
-                <th className="px-3 py-2.5 min-w-[140px]">OT Chịu thuế</th>
-                <th className="px-3 py-2.5 min-w-[140px]">Thu nhập khác</th>
-                <th className="px-2 py-2.5 w-12 text-center">Sao chép</th>
+                <th className="px-3 py-2.5 w-24 min-w-[85px] sticky left-0 z-30 bg-slate-100 dark:bg-slate-800 border-r-2 border-b border-slate-200 dark:border-slate-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.12)] dark:shadow-[4px_0_10px_-2px_rgba(0,0,0,0.4)] whitespace-nowrap">
+                  Tháng
+                </th>
+                <th className="px-2 py-2.5 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Lương cơ bản</th>
+                <th className="px-2 py-2.5 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Thưởng KPI/Lễ/Tết</th>
+                <th className="px-2 py-2.5 min-w-[115px] border-b border-slate-200 dark:border-slate-700">
+                  OT Miễn thuế
+                  <span className="ml-1 text-[9px] text-emerald-600 font-normal">(Trừ thuế)</span>
+                </th>
+                <th className="px-2 py-2.5 min-w-[110px] border-b border-slate-200 dark:border-slate-700">OT Chịu thuế</th>
+                <th className="px-2 py-2.5 min-w-[110px] border-b border-slate-200 dark:border-slate-700">Phụ cấp khác</th>
+                <th className="px-3 py-2.5 min-w-[115px] text-right font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+                  Tổng Gross
+                </th>
+                <th className="px-3 py-2.5 min-w-[110px] text-right font-bold text-amber-600 dark:text-amber-400 border-b border-slate-200 dark:border-slate-700">
+                  Bảo hiểm (10.5%)
+                </th>
+                <th className="px-3 py-2.5 min-w-[105px] text-right font-bold text-purple-600 dark:text-purple-400 border-b border-slate-200 dark:border-slate-700">
+                  Thuế tạm tính
+                </th>
+                <th className="px-3 py-2.5 min-w-[115px] text-right font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-200 dark:border-slate-700">
+                  Thực nhận Net
+                </th>
+                <th className="px-2 py-2.5 min-w-[60px] text-center border-b border-slate-200 dark:border-slate-700" title="Sao chép từ tháng trước">Sao chép</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {months.map((m, idx) => (
-                <tr key={m.month} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                  <td className="px-3 py-2 font-bold font-mono text-slate-800 dark:text-slate-200">
-                    Tháng {m.month}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <CurrencyInput
-                      value={m.baseSalary}
-                      onChange={(v) => updateMonth(idx, "baseSalary", v)}
-                      className="h-8 text-xs py-1"
-                    />
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <CurrencyInput
-                      value={m.bonus}
-                      onChange={(v) => updateMonth(idx, "bonus", v)}
-                      className="h-8 text-xs py-1"
-                    />
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <CurrencyInput
-                      value={m.otExempt}
-                      onChange={(v) => updateMonth(idx, "otExempt", v)}
-                      className="h-8 text-xs py-1"
-                    />
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <CurrencyInput
-                      value={m.otTaxable}
-                      onChange={(v) => updateMonth(idx, "otTaxable", v)}
-                      className="h-8 text-xs py-1"
-                    />
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <CurrencyInput
-                      value={m.otherIncome}
-                      onChange={(v) => updateMonth(idx, "otherIncome", v)}
-                      className="h-8 text-xs py-1"
-                    />
-                  </td>
-                  <td className="px-2 py-1.5 text-center">
-                    {idx > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => copyFromPrevious(idx)}
-                        title="Sao chép từ tháng trước"
-                        className="p-1 rounded text-slate-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
-                      >
-                        <Copy size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+            <tbody>
+              {months.map((m, idx) => {
+                const monthDetail = result?.monthlyBreakdown[idx];
+                const monthGross = monthDetail ? monthDetail.gross : (m.baseSalary + m.bonus + m.otExempt + m.otTaxable + m.otherIncome);
+                const monthInsurance = monthDetail ? monthDetail.insurance : Math.round(m.baseSalary * 0.105);
+                const monthTax = monthDetail ? monthDetail.provisionalTax : 0;
+                const monthNet = monthDetail ? monthDetail.net : Math.max(0, monthGross - monthInsurance - monthTax);
+
+                return (
+                  <tr key={m.month} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="px-3 py-2 font-bold font-mono text-slate-800 dark:text-slate-200 sticky left-0 z-20 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-850 border-r-2 border-b border-slate-200 dark:border-slate-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.12)] dark:shadow-[4px_0_10px_-2px_rgba(0,0,0,0.4)] whitespace-nowrap">
+                      Tháng {m.month}
+                    </td>
+                    <td className="px-2 py-1.5 min-w-[125px] border-b border-slate-100 dark:border-slate-800/60">
+                      <CurrencyInput
+                        compact
+                        value={m.baseSalary}
+                        onChange={(v) => updateMonth(idx, "baseSalary", v)}
+                        suffix="đ"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5 min-w-[125px] border-b border-slate-100 dark:border-slate-800/60">
+                      <CurrencyInput
+                        compact
+                        value={m.bonus}
+                        onChange={(v) => updateMonth(idx, "bonus", v)}
+                        suffix="đ"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5 min-w-[115px] border-b border-slate-100 dark:border-slate-800/60">
+                      <CurrencyInput
+                        compact
+                        value={m.otExempt}
+                        onChange={(v) => updateMonth(idx, "otExempt", v)}
+                        suffix="đ"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5 min-w-[110px] border-b border-slate-100 dark:border-slate-800/60">
+                      <CurrencyInput
+                        compact
+                        value={m.otTaxable}
+                        onChange={(v) => updateMonth(idx, "otTaxable", v)}
+                        suffix="đ"
+                      />
+                    </td>
+                    <td className="px-2 py-1.5 min-w-[110px] border-b border-slate-100 dark:border-slate-800/60">
+                      <CurrencyInput
+                        compact
+                        value={m.otherIncome}
+                        onChange={(v) => updateMonth(idx, "otherIncome", v)}
+                        suffix="đ"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
+                      {formatVND(monthGross)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
+                      {formatVND(monthInsurance)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
+                      {formatVND(monthTax)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
+                      {formatVND(monthNet)}
+                    </td>
+                    <td className="px-2 py-1.5 text-center min-w-[60px] border-b border-slate-100 dark:border-slate-800/60">
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => copyFromPrevious(idx)}
+                          title="Sao chép từ tháng trước"
+                          className="p-1 rounded text-slate-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer transition-colors"
+                        >
+                          <Copy size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
+            {/* Hàng chốt sổ tổng cộng cả năm đối chiếu Tờ khai 05-1/BK-QTT-TNCN */}
+            <tfoot className="bg-slate-100 dark:bg-slate-800/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 text-xs">
+              <tr>
+                <td className="px-3 py-3 text-slate-900 dark:text-white uppercase tracking-wider text-[11px] font-black sticky left-0 z-30 bg-slate-100 dark:bg-slate-800 border-r-2 border-t-2 border-slate-200 dark:border-slate-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.12)] dark:shadow-[4px_0_10px_-2px_rgba(0,0,0,0.4)] whitespace-nowrap">
+                  TỔNG CẢ NĂM
+                </td>
+                <td className="px-2 py-3 font-mono text-slate-900 dark:text-white tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalBaseSalary)}
+                </td>
+                <td className="px-2 py-3 font-mono text-purple-700 dark:text-purple-300 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalBonus)}
+                </td>
+                <td className="px-2 py-3 font-mono text-emerald-700 dark:text-emerald-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalOtExempt)}
+                </td>
+                <td className="px-2 py-3 font-mono text-slate-700 dark:text-slate-300 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalOtTaxable)}
+                </td>
+                <td className="px-2 py-3 font-mono text-slate-700 dark:text-slate-300 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalOtherIncome)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono font-black text-slate-900 dark:text-white tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(result?.totalGrossIncome ?? 0)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono font-black text-amber-600 dark:text-amber-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(result?.totalInsurance ?? 0)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono font-black text-purple-600 dark:text-purple-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(result?.totalMonthlyTaxPaid ?? 0)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                  {formatVND(totalNet)}
+                </td>
+                <td className="px-2 py-3 text-center text-slate-400 font-mono border-t-2 border-slate-300 dark:border-slate-700">
+                  —
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

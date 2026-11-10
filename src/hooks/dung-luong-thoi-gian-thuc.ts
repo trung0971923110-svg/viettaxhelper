@@ -1,31 +1,58 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import {
-  SalaryRecord,
-  SalaryRecordPayload,
-  getSalaryHistory,
-  saveSalaryRecord,
-  deleteSalaryRecord,
-  subscribeToSalaryRecords,
-  supabase,
-  isSupabaseConfigured,
-} from "@/lib/ket-noi-supabase";
+
+export interface SalaryRecordPayload {
+  user_id?: string | null;
+  gross_salary: number;
+  net_salary: number;
+  insurance_amount: number;
+  tax_amount: number;
+  dependents: number;
+  region: string;
+  period?: string;
+  calculation_direction?: "gross-to-net" | "net-to-gross";
+  note?: string;
+}
+
+export interface SalaryRecord extends SalaryRecordPayload {
+  id: string;
+  created_at: string;
+}
 
 const LOCAL_STORAGE_KEY = "viettax_offline_salary_records";
 
 export function useRealtimeSalary(options?: { userId?: string; limit?: number }) {
   const [records, setRecords] = useState<SalaryRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "disconnected">(
-    isSupabaseConfigured ? "connecting" : "disconnected"
-  );
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "disconnected">("connected");
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 1. Tải danh sách ban đầu từ Supabase
+  // 1. Tải danh sách lịch sử tính toán từ SQL Server API
   const loadInitialData = useCallback(async () => {
-    if (!isSupabaseConfigured) {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams();
+      if (options?.userId) params.set("userId", options.userId);
+      if (options?.limit) params.set("limit", String(options.limit));
+
+      const res = await fetch(`/api/bang-luong?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error(`Lỗi nạp dữ liệu từ máy chủ (${res.status})`);
+      }
+
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setRecords(json.data);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(json.data));
+        setError(null);
+        setRealtimeStatus("connected");
+      } else {
+        throw new Error(json.error || "Dữ liệu không hợp lệ");
+      }
+    } catch (err: unknown) {
+      // Fallback LocalStorage nếu mất kết nối
       const cached = typeof window !== "undefined" ? localStorage.getItem(LOCAL_STORAGE_KEY) : null;
       if (cached) {
         try {
@@ -34,100 +61,42 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
           setRecords([]);
         }
       }
-      setError("Chưa dán mã Anon Key thật của Supabase vào file .env.local. Dữ liệu đang lưu tạm trên trình duyệt (Chế độ Khách).");
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-      const { data, error: fetchError } = await getSalaryHistory({
-        userId: options?.userId,
-        limit: options?.limit ?? 30,
-      });
-
-      if (fetchError) {
-        // Fallback đọc LocalStorage nếu mất kết nối
-        const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (cached) {
-          setRecords(JSON.parse(cached));
-        }
-        setError(fetchError instanceof Error ? fetchError.message : "Không thể kết nối Supabase, đang dùng dữ liệu offline.");
-      } else if (data) {
-        setRecords(data);
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
-        setError(null);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Lỗi tải dữ liệu");
+      setError(err instanceof Error ? err.message : "Đang dùng dữ liệu bộ nhớ cục bộ.");
+      setRealtimeStatus("disconnected");
     } finally {
       setLoading(false);
     }
   }, [options?.userId, options?.limit]);
 
-  // 2. Thiết lập Realtime Listener (Chiều 2: Supabase -> Web)
   useEffect(() => {
     loadInitialData();
-
-    if (!isSupabaseConfigured) return;
-
-    const channel = subscribeToSalaryRecords({
-      onInsert: (newRecord) => {
-        setRecords((prev) => {
-          // Tránh trùng lặp nếu record đã tồn tại
-          if (prev.some((r) => r.id === newRecord.id)) return prev;
-          const updated = [newRecord, ...prev];
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-          return updated;
-        });
-      },
-      onUpdate: (updatedRecord) => {
-        setRecords((prev) => {
-          const updated = prev.map((r) => (r.id === updatedRecord.id ? updatedRecord : r));
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-          return updated;
-        });
-      },
-      onDelete: (deletedId) => {
-        setRecords((prev) => {
-          const updated = prev.filter((r) => r.id !== deletedId);
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-          return updated;
-        });
-      },
-      onStatusChange: (status) => {
-        if (status === "SUBSCRIBED") {
-          setRealtimeStatus("connected");
-        } else if (status === "CLOSED" || status === "TIMED_OUT") {
-          setRealtimeStatus("disconnected");
-        } else {
-          setRealtimeStatus("connecting");
-        }
-      },
-    });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [loadInitialData]);
 
-  // 3. Chiều 1: Web -> Supabase (Lưu bản ghi tính toán mới)
+  // 2. Lưu bản ghi tính toán mới vào SQL Server
   const addRecord = async (payload: SalaryRecordPayload) => {
     try {
       setSyncing(true);
-      const { data, error: insertError } = await saveSalaryRecord(payload);
+      const res = await fetch("/api/bang-luong", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-      if (insertError) {
-        // Lưu tạm vào LocalStorage nếu lỗi mạng
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
         const offlineRecord: SalaryRecord = {
           ...payload,
           id: "temp_" + Date.now(),
           created_at: new Date().toISOString(),
         };
         setRecords((prev) => [offlineRecord, ...prev]);
-        return { success: false, error: insertError, record: offlineRecord };
+        return { success: false, error: json.error, record: offlineRecord };
       }
 
-      return { success: true, error: null, record: data };
+      const savedRecord = json.data as SalaryRecord;
+      setRecords((prev) => [savedRecord, ...prev]);
+      return { success: true, error: null, record: savedRecord };
     } catch (err: unknown) {
       return { success: false, error: err };
     } finally {
@@ -135,15 +104,19 @@ export function useRealtimeSalary(options?: { userId?: string; limit?: number })
     }
   };
 
-  // 4. Xóa bản ghi
+  // 3. Xóa bản ghi
   const removeRecord = async (id: string) => {
     try {
       setSyncing(true);
-      const { success, error: delError } = await deleteSalaryRecord(id);
-      if (!success) {
-        setError(delError instanceof Error ? delError.message : "Không thể xóa bản ghi");
+      const res = await fetch(`/api/bang-luong?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Không thể xóa bản ghi");
         return false;
       }
+      setRecords((prev) => prev.filter((r) => r.id !== id));
       return true;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Lỗi xóa bản ghi");

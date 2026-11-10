@@ -15,96 +15,133 @@ export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
     employeeCode: 'NV001',
     fullName: 'Nguyễn Thành Trung',
     department: 'Ban Giám Đốc',
+    position: 'Tổng Giám Đốc',
+    contractType: 'OFFICIAL',
     region: 'I',
     baseSalary: 45000000,
     taxableAllowances: 10000000,
     nonTaxableAllowances: 1500000,
+    bonusAmount: 10000000,
     otNormalHours: 0,
     otWeekendHours: 0,
     otHolidayHours: 0,
     dependents: 2,
     advanceAmount: 0,
-    note: 'Tổng Giám đốc',
+    bankAccountNumber: '0011001234567',
+    bankName: 'Vietcombank',
+    note: 'Tổng Giám đốc - HĐLĐ không thời hạn',
   },
   {
     employeeCode: 'NV002',
     fullName: 'Kế Toán 1',
     department: 'Phòng Kế Toán',
+    position: 'Kế toán trưởng',
+    contractType: 'OFFICIAL',
     region: 'I',
     baseSalary: 28000000,
     taxableAllowances: 3000000,
     nonTaxableAllowances: 1000000,
+    bonusAmount: 3000000,
     otNormalHours: 12,
     otWeekendHours: 0,
     otHolidayHours: 0,
     dependents: 1,
     advanceAmount: 5000000,
+    bankAccountNumber: '12010001234567',
+    bankName: 'BIDV',
     note: 'Kế toán trưởng (tạm ứng giữa kỳ)',
   },
   {
     employeeCode: 'NV003',
     fullName: 'NV kĩ thuật 1',
     department: 'Phòng Kỹ Thuật (IT)',
+    position: 'Dev Lead',
+    contractType: 'OFFICIAL',
     region: 'I',
     baseSalary: 32000000,
     taxableAllowances: 4000000,
     nonTaxableAllowances: 1200000,
+    bonusAmount: 5000000,
     otNormalHours: 20,
     otWeekendHours: 8,
     otHolidayHours: 0,
     dependents: 0,
     advanceAmount: 0,
-    note: 'Dev Lead - On-call cuối tuần',
+    bankAccountNumber: '19020001234567',
+    bankName: 'Techcombank',
+    note: 'Dev Lead - On-call cuối tuần & Thưởng dự án',
   },
   {
     employeeCode: 'NV004',
-    fullName: 'Phạm Minh Dũng',
-    department: 'Xưởng May 1',
-    region: 'II',
-    baseSalary: 11000000,
-    taxableAllowances: 2000000,
-    nonTaxableAllowances: 800000,
-    otNormalHours: 35,
-    otWeekendHours: 16,
-    otHolidayHours: 8,
-    dependents: 2,
-    advanceAmount: 3000000,
-    note: 'Tổ trưởng may chuyền - Tăng ca lễ',
+    fullName: 'Trần Minh Đức',
+    department: 'Phòng Kinh Doanh',
+    position: 'Chuyên viên Sale (Thử việc)',
+    contractType: 'PROBATION',
+    region: 'I',
+    baseSalary: 12000000,
+    taxableAllowances: 1000000,
+    nonTaxableAllowances: 730000,
+    bonusAmount: 2000000,
+    standardWorkDays: 26,
+    actualWorkDays: 26,
+    paidLeaveDays: 0,
+    otNormalHours: 0,
+    otWeekendHours: 0,
+    otHolidayHours: 0,
+    dependents: 0,
+    advanceAmount: 0,
+    bankAccountNumber: '06801001234567',
+    bankName: 'MB Bank',
+    note: 'Thử việc - Khấu trừ 10% TNCN tại nguồn (Đ.25 TT 111), miễn trích BHXH',
   },
   {
     employeeCode: 'NV005',
     fullName: 'Vũ Thị Hoa',
     department: 'Xưởng May 1',
+    position: 'Công nhân may chuyền',
+    contractType: 'OFFICIAL',
     region: 'II',
     baseSalary: 8500000,
-    taxableAllowances: 1500000,
+    taxableAllowances: 1000000,
     nonTaxableAllowances: 730000,
-    otNormalHours: 40,
-    otWeekendHours: 12,
+    standardWorkDays: 26,
+    actualWorkDays: 10,
+    paidLeaveDays: 1,
+    otNormalHours: 0,
+    otWeekendHours: 0,
     otHolidayHours: 0,
     dependents: 1,
-    advanceAmount: 2000000,
-    note: 'Công nhân may chuyên cần',
+    advanceAmount: 1500000,
+    bankAccountNumber: '15002001234567',
+    bankName: 'Agribank',
+    note: 'Nghỉ việc riêng không lương 15 ngày - Miễn đóng BHXH (Khoản 3 Đ.85 Luật BHXH)',
   },
   {
     employeeCode: 'NV006',
     fullName: 'Đỗ Quang Huy',
     department: 'Phòng Kinh Doanh',
+    position: 'Nhân viên kinh doanh',
+    contractType: 'OFFICIAL',
     region: 'I',
     baseSalary: 15000000,
-    taxableAllowances: 8000000,
+    taxableAllowances: 2000000,
     nonTaxableAllowances: 1000000,
+    bonusAmount: 0,
     otNormalHours: 5,
     otWeekendHours: 0,
     otHolidayHours: 0,
     dependents: 1,
-    advanceAmount: 0,
-    note: 'Hoa hồng doanh số 8tr',
+    advanceAmount: 22000000,
+    bankAccountNumber: '1010001234567',
+    bankName: 'VietinBank',
+    note: 'Tạm ứng đột xuất 22tr vượt lương Net - Nợ lương kỳ sau (Clawback)',
   },
   {
     employeeCode: 'NV007',
     fullName: 'Hoàng Mai Linh',
     department: 'Nhân Sự (HR)',
+    position: 'C&B Specialist',
+    contractType: 'OFFICIAL',
     region: 'I',
     baseSalary: 16000000,
     taxableAllowances: 1500000,
@@ -114,12 +151,16 @@ export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
     otHolidayHours: 0,
     dependents: 0,
     advanceAmount: 2000000,
-    note: 'C&B Specialist',
+    bankAccountNumber: '03301001234567',
+    bankName: 'TPBank',
+    note: 'C&B Specialist - Quản trị tiền lương & phúc lợi',
   },
   {
     employeeCode: 'NV008',
     fullName: 'Ngô Thanh Tùng',
     department: 'Kho Vận (Logistics)',
+    position: 'Thủ kho chi nhánh',
+    contractType: 'OFFICIAL',
     region: 'III',
     baseSalary: 9000000,
     taxableAllowances: 1200000,
@@ -129,6 +170,8 @@ export const SAMPLE_EMPLOYEES_DATA: Omit<RawEmployeeRow, 'rowNumber'>[] = [
     otHolidayHours: 0,
     dependents: 2,
     advanceAmount: 0,
+    bankAccountNumber: '15801001234567',
+    bankName: 'VPBank',
     note: 'Thủ kho chi nhánh Vùng 3',
   },
 ];
@@ -662,13 +705,16 @@ export async function exportPayrollExcel(
 
   // Thêm từng dòng dữ liệu
   records.forEach((emp, index) => {
+    const isNegativeTakeHome = emp.finalTakeHome < 0;
+    const baseToExport = emp.actualBaseSalary !== undefined ? emp.actualBaseSalary : emp.baseSalary;
+
     const row = sheet.addRow([
       index + 1,
       emp.employeeCode,
       emp.fullName,
       emp.department,
       emp.region,
-      emp.baseSalary,
+      baseToExport,
       emp.taxableAllowances,
       emp.nonTaxableAllowances,
       emp.totalOTAmount,
@@ -714,9 +760,15 @@ export async function exportPayrollExcel(
     // Cột 20: Lương Net (Màu xanh dương đậm, nền xanh pastel)
     row.getCell(20).font = { bold: true, color: { argb: 'FF1E40AF' }, name: 'Segoe UI', size: 9.5 };
     row.getCell(20).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
-    // Cột 22: Thực Lĩnh Chuyển Khoản (In đậm, màu xanh lục đậm, nền xanh lá)
-    row.getCell(22).font = { bold: true, color: { argb: 'FF047857' }, name: 'Segoe UI', size: 10 };
-    row.getCell(22).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
+    
+    // Cột 22: Thực Lĩnh Chuyển Khoản (Đỏ nếu âm / Nợ lương, Xanh lục nếu dương)
+    if (isNegativeTakeHome) {
+      row.getCell(22).font = { bold: true, color: { argb: 'FFDC2626' }, name: 'Segoe UI', size: 10 };
+      row.getCell(22).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+    } else {
+      row.getCell(22).font = { bold: true, color: { argb: 'FF047857' }, name: 'Segoe UI', size: 10 };
+      row.getCell(22).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
+    }
 
     // Viền ô
     row.eachCell((cell) => {
@@ -736,7 +788,7 @@ export async function exportPayrollExcel(
     'TỔNG CỘNG TOÀN DOANH NGHIỆP',
     '',
     '',
-    summary.totalBaseSalary,
+    summary.totalActualBaseSalary || summary.totalBaseSalary,
     '',
     '',
     summary.totalOTAmount,
@@ -817,6 +869,253 @@ export async function exportPayrollExcel(
   const buffer = await workbook.xlsx.writeBuffer();
   triggerDownload(buffer, `VietTaxHelper_Bang_Luong_${summary.period}_${Date.now()}.xlsx`);
 }
+
+/**
+ * 5. Xuất Bảng Kê Chi Trả Lương Chuyển Khoản Qua Ngân Hàng (Internet Banking Batch Transfer)
+ * Chuẩn định dạng chi lương hàng loạt cho Doanh nghiệp (Vietcombank, BIDV, Techcombank, MB Bank,...)
+ */
+export async function exportBankTransferExcel(
+  records: CalculatedEmployeePayroll[],
+  month: string,
+  companyName: string = 'CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI',
+  companyEmployees: {
+    employee_code?: string | null;
+    attendanceCode?: string | null;
+    full_name?: string;
+    bank_name?: string | null;
+    bankName?: string | null;
+    bank_account_number?: string | null;
+    bankAccountNumber?: string | null;
+    bank_account_name?: string | null;
+    bankAccountName?: string | null;
+  }[] = []
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'VietTaxHelper Banking Gateway';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Bang_Ke_Chuyen_Khoan', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+  });
+
+  // Dòng 1: Tiêu đề lớn
+  sheet.addRow(['BẢNG KÊ CHI TRẢ LƯƠNG QUA TÀI KHOẢN NGÂN HÀNG']);
+  sheet.mergeCells('A1:I1');
+  const titleRow = sheet.getRow(1);
+  titleRow.height = 28;
+  titleRow.font = { bold: true, size: 14, color: { argb: 'FF0F766E' }, name: 'Segoe UI' };
+  titleRow.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  // Dòng 2: Tên công ty chi trả
+  sheet.addRow([`Đơn vị chi trả: ${companyName.toUpperCase()}`]);
+  sheet.mergeCells('A2:I2');
+  const companyRow = sheet.getRow(2);
+  companyRow.height = 20;
+  companyRow.font = { bold: true, size: 10.5, color: { argb: 'FF1F2937' }, name: 'Segoe UI' };
+  companyRow.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  // Dòng 3: Kỳ lương & Ngày tạo
+  const now = new Date();
+  const dateFormatted = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  sheet.addRow([`Kỳ chi trả: Tháng ${month}  |  Ngày lập danh sách: ${dateFormatted}  |  Loại tiền: VNĐ`]);
+  sheet.mergeCells('A3:I3');
+  const metaRow = sheet.getRow(3);
+  metaRow.height = 18;
+  metaRow.font = { italic: true, size: 9.5, color: { argb: 'FF4B5563' }, name: 'Segoe UI' };
+  metaRow.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  // Dòng 4: Dòng trống phân cách
+  sheet.addRow([]);
+  sheet.getRow(4).height = 8;
+
+  // Dòng 5: Tiêu đề cột
+  sheet.addRow([
+    'STT',
+    'Mã Nhân Viên',
+    'Họ và Tên Nhân Viên',
+    'Phòng Ban / Bộ Phận',
+    'Tên Ngân Hàng',
+    'Số Tài Khoản',
+    'Tên Chủ Tài Khoản',
+    'Số Tiền Thực Lĩnh (VNĐ)',
+    'Nội Dung Chuyển Khoản',
+  ]);
+
+  const headerRow = sheet.getRow(5);
+  headerRow.height = 30;
+  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 9.5, name: 'Segoe UI' };
+  headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  headerRow.eachCell((cell, colNum) => {
+    let bgColor = 'FF0F766E'; // Xanh Teal/Emerald
+    if (colNum === 8) bgColor = 'FF047857'; // Thực lĩnh xanh lục đậm
+    if (colNum >= 5 && colNum <= 7) bgColor = 'FF1D4ED8'; // Cụm tài khoản ngân hàng màu xanh dương
+
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      bottom: { style: 'medium', color: { argb: 'FF111827' } },
+      right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+    };
+  });
+
+  // Độ rộng các cột
+  sheet.columns = [
+    { key: 'stt', width: 6 },
+    { key: 'empCode', width: 15 },
+    { key: 'fullName', width: 25 },
+    { key: 'dept', width: 22 },
+    { key: 'bankName', width: 22 },
+    { key: 'bankAccount', width: 22 },
+    { key: 'bankAccountName', width: 25 },
+    { key: 'amount', width: 22 },
+    { key: 'content', width: 38 },
+  ];
+
+  let totalTransferAmount = 0;
+
+  // Điền dữ liệu từng nhân viên
+  records.forEach((emp, index) => {
+    // Tìm thông tin ngân hàng trong hồ sơ nhân viên
+    const empInfo = companyEmployees.find(
+      (ce) =>
+        (ce.employee_code && ce.employee_code === emp.employeeCode) ||
+        (ce.attendanceCode && ce.attendanceCode === emp.employeeCode) ||
+        (ce.full_name && ce.full_name.trim().toLowerCase() === emp.fullName.trim().toLowerCase())
+    );
+
+    const bankName = emp.bankName || empInfo?.bank_name || empInfo?.bankName || 'Vietcombank';
+    const bankAccount = emp.bankAccountNumber || empInfo?.bank_account_number || empInfo?.bankAccountNumber || '';
+    const bankAccountName = empInfo?.bank_account_name || empInfo?.bankAccountName || emp.fullName.toUpperCase();
+    const isNegative = (emp.finalTakeHome || 0) < 0;
+    const finalAmount = isNegative ? 0 : (emp.finalTakeHome || 0);
+    totalTransferAmount += finalAmount;
+
+    // Nội dung chuyển khoản chuẩn hoặc cảnh báo nợ lương kỳ sau
+    const transferNote = isNegative
+      ? `[NỢ LƯƠNG KỲ SAU: ${(emp.finalTakeHome || 0).toLocaleString('vi-VN')} đ] - Tạm ngừng chi lương qua ngân hàng`
+      : `Chi tra luong thang ${month} - ${emp.employeeCode} ${emp.fullName}`;
+
+    const row = sheet.addRow([
+      index + 1,
+      emp.employeeCode,
+      emp.fullName,
+      emp.department,
+      bankName,
+      bankAccount ? String(bankAccount) : 'Chưa cập nhật',
+      bankAccountName,
+      finalAmount,
+      transferNote,
+    ]);
+
+    row.height = 23;
+    row.font = { name: 'Segoe UI', size: 9.5 };
+    row.alignment = { vertical: 'middle' };
+
+    row.getCell(1).alignment = { horizontal: 'center' };
+    row.getCell(2).alignment = { horizontal: 'center' };
+    row.getCell(6).alignment = { horizontal: 'center' };
+    // Số tài khoản định dạng text tránh mất số 0 ở đầu
+    row.getCell(6).numFmt = '@';
+
+    // Số tiền thực lĩnh căn phải có phân cách hàng nghìn
+    row.getCell(8).alignment = { horizontal: 'right' };
+    row.getCell(8).numFmt = '#,##0';
+    if (isNegative) {
+      row.getCell(8).font = { bold: true, color: { argb: 'FFDC2626' }, name: 'Segoe UI', size: 9.5 };
+      row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+    } else {
+      row.getCell(8).font = { bold: true, color: { argb: 'FF047857' }, name: 'Segoe UI', size: 9.5 };
+      row.getCell(8).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
+    }
+
+    // Kẻ viền mỏng
+    row.eachCell((cell) => {
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      };
+    });
+  });
+
+  // Dòng TỔNG CỘNG
+  const totalRow = sheet.addRow([
+    '',
+    '',
+    `TỔNG CỘNG (${records.length} NHÂN SỰ)`,
+    '',
+    '',
+    '',
+    '',
+    totalTransferAmount,
+    '',
+  ]);
+
+  totalRow.height = 28;
+  totalRow.font = { bold: true, size: 10, name: 'Segoe UI' };
+  totalRow.alignment = { vertical: 'middle' };
+
+  for (let c = 1; c <= 9; c++) {
+    const cell = totalRow.getCell(c);
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } }; // Vàng pastel
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FFD97706' } },
+      bottom: { style: 'double', color: { argb: 'FFD97706' } },
+      left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+    };
+  }
+  totalRow.getCell(8).numFmt = '#,##0';
+  totalRow.getCell(8).alignment = { horizontal: 'right' };
+
+  // Khối chữ ký xác nhận 3 bên kế toán doanh nghiệp
+  sheet.addRow([]);
+  sheet.addRow([]);
+
+  const sigHeaderRow = sheet.addRow([
+    '',
+    'NGƯỜI LẬP BIỂU',
+    '',
+    '',
+    'KẾ TOÁN TRƯỞNG',
+    '',
+    '',
+    'GIÁM ĐỐC DUYỆT CHI',
+    '',
+  ]);
+  sigHeaderRow.font = { bold: true, size: 10, name: 'Segoe UI', color: { argb: 'FF1F2937' } };
+  sigHeaderRow.getCell(2).alignment = { horizontal: 'center' };
+  sigHeaderRow.getCell(5).alignment = { horizontal: 'center' };
+  sigHeaderRow.getCell(8).alignment = { horizontal: 'center' };
+
+  const sigNoteRow = sheet.addRow([
+    '',
+    '(Ký, ghi rõ họ tên)',
+    '',
+    '',
+    '(Ký, ghi rõ họ tên)',
+    '',
+    '',
+    '(Ký, đóng dấu)',
+    '',
+  ]);
+  sigNoteRow.font = { italic: true, size: 9, name: 'Segoe UI', color: { argb: 'FF6B7280' } };
+  sigNoteRow.getCell(2).alignment = { horizontal: 'center' };
+  sigNoteRow.getCell(5).alignment = { horizontal: 'center' };
+  sigNoteRow.getCell(8).alignment = { horizontal: 'center' };
+
+  // Thêm khoảng trống ký tên
+  for (let s = 0; s < 3; s++) {
+    sheet.addRow([]);
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  triggerDownload(buffer, `Bang_Ke_Chuyen_Khoan_Luong_${month.replace('-', '_')}_${Date.now()}.xlsx`);
+}
+
 
 /**
  * Tiện ích tải file về trình duyệt

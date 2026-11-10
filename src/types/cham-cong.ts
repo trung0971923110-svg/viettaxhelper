@@ -42,6 +42,12 @@ export interface CompanyEmployee {
   salary?: number | null;
   idCard?: string | null;
   id_card?: string | null;
+  taxCode?: string | null;
+  tax_code?: string | null;
+  dependentsCount?: number | null;
+  dependents_count?: number | null;
+  contractType?: string | null;
+  contract_type?: string | null;
   permissions: EmployeePermission[] | string[];
   status: "active" | "inactive" | "locked";
   created_at: string;
@@ -87,6 +93,8 @@ export interface AttendanceRecord {
   employee_name?: string;
   employee_code?: string;
   department?: string;
+  position?: string;
+  role?: string;
   date: string; // YYYY-MM-DD
   check_in_time: string | null; // HH:mm:ss
   check_out_time: string | null; // HH:mm:ss
@@ -130,6 +138,8 @@ export interface AttendanceAdjustmentRequest {
   employee_name: string;
   employee_code: string;
   department: string;
+  position?: string;
+  role?: string;
   date: string;
   check_in_proposed: string;
   check_out_proposed: string;
@@ -158,6 +168,8 @@ export interface SalaryAdvanceRequest {
   employee_name: string;
   employee_code: string;
   department: string;
+  position?: string;
+  role?: string;
   month: string;
   accrued_days: number;
   accrued_salary: number;
@@ -192,6 +204,8 @@ export interface RawPunchLog {
   employee_code?: string;
   employee_name?: string;
   department?: string;
+  position?: string;
+  role?: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm:ss
   timestamp?: string;
@@ -209,6 +223,8 @@ export interface LeaveRecord {
   employee_code?: string;
   employee_name?: string;
   department?: string;
+  position?: string;
+  role?: string;
   from_date: string; // YYYY-MM-DD
   to_date: string; // YYYY-MM-DD
   leave_type: string; // "P", "CT", "OM", "TS", "R0"...
@@ -228,6 +244,8 @@ export interface ProcessedAttendanceDay {
   employee_code: string;
   employee_name: string;
   department: string;
+  position?: string;
+  role?: string;
   date: string;
   date_display: string;
   day_of_week: string;
@@ -255,4 +273,77 @@ export interface MonthlyAttendanceSummaryResult {
   total_work_days: number;
   total_ot_hours: number;
   records: ProcessedAttendanceDay[];
+}
+
+export interface ErpShift {
+  id: string;
+  code: string;
+  name: string;
+  category: "WORK" | "LEAVE";
+  shiftType: string;
+  inOutStatus: string;
+  workType: string;
+  pairingMode: string;
+  leaveTypeRef?: string;
+  firstHalfStart: string;
+  firstHalfEnd: string;
+  firstHalfMinutes: number;
+  secondHalfStart: string;
+  secondHalfEnd: string;
+  secondHalfMinutes: number;
+  otStartTimeAfterShift: string;
+  detectStart: string;
+  detectEnd: string;
+  allowLateMinutes: number;
+  allowEarlyMinutes: number;
+  attendanceUnitMinutes: number;
+  otUnitMinutes: number;
+  breakTotalMinutes: number;
+  minOtBeforeShift: number;
+  minOtAfterShift: number;
+  addBreakToWorkTime: boolean;
+  singlePunchCounted: boolean;
+  compensateOtToWorkTime: boolean;
+  allowOutNoDeduction: boolean;
+  workHours?: number;
+  workCoefficient?: number;
+  isActive?: boolean;
+}
+
+export interface ErpScheduleShiftRow {
+  id: string;
+  sun: string;
+  mon: string;
+  tue: string;
+  wed: string;
+  thu: string;
+  fri: string;
+  sat: string;
+  [key: string]: string | undefined;
+}
+
+export interface ErpSchedule {
+  id: string;
+  code: string;
+  name: string;
+  inOutMode: string;
+  allDays: boolean;
+  shifts: ErpScheduleShiftRow[];
+  mondayShift?: string;
+  tuesdayShift?: string;
+  wednesdayShift?: string;
+  thursdayShift?: string;
+  fridayShift?: string;
+  saturdayShift?: string;
+  sundayShift?: string;
+}
+
+export interface ErpScheduleAssignment {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  scheduleId: string;
+  scheduleName: string;
+  effectiveDate: string;
 }

@@ -1,9 +1,10 @@
-import { redirect } from "next/navigation";
+import MobileEmployeePortal from "@/components/di-dong/cong-nhan-vien-di-dong";
 
-/**
- * Trang chủ hệ thống VietTaxHelper & ERP 2026:
- * Tự động chuyển hướng người dùng thẳng vào Trung tâm Bảng lương (/bang-luong-hang-loat).
- */
+export const metadata = {
+  title: "Trang Chủ Nhân Viên | VietTaxHelper 2026",
+  description: "Cổng thông tin và tiện ích thao tác nhanh dành cho nhân viên",
+};
+
 export default function HomePage() {
-  redirect("/bang-luong-hang-loat");
+  return <MobileEmployeePortal />;
 }

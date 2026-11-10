@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 import { authorizeRoles, normalizeRole } from "@/lib/xac-thuc";
-import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
+import { updateEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import path from "path";
 import fs from "fs";
 
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
 
-function getLocalData() {
+interface LocalStore {
+  employees: Array<Record<string, unknown>>;
+}
+
+function getLocalData(): LocalStore {
   try {
     if (fs.existsSync(DATA_FILE_PATH)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8"));
+      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8")) as LocalStore;
     }
   } catch (e) {
     console.warn("Lỗi đọc local store:", e);
@@ -31,13 +36,13 @@ function saveLocalData(data: unknown) {
 
 /**
  * PATCH /api/admin/users/:id
- * Cập nhật thông tin nhân viên (phòng ban, trạng thái khóa, họ tên, vị trí, sđt)
+ * Cập nhật thông tin nhân viên trên SQL Server (bảng nhan_vien)
  */
 export const PATCH = authorizeRoles("SUPER_ADMIN")(
   async (
     request,
     { params }: { params: Promise<{ id: string }> },
-    adminUser
+    _adminUser
   ) => {
     try {
       const { id } = await params;
@@ -48,7 +53,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         );
       }
 
-      const body = await request.json();
+      const body = (await request.json()) as Record<string, unknown>;
       const { department, status, full_name, name, position, phone, role } = body;
 
       // Bảo vệ tài khoản root admin: không thể khóa
@@ -67,22 +72,22 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       }
 
       const nowIso = new Date().toISOString();
-      const updates: Record<string, any> = { updated_at: nowIso };
+      const updates: Record<string, unknown> = { updated_at: nowIso };
 
       if (department !== undefined) updates.department = department;
       if (status !== undefined) updates.status = status;
-      if (full_name || name) updates.full_name = (full_name || name).trim();
-      if (position !== undefined) updates.position = position.trim();
+      if (full_name || name) updates.full_name = String(full_name || name).trim();
+      if (position !== undefined) updates.position = String(position).trim();
       if (phone !== undefined) {
-        updates.phone = phone.trim();
-        updates.phone_number = phone.trim();
+        updates.phone = String(phone).trim();
+        updates.phone_number = String(phone).trim();
       }
-      if (role) updates.role = normalizeRole(role);
+      if (role) updates.role = normalizeRole(role as string);
 
       // 1. Cập nhật local store
       const store = getLocalData();
       const empIdx = (store.employees || []).findIndex(
-        (e: { id?: string; username?: string }) => e.id === id || e.username === id
+        (e: { id?: unknown; username?: unknown }) => e.id === id || e.username === id
       );
 
       let updatedEmployee: Record<string, unknown> | null = null;
@@ -95,21 +100,60 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         updatedEmployee = store.employees[empIdx];
       }
 
-      // 2. Cập nhật Supabase
-      if (isSupabaseConfigured) {
-        try {
-          await supabase.from("company_employees").update(updates).eq("id", id);
-          await supabase.from("users").update(updates).eq("id", id);
-        } catch (e: unknown) {
-          console.warn("Lỗi cập nhật user lên Supabase:", (e instanceof Error ? e.message : String(e)));
+      // 2. Cập nhật SQL Server (bảng nhan_vien)
+      try {
+        const pool = await getSqlPool();
+        const req = pool.request();
+        req.input("id", sql.NVarChar, id);
+
+        const setClauses: string[] = ["updated_at = GETDATE()"];
+        if (updates.department !== undefined) {
+          req.input("department", sql.NVarChar, String(updates.department));
+          setClauses.push("department = @department");
         }
+        if (updates.status !== undefined) {
+          req.input("status", sql.NVarChar, String(updates.status));
+          setClauses.push("status = @status");
+        }
+        if (updates.full_name !== undefined) {
+          req.input("full_name", sql.NVarChar, String(updates.full_name));
+          setClauses.push("full_name = @full_name");
+        }
+        if (updates.position !== undefined) {
+          req.input("position", sql.NVarChar, String(updates.position));
+          setClauses.push("position = @position");
+        }
+        if (updates.phone !== undefined) {
+          req.input("phone", sql.NVarChar, String(updates.phone));
+          setClauses.push("phone = @phone, phone_number = @phone");
+        }
+        if (updates.role !== undefined) {
+          req.input("role", sql.NVarChar, String(updates.role));
+          setClauses.push("role = @role");
+        }
+
+        const updateSql = `
+          UPDATE nhan_vien 
+          SET ${setClauses.join(", ")}
+          WHERE id = @id OR username = @id;
+          
+          SELECT TOP 1 * FROM nhan_vien WHERE id = @id OR username = @id;
+        `;
+
+        const sqlRes = await req.query(updateSql);
+        if (sqlRes.recordset[0]) {
+          updatedEmployee = sqlRes.recordset[0] as Record<string, unknown>;
+        }
+      } catch (e: unknown) {
+        console.warn("Lỗi cập nhật user lên SQL Server:", e);
       }
 
-      if (!updatedEmployee && !isSupabaseConfigured) {
-        return NextResponse.json(
-          { success: false, message: "Không tìm thấy tài khoản để cập nhật" },
-          { status: 404 }
-        );
+      // 3. Đồng bộ cascade sang toàn bộ hệ thống (Chấm công, Tạm ứng EWA, Bảng lương)
+      try {
+        const empId = String(updatedEmployee?.id || id);
+        await updateEmployee(empId, updates);
+      } catch (cascadeErr) {
+        console.warn("Lỗi đồng bộ cascade updateEmployee:", cascadeErr);
       }
 
       return NextResponse.json({
@@ -128,13 +172,13 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
 
 /**
  * DELETE /api/admin/users/:id
- * Xóa tài khoản nhân viên
+ * Xóa tài khoản nhân viên trên SQL Server (bảng nhan_vien)
  */
 export const DELETE = authorizeRoles("SUPER_ADMIN")(
   async (
     _request,
     { params }: { params: Promise<{ id: string }> },
-    adminUser
+    _adminUser
   ) => {
     try {
       const { id } = await params;
@@ -154,20 +198,19 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
 
       // 1. Xóa trong local store
       const store = getLocalData();
-      const initialCount = store.employees?.length || 0;
       store.employees = (store.employees || []).filter(
-        (e: { id?: string; username?: string }) => e.id !== id && e.username !== id
+        (e: { id?: unknown; username?: unknown }) => e.id !== id && e.username !== id
       );
       saveLocalData(store);
 
-      // 2. Xóa trong Supabase
-      if (isSupabaseConfigured) {
-        try {
-          await supabase.from("company_employees").delete().eq("id", id);
-          await supabase.from("users").delete().eq("id", id);
-        } catch (e: unknown) {
-          console.warn("Lỗi xóa user trên Supabase:", (e instanceof Error ? e.message : String(e)));
-        }
+      // 2. Xóa trong SQL Server
+      try {
+        const pool = await getSqlPool();
+        const req = pool.request();
+        req.input("id", sql.NVarChar, id);
+        await req.query(`DELETE FROM nhan_vien WHERE id = @id OR username = @id`);
+      } catch (e: unknown) {
+        console.warn("Lỗi xóa user trên SQL Server:", e);
       }
 
       return NextResponse.json({

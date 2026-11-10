@@ -1,6 +1,6 @@
 # VietTaxHelper & ERP Enterprise Cursor Rules
 
-This file establishes the core architectural, coding, security, and UI/UX standards for the VietTaxHelper & ERP Enterprise codebase, derived from the project's `./antigravity skills/` library.
+This file establishes the core architectural, coding, security, and UI/UX standards for the VietTaxHelper & ERP Enterprise codebase, derived from the project's `.agents/skills/` library.
 
 ---
 
@@ -80,3 +80,34 @@ This file establishes the core architectural, coding, security, and UI/UX standa
 ## 7. PERSISTENT CONTEXT & MEMORY (saving-workspace-context & AI_Contex_Memory)
 - Persist domain decisions and architectural updates into `AGENTS.md` and `context/`.
 - Dual-layer memory: semantic facts (core rules) + episodic log (session progress).
+
+---
+
+## 8. MANDATORY CONTINUOUS 26-SKILLS ENFORCEMENT (.agents/skills/)
+All AI sessions and agents MUST continuously enforce the 26 standardized skills located in `.agents/skills/`:
+1. `anthropic-cybersecurity`: OWASP security, server-side RBAC, anti-BOLA/IDOR, secure dynamic QR attendance tokens.
+2. `antigravityrules`: Scope constraint, 100% design system & color preservation, minimal diff.
+3. `api-testing`: REST/GraphQL schema contract tests, input validation, status code verification.
+4. `context-memory`: Dual-layer memory (semantic facts & episodic timeline).
+5. `cursor-memory-riper`: Strict RIPER-5 framework (Plan first in `.antigravity/plans/active.md`).
+6. `domain-modeling`: Vietnamese Tax & Payroll domain modeling, GLOSSARY.md, ADRs.
+7. `dotnet-aspnetcore`: Enterprise C#/.NET 8 clean architecture, middleware, DI.
+8. `dotnet-data`: EF Core query optimization, Dapper, AsNoTracking.
+9. `gui-automation`: Visual verification via `cua`.
+10. `impeccable`: Frontend craft, defensive UI (`truncate`, `min-w-0`), 4 lifecycle states.
+11. `jev-use`: TypeSafe bounded computer-use loop.
+12. `mattpocock-skills`: TypeScript mastery: Zero `any`, discriminated unions, generics.
+13. `minimalist-skill`: High signal-to-noise editorial design.
+14. `playwright-e2e-testing`: Browser E2E specs, POM, regression prevention.
+15. `poll-github-work`: Priority triage of issues and PRs.
+16. `postgresql-table-design`: High-performance Postgres schema, indexes, constraints.
+17. `prisma`: ACID transactions, migrations, foreign key indexing.
+18. `saving-workspace-context`: Automatic knowledge persistence to project context files.
+19. `shadcn`: Accessible component composition, design tokens, forms.
+20. `supabase`: Supabase BaaS, RLS, Edge Functions, Realtime sync.
+21. `supabase-postgres-best-practices`: Best-practice SQL queries, index health, RLS safety.
+22. `systematic-debugging`: 5-layer root cause investigation before fixing code.
+23. `taste-skill`: Anti-slop frontend, unique brand identity.
+24. `test-driven-development`: Red-Green-Refactor, automated test coverage.
+25. `ui-ux-pro-max`: WCAG 2.2 AA accessibility, 44x44px touch targets, mobile-first responsive.
+26. `verification-before-completion`: Evidence-based sign-off via terminal logs (`tsc`, `npm test`, HTTP 200).

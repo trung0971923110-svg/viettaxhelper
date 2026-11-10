@@ -21,7 +21,7 @@ interface MonthCalendarPickerProps {
 export default function MonthCalendarPicker({
   value,
   onChange,
-  label = "Tháng chốt công ERP",
+  label = "Tháng chốt công",
   className = "",
   align = "left",
 }: MonthCalendarPickerProps) {

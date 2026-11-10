@@ -202,9 +202,7 @@ export default function LoginPageContent() {
 
   useEffect(() => {
     setMounted(true);
-    document.documentElement.classList.remove("dark");
     try {
-      localStorage.removeItem("theme");
       const savedUser = localStorage.getItem("viettax_remember_username");
       if (savedUser) {
         setUsername(savedUser.toUpperCase());
@@ -560,14 +558,14 @@ export default function LoginPageContent() {
         {/* 1. LOGO TRUNG TÂM */}
         <div className="flex flex-col items-center mb-6 text-center">
           <div className="flex items-center gap-3 mb-2">
-            <div className="flex items-center justify-center size-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/30">
+            <div className="flex items-center justify-center size-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-xl shadow-emerald-500/35 ring-2 ring-emerald-500/25 dark:ring-emerald-400/30">
               <Calculator className="size-6 text-white" />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white">
-                VietTax<span className="text-emerald-600 dark:text-emerald-400">Helper</span>
+              <span className="font-black text-2xl sm:text-3xl tracking-tight text-slate-950 dark:text-white drop-shadow-2xs">
+                VietTax<span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 dark:from-emerald-400 dark:via-emerald-300 dark:to-teal-300 font-black">Helper</span>
               </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 font-mono">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-gradient-to-r from-emerald-100 to-teal-100 dark:from-emerald-950/90 dark:to-teal-950/90 text-emerald-800 dark:text-emerald-200 border border-emerald-300/80 dark:border-emerald-700/80 font-mono shadow-2xs">
                 2026
               </span>
             </div>

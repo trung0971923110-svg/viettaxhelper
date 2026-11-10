@@ -7,13 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sql:status": "node scratch/check-sql-status.js",
+    "sql:sync": "node scratch/run-sql-sync.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
     "@phosphor-icons/react": "^2.1.10",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.116.0",
     "@zxing/library": "^0.21.3",
     "crypto-js": "^4.2.0",
     "decimal.js": "^10.6.0",
@@ -22,6 +22,7 @@
     "html5-qrcode": "^2.3.8",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.47.0",
+    "mssql": "^12.7.10",
     "next": "16.3.5",
     "nodemailer": "^10.0.12",
     "qrcode.react": "^4.2.0",
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/crypto-js": "^4.2.2",
+    "@types/mssql": "^12.3.0",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",

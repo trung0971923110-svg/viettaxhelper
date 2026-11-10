@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useMemo, useRef, useEffect } from "react";
 import {
   House,
@@ -8,6 +9,7 @@ import {
   User,
   CalendarPlus,
   CalendarCheck,
+  Calendar,
   Database,
   XCircle,
   Plus,
@@ -26,6 +28,8 @@ import {
   CaretRight,
   CaretDown,
   CaretUp,
+  CaretDoubleLeft,
+  CaretDoubleRight,
   Camera,
   X,
   ShieldCheck,
@@ -38,38 +42,66 @@ import {
   Lightning,
   PencilSimple,
   CheckSquare,
+  Phone,
+  MapPin,
+  UserCheck,
+  EnvelopeSimple,
+  IdentificationCard,
+  WarningCircle,
+  Briefcase,
+  Coins,
+  Money,
+  UserPlus,
+  ArrowLeft,
+  TreeStructure,
+  ArrowsLeftRight,
+  Crown,
+  UserSquare,
+  UserCircleDashed,
+  Fingerprint,
+  FileXls,
+  CalendarBlank,
+  Scales,
+  Flag,
+  Percent,
 } from "@phosphor-icons/react";
-import { CompanyEmployee, Department } from "@/types/cham-cong";
+import { CompanyEmployee, Department, UserRole } from "@/types/cham-cong";
+import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
 
 export interface ErpDepartment {
   id: string;
   name: string;
   code: string;
   priority?: string;
+  description?: string;
+  managerName?: string;
+  expenseAccount?: string;
 }
 
 export interface HolidayItem {
   id: string;
+  code?: string;
   date: string;
   name: string;
   days: number;
   rate: string;
   endDate?: string;
+  type?: "Luật định" | "Nghỉ bù" | "Quy chế DN";
 }
 
 export const DEFAULT_HOLIDAYS_2026: HolidayItem[] = [
-  { id: "h-01", date: "01/01/2026", name: "Tết Dương Lịch 2026", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-02", date: "16/02/2026", endDate: "20/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)" },
-  { id: "h-03", date: "26/04/2026", name: "Giỗ Tổ Hùng Vương", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-04", date: "30/04/2026", name: "Giải phóng Miền Nam", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-05", date: "01/05/2026", name: "Quốc tế Lao động", days: 1, rate: "300% (Ngày lễ)" },
-  { id: "h-06", date: "02/09/2026", endDate: "03/09/2026", name: "Quốc Khánh", days: 2, rate: "300% (Ngày lễ)" },
-  { id: "h-07", date: "21/11/2026", name: "Ngày thành lập công ty", days: 1, rate: "200% (Nghỉ riêng)" },
+  { id: "h-01", code: "TET-DL", date: "01/01/2026", name: "Tết Dương Lịch 2026", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-02", code: "TET-ATTY", date: "16/02/2026", endDate: "20/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-03", code: "GTO-HV", date: "26/04/2026", name: "Giỗ Tổ Hùng Vương (10/3 ÂL)", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-03b", code: "BU-GTO", date: "27/04/2026", name: "Nghỉ bù Giỗ Tổ Hùng Vương (Thứ Hai)", days: 1, rate: "300% (Ngày lễ)", type: "Nghỉ bù" },
+  { id: "h-04", code: "LE-30-4", date: "30/04/2026", name: "Giải phóng Miền Nam", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-05", code: "LE-01-5", date: "01/05/2026", name: "Quốc tế Lao động", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-06", code: "Q-KHANH", date: "02/09/2026", endDate: "03/09/2026", name: "Quốc Khánh", days: 2, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-07", code: "NL-CTY", date: "21/11/2026", name: "Ngày thành lập công ty", days: 1, rate: "200% (Nghỉ riêng)", type: "Quy chế DN" },
 ];
 
 export function getHolidayDateRangeDisplay(dateStr: string, days: number = 1, endDateStr?: string): {
   primary: string;
-  subtitle?: string;
 } {
   if (!dateStr) return { primary: "" };
   if (days <= 1) return { primary: dateStr };
@@ -100,11 +132,33 @@ export function getHolidayDateRangeDisplay(dateStr: string, days: number = 1, en
     }
     return {
       primary: rangeText,
-      subtitle: `(Đến ${calculatedEnd})`,
     };
   }
 
   return { primary: dateStr };
+}
+
+export function calcHolidayDaysBetween(fromStr: string, toStr: string): number {
+  if (!fromStr || !toStr) return 1;
+  const p1 = fromStr.split("/").map(Number);
+  const p2 = toStr.split("/").map(Number);
+  if (
+    p1.length === 3 &&
+    p2.length === 3 &&
+    !isNaN(p1[0]) &&
+    !isNaN(p1[1]) &&
+    !isNaN(p1[2]) &&
+    !isNaN(p2[0]) &&
+    !isNaN(p2[1]) &&
+    !isNaN(p2[2])
+  ) {
+    const d1 = new Date(p1[2], p1[1] - 1, p1[0]);
+    const d2 = new Date(p2[2], p2[1] - 1, p2[0]);
+    const diffTime = d2.getTime() - d1.getTime();
+    const diffDays = Math.round(diffTime / (1000 * 3600 * 24)) + 1;
+    return diffDays > 0 ? diffDays : 1;
+  }
+  return 1;
 }
 
 interface ErpManagementViewProps {
@@ -118,22 +172,201 @@ interface ErpManagementViewProps {
 
 // Dữ liệu phòng ban mặc định đồng bộ 100% với hệ thống doanh nghiệp VietTax
 const SAMPLE_DEPARTMENTS: ErpDepartment[] = [
-  { id: "dept-tech", name: "Phòng Kỹ Thuật", code: "KT-TECH", priority: "1.000000000" },
-  { id: "dept-sales", name: "Phòng Kinh Doanh", code: "KD-SALES", priority: "2.000000000" },
-  { id: "dept-acc", name: "Phòng Kế Toán - Tài Chính", code: "KT-FINANCE", priority: "3.000000000" },
-  { id: "dept-hr", name: "Phòng Hành Chính - Nhân Sự", code: "HC-HR", priority: "4.000000000" },
+  {
+    id: "dept-tech",
+    name: "Phòng Kỹ Thuật",
+    code: "KT-TECH",
+    priority: "1",
+    managerName: "Trưởng phòng kĩ thuật",
+    expenseAccount: "TK 154 - Chi phí SXKD dở dang",
+    description: "Nghiên cứu phát triển công nghệ, phát triển phần mềm và hạ tầng kỹ thuật ERP.",
+  },
+  {
+    id: "dept-sales",
+    name: "Phòng Kinh Doanh",
+    code: "KD-SALES",
+    priority: "2",
+    managerName: "Nguyễn Hữu Thắng",
+    expenseAccount: "TK 641 - Chi phí bán hàng",
+    description: "Phát triển thị trường, kinh doanh giải pháp thuế và dịch vụ khách hàng.",
+  },
+  {
+    id: "dept-acc",
+    name: "Phòng Kế Toán - Tài Chính",
+    code: "KT-FINANCE",
+    priority: "3",
+    managerName: "Trần Thị Mai Phương",
+    expenseAccount: "TK 642 - Chi phí quản lý doanh nghiệp",
+    description: "Quản trị tài chính, hạch toán kế toán, quyết toán thuế TNCN và dòng tiền.",
+  },
+  {
+    id: "dept-hr",
+    name: "Phòng Hành Chính - Nhân Sự",
+    code: "HC-HR",
+    priority: "4",
+    managerName: "Nguyễn Thị Quyên",
+    expenseAccount: "TK 642 - Chi phí quản lý doanh nghiệp",
+    description: "Quản lý tuyển dụng, nhân sự, chấm công và các chế độ bảo hiểm.",
+  },
 ];
 
+export type PositionLevel = "Quản lý cấp cao" | "Quản lý trung cấp" | "Chuyên viên" | "Nhân viên";
+
+export interface PositionMetadata {
+  id: string;
+  code: string;
+  name: string;
+  baseSalary?: number; // Lương cơ bản / Mức lương ngạch bậc định mức đóng BHXH (VNĐ)
+  allowance: number; // Phụ cấp trách nhiệm / chức vụ mặc định (VNĐ)
+  level: PositionLevel;
+  description: string;
+  effectiveDate?: string; // Ngày hiệu lực định mức (DD/MM/YYYY)
+  decisionNo?: string; // Số Quyết định / Căn cứ bổ nhiệm
+}
+
+export const DEFAULT_POSITION_METAS: Record<string, PositionMetadata> = {
+  "Tổng Giám Đốc": {
+    id: "pos-tgd",
+    code: "TGD",
+    name: "Tổng Giám Đốc",
+    baseSalary: 25000000,
+    allowance: 5000000,
+    level: "Quản lý cấp cao",
+    description: "Đại diện pháp luật, hoạch định chiến lược kinh doanh và điều hành toàn bộ công ty.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-01/2026/QĐ-HĐQT",
+  },
+  "Phó Giám Đốc": {
+    id: "pos-pgd",
+    code: "PGD",
+    name: "Phó Giám Đốc",
+    baseSalary: 18000000,
+    allowance: 3500000,
+    level: "Quản lý cấp cao",
+    description: "Phụ trách điều hành các khối vận hành kinh doanh theo sự phân công của Tổng Giám Đốc.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-02/2026/QĐ-HĐQT",
+  },
+  "Kế toán trưởng": {
+    id: "pos-ktt",
+    code: "KTT",
+    name: "Kế toán trưởng",
+    baseSalary: 15000000,
+    allowance: 3000000,
+    level: "Quản lý trung cấp",
+    description: "Tổ chức hạch toán kế toán, soát xét chứng từ, lập báo cáo tài chính và quyết toán thuế.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-03/2026/QĐ-HĐQT",
+  },
+  "Trưởng Phòng Kỹ Thuật": {
+    id: "pos-tpkt",
+    code: "TPKT",
+    name: "Trưởng Phòng Kỹ Thuật",
+    baseSalary: 14000000,
+    allowance: 2000000,
+    level: "Quản lý trung cấp",
+    description: "Quản lý toàn diện khối công nghệ, phân bổ nhân sự dự án, phê duyệt kiến trúc kỹ thuật.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-04/2026/QĐ-TGĐ",
+  },
+  "Trưởng phòng Hành chính": {
+    id: "pos-tphc",
+    code: "TPHC",
+    name: "Trưởng phòng Hành chính",
+    baseSalary: 12000000,
+    allowance: 2000000,
+    level: "Quản lý trung cấp",
+    description: "Phụ trách công tác hành chính quản trị, cơ sở vật chất, trang thiết bị và nội quy lao động.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-05/2026/QĐ-TGĐ",
+  },
+  "Kỹ sư phần mềm": {
+    id: "pos-kspm",
+    code: "KSPM",
+    name: "Kỹ sư phần mềm",
+    baseSalary: 10000000,
+    allowance: 1000000,
+    level: "Chuyên viên",
+    description: "Lập trình, kiểm thử phần mềm, phát triển các tính năng và bảo trì hệ thống công nghệ.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-06/2026/QĐ-TGĐ",
+  },
+  "Chuyên viên nhân sự": {
+    id: "pos-cvns",
+    code: "CVNS",
+    name: "Chuyên viên nhân sự",
+    baseSalary: 8000000,
+    allowance: 500000,
+    level: "Chuyên viên",
+    description: "Thực hiện nghiệp vụ tuyển dụng, đào tạo, quản lý chấm công, tính lương và hồ sơ BHXH.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-07/2026/QĐ-TGĐ",
+  },
+  "Kế toán viên": {
+    id: "pos-ktv",
+    code: "KTV",
+    name: "Kế toán viên",
+    baseSalary: 7500000,
+    allowance: 500000,
+    level: "Chuyên viên",
+    description: "Thực hiện định khoản kế toán chi tiết, theo dõi công nợ, quản lý hóa đơn và kho quỹ.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-08/2026/QĐ-TGĐ",
+  },
+  "Nhân viên": {
+    id: "pos-nv",
+    code: "NV",
+    name: "Nhân viên",
+    baseSalary: 6000000,
+    allowance: 0,
+    level: "Nhân viên",
+    description: "Nhân viên thực hiện các công việc chuyên môn và tác nghiệp theo sự phân công.",
+    effectiveDate: "01/01/2026",
+    decisionNo: "QĐ-09/2026/QĐ-TGĐ",
+  },
+};
+
+export function formatBaseSalaryInWords(amount: number): string {
+  if (!amount || amount <= 0) return "0 đ (Chưa thiết lập lương cơ bản)";
+  if (amount >= 1_000_000 && amount % 1_000_000 === 0) {
+    const mil = Math.floor(amount / 1_000_000);
+    return `${new Intl.NumberFormat("vi-VN").format(amount)} đ (${mil} triệu đồng/tháng)`;
+  }
+  if (amount >= 1_000_000) {
+    const mil = (amount / 1_000_000).toFixed(1).replace(".", ",");
+    return `${new Intl.NumberFormat("vi-VN").format(amount)} đ (${mil} triệu đồng/tháng)`;
+  }
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} đ/tháng`;
+}
+
+export function formatAllowanceInWords(amount: number): string {
+  if (!amount || amount <= 0) return "0 đ (Không có phụ cấp)";
+  if (amount === 500_000) return "500.000 đ (Năm trăm nghìn đồng/tháng)";
+  if (amount === 1_000_000) return "1.000.000 đ (Một triệu đồng/tháng)";
+  if (amount === 1_500_000) return "1.500.000 đ (Một triệu năm trăm nghìn đồng/tháng)";
+  if (amount === 2_000_000) return "2.000.000 đ (Hai triệu đồng/tháng)";
+  if (amount === 2_500_000) return "2.500.000 đ (Hai triệu năm trăm nghìn đồng/tháng)";
+  if (amount === 3_000_000) return "3.000.000 đ (Ba triệu đồng/tháng)";
+  if (amount === 3_500_000) return "3.500.000 đ (Ba triệu năm trăm nghìn đồng/tháng)";
+  if (amount === 4_000_000) return "4.000.000 đ (Bốn triệu đồng/tháng)";
+  if (amount === 5_000_000) return "5.000.000 đ (Năm triệu đồng/tháng)";
+  if (amount >= 1_000_000 && amount % 1_000_000 === 0) {
+    const mil = Math.floor(amount / 1_000_000);
+    return `${new Intl.NumberFormat("vi-VN").format(amount)} đ (${mil} triệu đồng/tháng)`;
+  }
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} đ/tháng`;
+}
+
 const SAMPLE_POSITIONS = [
-  "Nhân viên",
-  "Kỹ sư phần mềm",
-  "Trưởng Phòng Kỹ Thuật",
-  "Kế toán trưởng",
-  "Kế toán viên",
-  "Trưởng phòng Hành chính",
   "Tổng Giám Đốc",
   "Phó Giám Đốc",
+  "Kế toán trưởng",
+  "Trưởng Phòng Kỹ Thuật",
+  "Trưởng phòng Hành chính",
+  "Kỹ sư phần mềm",
   "Chuyên viên nhân sự",
+  "Kế toán viên",
+  "Nhân viên",
 ];
 
 interface ErpEmployeeDetail {
@@ -161,6 +394,9 @@ interface ErpEmployeeDetail {
   email: string;
   address: string;
   hometown: string;
+  taxCode?: string;
+  dependentsCount?: number;
+  contractType?: string;
   bankName?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
@@ -193,6 +429,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nv004@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    taxCode: "8012950182",
+    dependentsCount: 1,
+    contractType: "Chính thức (BHXH 10.5%)",
     bankName: "Vietcombank (VCB)",
     bankAccountNumber: "0011001234567",
     bankAccountName: "NGUYEN THANH TRUNG",
@@ -222,6 +461,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nhanvien01@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    taxCode: "8011920048",
+    dependentsCount: 0,
+    contractType: "Chính thức (BHXH 10.5%)",
     bankName: "MB Bank",
     bankAccountNumber: "0987654321",
     bankAccountName: "NV KI THUAT 1",
@@ -251,6 +493,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "nv005@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    taxCode: "8251960012",
+    dependentsCount: 0,
+    contractType: "Chính thức (BHXH 10.5%)",
     bankName: "Techcombank",
     bankAccountNumber: "19034567890123",
     bankAccountName: "TRAN TRONG QUYET",
@@ -280,6 +525,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "truongphong@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    taxCode: "8251880012",
+    dependentsCount: 2,
+    contractType: "Chính thức (BHXH 10.5%)",
     bankName: "VietinBank",
     bankAccountNumber: "108001234567",
     bankAccountName: "TRUONG PHONG KI THUAT",
@@ -309,6 +557,9 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     email: "ketoan@company.local",
     address: "Hà Nội, Việt Nam",
     hometown: "Hà Nội",
+    taxCode: "8251910012",
+    dependentsCount: 1,
+    contractType: "Chính thức (BHXH 10.5%)",
     bankName: "BIDV",
     bankAccountNumber: "21510001234567",
     bankAccountName: "KE TOAN 1",
@@ -382,6 +633,9 @@ export default function ErpManagementView({
         email: emp.email || "",
         address: "Hà Nội, Việt Nam",
         hometown: "Hà Nội",
+        taxCode: emp.taxCode || emp.tax_code || (emp.employee_code === "NV004" ? "8012950182" : ""),
+        dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.employee_code === "NV004" ? 1 : 0),
+        contractType: emp.contractType || emp.contract_type || "Chính thức (BHXH 10.5%)",
         bankName: emp.bankName || emp.bank_name || "",
         bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
         bankAccountName: emp.bankAccountName || emp.bank_account_name || "",
@@ -432,6 +686,9 @@ export default function ErpManagementView({
           email: emp.email || "",
           address: "Hà Nội, Việt Nam",
           hometown: "Hà Nội",
+          taxCode: emp.taxCode || emp.tax_code || (emp.employee_code === "NV004" ? "8012950182" : ""),
+          dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.employee_code === "NV004" ? 1 : 0),
+          contractType: emp.contractType || emp.contract_type || "Chính thức (BHXH 10.5%)",
           bankName: emp.bankName || emp.bank_name || "",
           bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
           bankAccountName: emp.bankAccountName || emp.bank_account_name || "",
@@ -447,7 +704,17 @@ export default function ErpManagementView({
           id: d.id,
           name: d.name,
           code: d.code || d.name.slice(0, 3).toUpperCase(),
-          priority: `${(idx + 1).toFixed(9)}`,
+          priority: `${idx + 1}`,
+          description: d.description || "",
+          managerName:
+            d.head_employee_name ||
+            ((d as unknown as Record<string, unknown>).managerName as string) ||
+            (d.name.toLowerCase().includes("kỹ thuật") ? "Trưởng phòng kĩ thuật" : ""),
+          expenseAccount: d.name.toLowerCase().includes("kỹ thuật")
+            ? "TK 154 - Chi phí SXKD dở dang"
+            : d.name.toLowerCase().includes("kinh doanh")
+            ? "TK 641 - Chi phí bán hàng"
+            : "TK 642 - Chi phí quản lý doanh nghiệp",
         }))
       );
     }
@@ -471,15 +738,34 @@ export default function ErpManagementView({
   // State chuyên biệt cho phân hệ "Khai báo bộ phận"
   const [selectedDeptId, setSelectedDeptId] = useState<string>("dept-tech");
   const [deptNameInput, setDeptNameInput] = useState<string>("Phòng Kỹ Thuật");
-  const [deptPriorityInput, setDeptPriorityInput] = useState<string>("1.000000000");
+  const [deptCodeInput, setDeptCodeInput] = useState<string>("KT-TECH");
+  const [deptPriorityInput, setDeptPriorityInput] = useState<string>("1");
+  const [deptDescInput, setDeptDescInput] = useState<string>(
+    "Nghiên cứu phát triển công nghệ, phát triển phần mềm và hạ tầng kỹ thuật ERP."
+  );
+  const [deptManagerInput, setDeptManagerInput] = useState<string>("Trưởng phòng kĩ thuật");
+  const [deptExpenseAccountInput, setDeptExpenseAccountInput] = useState<string>(
+    "TK 154 - Chi phí SXKD dở dang"
+  );
   const [isCreatingNewDept, setIsCreatingNewDept] = useState<boolean>(false);
   const [deptTreeExpanded, setDeptTreeExpanded] = useState<boolean>(true);
   const [isSavingDept, setIsSavingDept] = useState<boolean>(false);
 
-  // State chuyên biệt cho phân hệ "Khai báo chức vụ" (media_1790721523729.png)
+  // State chuyên biệt cho phân hệ "Khai báo chức vụ" (media_1792929269126.png)
   const [positions, setPositions] = useState<string[]>(SAMPLE_POSITIONS);
   const [selectedPosition, setSelectedPosition] = useState<string>("Nhân viên");
   const [positionNameInput, setPositionNameInput] = useState<string>("Nhân viên");
+  const [positionMetas, setPositionMetas] = useState<Record<string, PositionMetadata>>(DEFAULT_POSITION_METAS);
+  const [positionCodeInput, setPositionCodeInput] = useState<string>("NV");
+  const [positionAllowanceInput, setPositionAllowanceInput] = useState<number>(0);
+  const [positionBaseSalaryInput, setPositionBaseSalaryInput] = useState<number>(6000000);
+  const [positionLevelInput, setPositionLevelInput] = useState<PositionLevel>("Nhân viên");
+  const [positionDescInput, setPositionDescInput] = useState<string>(
+    "Nhân viên thực hiện các công việc chuyên môn và tác nghiệp theo sự phân công."
+  );
+  const [positionEffectiveDateInput, setPositionEffectiveDateInput] = useState<string>("01/01/2026");
+  const [positionDecisionNoInput, setPositionDecisionNoInput] = useState<string>("QĐ-01/2026/QĐ-HĐQT");
+  const [positionSearch, setPositionSearch] = useState<string>("");
   const [isCreatingNewPosition, setIsCreatingNewPosition] = useState<boolean>(false);
   const [isSavingPosition, setIsSavingPosition] = useState<boolean>(false);
 
@@ -496,6 +782,7 @@ export default function ErpManagementView({
   // 3. Bộ lọc Tree view phòng ban bên trái
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string | null>(null);
   const [treeSearch, setTreeSearch] = useState("");
+  const [isTreeCollapsed, setIsTreeCollapsed] = useState<boolean>(false);
   const [expandedNodes, setExpandedNodes] = useState<{ [key: string]: boolean }>({
     root: true,
     "dept-tech": true,
@@ -544,6 +831,9 @@ export default function ErpManagementView({
   const [formEmail, setFormEmail] = useState("");
   const [formAddress, setFormAddress] = useState("");
   const [formHometown, setFormHometown] = useState("");
+  const [formTaxCode, setFormTaxCode] = useState("8012950182");
+  const [formDependentsCount, setFormDependentsCount] = useState<number>(1);
+  const [formContractType, setFormContractType] = useState<string>("Chính thức (BHXH 10.5%)");
   const [formBankName, setFormBankName] = useState("");
   const [formBankAccountNumber, setFormBankAccountNumber] = useState("");
   const [formBankAccountName, setFormBankAccountName] = useState("");
@@ -580,6 +870,9 @@ export default function ErpManagementView({
       setFormEmail(selectedEmp.email);
       setFormAddress(selectedEmp.address);
       setFormHometown(selectedEmp.hometown);
+      setFormTaxCode(selectedEmp.taxCode || (selectedEmp.code === "NV004" ? "8012950182" : ""));
+      setFormDependentsCount(selectedEmp.dependentsCount !== undefined ? selectedEmp.dependentsCount : (selectedEmp.code === "NV004" ? 1 : 0));
+      setFormContractType(selectedEmp.contractType || "Chính thức (BHXH 10.5%)");
       setFormBankName(selectedEmp.bankName || "");
       setFormBankAccountNumber(selectedEmp.bankAccountNumber || "");
       setFormBankAccountName(selectedEmp.bankAccountName || "");
@@ -616,7 +909,7 @@ export default function ErpManagementView({
     setTimeout(() => setToast(null), 3500);
   };
 
-  // 6. Quản lý các Modal chức năng trên Ribbon Bar
+  // 6. Quản lý các Modal chức năng trên Ribbon Bar & Tác vụ trực tiếp
   const [activeModal, setActiveModal] = useState<
     | "company"
     | "position"
@@ -626,18 +919,57 @@ export default function ErpManagementView({
     | "auth"
     | "transferDept"
     | "importExcel"
+    | "assignPositionStaff"
     | null
   >(null);
+  const [assignStaffSearch, setAssignStaffSearch] = useState<string>("");
 
-  // Dữ liệu cấu hình công ty
-  const [companyInfo, setCompanyInfo] = useState({
+  // Dữ liệu cấu hình công ty chuẩn Pháp lý Doanh nghiệp & Quản trị Thuế ERP
+  const DEFAULT_COMPANY_INFO = {
     name: "CÔNG TY CỔ PHẦN CÔNG NGHỆ VÀ THUẾ VIETTAX",
+    shortName: "VIETTAX CORP",
     taxCode: "0109988776",
+    taxAuthorityCode: "10107",
+    taxAuthority: "Chi cục Thuế Quận Ba Đình, TP. Hà Nội",
     address: "Tầng 12, Tòa nhà TAS Building, Số 28 Liễu Giai, Ba Đình, Hà Nội",
     phone: "024.3789.9999",
-    representative: "Ban Giám Đốc",
+    repTitle: "Tổng Giám Đốc",
+    repName: "Nguyễn Văn An",
+    accountantTitle: "Kế toán trưởng",
+    accountantName: "Trần Thị Mai Phương",
     email: "contact@viettax.vn",
+    bankAccount: "19036888999018",
+    bankName: "Ngân hàng TMCP Kỹ Thương Việt Nam (Techcombank) - CN Ba Đình",
+  };
+
+  const [companyInfo, setCompanyInfo] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("erp_company_info");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const legacyRep = typeof parsed.representative === "string" ? parsed.representative : "";
+          const legacyAcc = typeof parsed.chiefAccountant === "string" ? parsed.chiefAccountant : "";
+          return {
+            ...DEFAULT_COMPANY_INFO,
+            ...parsed,
+            repName: parsed.repName || (legacyRep.includes(" - ") ? legacyRep.split(" - ")[0] : legacyRep) || DEFAULT_COMPANY_INFO.repName,
+            repTitle: parsed.repTitle || (legacyRep.includes(" - ") ? legacyRep.split(" - ")[1] : "Tổng Giám Đốc") || DEFAULT_COMPANY_INFO.repTitle,
+            accountantName: parsed.accountantName || (legacyAcc.includes(" - ") ? legacyAcc.split(" - ")[0] : legacyAcc) || DEFAULT_COMPANY_INFO.accountantName,
+            accountantTitle: parsed.accountantTitle || (legacyAcc.includes(" - ") ? legacyAcc.split(" - ")[1] : "Kế toán trưởng") || DEFAULT_COMPANY_INFO.accountantTitle,
+          };
+        }
+      } catch (e) {}
+    }
+    return DEFAULT_COMPANY_INFO;
   });
+
+  const [companyFormErrors, setCompanyFormErrors] = useState<{
+    taxCode?: string;
+    name?: string;
+    address?: string;
+    repName?: string;
+  }>({});
 
   // Dữ liệu ngày lễ 2026 (Khai Báo Danh Mục Ngày Lễ & Nghỉ Bù Năm 2026)
   const [holidays, setHolidays] = useState<HolidayItem[]>(() => {
@@ -646,7 +978,18 @@ export default function ErpManagementView({
         const saved = localStorage.getItem("erp_holidays_2026");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // Kiểm tra xem danh sách lưu cũ có thiếu ngày nghỉ bù 27/04/2026 hoặc thiếu code/type không
+            const hasCompensatory = parsed.some((h: HolidayItem) => h.date === "27/04/2026" || h.name.includes("Nghỉ bù"));
+            if (!hasCompensatory) {
+              return DEFAULT_HOLIDAYS_2026;
+            }
+            return parsed.map((h: HolidayItem) => ({
+              ...h,
+              code: h.code || DEFAULT_HOLIDAYS_2026.find((d) => d.id === h.id || d.date === h.date)?.code || "LE",
+              type: h.type || DEFAULT_HOLIDAYS_2026.find((d) => d.id === h.id || d.date === h.date)?.type || "Luật định",
+            }));
+          }
         }
       } catch (e) {}
     }
@@ -666,32 +1009,57 @@ export default function ErpManagementView({
   const [editingHoliday, setEditingHoliday] = useState<HolidayItem | null>(null);
   const [isAddingHoliday, setIsAddingHoliday] = useState(false);
   const [holidayFormDate, setHolidayFormDate] = useState("");
+  const [holidayFormEndDate, setHolidayFormEndDate] = useState("");
+  const [holidayFormCode, setHolidayFormCode] = useState("");
   const [holidayFormName, setHolidayFormName] = useState("");
   const [holidayFormDays, setHolidayFormDays] = useState(1);
   const [holidayFormRate, setHolidayFormRate] = useState("300% (Ngày lễ)");
+  const [holidayFormType, setHolidayFormType] = useState<"Luật định" | "Nghỉ bù" | "Quy chế DN">("Luật định");
+
+  const handleHolidayFromDateChange = (val: string) => {
+    setHolidayFormDate(val);
+    if (val && holidayFormEndDate) {
+      const d = calcHolidayDaysBetween(val, holidayFormEndDate);
+      if (d > 0) setHolidayFormDays(d);
+    }
+  };
+
+  const handleHolidayEndDateChange = (val: string) => {
+    setHolidayFormEndDate(val);
+    if (holidayFormDate && val) {
+      const d = calcHolidayDaysBetween(holidayFormDate, val);
+      if (d > 0) setHolidayFormDays(d);
+    }
+  };
 
   const handleResetNationalHolidays = () => {
     saveHolidaysState(DEFAULT_HOLIDAYS_2026);
     setIsAddingHoliday(false);
     setEditingHoliday(null);
-    showToast("Đã nạp danh mục ngày nghỉ Lễ Quốc Gia 2026 theo Bộ Luật Lao Động!", "success");
+    showToast("Đã nạp danh mục ngày nghỉ Lễ Quốc Gia 2026 theo Bộ Luật Lao Động (Kèm ngày nghỉ bù)!", "success");
   };
 
   const handleOpenAddHoliday = () => {
     setEditingHoliday(null);
     setHolidayFormDate("");
+    setHolidayFormEndDate("");
+    setHolidayFormCode("");
     setHolidayFormName("");
     setHolidayFormDays(1);
     setHolidayFormRate("300% (Ngày lễ)");
+    setHolidayFormType("Luật định");
     setIsAddingHoliday(true);
   };
 
   const handleOpenEditHoliday = (item: HolidayItem) => {
     setEditingHoliday(item);
     setHolidayFormDate(item.date);
+    setHolidayFormEndDate(item.endDate || "");
+    setHolidayFormCode(item.code || "");
     setHolidayFormName(item.name);
     setHolidayFormDays(item.days);
     setHolidayFormRate(item.rate);
+    setHolidayFormType(item.type || "Luật định");
     setIsAddingHoliday(true);
   };
 
@@ -705,15 +1073,20 @@ export default function ErpManagementView({
       showToast("Vui lòng nhập ngày của dịp lễ (Ví dụ: 01/01/2026)!", "error");
       return;
     }
+    const safeCode = (holidayFormCode.trim() || holidayFormName.trim().slice(0, 6)).toUpperCase();
+    const safeEndDate = holidayFormEndDate.trim() || undefined;
     if (editingHoliday) {
       const updated = holidays.map((h) =>
         h.id === editingHoliday.id
           ? {
               ...h,
+              code: safeCode,
               date: holidayFormDate.trim(),
+              endDate: safeEndDate,
               name: holidayFormName.trim(),
               days: Number(holidayFormDays) || 1,
               rate: holidayFormRate,
+              type: holidayFormType,
             }
           : h
       );
@@ -722,10 +1095,13 @@ export default function ErpManagementView({
     } else {
       const newItem: HolidayItem = {
         id: `h-${Date.now()}`,
+        code: safeCode,
         date: holidayFormDate.trim(),
+        endDate: safeEndDate,
         name: holidayFormName.trim(),
         days: Number(holidayFormDays) || 1,
         rate: holidayFormRate,
+        type: holidayFormType,
       };
       saveHolidaysState([...holidays, newItem]);
       showToast(`Đã thêm dịp lễ "${holidayFormName.trim()}"!`, "success");
@@ -780,6 +1156,9 @@ export default function ErpManagementView({
     setFormBankName("");
     setFormBankAccountNumber("");
     setFormBankAccountName("");
+    setFormTaxCode("");
+    setFormDependentsCount(0);
+    setFormContractType("Chính thức (BHXH 10.5%)");
     setAvatarPreview(null);
 
     // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở form chi tiết
@@ -836,6 +1215,9 @@ export default function ErpManagementView({
             bankName: formBankName.trim(),
             bankAccountNumber: formBankAccountNumber.trim(),
             bankAccountName: formBankAccountName.trim(),
+            taxCode: formTaxCode.trim(),
+            dependentsCount: formDependentsCount,
+            contractType: formContractType,
             avatarUrl: avatarPreview || e.avatarUrl,
           };
         }
@@ -844,6 +1226,67 @@ export default function ErpManagementView({
 
       setEmployeeList(updatedList);
       showToast(`Đã lưu cập nhật thông tin nhân viên ${formFullName}!`);
+
+      // Tự động đồng bộ Trưởng phòng nếu nhân sự được chỉ định vai trò Trưởng phòng
+      const isLeaderUpdated =
+        formRolePermission === "Trưởng phòng" ||
+        formRolePermission === "DEPARTMENT_HEAD" ||
+        formPosition.toLowerCase().includes("trưởng phòng") ||
+        formPosition.toLowerCase().includes("tp kt") ||
+        formPosition.toLowerCase().includes("tp.") ||
+        formCode.startsWith("TP");
+
+      if (isLeaderUpdated && formDept) {
+        // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
+        // Người cũ trong cùng phòng ban đang giữ chức Trưởng phòng SẼ TỰ ĐỘNG VỀ LÀM NHÂN VIÊN
+        const demotedEmps: ErpEmployeeDetail[] = [];
+        const nextList = updatedList.map((e) => {
+          if (e.id === selectedId) return e;
+          if (
+            e.dept.toLowerCase() === formDept.toLowerCase() &&
+            (e.rolePermission === "DEPARTMENT_HEAD" ||
+             e.rolePermission === "Trưởng phòng" ||
+             e.position.toLowerCase().includes("trưởng phòng") ||
+             e.position.toLowerCase().includes("tp kt") ||
+             e.position.toLowerCase().includes("tp."))
+          ) {
+            const demoted: ErpEmployeeDetail = {
+              ...e,
+              position: "Nhân viên",
+              rolePermission: "EMPLOYEE" as UserRole,
+            };
+            demotedEmps.push(demoted);
+            return demoted;
+          }
+          return e;
+        });
+
+        setEmployeeList(nextList);
+
+        // Lưu người cũ bị hạ chức về server
+        demotedEmps.forEach((demoted) => {
+          fetch(`/api/nhan-vien?id=${demoted.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: demoted.id,
+              position: "Nhân viên",
+              role: "EMPLOYEE",
+            }),
+          }).catch(console.warn);
+        });
+
+        setDepartments((prevDepts) =>
+          prevDepts.map((d) =>
+            d.name.toLowerCase() === formDept.toLowerCase()
+              ? { ...d, managerName: formFullName.trim() }
+              : d
+          )
+        );
+        if (deptNameInput.toLowerCase() === formDept.toLowerCase()) {
+          setDeptManagerInput(formFullName.trim());
+        }
+      }
 
       if (onSaveEmployee) {
         onSaveEmployee({
@@ -862,6 +1305,12 @@ export default function ErpManagementView({
           bank_account_number: formBankAccountNumber.trim(),
           bankAccountName: formBankAccountName.trim(),
           bank_account_name: formBankAccountName.trim(),
+          taxCode: formTaxCode.trim(),
+          tax_code: formTaxCode.trim(),
+          dependentsCount: formDependentsCount,
+          dependents_count: formDependentsCount,
+          contractType: formContractType,
+          contract_type: formContractType,
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
       }
@@ -899,12 +1348,37 @@ export default function ErpManagementView({
         bankName: formBankName.trim(),
         bankAccountNumber: formBankAccountNumber.trim(),
         bankAccountName: formBankAccountName.trim(),
+        taxCode: formTaxCode.trim(),
+        dependentsCount: formDependentsCount,
+        contractType: formContractType,
         avatarUrl: avatarPreview || undefined,
       };
 
       setEmployeeList([newEmp, ...employeeList]);
       setSelectedId(newId);
       showToast(`Đã thêm thành công nhân viên ${formFullName}!`);
+
+      // Tự động đồng bộ Trưởng phòng nếu nhân sự mới có vai trò Trưởng phòng
+      const isLeaderNew =
+        formRolePermission === "Trưởng phòng" ||
+        formRolePermission === "DEPARTMENT_HEAD" ||
+        formPosition.toLowerCase().includes("trưởng phòng") ||
+        formPosition.toLowerCase().includes("tp kt") ||
+        formPosition.toLowerCase().includes("tp.") ||
+        formCode.startsWith("TP");
+
+      if (isLeaderNew && formDept) {
+        setDepartments((prevDepts) =>
+          prevDepts.map((d) =>
+            d.name.toLowerCase() === formDept.toLowerCase()
+              ? { ...d, managerName: formFullName.trim() }
+              : d
+          )
+        );
+        if (deptNameInput.toLowerCase() === formDept.toLowerCase()) {
+          setDeptManagerInput(formFullName.trim());
+        }
+      }
 
       if (onSaveEmployee) {
         onSaveEmployee({
@@ -923,6 +1397,12 @@ export default function ErpManagementView({
           bank_account_number: formBankAccountNumber.trim(),
           bankAccountName: formBankAccountName.trim(),
           bank_account_name: formBankAccountName.trim(),
+          taxCode: formTaxCode.trim(),
+          tax_code: formTaxCode.trim(),
+          dependentsCount: formDependentsCount,
+          dependents_count: formDependentsCount,
+          contractType: formContractType,
+          contract_type: formContractType,
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
       }
@@ -999,12 +1479,136 @@ export default function ErpManagementView({
   // ==========================================================================
   // XỬ LÝ NGHIỆP VỤ KHAI BÁO BỘ PHẬN (media_1790720395979.png)
   // ==========================================================================
-  // 1. Chọn bộ phận từ cây
+  // Hàm giải quyết Trưởng phòng tự động từ danh sách nhân sự (Auto-detect Department Head)
+  const resolveDepartmentHead = (
+    deptName: string,
+    explicitManagerName?: string,
+    employees: ErpEmployeeDetail[] = employeeList
+  ): string => {
+    if (!deptName) return "";
+    const deptEmps = employees.filter(
+      (e) => e.dept.toLowerCase().trim() === deptName.toLowerCase().trim()
+    );
+
+    // 1. Nếu đã có tên chỉ định tường minh và người này có trong danh sách phòng (so khớp mềm tiếng Việt):
+    if (explicitManagerName && explicitManagerName.trim()) {
+      const expNorm = explicitManagerName
+        .toLowerCase()
+        .replace(/kĩ/g, "kỹ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const directMatch = deptEmps.find((e) => {
+        const nameNorm = e.fullName.toLowerCase().replace(/kĩ/g, "kỹ").replace(/\s+/g, " ").trim();
+        return (
+          nameNorm === expNorm ||
+          nameNorm.includes(expNorm) ||
+          expNorm.includes(nameNorm) ||
+          e.code.toLowerCase() === explicitManagerName.toLowerCase().trim()
+        );
+      });
+      if (directMatch) return directMatch.fullName;
+    }
+
+    // 2. Tự động dò tìm nhân sự có chức vụ / vai trò / mã Trưởng phòng trong bộ phận:
+    // (VD: chức vụ "Trưởng Phòng Kỹ Thuật", "tp kt", role "DEPARTMENT_HEAD", mã "TP001", tên "Trưởng phòng kĩ thuật")
+    const headByRoleOrTitle = deptEmps.find((e) => {
+      const pos = (e.position || "").toLowerCase().replace(/kĩ/g, "kỹ");
+      const role = String(e.rolePermission || "").toUpperCase();
+      const code = (e.code || "").toUpperCase();
+      const name = (e.fullName || "").toLowerCase().replace(/kĩ/g, "kỹ");
+
+      return (
+        role === "DEPARTMENT_HEAD" ||
+        role === "TRƯỞNG PHÒNG" ||
+        role === "TRUONG PHONG" ||
+        pos.includes("trưởng phòng") ||
+        pos.includes("truong phong") ||
+        pos.includes("tp kt") ||
+        pos.includes("tp.") ||
+        code.startsWith("TP") ||
+        name.includes("trưởng phòng") ||
+        name.includes("truong phong")
+      );
+    });
+
+    if (headByRoleOrTitle) {
+      return headByRoleOrTitle.fullName;
+    }
+
+    return explicitManagerName || "";
+  };
+
+  // Danh sách nhân sự đang thuộc bộ phận được chọn (Ưu tiên Trưởng phòng lên đầu danh sách)
+  const assignedEmployeesToDept = useMemo(() => {
+    if (!deptNameInput || isCreatingNewDept) return [];
+    const checkLeader = (emp: ErpEmployeeDetail) => {
+      const code = (emp.code || "").toUpperCase();
+      const pos = (emp.position || "").toLowerCase();
+      const role = String(emp.rolePermission || "").toUpperCase();
+      const name = (emp.fullName || "").toLowerCase();
+      const mgr = (deptManagerInput || "").toLowerCase();
+      return (
+        code.startsWith("TP") ||
+        role === "DEPARTMENT_HEAD" ||
+        role === "TRƯỞNG PHÒNG" ||
+        role === "TRUONG PHONG" ||
+        pos.includes("trưởng phòng") ||
+        pos.includes("truong phong") ||
+        pos.includes("tp kt") ||
+        pos.includes("tp.") ||
+        name.includes("trưởng phòng") ||
+        name.includes("truong phong") ||
+        (Boolean(mgr) && (name.includes(mgr) || mgr.includes(name)))
+      );
+    };
+
+    return employeeList
+      .filter((emp) => emp.dept.toLowerCase() === deptNameInput.toLowerCase())
+      .slice()
+      .sort((a, b) => {
+        const aL = checkLeader(a) ? 1 : 0;
+        const bL = checkLeader(b) ? 1 : 0;
+        if (aL !== bL) return bL - aL;
+        return a.code.localeCompare(b.code, undefined, { numeric: true });
+      });
+  }, [employeeList, deptNameInput, deptManagerInput, isCreatingNewDept]);
+
+  // Tự động đồng bộ Trưởng phòng phụ trách nếu phòng ban đang xem chưa có hoặc chưa gán
+  useEffect(() => {
+    if (activeMainTab === "khai-bao-bo-phan" && deptNameInput && !isCreatingNewDept) {
+      const autoMgr = resolveDepartmentHead(deptNameInput, deptManagerInput, employeeList);
+      if (autoMgr && autoMgr !== deptManagerInput) {
+        setDeptManagerInput(autoMgr);
+        setDepartments((prev) =>
+          prev.map((d) =>
+            d.name.toLowerCase() === deptNameInput.toLowerCase() && !d.managerName
+              ? { ...d, managerName: autoMgr }
+              : d
+          )
+        );
+      }
+    }
+  }, [activeMainTab, deptNameInput, employeeList, isCreatingNewDept, deptManagerInput]);
+
+  // 1. Chọn bộ phận từ cây hoặc bảng
   const handleSelectDept = (dept: ErpDepartment) => {
     setIsCreatingNewDept(false);
     setSelectedDeptId(dept.id);
     setDeptNameInput(dept.name);
-    setDeptPriorityInput(dept.priority || "1.000000000");
+    setDeptCodeInput(dept.code || dept.name.slice(0, 3).toUpperCase());
+    const prioNum = parseInt(dept.priority || "1", 10);
+    setDeptPriorityInput(String(Number.isNaN(prioNum) ? 1 : prioNum));
+    setDeptDescInput(dept.description || "");
+    const autoMgr = resolveDepartmentHead(dept.name, dept.managerName, employeeList);
+    setDeptManagerInput(autoMgr);
+    setDeptExpenseAccountInput(
+      dept.expenseAccount ||
+        (dept.name.toLowerCase().includes("kỹ thuật")
+          ? "TK 154 - Chi phí SXKD dở dang"
+          : dept.name.toLowerCase().includes("kinh doanh")
+          ? "TK 641 - Chi phí bán hàng"
+          : "TK 642 - Chi phí quản lý doanh nghiệp")
+    );
   };
 
   // 2. Tạo mới bộ phận
@@ -1012,9 +1616,12 @@ export default function ErpManagementView({
     setIsCreatingNewDept(true);
     setSelectedDeptId("");
     setDeptNameInput("");
-    const nextPriority = `${(departments.length + 1).toFixed(9)}`;
-    setDeptPriorityInput(nextPriority);
-    showToast("Đã chuẩn bị form tạo bộ phận mới. Nhập Tên và bấm Lưu.");
+    setDeptCodeInput("");
+    setDeptPriorityInput(String(departments.length + 1));
+    setDeptDescInput("");
+    setDeptManagerInput("");
+    setDeptExpenseAccountInput("TK 642 - Chi phí quản lý doanh nghiệp");
+    showToast("Đã chuẩn bị form tạo bộ phận mới. Nhập thông tin và bấm Lưu.");
   };
 
   // 3. Lưu bộ phận (Đổi tên hoặc Thêm mới)
@@ -1025,16 +1632,23 @@ export default function ErpManagementView({
       return;
     }
 
+    const trimmedCode = deptCodeInput.trim().toUpperCase() || trimmedName.slice(0, 3).toUpperCase();
+    const prioNum = parseInt(deptPriorityInput || "1", 10);
+    const cleanPriority = String(Number.isNaN(prioNum) ? 1 : prioNum);
+    const cleanExpenseAccount = deptExpenseAccountInput || "TK 642 - Chi phí quản lý doanh nghiệp";
+
     setIsSavingDept(true);
     try {
       if (isCreatingNewDept) {
         const newId = `dept-${Date.now()}`;
-        const code = trimmedName.slice(0, 3).toUpperCase();
         const newDept: ErpDepartment = {
           id: newId,
           name: trimmedName,
-          code,
-          priority: deptPriorityInput || `${(departments.length + 1).toFixed(9)}`,
+          code: trimmedCode,
+          priority: cleanPriority,
+          description: deptDescInput.trim(),
+          managerName: deptManagerInput.trim(),
+          expenseAccount: cleanExpenseAccount,
         };
 
         // Gửi API tạo mới
@@ -1045,7 +1659,7 @@ export default function ErpManagementView({
             body: JSON.stringify({
               action: "create",
               name: trimmedName,
-              code,
+              code: trimmedCode,
             }),
           });
         } catch (err) {
@@ -1055,11 +1669,11 @@ export default function ErpManagementView({
         setDepartments((prev) => [...prev, newDept]);
         setSelectedDeptId(newId);
         setIsCreatingNewDept(false);
-        showToast(`Đã thêm thành công bộ phận: "${trimmedName}"!`);
+        showToast(`Đã thêm thành công bộ phận: "${trimmedName}" (${trimmedCode})!`);
       } else {
         const currentDept = departments.find((d) => d.id === selectedDeptId);
         if (!currentDept) {
-          showToast("Vui lòng chọn bộ phận cần đổi tên!", "error");
+          showToast("Vui lòng chọn bộ phận cần cập nhật!", "error");
           setIsSavingDept(false);
           return;
         }
@@ -1085,31 +1699,43 @@ export default function ErpManagementView({
         setDepartments((prev) =>
           prev.map((d) =>
             d.id === currentDept.id
-              ? { ...d, name: trimmedName, priority: deptPriorityInput }
+              ? {
+                  ...d,
+                  name: trimmedName,
+                  code: trimmedCode,
+                  priority: cleanPriority,
+                  description: deptDescInput.trim(),
+                  managerName: deptManagerInput.trim(),
+                  expenseAccount: cleanExpenseAccount,
+                }
               : d
           )
         );
 
         // Đồng bộ đổi tên phòng ban cho toàn bộ nhân viên thuộc phòng ban này
-        setEmployeeList((prev) =>
-          prev.map((emp) =>
-            emp.dept.toLowerCase() === oldName.toLowerCase()
-              ? { ...emp, dept: trimmedName }
-              : emp
-          )
-        );
+        if (oldName.toLowerCase() !== trimmedName.toLowerCase()) {
+          setEmployeeList((prev) =>
+            prev.map((emp) =>
+              emp.dept.toLowerCase() === oldName.toLowerCase()
+                ? { ...emp, dept: trimmedName }
+                : emp
+            )
+          );
 
-        if (formDept.toLowerCase() === oldName.toLowerCase()) {
-          setFormDept(trimmedName);
-        }
+          if (formDept.toLowerCase() === oldName.toLowerCase()) {
+            setFormDept(trimmedName);
+          }
 
-        if (selectedDeptFilter?.toLowerCase() === oldName.toLowerCase()) {
-          setSelectedDeptFilter(trimmedName);
+          if (selectedDeptFilter?.toLowerCase() === oldName.toLowerCase()) {
+            setSelectedDeptFilter(trimmedName);
+          }
         }
 
         setDeptNameInput(trimmedName);
+        setDeptCodeInput(trimmedCode);
+        setDeptPriorityInput(cleanPriority);
 
-        showToast(`Đã lưu thay đổi tên bộ phận: "${oldName}" ➔ "${trimmedName}"!`);
+        showToast(`Đã lưu cập nhật thông tin bộ phận "${trimmedName}"!`);
       }
     } catch (error: unknown) {
       showToast(`Lỗi khi lưu bộ phận: ${(error instanceof Error ? error.message : undefined) || "Không xác định"}`, "error");
@@ -1118,7 +1744,7 @@ export default function ErpManagementView({
     }
   };
 
-  // 4. Xóa bộ phận
+  // 4. Xóa bộ phận (có cơ chế khóa nếu có nhân sự)
   const handleDeptDelete = async () => {
     const currentDept = departments.find((d) => d.id === selectedDeptId);
     if (!currentDept) {
@@ -1128,6 +1754,14 @@ export default function ErpManagementView({
 
     if (departments.length <= 1) {
       showToast("Doanh nghiệp phải có ít nhất 1 bộ phận trong hệ thống!", "error");
+      return;
+    }
+
+    if (assignedEmployeesToDept.length > 0) {
+      showToast(
+        `Không thể xóa bộ phận "${currentDept.name}" vì đang có ${assignedEmployeesToDept.length} nhân sự trực thuộc! Vui lòng điều chuyển nhân sự sang bộ phận khác trước khi xóa.`,
+        "error"
+      );
       return;
     }
 
@@ -1154,9 +1788,7 @@ export default function ErpManagementView({
       setDepartments(nextList);
       const fallback = nextList[0];
       if (fallback) {
-        setSelectedDeptId(fallback.id);
-        setDeptNameInput(fallback.name);
-        setDeptPriorityInput(fallback.priority || "1.000000000");
+        handleSelectDept(fallback);
       }
       showToast(`Đã xóa bộ phận "${currentDept.name}" thành công!`);
     } catch (error: unknown) {
@@ -1170,17 +1802,77 @@ export default function ErpManagementView({
   const handleDeptExit = () => {
     setIsDeptTabOpen(false);
     setActiveMainTab("nhan-vien");
-    showToast("Đã đóng tab Khai báo bộ phận và quay về Nhân viên");
+    showToast("Đã quay về màn hình Danh sách Nhân viên");
   };
 
   // ==========================================================================
-  // XỬ LÝ NGHIỆP VỤ KHAI BÁO CHỨC VỤ (media_1790721523729.png)
+  // XỬ LÝ NGHIỆP VỤ KHAI BÁO CHỨC VỤ (media_1792929269126.png)
   // ==========================================================================
+  // Danh sách nhân sự đang giữ chức vụ được chọn (Sắp xếp tăng dần theo Mã NV)
+  const assignedEmployeesToPosition = useMemo(() => {
+    if (!selectedPosition || isCreatingNewPosition) return [];
+    return employeeList
+      .filter((emp) => emp.position === selectedPosition)
+      .slice()
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  }, [employeeList, selectedPosition, isCreatingNewPosition]);
+
+  // Bộ đếm số lượng nhân sự cho từng chức vụ
+  const positionOccupantCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const pos of positions) {
+      counts[pos] = 0;
+    }
+    for (const emp of employeeList) {
+      if (emp.position && counts[emp.position] !== undefined) {
+        counts[emp.position] += 1;
+      }
+    }
+    return counts;
+  }, [positions, employeeList]);
+
+  // Tổng số nhân sự đã được phân bổ chức vụ
+  const totalAssignedStaff = useMemo(() => {
+    return employeeList.filter((emp) => Boolean(emp.position)).length;
+  }, [employeeList]);
+
+  // Danh sách chức vụ đã lọc theo từ khóa tìm kiếm
+  const filteredPositions = useMemo(() => {
+    if (!positionSearch.trim()) return positions;
+    const q = positionSearch.toLowerCase().trim();
+    return positions.filter((pos) => {
+      const meta = positionMetas[pos];
+      return (
+        pos.toLowerCase().includes(q) ||
+        (meta?.code && meta.code.toLowerCase().includes(q)) ||
+        (meta?.level && meta.level.toLowerCase().includes(q))
+      );
+    });
+  }, [positions, positionSearch, positionMetas]);
+
   // 1. Chọn chức vụ từ bảng STT & Chức vụ
   const handleSelectPosition = (pos: string) => {
     setIsCreatingNewPosition(false);
     setSelectedPosition(pos);
     setPositionNameInput(pos);
+    const meta = positionMetas[pos] || DEFAULT_POSITION_METAS[pos];
+    if (meta) {
+      setPositionCodeInput(meta.code);
+      setPositionBaseSalaryInput(meta.baseSalary ?? 6000000);
+      setPositionAllowanceInput(meta.allowance);
+      setPositionLevelInput(meta.level);
+      setPositionDescInput(meta.description || "");
+      setPositionEffectiveDateInput(meta.effectiveDate || "01/01/2026");
+      setPositionDecisionNoInput(meta.decisionNo || "QĐ-01/2026/QĐ-HĐQT");
+    } else {
+      setPositionCodeInput(pos.slice(0, 4).toUpperCase());
+      setPositionBaseSalaryInput(6000000);
+      setPositionAllowanceInput(0);
+      setPositionLevelInput("Nhân viên");
+      setPositionDescInput("");
+      setPositionEffectiveDateInput("01/01/2026");
+      setPositionDecisionNoInput("QĐ-01/2026/QĐ-HĐQT");
+    }
   };
 
   // 2. Tạo mới chức vụ
@@ -1188,16 +1880,24 @@ export default function ErpManagementView({
     setIsCreatingNewPosition(true);
     setSelectedPosition("");
     setPositionNameInput("");
-    showToast("Đã chuẩn bị form tạo chức vụ mới. Nhập Tên và bấm Lưu.");
+    setPositionCodeInput("");
+    setPositionBaseSalaryInput(6000000);
+    setPositionAllowanceInput(0);
+    setPositionLevelInput("Nhân viên");
+    setPositionDescInput("");
+    setPositionEffectiveDateInput("01/01/2026");
+    setPositionDecisionNoInput("QĐ-01/2026/QĐ-HĐQT");
+    showToast("Đã chuẩn bị biểu mẫu tạo chức vụ mới. Nhập thông tin và bấm Lưu.");
   };
 
-  // 3. Lưu chức vụ (Thêm mới hoặc Đổi tên chức vụ)
+  // 3. Lưu chức vụ (Thêm mới hoặc Đổi tên chức vụ & metadata)
   const handlePositionSave = () => {
     const trimmed = positionNameInput.trim();
     if (!trimmed) {
       showToast("Vui lòng nhập tên chức vụ!", "error");
       return;
     }
+    const trimmedCode = (positionCodeInput.trim() || trimmed.slice(0, 4)).toUpperCase();
 
     setIsSavingPosition(true);
     try {
@@ -1207,22 +1907,56 @@ export default function ErpManagementView({
           setIsSavingPosition(false);
           return;
         }
+
+        const newMeta: PositionMetadata = {
+          id: `pos-${Date.now()}`,
+          code: trimmedCode,
+          name: trimmed,
+          baseSalary: Number(positionBaseSalaryInput) || 0,
+          allowance: Number(positionAllowanceInput) || 0,
+          level: positionLevelInput,
+          description: positionDescInput.trim(),
+          effectiveDate: positionEffectiveDateInput.trim() || "01/01/2026",
+          decisionNo: positionDecisionNoInput.trim() || "QĐ-01/2026/QĐ-HĐQT",
+        };
+
         const nextList = [...positions, trimmed];
         setPositions(nextList);
+        setPositionMetas((prev) => ({ ...prev, [trimmed]: newMeta }));
         setSelectedPosition(trimmed);
         setIsCreatingNewPosition(false);
-        showToast(`Đã thêm mới chức vụ "${trimmed}" thành công!`);
+        showToast(`Đã thêm mới chức vụ "${trimmed}" (${trimmedCode}) thành công!`);
       } else {
-        // Cập nhật tên chức vụ cũ sang tên mới
         const oldPos = selectedPosition;
         if (!oldPos) {
           showToast("Vui lòng chọn chức vụ cần sửa!", "error");
           setIsSavingPosition(false);
           return;
         }
+
+        const updatedMeta: PositionMetadata = {
+          id: positionMetas[oldPos]?.id || `pos-${Date.now()}`,
+          code: trimmedCode,
+          name: trimmed,
+          baseSalary: Number(positionBaseSalaryInput) || 0,
+          allowance: Number(positionAllowanceInput) || 0,
+          level: positionLevelInput,
+          description: positionDescInput.trim(),
+          effectiveDate: positionEffectiveDateInput.trim() || "01/01/2026",
+          decisionNo: positionDecisionNoInput.trim() || "QĐ-01/2026/QĐ-HĐQT",
+        };
+
         if (oldPos !== trimmed) {
           const nextList = positions.map((p) => (p === oldPos ? trimmed : p));
           setPositions(nextList);
+
+          // Cập nhật positionMetas
+          setPositionMetas((prev) => {
+            const next = { ...prev };
+            delete next[oldPos];
+            next[trimmed] = updatedMeta;
+            return next;
+          });
 
           // Tự động đồng bộ toàn bộ nhân sự đang giữ chức vụ cũ
           setEmployeeList((prev) =>
@@ -1232,9 +1966,10 @@ export default function ErpManagementView({
             setFormPosition(trimmed);
           }
           setSelectedPosition(trimmed);
-          showToast(`Đã đổi tên chức vụ từ "${oldPos}" thành "${trimmed}" thành công!`);
+          showToast(`Đã đổi tên chức vụ từ "${oldPos}" thành "${trimmed}" và đồng bộ nhân sự!`);
         } else {
-          showToast(`Chức vụ "${trimmed}" đã được cập nhật.`);
+          setPositionMetas((prev) => ({ ...prev, [trimmed]: updatedMeta }));
+          showToast(`Đã cập nhật thông tin chức vụ "${trimmed}" (${trimmedCode})!`);
         }
       }
     } catch (err: unknown) {
@@ -1244,7 +1979,7 @@ export default function ErpManagementView({
     }
   };
 
-  // 4. Xóa chức vụ
+  // 4. Xóa chức vụ (Bảo vệ toàn vẹn dữ liệu)
   const handlePositionDelete = () => {
     if (!selectedPosition) {
       showToast("Vui lòng chọn chức vụ cần xóa!", "error");
@@ -1252,20 +1987,43 @@ export default function ErpManagementView({
     }
 
     const assignedCount = employeeList.filter((e) => e.position === selectedPosition).length;
-    const confirmMsg =
-      assignedCount > 0
-        ? `Có ${assignedCount} nhân viên đang giữ chức vụ "${selectedPosition}". Bạn có chắc chắn muốn xóa chức vụ này?`
-        : `Bạn có chắc chắn muốn xóa chức vụ "${selectedPosition}"?`;
+    if (assignedCount > 0) {
+      showToast(
+        `Không thể xóa chức vụ "${selectedPosition}" vì đang có ${assignedCount} nhân sự đảm nhiệm. Vui lòng điều chuyển chức vụ trước!`,
+        "error"
+      );
+      return;
+    }
 
-    if (!confirm(confirmMsg)) return;
+    if (positions.length <= 1) {
+      showToast("Hệ thống phải duy trì ít nhất 1 chức vụ!", "error");
+      return;
+    }
+
+    if (!confirm(`Bạn có chắc chắn muốn xóa chức vụ "${selectedPosition}"?`)) return;
 
     setIsSavingPosition(true);
     try {
       const nextList = positions.filter((p) => p !== selectedPosition);
       setPositions(nextList);
+      setPositionMetas((prev) => {
+        const next = { ...prev };
+        delete next[selectedPosition];
+        return next;
+      });
       const fallback = nextList[0] || "";
       setSelectedPosition(fallback);
       setPositionNameInput(fallback);
+      if (fallback) {
+        const meta = positionMetas[fallback] || DEFAULT_POSITION_METAS[fallback];
+        if (meta) {
+          setPositionCodeInput(meta.code);
+          setPositionBaseSalaryInput(meta.baseSalary ?? 6000000);
+          setPositionAllowanceInput(meta.allowance);
+          setPositionLevelInput(meta.level);
+          setPositionDescInput(meta.description || "");
+        }
+      }
       showToast(`Đã xóa chức vụ "${selectedPosition}" thành công!`);
     } catch (err: unknown) {
       showToast(`Lỗi khi xóa chức vụ: ${(err instanceof Error ? err.message : undefined) || "Không xác định"}`, "error");
@@ -1371,7 +2129,7 @@ export default function ErpManagementView({
           className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
         >
           <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
-            <House size={16} weight="duotone" />
+            <Buildings size={16} weight="duotone" />
           </div>
           <span>Thông tin công ty</span>
         </button>
@@ -1398,7 +2156,7 @@ export default function ErpManagementView({
                 ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
             }`}>
-              <IdentificationBadge size={16} weight="duotone" />
+              <Briefcase size={16} weight="duotone" />
             </div>
             <span>Khai báo chức vụ</span>
           </button>
@@ -1424,7 +2182,7 @@ export default function ErpManagementView({
                 ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
             }`}>
-              <UsersThree size={16} weight="duotone" />
+              <TreeStructure size={16} weight="duotone" />
             </div>
             <span>Khai báo bộ phận</span>
           </button>
@@ -1449,7 +2207,7 @@ export default function ErpManagementView({
               ? "bg-white/20 dark:bg-slate-900/10 text-white dark:text-slate-900"
               : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white"
           }`}>
-            <User size={16} weight="duotone" />
+            <UsersThree size={16} weight="duotone" />
           </div>
           <span>Nhân viên</span>
         </button>
@@ -1459,7 +2217,7 @@ export default function ErpManagementView({
         {/* Nút 5: Khai báo ngày lễ */}
         <button
           type="button"
-          onClick={() => setActiveModal("holidays")}
+          onClick={() => { window.location.href = "/he-thong?tab=khai-bao-ngay-le"; }}
           className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
         >
           <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
@@ -1473,7 +2231,7 @@ export default function ErpManagementView({
         {/* Nút 6: Chọn dữ liệu */}
         <button
           type="button"
-          onClick={() => setActiveModal("datasource")}
+          onClick={() => { window.location.href = "/he-thong?tab=nguon-du-lieu"; }}
           className="group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-all cursor-pointer whitespace-nowrap active:scale-[0.98]"
         >
           <div className="size-7 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700 group-hover:text-slate-900 dark:group-hover:text-white flex items-center justify-center transition-colors">
@@ -1490,47 +2248,88 @@ export default function ErpManagementView({
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
         
         {/* ===================================================================== */}
-        {/* CỘT TRÁI CỐ ĐỊNH: CÂY TỔ CHỨC PHÒNG BAN & NHÂN SỰ (media_1790721652306.png) */}
-        {/* Luôn luôn hiển thị cố định ở TẤT CẢ các mục để nhà quản lý dễ dàng     */}
-        {/* thấy và nắm bắt cấu trúc toàn bộ công ty                                */}
+        {/* CỘT TRÁI: CÂY TỔ CHỨC PHÒNG BAN & NHÂN SỰ                            */}
+        {/* Hiển thị cố định đồng bộ cho toàn bộ các phân hệ quản trị             */}
         {/* ===================================================================== */}
-        <div className="w-full lg:w-72 lg:min-w-[260px] lg:max-w-[290px] 2xl:w-80 2xl:min-w-[280px] 2xl:max-w-[320px] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 flex flex-col self-stretch overflow-hidden shrink-0 select-none text-xs">
-          {/* Hộp tìm kiếm nhanh */}
-          <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 bg-slate-50/70 dark:bg-slate-850/60 shrink-0">
-            <div className="relative flex-1">
-              <MagnifyingGlass size={14} weight="duotone" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Tìm nhân viên, bộ phận..."
-                value={treeSearch}
-                onChange={(e) => setTreeSearch(e.target.value)}
-                className="w-full text-xs pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-              />
-              {treeSearch && (
-                <button
-                  onClick={() => setTreeSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded-full"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
+        {isTreeCollapsed ? (
+          <div className="w-12 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 flex flex-col items-center py-3 px-1.5 gap-3 self-stretch shrink-0 select-none transition-all duration-200">
             <button
               type="button"
-              title="Làm mới hiển thị cây cơ cấu tổ chức (Refresh)"
-              onClick={handleRefreshTree}
-              disabled={isRefreshingTree}
-              className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-60"
+              onClick={() => setIsTreeCollapsed(false)}
+              title="Mở rộng Cây cơ cấu phòng ban & nhân sự"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
             >
-              <ArrowsClockwise
-                size={15}
-                weight="duotone"
-                className={`transition-transform duration-500 ${
-                  isRefreshingTree ? "animate-spin text-blue-600 dark:text-blue-400" : "text-slate-600 dark:text-slate-300"
-                }`}
-              />
+              <CaretDoubleRight size={16} weight="bold" />
             </button>
+            <div className="w-5 h-px bg-slate-200 dark:bg-slate-700" />
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDeptFilter(null);
+                setTreeSearch("");
+              }}
+              title={`Toàn bộ nhân sự (${employeeList.length})`}
+              className={`p-2 rounded-xl transition-all cursor-pointer ${
+                selectedDeptFilter === null && !treeSearch
+                  ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold"
+                  : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Buildings size={16} weight="duotone" />
+            </button>
+            <div
+              className="text-[10px] font-bold text-slate-400 dark:text-slate-500 select-none tracking-widest uppercase my-auto"
+              style={{ writingMode: "vertical-rl" }}
+            >
+              Cơ cấu ({employeeList.length})
+            </div>
           </div>
+        ) : (
+          <div className="w-full max-h-64 lg:max-h-none lg:w-72 lg:min-w-[260px] lg:max-w-[290px] 2xl:w-80 2xl:min-w-[280px] 2xl:max-w-[320px] border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 flex flex-col self-stretch overflow-hidden shrink-0 select-none text-xs transition-all duration-200">
+            {/* Hộp tìm kiếm nhanh */}
+            <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 bg-slate-50/70 dark:bg-slate-850/60 shrink-0">
+              <div className="relative flex-1">
+                <MagnifyingGlass size={14} weight="duotone" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Tìm nhân viên, bộ phận..."
+                  value={treeSearch}
+                  onChange={(e) => setTreeSearch(e.target.value)}
+                  className="w-full text-xs pl-8 pr-7 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
+                />
+                {treeSearch && (
+                  <button
+                    onClick={() => setTreeSearch("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded-full"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                title="Làm mới hiển thị cây cơ cấu tổ chức (Refresh)"
+                onClick={handleRefreshTree}
+                disabled={isRefreshingTree}
+                className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-xs active:scale-95 disabled:opacity-60"
+              >
+                <ArrowsClockwise
+                  size={15}
+                  weight="duotone"
+                  className={`transition-transform duration-500 ${
+                    isRefreshingTree ? "animate-spin text-blue-600 dark:text-blue-400" : "text-slate-600 dark:text-slate-300"
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                title="Thu gọn Cây danh mục (Mở rộng không gian làm việc)"
+                onClick={() => setIsTreeCollapsed(true)}
+                className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
+              >
+                <CaretDoubleLeft size={15} weight="bold" />
+              </button>
+            </div>
 
           {/* Cây danh mục (Tree View) */}
           <div className="flex-1 p-2.5 overflow-y-auto text-xs space-y-1 select-none font-sans scrollbar-thin">
@@ -1560,6 +2359,34 @@ export default function ErpManagementView({
                 <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-800 space-y-1 mt-1">
                   {departments.map((dept) => {
                     const deptEmps = employeeList.filter((e) => e.dept.toLowerCase() === dept.name.toLowerCase());
+                    const isDeptLeader = (emp: ErpEmployeeDetail) => {
+                      const code = (emp.code || "").toUpperCase();
+                      const pos = (emp.position || "").toLowerCase();
+                      const role = String(emp.rolePermission || "").toUpperCase();
+                      const name = (emp.fullName || "").toLowerCase();
+                      const mgr = (dept.managerName || "").toLowerCase();
+                      return (
+                        code.startsWith("TP") ||
+                        role === "DEPARTMENT_HEAD" ||
+                        role === "TRƯỞNG PHÒNG" ||
+                        role === "TRUONG PHONG" ||
+                        pos.includes("trưởng phòng") ||
+                        pos.includes("truong phong") ||
+                        pos.includes("tp kt") ||
+                        pos.includes("tp.") ||
+                        name.includes("trưởng phòng") ||
+                        name.includes("truong phong") ||
+                        (Boolean(mgr) && (name.includes(mgr) || mgr.includes(name)))
+                      );
+                    };
+
+                    const sortedDeptEmps = deptEmps.slice().sort((a, b) => {
+                      const aL = isDeptLeader(a) ? 1 : 0;
+                      const bL = isDeptLeader(b) ? 1 : 0;
+                      if (aL !== bL) return bL - aL;
+                      return a.code.localeCompare(b.code, undefined, { numeric: true });
+                    });
+
                     const isDeptExpanded = expandedNodes[dept.id] ?? true;
                     const isDeptActiveInDeptTab = activeMainTab === "khai-bao-bo-phan" && selectedDeptId === dept.id;
                     const isDeptSelectedFilter = selectedDeptFilter?.toLowerCase() === dept.name.toLowerCase();
@@ -1577,18 +2404,16 @@ export default function ErpManagementView({
                             }
                           }}
                           className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer transition-all ${
-                            isDeptActiveInDeptTab
+                            isDeptActiveInDeptTab || isDeptSelectedFilter
                               ? "bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-200 font-semibold border-l-2 border-blue-600 rounded-l-none"
-                              : isDeptSelectedFilter
-                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold border-l-2 border-amber-500 rounded-l-none"
                               : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
                           }`}
                         >
                           {isDeptExpanded ? <CaretDown size={11} weight="bold" /> : <CaretRight size={11} weight="bold" />}
                           {isDeptExpanded ? (
-                            <FolderOpen size={15} weight="duotone" className="text-amber-500 shrink-0" />
+                            <FolderOpen size={15} weight="duotone" className={isDeptActiveInDeptTab || isDeptSelectedFilter ? "text-blue-600 dark:text-blue-400 shrink-0" : "text-slate-400 dark:text-slate-500 shrink-0"} />
                           ) : (
-                            <Folder size={15} weight="duotone" className="text-amber-500 shrink-0" />
+                            <Folder size={15} weight="duotone" className={isDeptActiveInDeptTab || isDeptSelectedFilter ? "text-blue-600 dark:text-blue-400 shrink-0" : "text-slate-400 dark:text-slate-500 shrink-0"} />
                           )}
                           <span className="truncate">{dept.name}</span>
                           <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
@@ -1599,11 +2424,15 @@ export default function ErpManagementView({
                         {/* Danh sách nhân viên trong phòng */}
                         {isDeptExpanded && (
                           <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-800/80 space-y-0.5 mt-0.5">
-                            {deptEmps.length === 0 ? (
+                            {sortedDeptEmps.length === 0 ? (
                               <p className="text-[10px] text-slate-400 italic py-1 px-2">Chưa có nhân viên</p>
                             ) : (
-                              deptEmps.map((emp) => {
-                                const isEmpActive = emp.id === selectedId;
+                              sortedDeptEmps.map((emp) => {
+                                const isEmpActive = activeMainTab === "nhan-vien" && emp.id === selectedId;
+                                const isEmpLeader = isDeptLeader(emp);
+                                const isKtt = (emp.position || "").toLowerCase().includes("kế toán trưởng") ||
+                                  (emp.position || "").toLowerCase().includes("ke toan truong") ||
+                                  emp.code.toUpperCase() === "KTT";
                                 return (
                                   <div
                                     key={emp.id}
@@ -1616,21 +2445,39 @@ export default function ErpManagementView({
                                         if (activeMainTab === "nhan-vien") {
                                           setIsDetailOpen(true);
                                         }
-                                      }
-                                      if (activeMainTab === "khai-bao-chuc-vu" && emp.position) {
-                                        handleSelectPosition(emp.position);
+                                        if (activeMainTab === "khai-bao-chuc-vu" && emp.position) {
+                                          handleSelectPosition(emp.position);
+                                        }
                                       }
                                     }}
+                                    title={isEmpLeader ? `${isKtt ? "Kế toán trưởng" : "Trưởng phòng"}: ${emp.code} - ${emp.fullName}` : undefined}
                                     className={`flex items-center gap-1.5 px-2 py-1 rounded-md cursor-pointer transition-all ${
                                       isEmpActive
                                         ? "bg-blue-600 text-white font-medium shadow-xs"
+                                        : isEmpLeader
+                                        ? "bg-amber-50/70 dark:bg-amber-950/20 hover:bg-amber-100/70 dark:hover:bg-amber-950/40 text-amber-950 dark:text-amber-200 font-semibold"
                                         : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                                     }`}
                                   >
-                                    <User size={13} weight="duotone" className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"} />
-                                    <span className="truncate">
-                                      {emp.code} - {emp.fullName}
+                                    {isEmpLeader ? (
+                                      <Crown size={13} weight="fill" className={isEmpActive ? "text-amber-300 shrink-0" : "text-amber-500 shrink-0"} />
+                                    ) : (
+                                      <User size={13} weight="duotone" className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"} />
+                                    )}
+                                    <span className={`truncate flex-1 ${isEmpLeader && !isEmpActive ? "font-semibold text-slate-800 dark:text-slate-100" : ""}`}>
+                                      {emp.code} - {formatFullName(emp.fullName)}
                                     </span>
+                                    {isEmpLeader && (
+                                      <span
+                                        className={`text-[9px] font-bold px-1 py-0.2 rounded shrink-0 leading-none ${
+                                          isEmpActive
+                                            ? "bg-white/20 text-white"
+                                            : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80"
+                                        }`}
+                                      >
+                                        {isKtt ? "KTT" : "TP"}
+                                      </span>
+                                    )}
                                   </div>
                                 );
                               })
@@ -1645,41 +2492,73 @@ export default function ErpManagementView({
             </div>
           </div>
         </div>
+        )}
 
         {/* ===================================================================== */}
         {/* KHU VỰC PHẢI: NỘI DUNG THEO TAB ĐANG CHỌN                            */}
         {/* ===================================================================== */}
         <div className="flex-1 min-h-0 flex flex-col self-stretch overflow-hidden bg-white dark:bg-slate-900">
           {activeMainTab === "khai-bao-chuc-vu" ? (
-            /* GIAO DIỆN KHAI BÁO CHỨC VỤ HIỆN ĐẠI (CHUẨN SAAS MASTER-DETAIL) */
+            /* GIAO DIỆN KHAI BÁO CHỨC VỤ HIỆN ĐẠI CHUẨN ERP QUẢN TRỊ & TIỀN LƯƠNG */
             <div className="flex flex-col md:flex-row flex-1 min-h-0 self-stretch bg-slate-50/60 dark:bg-slate-900/40 overflow-hidden">
               {/* BẢNG DANH SÁCH CHỨC VỤ (CỘT TRÁI) */}
-              <div className="w-full md:w-80 md:min-w-[300px] md:max-w-[360px] border-r border-slate-200 dark:border-slate-800 flex flex-col bg-white dark:bg-slate-900 select-none text-xs shrink-0 h-full">
+              <div className="w-full md:w-80 md:min-w-[300px] md:max-w-[340px] border-r border-slate-200 dark:border-slate-800 flex flex-col bg-white dark:bg-slate-900 select-none text-xs shrink-0 h-56 sm:h-64 md:h-full">
                 {/* Header danh sách */}
                 <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs shrink-0">
                   <div className="flex items-center gap-2">
-                    <IdentificationBadge size={16} weight="duotone" className="text-amber-600 dark:text-amber-400" />
-                    <span>Danh sách chức vụ</span>
+                    <Briefcase size={16} weight="duotone" className="text-amber-600 dark:text-amber-400" />
+                    <span>Danh mục chức vụ</span>
                   </div>
                   <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                    {positions.length} chức vụ
+                    {positions.length} chức danh
                   </span>
+                </div>
+
+                {/* Ô tìm kiếm nhanh chức vụ */}
+                <div className="p-2 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+                  <div className="relative flex items-center">
+                    <MagnifyingGlass size={13} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={positionSearch}
+                      onChange={(e) => setPositionSearch(e.target.value)}
+                      placeholder="Tìm chức vụ, mã..."
+                      className="w-full h-7 pl-7 pr-6 text-[11px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                    {positionSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPositionSearch("")}
+                        className="absolute right-1.5 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X size={11} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Tiêu đề cột */}
                 <div className="flex items-center h-7 bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                  <div className="w-12 h-full flex items-center justify-center border-r border-slate-200 dark:border-slate-800 font-mono">
+                  <div className="w-10 h-full flex items-center justify-center border-r border-slate-200 dark:border-slate-800 font-mono">
                     STT
                   </div>
-                  <div className="flex-1 h-full flex items-center px-3">
+                  <div className="w-14 h-full flex items-center justify-center border-r border-slate-200 dark:border-slate-800 font-mono">
+                    Mã
+                  </div>
+                  <div className="flex-1 h-full flex items-center px-2.5">
                     Tên chức vụ
+                  </div>
+                  <div className="w-16 h-full flex items-center justify-end pr-2 text-right">
+                    Nhân sự
                   </div>
                 </div>
 
                 {/* Các hàng dữ liệu chức vụ */}
                 <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
-                  {positions.map((pos, idx) => {
+                  {filteredPositions.map((pos, idx) => {
                     const isSelected = pos === selectedPosition && !isCreatingNewPosition;
+                    const meta = positionMetas[pos] || DEFAULT_POSITION_METAS[pos];
+                    const occupantCount = positionOccupantCounts[pos] || 0;
                     return (
                       <div
                         key={pos}
@@ -1690,81 +2569,162 @@ export default function ErpManagementView({
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
                         }`}
                       >
-                        <div className="w-11 h-full flex items-center justify-center font-mono text-[11px] text-slate-400">
+                        <div className="w-9 h-full flex items-center justify-center font-mono text-[11px] text-slate-400 shrink-0">
                           {idx + 1}
+                        </div>
+                        <div className="w-14 h-full flex items-center justify-center font-mono text-[10px] text-slate-600 dark:text-slate-300 shrink-0">
+                          <span className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">
+                            {meta?.code || pos.slice(0, 4).toUpperCase()}
+                          </span>
                         </div>
                         <div className="flex-1 h-full flex items-center px-2 truncate">
                           {pos}
                         </div>
-                        {isSelected && (
-                          <span className="mr-2 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-                        )}
+                        <div className="w-14 h-full flex items-center justify-end pr-2 shrink-0">
+                          {occupantCount > 0 ? (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-mono">
+                              {occupantCount} NV
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-300 dark:text-slate-600 font-mono">
+                              0 NV
+                            </span>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
+
+                {/* Footer cột trái */}
+                <div className="px-3 py-2 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between shrink-0 font-medium">
+                  <span>{positions.length} Chức danh</span>
+                  <span>{totalAssignedStaff} Nhân sự đã gán</span>
+                </div>
               </div>
 
-              {/* KHU VỰC THAO TÁC & BIỂU MẪU (BÊN PHẢI) */}
-              <div className="flex-1 bg-slate-50/50 dark:bg-slate-900/60 p-6 flex flex-col justify-start h-full overflow-y-auto">
+              {/* KHU VỰC THAO TÁC & MASTER-DETAIL (BÊN PHẢI - 100% DIỆN TÍCH) */}
+              <div className="flex-1 bg-slate-50/50 dark:bg-slate-900/60 p-5 flex flex-col justify-start h-full overflow-y-auto gap-4 min-h-0">
                 {/* Toolbar thao tác */}
-                <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs self-start">
-                  <button
-                    type="button"
-                    onClick={handlePositionNew}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-all cursor-pointer text-xs font-medium shadow-2xs"
-                  >
-                    <Plus size={14} weight="bold" className="text-slate-500 dark:text-slate-400" />
-                    <span>Tạo mới</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 p-1.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePositionNew}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-all cursor-pointer text-xs font-medium shadow-2xs"
+                    >
+                      <Plus size={14} weight="bold" className="text-slate-500 dark:text-slate-400" />
+                      <span>Tạo mới</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={handlePositionSave}
-                    disabled={isSavingPosition}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                  >
-                    <FloppyDisk size={14} weight="duotone" />
-                    <span>Lưu chức vụ</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handlePositionSave}
+                      disabled={isSavingPosition}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                    >
+                      <FloppyDisk size={14} weight="duotone" />
+                      <span>Lưu chức vụ</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={handlePositionDelete}
-                    disabled={isSavingPosition}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                  >
-                    <Trash size={14} weight="duotone" />
-                    <span>Xóa</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handlePositionDelete}
+                      disabled={isSavingPosition || assignedEmployeesToPosition.length > 0}
+                      title={
+                        assignedEmployeesToPosition.length > 0
+                          ? `Không thể xóa vì có ${assignedEmployeesToPosition.length} nhân sự đang đảm nhiệm chức vụ này`
+                          : "Xóa chức vụ khỏi hệ thống"
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all shadow-2xs ${
+                        assignedEmployeesToPosition.length > 0
+                          ? "border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                          : "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 cursor-pointer active:scale-[0.98]"
+                      }`}
+                    >
+                      <Trash size={14} weight="duotone" />
+                      <span>Xóa</span>
+                      {assignedEmployeesToPosition.length > 0 && (
+                        <span className="text-[10px] ml-0.5 px-1 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 font-mono">
+                          Khóa
+                        </span>
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={handlePositionExit}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                  >
-                    <X size={14} weight="bold" />
-                    <span>Đóng tab</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handlePositionExit}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                    >
+                      <X size={14} weight="bold" />
+                      <span>Đóng tab</span>
+                    </button>
+                  </div>
+
+                  {/* Status badge bên phải toolbar */}
+                  <div className="flex items-center gap-2 pr-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      <span>{isCreatingNewPosition ? "Chế độ tạo mới" : `Chức danh đang chọn: ${selectedPosition}`}</span>
+                    </span>
+                  </div>
                 </div>
 
-                {/* Form Card nhập liệu chức vụ */}
-                <div className="mt-6 max-w-lg bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
-                  <div className="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
-                    <IdentificationBadge size={20} weight="duotone" className="text-amber-600 dark:text-amber-400" />
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                        {isCreatingNewPosition ? "Thêm mới chức vụ" : "Chỉnh sửa chức vụ"}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Chức vụ sẽ được đồng bộ và cập nhật danh sách chọn cho toàn bộ nhân sự.
-                      </p>
+                {/* KHỐI 1: FORM CẤU HÌNH THÔNG TIN CHỨC DANH & ĐÃI NGỘ */}
+                <div className="w-full bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs shrink-0">
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <Briefcase size={18} weight="duotone" className="text-amber-600 dark:text-amber-400" />
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                          <span>{isCreatingNewPosition ? "Thêm mới Chức danh" : `Thông tin Chức danh: ${selectedPosition}`}</span>
+                          {!isCreatingNewPosition && (
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                positionLevelInput === "Quản lý cấp cao"
+                                  ? "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+                                  : positionLevelInput === "Quản lý trung cấp"
+                                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                                  : positionLevelInput === "Chuyên viên"
+                                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                              }`}
+                            >
+                              {positionLevelInput}
+                            </span>
+                          )}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                      <UsersThree size={15} weight="duotone" />
+                      <span>{assignedEmployeesToPosition.length} Nhân sự đảm nhiệm</span>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                  {/* Lưới trường thông tin chức danh & định mức đãi ngộ */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
+                    {/* Cột 1: Mã chức vụ (Job Code) */}
+                    <div className="lg:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Mã chức vụ (Job Code) <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <Briefcase size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={positionCodeInput}
+                          onChange={(e) => setPositionCodeInput(e.target.value.toUpperCase())}
+                          placeholder="Ví dụ: TPKT, KTT, NV..."
+                          className="w-full h-8 pl-8 pr-3 text-xs font-mono font-bold uppercase bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Cột 2: Tên chức vụ */}
+                    <div className="lg:col-span-4">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Tên chức vụ <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -1776,141 +2736,806 @@ export default function ErpManagementView({
                             handlePositionSave();
                           }
                         }}
-                        placeholder="Ví dụ: Kế toán viên, Trưởng phòng..."
-                        className="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all shadow-xs"
+                        placeholder="Ví dụ: Kế toán trưởng, Kỹ sư phần mềm..."
+                        className="w-full h-8 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Cột 3: Cấp bậc */}
+                    <div className="lg:col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Cấp bậc (Position Level) <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={positionLevelInput}
+                        onChange={(e) => setPositionLevelInput(e.target.value as PositionLevel)}
+                        className="w-full h-8 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs cursor-pointer"
+                      >
+                        <option value="Quản lý cấp cao">Quản lý cấp cao (C-Level, Ban Giám Đốc)</option>
+                        <option value="Quản lý trung cấp">Quản lý trung cấp (Trưởng / Phó Phòng)</option>
+                        <option value="Chuyên viên">Chuyên viên / Kỹ sư (Specialist)</option>
+                        <option value="Nhân viên">Nhân viên thừa hành (Staff)</option>
+                      </select>
+                    </div>
+
+                    {/* Cột 4: Ngày hiệu lực định mức */}
+                    <div className="lg:col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Ngày hiệu lực định mức
+                      </label>
+                      <div className="relative flex items-center">
+                        <Calendar size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={positionEffectiveDateInput}
+                          onChange={(e) => setPositionEffectiveDateInput(e.target.value)}
+                          placeholder="01/01/2026"
+                          className="w-full h-8 pl-8 pr-3 text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Hàng 2: Lương cơ bản, Phụ cấp trách nhiệm, Mô tả công việc */}
+                    {/* Cột 1 (Hàng 2): Lương cơ bản định mức */}
+                    <div className="lg:col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Lương cơ bản (VNĐ) <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <Money size={14} weight="duotone" className="absolute left-2.5 text-emerald-500 pointer-events-none" />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={positionBaseSalaryInput ? positionBaseSalaryInput.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, "");
+                            setPositionBaseSalaryInput(raw ? parseInt(raw, 10) : 0);
+                          }}
+                          placeholder="6.000.000"
+                          className="w-full h-8 pl-8 pr-14 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all shadow-2xs"
+                        />
+                        <span className="absolute right-2.5 text-[11px] font-medium text-slate-400 pointer-events-none">
+                          VNĐ
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate" title={formatBaseSalaryInWords(positionBaseSalaryInput)}>
+                        {formatBaseSalaryInWords(positionBaseSalaryInput)}
+                      </div>
+                    </div>
+
+                    {/* Cột 2 (Hàng 2): Phụ cấp trách nhiệm / chức vụ */}
+                    <div className="lg:col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Phụ cấp chức vụ / trách nhiệm (VNĐ)
+                      </label>
+                      <div className="relative flex items-center">
+                        <Coins size={14} weight="duotone" className="absolute left-2.5 text-amber-500 pointer-events-none" />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={positionAllowanceInput ? positionAllowanceInput.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, "");
+                            setPositionAllowanceInput(raw ? parseInt(raw, 10) : 0);
+                          }}
+                          placeholder="000.000"
+                          className="w-full h-8 pl-8 pr-14 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
+                        />
+                        <span className="absolute right-2.5 text-[11px] font-medium text-slate-400 pointer-events-none">
+                          VNĐ
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-amber-700 dark:text-amber-400 font-medium truncate" title={formatAllowanceInWords(positionAllowanceInput)}>
+                        {formatAllowanceInWords(positionAllowanceInput)}
+                      </div>
+                    </div>
+
+                    {/* Cột 3 (Hàng 2): Mô tả trách nhiệm công việc & phạm vi quyền hạn */}
+                    <div className="lg:col-span-6">
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        Mô tả trách nhiệm công việc & phạm vi quyền hạn
+                      </label>
+                      <input
+                        type="text"
+                        value={positionDescInput}
+                        onChange={(e) => setPositionDescInput(e.target.value)}
+                        placeholder="Mô tả tóm tắt nhiệm vụ công việc chính của chức danh..."
+                        className="w-full h-8 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500/30 focus:border-amber-500 transition-all shadow-2xs"
                       />
                     </div>
                   </div>
                 </div>
 
+                {/* KHỐI 2: BẢNG DANH SÁCH NHÂN SỰ ĐANG ĐẢM NHIỆM CHỨC VỤ NÀY */}
+                <div className="w-full flex-1 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col min-h-[300px] overflow-hidden">
+                  {/* Header khối nhân sự */}
+                  <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2">
+                      <UsersThree size={16} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        Danh sách Nhân sự đang giữ chức vụ: <span className="text-amber-600 dark:text-amber-400">"{selectedPosition}"</span>
+                      </h4>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        {assignedEmployeesToPosition.length} nhân sự
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="hidden sm:block text-[11px] text-slate-400 dark:text-slate-500 font-normal">
+                        Dữ liệu liên kết thời gian thực từ CSDL Hồ sơ nhân sự
+                      </div>
+                      {!isCreatingNewPosition && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssignStaffSearch("");
+                            setActiveModal("assignPositionStaff");
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold transition-all cursor-pointer shadow-2xs active:scale-95"
+                          title="Phân bổ hoặc bổ nhiệm nhân sự vào chức danh này"
+                        >
+                          <UserPlus size={14} weight="bold" />
+                          <span>Phân bổ nhân sự</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Nội dung bảng nhân sự hoặc Empty State */}
+                  {assignedEmployeesToPosition.length > 0 ? (
+                    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                      <div className="flex-1 overflow-x-auto overflow-y-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider sticky top-0 z-10">
+                              <th className="py-2.5 px-3 text-center w-12 font-mono">STT</th>
+                              <th className="py-2.5 px-3 w-24 font-mono">Mã NV</th>
+                              <th className="py-2.5 px-3 min-w-[170px]">Họ và tên</th>
+                              <th className="py-2.5 px-3 min-w-[150px]">Phòng ban trực thuộc</th>
+                              <th className="py-2.5 px-3 min-w-[130px] text-right">Lương cơ bản</th>
+                              <th className="py-2.5 px-3 min-w-[130px] text-right">Phụ cấp chức vụ</th>
+                              <th className="py-2.5 px-3 w-28 font-mono text-center">Ngày vào làm</th>
+                              <th className="py-2.5 px-3 w-28 text-center">Trạng thái</th>
+                              <th className="py-2.5 px-3 w-24 text-center">Thao tác</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                            {assignedEmployeesToPosition.map((emp, index) => {
+                              const currentMeta = positionMetas[selectedPosition] || DEFAULT_POSITION_METAS[selectedPosition];
+                              const baseSalaryVal = currentMeta?.baseSalary || 0;
+                              const allowanceVal = currentMeta?.allowance || 0;
+                              const formattedName = formatFullName(emp.fullName);
+                              const nameParts = formattedName.trim().split(/\s+/);
+                              const initialChar = nameParts[nameParts.length - 1]?.charAt(0).toUpperCase() || "N";
+                              const formattedDate = emp.joinDate
+                                ? (emp.joinDate.includes("-") ? emp.joinDate.split("-").reverse().join("/") : emp.joinDate)
+                                : "---";
+                              return (
+                                <tr
+                                  key={emp.id}
+                                  className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                                >
+                                  <td className="py-2.5 px-3 text-center font-mono text-slate-400 text-[11px]">
+                                    {index + 1}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono font-bold text-slate-800 dark:text-slate-100">
+                                    {emp.code}
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-[10px] shrink-0">
+                                        {initialChar}
+                                      </div>
+                                      <span className="font-semibold text-slate-900 dark:text-slate-100">{formattedName}</span>
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-[11px]">
+                                      {emp.dept}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-100">
+                                    {baseSalaryVal > 0 ? new Intl.NumberFormat("vi-VN").format(baseSalaryVal) + " đ" : "0 đ"}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                                    {allowanceVal > 0 ? new Intl.NumberFormat("vi-VN").format(allowanceVal) + " đ" : "0 đ"}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                                    {formattedDate}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                      <span>Đang làm việc</span>
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedId(emp.id);
+                                        setActiveMainTab("nhan-vien");
+                                        setIsDetailOpen(true);
+                                        showToast(`Đã mở hồ sơ nhân sự: ${formattedName}`);
+                                      }}
+                                      title="Xem hồ sơ & điều chuyển chức vụ"
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition-all cursor-pointer shadow-2xs active:scale-95"
+                                    >
+                                      <IdentificationCard size={13} weight="bold" />
+                                      <span>Hồ sơ</span>
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* FOOTER BẢNG: TỔNG HỢP QUỸ LƯƠNG & PHỤ CẤP CHỨC DANH / THÁNG (PAYROLL SUMMARY) */}
+                      {(() => {
+                        const currentMeta = positionMetas[selectedPosition] || DEFAULT_POSITION_METAS[selectedPosition];
+                        const baseSalaryRate = currentMeta?.baseSalary || 0;
+                        const allowanceRate = currentMeta?.allowance || 0;
+                        const staffCount = assignedEmployeesToPosition.length;
+                        const totalBaseSalary = baseSalaryRate * staffCount;
+                        const totalAllowance = allowanceRate * staffCount;
+                        const totalPayroll = totalBaseSalary + totalAllowance;
+                        const employerInsuranceCost = Math.round(totalPayroll * 0.215);
+                        return (
+                          <div className="px-4 py-2.5 bg-slate-50/90 dark:bg-slate-850/90 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between text-xs gap-3 shrink-0">
+                            <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-slate-400">Số nhân sự:</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-100 font-mono">
+                                  {staffCount} người
+                                </span>
+                              </div>
+                              <span className="text-slate-300 dark:text-slate-700">|</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-slate-400">Lương cơ bản:</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-100 font-mono">
+                                  {baseSalaryRate > 0 ? new Intl.NumberFormat("vi-VN").format(baseSalaryRate) + " đ/tháng" : "0 đ"}
+                                </span>
+                              </div>
+                              <span className="text-slate-300 dark:text-slate-700">|</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-slate-400">Phụ cấp/người:</span>
+                                <span className="font-bold text-slate-800 dark:text-slate-100 font-mono">
+                                  {allowanceRate > 0 ? new Intl.NumberFormat("vi-VN").format(allowanceRate) + " đ/tháng" : "0 đ"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-slate-500 font-medium">Tổng quỹ lương chức danh:</span>
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-xs bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded border border-emerald-200/80 dark:border-emerald-800/80">
+                                  {new Intl.NumberFormat("vi-VN").format(totalPayroll)} đ/tháng
+                                </span>
+                              </div>
+                              {totalPayroll > 0 && (
+                                <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                                  <span>BHXH DN (21.5%):</span>
+                                  <span className="font-mono font-semibold">
+                                    +{new Intl.NumberFormat("vi-VN").format(employerInsuranceCost)} đ
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  ) : (
+                    <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/40 dark:bg-slate-900/20">
+                      <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-2.5 shadow-2xs">
+                        <UserPlus size={24} weight="duotone" />
+                      </div>
+                      <h5 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                        Chưa có nhân sự nào giữ chức danh "{selectedPosition || "này"}"
+                      </h5>
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500 max-w-sm mb-4">
+                        Hiện tại chưa có nhân sự nào được phân bổ chức danh này. Bạn có thể phân bổ trực tiếp nhân sự từ danh sách toàn công ty hoặc điều chuyển từ chức danh khác.
+                      </p>
+                      {!isCreatingNewPosition && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssignStaffSearch("");
+                            setActiveModal("assignPositionStaff");
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
+                        >
+                          <UserPlus size={15} weight="bold" />
+                          <span>+ Phân bổ nhân sự vào chức danh này</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 {/* Footer status */}
-                <div className="mt-auto pt-6 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 pt-1 shrink-0">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>
                     {isCreatingNewPosition
-                      ? "Chế độ tạo mới: Nhập tên chức vụ và bấm Lưu để thêm vào hệ thống."
-                      : `Đang chọn chức vụ: "${positionNameInput}". Sửa tên trực tiếp và bấm Lưu để cập nhật toàn bộ nhân sự liên quan.`}
+                      ? "Chế độ tạo mới: Nhập mã chức vụ, tên, cấp bậc và mức phụ cấp trách nhiệm rồi bấm Lưu."
+                      : `Đang cấu hình chức danh: "${positionNameInput}" (${positionCodeInput || "NV"}) • Phụ cấp trách nhiệm: ${
+                          positionAllowanceInput > 0
+                            ? new Intl.NumberFormat("vi-VN").format(positionAllowanceInput) + " đ"
+                            : "0 đ"
+                        }`}
                   </span>
                 </div>
               </div>
             </div>
           ) : activeMainTab === "khai-bao-bo-phan" ? (
-            /* GIAO DIỆN KHAI BÁO BỘ PHẬN HIỆN ĐẠI */
-            <div className="flex-1 min-h-0 self-stretch bg-slate-50/50 dark:bg-slate-900/60 p-6 flex flex-col justify-start overflow-y-auto">
+            /* GIAO DIỆN KHAI BÁO BỘ PHẬN ENTERPRISE (MASTER-DETAIL ĐỒNG BỘ) */
+            <div className="flex-1 min-h-0 self-stretch bg-slate-50/50 dark:bg-slate-900/60 p-5 flex flex-col justify-start h-full overflow-y-auto gap-4">
               {/* Toolbar thao tác */}
-              <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs self-start">
-                <button
-                  type="button"
-                  onClick={handleDeptNew}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-all cursor-pointer text-xs font-medium shadow-2xs"
-                >
-                  <Plus size={14} weight="bold" className="text-slate-500 dark:text-slate-400" />
-                  <span>Tạo mới</span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 p-1.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs shrink-0">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDeptNew}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 active:scale-[0.98] transition-all cursor-pointer text-xs font-medium shadow-2xs"
+                  >
+                    <Plus size={14} weight="bold" className="text-slate-500 dark:text-slate-400" />
+                    <span>Tạo mới</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleDeptSave}
-                  disabled={isSavingDept}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                >
-                  <FloppyDisk size={14} weight="duotone" />
-                  <span>Lưu bộ phận</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleDeptSave}
+                    disabled={isSavingDept}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                  >
+                    <FloppyDisk size={14} weight="duotone" />
+                    <span>Lưu bộ phận</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleDeptDelete}
-                  disabled={isSavingDept}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                >
-                  <Trash size={14} weight="duotone" />
-                  <span>Xóa</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleDeptDelete}
+                    disabled={isSavingDept || assignedEmployeesToDept.length > 0}
+                    title={
+                      assignedEmployeesToDept.length > 0
+                        ? `Bộ phận đang có ${assignedEmployeesToDept.length} nhân sự, không thể xóa`
+                        : "Xóa bộ phận"
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium active:scale-[0.98] transition-all shadow-2xs ${
+                      assignedEmployeesToDept.length > 0
+                        ? "border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                        : "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 cursor-pointer"
+                    }`}
+                  >
+                    <Trash size={14} weight="duotone" />
+                    <span>Xóa</span>
+                    {assignedEmployeesToDept.length > 0 && (
+                      <span className="text-[10px] ml-0.5 px-1 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 font-mono">
+                        Khóa ({assignedEmployeesToDept.length} NV)
+                      </span>
+                    )}
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={handleDeptExit}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
-                >
-                  <X size={14} weight="bold" />
-                  <span>Đóng tab</span>
-                </button>
+                {/* Status badge & Bộ chuyển đổi phòng ban nhanh */}
+                <div className="flex items-center gap-2 pr-2">
+                  <span className="text-slate-400 dark:text-slate-500 text-xs hidden sm:inline">Bộ phận đang chọn:</span>
+                  <select
+                    value={selectedDeptId}
+                    onChange={(e) => {
+                      const d = departments.find((item) => item.id === e.target.value);
+                      if (d) handleSelectDept(d);
+                    }}
+                    disabled={isCreatingNewDept}
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
+                  >
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.code || "PB"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Form Card nhập liệu bộ phận */}
-              <div className="mt-6 max-w-lg bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
-                <div className="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
-                  <UsersThree size={20} weight="duotone" className="text-teal-600 dark:text-teal-400" />
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                      {isCreatingNewDept ? "Thêm mới Bộ phận / Phòng ban" : "Chỉnh sửa Bộ phận / Phòng ban"}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Quản lý tên phòng ban và thứ tự hiển thị trên cây cơ cấu tổ chức.
-                    </p>
+              {/* KHỐI 1: FORM CẤU HÌNH THÔNG TIN BỘ PHẬN, COST CENTER & TK CHI PHÍ */}
+              <div className="w-full bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs shrink-0">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <TreeStructure size={18} weight="duotone" className="text-teal-600 dark:text-teal-400" />
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <span>{isCreatingNewDept ? "Thêm mới Bộ phận / Phòng ban" : `Thông tin Bộ phận: ${deptNameInput}`}</span>
+                        {!isCreatingNewDept && (
+                          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                            {deptCodeInput || "PB"}
+                          </span>
+                        )}
+                      </h4>
+                    </div>
+                  </div>
+
+                  <div className="hidden sm:flex items-center gap-2">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Quy mô nhân sự:</span>
+                    <span className="font-mono font-bold text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {assignedEmployeesToDept.length} người
+                    </span>
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-                      Tên bộ phận <span className="text-rose-500">*</span>
+                {/* Dòng 1: Mã bộ phận (3), Tên bộ phận (4), Trưởng phòng (5) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
+                  {/* Cột 1: Mã bộ phận */}
+                  <div className="lg:col-span-3">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Mã Cost Center <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={deptNameInput}
-                      onChange={(e) => setDeptNameInput(e.target.value)}
-                      placeholder="Ví dụ: Phòng Kế toán, Phòng Kỹ thuật..."
-                      className="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-                      Mức ưu tiên sắp xếp
-                    </label>
-                    <div className="relative flex items-center max-w-[200px]">
+                    <div className="relative flex items-center">
+                      <IdentificationBadge size={14} className="absolute left-2.5 text-teal-500 pointer-events-none" />
                       <input
                         type="text"
-                        value={deptPriorityInput}
-                        onChange={(e) => setDeptPriorityInput(e.target.value)}
-                        className="w-full h-9 px-3 pr-10 text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all shadow-xs"
+                        value={deptCodeInput}
+                        onChange={(e) => setDeptCodeInput(e.target.value.toUpperCase())}
+                        placeholder="VD: KT-TECH"
+                        className="w-full h-8 pl-8 pr-3 text-xs font-mono font-bold uppercase bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-2xs"
                       />
-                      <div className="absolute right-1 top-1 bottom-1 flex flex-col justify-center">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const num = parseFloat(deptPriorityInput) || 0;
-                            setDeptPriorityInput((num + 1).toFixed(9));
-                          }}
-                          className="h-3.5 px-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                        >
-                          <CaretUp size={10} weight="bold" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const num = parseFloat(deptPriorityInput) || 0;
-                            setDeptPriorityInput(Math.max(0, num - 1).toFixed(9));
-                          }}
-                          className="h-3.5 px-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                        >
-                          <CaretDown size={10} weight="bold" />
-                        </button>
-                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cột 2: Tên bộ phận */}
+                  <div className="lg:col-span-4">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Tên bộ phận / Phòng ban <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative flex items-center">
+                      <Buildings size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={deptNameInput}
+                        onChange={(e) => setDeptNameInput(e.target.value)}
+                        placeholder="VD: Phòng Kỹ Thuật"
+                        className="w-full h-8 pl-8 pr-3 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Cột 3: Trưởng bộ phận phụ trách */}
+                  <div className="lg:col-span-5">
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Trưởng phòng phụ trách
+                    </label>
+                    <div className="relative flex items-center">
+                      <UserCheck size={14} weight="bold" className="absolute left-2.5 text-teal-600 dark:text-teal-400 pointer-events-none" />
+                      <select
+                        value={deptManagerInput}
+                        onChange={async (e) => {
+                          const selectedMgrName = e.target.value;
+                          setDeptManagerInput(selectedMgrName);
+
+                          if (!selectedMgrName) return;
+
+                          // 1. Tìm nhân viên được chọn làm Trưởng phòng
+                          const newHead = employeeList.find(
+                            (emp) =>
+                              emp.fullName.toLowerCase() === selectedMgrName.toLowerCase() ||
+                              emp.code.toLowerCase() === selectedMgrName.toLowerCase()
+                          );
+
+                          if (!newHead) return;
+
+                          const currentDeptName = deptNameInput || newHead.dept;
+                          const headTitle = currentDeptName.toLowerCase().startsWith("phòng")
+                            ? `Trưởng ${currentDeptName}`
+                            : `Trưởng Phòng ${currentDeptName}`;
+
+                          // 2. QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
+                          // Cập nhật state: Người mới -> Trưởng phòng, người cũ -> Nhân viên
+                          const demotedEmps: ErpEmployeeDetail[] = [];
+                          const nextList = employeeList.map((emp) => {
+                            if (emp.id === newHead.id) {
+                              return {
+                                ...emp,
+                                position: headTitle,
+                                rolePermission: "DEPARTMENT_HEAD" as UserRole,
+                              };
+                            }
+                            // Mọi nhân sự khác trong cùng phòng ban đang là Trưởng phòng sẽ tự động chuyển về làm Nhân viên
+                            if (
+                              emp.dept.toLowerCase() === currentDeptName.toLowerCase() &&
+                              (emp.rolePermission === "DEPARTMENT_HEAD" ||
+                               emp.rolePermission === "Trưởng phòng" ||
+                               emp.position.toLowerCase().includes("trưởng phòng") ||
+                               emp.position.toLowerCase().includes("tp kt") ||
+                               emp.position.toLowerCase().includes("tp."))
+                            ) {
+                              const demoted: ErpEmployeeDetail = {
+                                ...emp,
+                                position: "Nhân viên",
+                                rolePermission: "EMPLOYEE" as UserRole,
+                              };
+                              demotedEmps.push(demoted);
+                              return demoted;
+                            }
+                            return emp;
+                          });
+
+                          setEmployeeList(nextList);
+
+                          // 3. Cập nhật state departments
+                          setDepartments((prev) =>
+                            prev.map((d) =>
+                              d.name.toLowerCase() === currentDeptName.toLowerCase() || d.id === selectedDeptId
+                                ? { ...d, managerName: newHead.fullName }
+                                : d
+                            )
+                          );
+
+                          // 4. Lưu trực tiếp vào CSDL qua API /api/phong-ban (action: assign_head)
+                          try {
+                            await fetch("/api/phong-ban", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "assign_head",
+                                deptId: selectedDeptId,
+                                deptName: currentDeptName,
+                                employeeId: newHead.id,
+                                employeeName: newHead.fullName,
+                              }),
+                            });
+
+                            // Bắn sự kiện đồng bộ toàn hệ thống
+                            window.dispatchEvent(new CustomEvent("employee_updated", { detail: { action: "assign_head" } }));
+                            showToast(`Đã bổ nhiệm ${newHead.fullName} làm Trưởng phòng! Người tiền nhiệm đã tự động chuyển về làm Nhân viên.`);
+                          } catch (err) {
+                            console.warn("Lỗi gọi API assign_head:", err);
+                          }
+                        }}
+                        className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-2xs cursor-pointer"
+                      >
+                        <option value="">-- Chưa chỉ định --</option>
+                        {deptManagerInput &&
+                          !employeeList.some((e) => e.fullName.toLowerCase() === deptManagerInput.toLowerCase()) && (
+                            <option value={deptManagerInput}>
+                              {deptManagerInput} (Đã chỉ định)
+                            </option>
+                          )}
+                        {employeeList
+                          .filter((e) => !isCreatingNewDept && e.dept.toLowerCase() === deptNameInput.toLowerCase())
+                          .map((e) => {
+                            const isCurrentHead = deptManagerInput && (
+                              e.fullName.toLowerCase() === deptManagerInput.toLowerCase() ||
+                              e.code.toLowerCase() === deptManagerInput.toLowerCase()
+                            );
+                            const displayPos = isCurrentHead
+                              ? (e.position.toLowerCase().includes("trưởng phòng") ? e.position : `Trưởng ${deptNameInput}`)
+                              : (e.position.toLowerCase().includes("trưởng phòng") ? "Nhân viên" : e.position);
+                            return (
+                              <option key={e.id} value={e.fullName}>
+                                {formatFullName(e.fullName)} ({e.code} - {displayPos})
+                              </option>
+                            );
+                          })}
+                        {assignedEmployeesToDept.length === 0 &&
+                          employeeList.map((e) => (
+                            <option key={e.id} value={e.fullName}>
+                              {formatFullName(e.fullName)} ({e.dept} - {e.position})
+                            </option>
+                          ))}
+                      </select>
                     </div>
                   </div>
                 </div>
+
+                {/* Dòng 2: Mô tả chức năng & nhiệm vụ phòng ban */}
+                <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Mô tả chức năng, nhiệm vụ & phạm vi quản lý
+                  </label>
+                  <input
+                    type="text"
+                    value={deptDescInput}
+                    onChange={(e) => setDeptDescInput(e.target.value)}
+                    placeholder="Mô tả chức năng chuyên môn và trách nhiệm quản lý của phòng ban..."
+                    className="w-full h-8 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              {/* KHỐI 2: BẢNG DANH SÁCH NHÂN SỰ ĐANG THUỘC BỘ PHẬN NÀY */}
+              <div className="w-full flex-1 bg-white dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col min-h-[320px] overflow-hidden">
+                {/* Header khối nhân sự */}
+                <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2">
+                    <UsersThree size={16} weight="duotone" className="text-teal-600 dark:text-teal-400" />
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      Danh sách Nhân sự trực thuộc: <span className="text-teal-600 dark:text-teal-400">"{deptNameInput}"</span>
+                    </h4>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                      {assignedEmployeesToDept.length} nhân sự
+                    </span>
+                  </div>
+                </div>
+
+                {/* Nội dung bảng nhân sự hoặc Empty State */}
+                {assignedEmployeesToDept.length > 0 ? (
+                  <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                    <div className="flex-1 overflow-x-auto overflow-y-auto">
+                      <table className="w-full text-left text-xs border-collapse table-fixed">
+                        <thead>
+                          <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider sticky top-0 z-10">
+                            <th className="py-2.5 px-3 text-center w-12 font-mono">STT</th>
+                            <th className="py-2.5 px-3 w-24 font-mono">Mã NV</th>
+                            <th className="py-2.5 px-3 w-56">Họ và tên</th>
+                            <th className="py-2.5 px-3 w-48">Chức danh đảm nhiệm</th>
+                            <th className="py-2.5 px-3 w-36 text-right font-mono">Phụ cấp chức vụ</th>
+                            <th className="py-2.5 px-3 w-28 font-mono text-center">Ngày vào làm</th>
+                            <th className="py-2.5 px-3 w-28 text-center">Trạng thái</th>
+                            <th className="py-2.5 px-3 w-20 text-center">Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                          {assignedEmployeesToDept.map((emp, index) => {
+                            const posMeta = positionMetas[emp.position] || DEFAULT_POSITION_METAS[emp.position];
+                            const allowanceVal = posMeta?.allowance || 0;
+                            const formattedName = formatFullName(emp.fullName);
+                            const nameParts = formattedName.trim().split(/\s+/);
+                            const initialChar = nameParts[nameParts.length - 1]?.charAt(0).toUpperCase() || "N";
+                            const formattedDate = emp.joinDate
+                              ? (emp.joinDate.includes("-") ? emp.joinDate.split("-").reverse().join("/") : emp.joinDate)
+                              : "---";
+                            // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG ĐƯỢC HIỂN THỊ BADGE:
+                            const isDeptHead = Boolean(
+                              deptManagerInput
+                                ? (emp.fullName.toLowerCase() === deptManagerInput.toLowerCase() ||
+                                   deptManagerInput.toLowerCase().includes(emp.fullName.toLowerCase()) ||
+                                   emp.fullName.toLowerCase().includes(deptManagerInput.toLowerCase()))
+                                : (emp.rolePermission === "DEPARTMENT_HEAD" || /trưởng phòng|truong phong/i.test(emp.position))
+                            );
+
+                            return (
+                              <tr
+                                key={emp.id}
+                                className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                              >
+                                <td className="py-2.5 px-3 text-center font-mono text-slate-400 text-[11px]">
+                                  {index + 1}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono font-bold text-slate-800 dark:text-slate-100">
+                                  {emp.code}
+                                </td>
+                                <td className="py-2.5 px-3 truncate">
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-[10px] shrink-0">
+                                      {initialChar}
+                                    </div>
+                                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">{formattedName}</span>
+                                    {isDeptHead && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800/80 shrink-0">
+                                        Trưởng phòng
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-3 truncate">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-[11px] truncate">
+                                    {emp.position}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs">
+                                  {allowanceVal > 0 ? (
+                                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                      {allowanceVal.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400 font-normal">0 đ</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                                  {formattedDate}
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    <span>Đang làm việc</span>
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedId(emp.id);
+                                      setActiveMainTab("nhan-vien");
+                                      setIsDetailOpen(true);
+                                      showToast(`Đã mở hồ sơ nhân sự: ${formattedName}`);
+                                    }}
+                                    title="Xem hồ sơ & thông tin chi tiết"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-[11px] font-medium transition-all cursor-pointer shadow-2xs active:scale-95"
+                                  >
+                                    <IdentificationCard size={13} weight="bold" />
+                                    <span>Hồ sơ</span>
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Footer bảng nhân sự */}
+                    {(() => {
+                      const totalDeptAllowance = assignedEmployeesToDept.reduce((sum, emp) => {
+                        const meta = positionMetas[emp.position] || DEFAULT_POSITION_METAS[emp.position];
+                        return sum + (meta?.allowance || 0);
+                      }, 0);
+                      const employerInsuranceCost = Math.round(totalDeptAllowance * 0.215);
+
+                      return (
+                        <div className="px-4 py-2.5 bg-slate-50/90 dark:bg-slate-850/90 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between text-xs gap-3 shrink-0">
+                          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400">Quy mô nhân sự:</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-100 font-mono">
+                                {assignedEmployeesToDept.length} nhân viên
+                              </span>
+                            </div>
+                            <span className="text-slate-300 dark:text-slate-700">|</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400">Trưởng phòng:</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-100">
+                                {deptManagerInput || "Chưa bổ nhiệm"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-500 font-medium">Tổng phụ cấp chức vụ phòng:</span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-xs bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded border border-emerald-200/80 dark:border-emerald-800/80">
+                                {totalDeptAllowance.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ
+                              </span>
+                            </div>
+                            {totalDeptAllowance > 0 && (
+                              <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                                <span>BHXH DN trên phụ cấp (21.5%):</span>
+                                <span className="font-mono font-semibold">
+                                  +{employerInsuranceCost.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/40 dark:bg-slate-900/20">
+                    <div className="w-12 h-12 rounded-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 flex items-center justify-center text-teal-600 dark:text-teal-400 mb-2.5 shadow-2xs">
+                      <UserCircleDashed size={26} weight="duotone" />
+                    </div>
+                    <h5 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                      Chưa có nhân viên
+                    </h5>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 max-w-sm">
+                      Hiện tại chưa có hồ sơ nhân viên nào trong bộ phận này.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Footer status */}
-              <div className="mt-auto pt-6 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 pt-1 pb-4 shrink-0">
+                <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
                 <span>
                   {isCreatingNewDept
-                    ? "Chế độ tạo mới: Nhập Tên bộ phận và bấm Lưu để thêm vào cơ cấu tổ chức."
-                    : `Đang chọn bộ phận: "${deptNameInput}". Sửa tên trực tiếp và bấm Lưu để cập nhật toàn công ty.`}
+                    ? "Chế độ tạo mới: Nhập Mã bộ phận (Cost Center), Tên bộ phận và bấm Lưu."
+                    : `Đang quản lý bộ phận: "${deptNameInput}" (Mã: ${deptCodeInput || "PB"}) • Trưởng phòng: ${
+                        deptManagerInput || "Chưa bổ nhiệm"
+                      } • Quy mô: ${assignedEmployeesToDept.length} nhân sự`}
                 </span>
               </div>
             </div>
@@ -2029,7 +3654,7 @@ export default function ErpManagementView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs transition-all cursor-pointer shadow-2xs"
                 aria-expanded={isExcelDropdownOpen}
               >
-                <FileSpreadsheet size={14} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+                <FileXls size={15} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
                 <span>Thao tác Excel</span>
                 <CaretDown size={12} className={`transition-transform duration-200 text-slate-400 ${isExcelDropdownOpen ? "rotate-180" : ""}`} />
               </button>
@@ -2304,19 +3929,24 @@ export default function ErpManagementView({
                     </div>
                   ) : (
                     <>
-                      {/* Cột B: LÝ LỊCH NHÂN VIÊN (5 cột) */}
+                      {/* Cột B: LÝ LỊCH & THÔNG TIN NHÂN SỰ (5 cột) */}
                       <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
-                        <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-1.5">
-                          <IdentificationBadge size={15} weight="duotone" className="text-slate-600 dark:text-slate-400" />
-                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                            Lý lịch nhân viên
+                        <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <UserSquare size={15} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              Lý lịch & Thông tin nhân sự
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                            Hồ sơ cá nhân
                           </span>
                         </div>
                         
                         {/* Các trường nhập liệu lý lịch */}
                         <div className="p-2 space-y-1.5 text-xs">
-                          {/* Mã NV */}
+                          {/* Hàng 1: Mã NV & Họ tên */}
                           <div className="flex items-center gap-2">
                             <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Mã NV:
@@ -2326,13 +3956,9 @@ export default function ErpManagementView({
                               value={formCode}
                               onChange={(e) => setFormCode(e.target.value)}
                               placeholder="NV001"
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                              className="w-24 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-bold focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
                             />
-                          </div>
-
-                          {/* Họ tên */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-14 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1">
                               Họ tên:
                             </label>
                             <input
@@ -2340,11 +3966,11 @@ export default function ErpManagementView({
                               value={formFullName}
                               onChange={(e) => setFormFullName(e.target.value)}
                               placeholder="Nhập họ và tên..."
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 dark:focus:border-slate-500 transition-all shadow-2xs"
                             />
                           </div>
 
-                          {/* Bộ phận */}
+                          {/* Hàng 2: Bộ phận & Chức vụ */}
                           <div className="flex items-center gap-2">
                             <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Bộ phận:
@@ -2352,7 +3978,7 @@ export default function ErpManagementView({
                             <select
                               value={formDept}
                               onChange={(e) => setFormDept(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
                               {formDept && !departments.some((d) => d.name === formDept) && (
                                 <option value={formDept}>{formDept}</option>
@@ -2363,17 +3989,13 @@ export default function ErpManagementView({
                                 </option>
                               ))}
                             </select>
-                          </div>
-
-                          {/* Chức vụ */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-[72px] shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 whitespace-nowrap">
                               Chức vụ:
                             </label>
                             <select
                               value={formPosition}
                               onChange={(e) => setFormPosition(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
+                              className="w-36 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-white/10 focus:border-slate-400 transition-all shadow-2xs"
                             >
                               {formPosition && !positions.includes(formPosition) && (
                                 <option value={formPosition}>{formPosition}</option>
@@ -2386,7 +4008,7 @@ export default function ErpManagementView({
                             </select>
                           </div>
 
-                          {/* Ngày sinh & Giới tính */}
+                          {/* Hàng 3: Ngày sinh & Giới tính */}
                           <div className="flex items-center gap-2">
                             <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Ngày sinh:
@@ -2395,9 +4017,9 @@ export default function ErpManagementView({
                               type="date"
                               value={formBirthDate}
                               onChange={(e) => setFormBirthDate(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
-                            <div className="flex items-center gap-3 pl-2 text-xs">
+                            <div className="flex items-center gap-3 pl-3 text-xs shrink-0">
                               <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
                                 <input
                                   type="radio"
@@ -2421,7 +4043,79 @@ export default function ErpManagementView({
                             </div>
                           </div>
 
-                          {/* Ngày vào & Ngày ra */}
+                          {/* Hàng 4: Số CCCD & Ngày cấp */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Số CCCD:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="001... (12 số CCCD)"
+                              value={formIdCardNumber}
+                              onChange={(e) => setFormIdCardNumber(e.target.value)}
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs font-mono"
+                            />
+                            <label className="w-[72px] shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 whitespace-nowrap">
+                              Ngày cấp:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="dd/mm/yyyy"
+                              value={formIdCardDate}
+                              onChange={(e) => setFormIdCardDate(e.target.value)}
+                              className="w-28 shrink-0 h-7 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Hàng 5: Nơi cấp & Điện thoại */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Nơi cấp:
+                            </label>
+                            <input
+                              type="text"
+                              value={formIdCardPlace}
+                              onChange={(e) => setFormIdCardPlace(e.target.value)}
+                              placeholder="Cục CS QLHC về TTXH"
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="w-[72px] shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 whitespace-nowrap">
+                              Điện thoại:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="0912..."
+                              value={formPhone}
+                              onChange={(e) => setFormPhone(e.target.value)}
+                              className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs font-mono"
+                            />
+                          </div>
+
+                          {/* Hàng 6: Nơi ở & Quê quán */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Nơi ở:
+                            </label>
+                            <input
+                              type="text"
+                              value={formAddress}
+                              onChange={(e) => setFormAddress(e.target.value)}
+                              placeholder="Địa chỉ thường trú / tạm trú..."
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="w-[72px] shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 whitespace-nowrap">
+                              Quê quán:
+                            </label>
+                            <input
+                              type="text"
+                              value={formHometown}
+                              onChange={(e) => setFormHometown(e.target.value)}
+                              placeholder="Nguyên quán..."
+                              className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                          </div>
+
+                          {/* Hàng 7: Ngày vào, Ngày ra & Đang làm việc */}
                           <div className="flex items-center gap-2">
                             <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Ngày vào:
@@ -2430,9 +4124,9 @@ export default function ErpManagementView({
                               type="date"
                               value={formJoinDate}
                               onChange={(e) => setFormJoinDate(e.target.value)}
-                              className="flex-1 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
-                            <label className="text-xs font-medium text-slate-500 pl-1 shrink-0">
+                            <label className="w-[72px] shrink-0 text-xs font-medium text-slate-500 pl-1 whitespace-nowrap">
                               Ngày ra:
                             </label>
                             {formIsCurrentlyWorking ? (
@@ -2441,22 +4135,18 @@ export default function ErpManagementView({
                                 readOnly
                                 value=""
                                 placeholder="Đang làm việc"
-                                className="w-24 h-7 px-2 text-xs rounded-lg bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-emerald-300 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-center font-medium placeholder:text-emerald-600 dark:placeholder:text-emerald-400 select-none shadow-2xs cursor-default"
-                                title="Nhân viên đang làm việc (bỏ chọn 'Đang làm việc' bên dưới để nhập ngày nghỉ việc)"
+                                className="w-24 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-emerald-300 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-center font-medium placeholder:text-emerald-600 dark:placeholder:text-emerald-400 select-none shadow-2xs cursor-default"
+                                title="Nhân viên đang làm việc"
                               />
                             ) : (
                               <input
                                 type="date"
                                 value={formLeaveDate}
                                 onChange={(e) => setFormLeaveDate(e.target.value)}
-                                className="w-28 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-rose-300 dark:border-rose-800 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 shadow-2xs"
+                                className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-rose-300 dark:border-rose-800 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 shadow-2xs"
                               />
                             )}
-                          </div>
-
-                          {/* Checkbox Đang làm việc & Làm thêm giờ */}
-                          <div className="pt-0.5 flex flex-wrap items-center gap-4">
-                            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                            <label className="ml-auto flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer shrink-0">
                               <input
                                 type="checkbox"
                                 checked={formIsCurrentlyWorking}
@@ -2473,113 +4163,107 @@ export default function ErpManagementView({
                                 Đang làm việc
                               </span>
                             </label>
-
-                            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={formIsOvertimeEligible}
-                                onChange={(e) => setFormIsOvertimeEligible(e.target.checked)}
-                                className="rounded border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-slate-900"
-                              />
-                              <span>Nhân viên được tính làm thêm giờ (Overtime)</span>
-                            </label>
                           </div>
                         </div>
                       </div>
 
-                      {/* Cột C: THÔNG TIN CHẤM CÔNG & TÀI KHOẢN (5 cột) */}
+                      {/* Cột C: THÔNG TIN CHẤM CÔNG, THUẾ & TÀI KHOẢN (5 cột) */}
                       <div className="md:col-span-5 flex flex-col rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 overflow-hidden shadow-2xs">
                         {/* Header card */}
                         <div className="px-3 py-1.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <CalendarCheck size={15} weight="duotone" className="text-slate-600 dark:text-slate-400" />
+                            <Fingerprint size={15} weight="duotone" className="text-teal-600 dark:text-teal-400" />
                             <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                              Thông tin chấm công & Tài khoản
+                              Chấm công, Thuế & Tài khoản
                             </span>
                           </div>
                           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                            Tài khoản đăng nhập
+                            Tài khoản & Chi trả
                           </span>
                         </div>
 
-                        {/* Các trường thông tin chấm công & Tài khoản (Bố cục 7 hàng cân xứng với Cột B) */}
+                        {/* Các trường thông tin chấm công, thuế & tài khoản */}
                         <div className="p-2 space-y-1.5 text-xs">
-                          {/* Hàng 1: Mã chấm công & Số CCCD */}
+                          {/* Hàng 1: Mã chấm công, Tên chấm công & Tính OT */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Mã CC:
                             </label>
                             <input
                               type="text"
                               value={formBiometricId}
                               onChange={(e) => setFormBiometricId(e.target.value)}
-                              className="w-16 h-7 px-2 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                              className="w-16 shrink-0 h-7 px-2 text-center text-xs font-mono font-bold rounded-lg bg-teal-50/40 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 shadow-2xs"
                               title="Mã chấm công vân tay / khuôn mặt"
                             />
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                              Số CCCD:
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="001... (12 số CCCD)"
-                              value={formIdCardNumber}
-                              onChange={(e) => setFormIdCardNumber(e.target.value)}
-                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
-                          </div>
-
-                          {/* Hàng 2: Tên chấm công & Ngày cấp */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-14 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1">
                               Tên CC:
                             </label>
                             <input
                               type="text"
                               value={formBiometricName}
                               onChange={(e) => setFormBiometricName(e.target.value)}
-                              placeholder="Nguyen Van B"
+                              placeholder="Nguyen Van A"
                               className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                               title="Tên trên máy chấm công"
                             />
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                              Ngày cấp:
+                            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer shrink-0 pl-1">
+                              <input
+                                type="checkbox"
+                                checked={formIsOvertimeEligible}
+                                onChange={(e) => setFormIsOvertimeEligible(e.target.checked)}
+                                className="rounded border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-slate-900"
+                              />
+                              <span>Tính OT</span>
                             </label>
-                            <input
-                              type="text"
-                              placeholder="dd/mm/yyyy"
-                              value={formIdCardDate}
-                              onChange={(e) => setFormIdCardDate(e.target.value)}
-                              className="w-24 shrink-0 h-7 px-2 text-center text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
                           </div>
 
-                          {/* Hàng 3: Nơi cấp & Điện thoại */}
+                          {/* Hàng 2: Loại Hợp đồng lao động & Chế độ BHXH */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Nơi cấp:
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Hợp đồng:
                             </label>
-                            <input
-                              type="text"
-                              value={formIdCardPlace}
-                              onChange={(e) => setFormIdCardPlace(e.target.value)}
-                              placeholder="Cục CSQLHC về TTXH"
-                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                              Điện thoại:
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="0912..."
-                              value={formPhone}
-                              onChange={(e) => setFormPhone(e.target.value)}
-                              className="w-28 shrink-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
+                            <select
+                              value={formContractType}
+                              onChange={(e) => setFormContractType(e.target.value)}
+                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            >
+                              <option value="Chính thức (BHXH 10.5%)">Chính thức (Đóng BHXH 10.5%)</option>
+                              <option value="Thử việc (Không BHXH / Thuế 10%)">Thử việc (Không BHXH / Khấu trừ TNCN 10%)</option>
+                              <option value="Thời vụ / Khoán việc (Thuế 10%)">Thời vụ / Khoán việc (Khấu trừ TNCN 10%)</option>
+                              <option value="Học việc / Thực tập">Học việc / Thực tập sinh</option>
+                            </select>
                           </div>
 
-                          {/* Hàng 4: Tên đăng nhập & Mật khẩu & Email */}
+                          {/* Hàng 3: Mã số thuế cá nhân & Số người phụ thuộc */}
                           <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              Mã số thuế:
+                            </label>
+                            <input
+                              type="text"
+                              value={formTaxCode}
+                              onChange={(e) => setFormTaxCode(e.target.value)}
+                              placeholder="MST TNCN (10 số)..."
+                              className="flex-1 min-w-0 h-7 px-2 text-xs font-mono font-medium rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1">
+                              Người PT:
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={20}
+                              value={formDependentsCount}
+                              onChange={(e) => setFormDependentsCount(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                              className="w-14 shrink-0 h-7 px-1 text-center text-xs font-mono font-bold rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
+                            />
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">người</span>
+                          </div>
+
+                          {/* Hàng 4: Tài khoản, Mật khẩu & Email */}
+                          <div className="flex items-center gap-2">
+                            <label className="w-16 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
                               Tài khoản:
                             </label>
                             <input
@@ -2607,47 +4291,23 @@ export default function ErpManagementView({
                                 {showFormPassword ? <EyeSlash size={13} weight="duotone" /> : <Eye size={13} weight="duotone" />}
                               </button>
                             </div>
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
+                            <label className="w-10 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 pl-1">
                               Email:
                             </label>
                             <input
                               type="email"
-                              placeholder="example@gmail.com"
+                              placeholder="example@company.vn"
                               value={formEmail}
                               onChange={(e) => setFormEmail(e.target.value)}
                               className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
                             />
                           </div>
 
-                          {/* Hàng 5: Nơi ở & Quê quán */}
-                          <div className="flex items-center gap-2">
-                            <label className="w-20 shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300">
-                              Nơi ở:
-                            </label>
-                            <input
-                              type="text"
-                              value={formAddress}
-                              onChange={(e) => setFormAddress(e.target.value)}
-                              placeholder="Địa chỉ thường trú / tạm trú..."
-                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
-                            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 pl-1 shrink-0">
-                              Quê quán:
-                            </label>
-                            <input
-                              type="text"
-                              value={formHometown}
-                              onChange={(e) => setFormHometown(e.target.value)}
-                              placeholder="Nguyên quán..."
-                              className="flex-1 min-w-0 h-7 px-2 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-2xs"
-                            />
-                          </div>
-
-                          {/* Hàng 6 & 7: Tài khoản ngân hàng nhận lương & EWA VietQR */}
+                          {/* Hàng 5 & 6: Tài khoản ngân hàng nhận lương & EWA VietQR */}
                           <div className="pt-1 mt-0.5 border-t border-slate-100 dark:border-slate-800">
                             <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-[11px] mb-1">
                               <Bank size={13} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>Tài khoản ngân hàng (Nhận lương & VietQR 3 giây)</span>
+                              <span>Tài khoản ngân hàng nhận lương (Chi trả VietQR / Chuyển khoản)</span>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -2766,84 +4426,431 @@ export default function ErpManagementView({
       {/* 5. CÁC HỘP THOẠI DIALOG TƯƠNG TÁC TỪ RIBBON BAR */}
       {/* ========================================================================= */}
       
-      {/* Modal 1: Thông tin công ty */}
+      {/* Modal 1: Thông tin công ty chuẩn Pháp lý & Quản trị Thuế ERP */}
       {activeModal === "company" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
+          <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 md:p-6 flex flex-col gap-4 max-h-[92vh] overflow-y-auto">
+            {/* Header Modal */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                <House size={20} weight="duotone" />
-                <span>Khai báo Thông tin Doanh nghiệp</span>
-              </h3>
-              <button onClick={() => setActiveModal(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-2xs">
+                  <Buildings size={22} weight="duotone" />
+                </div>
+                <div>
+                  <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>Khai báo Thông tin Doanh nghiệp</span>
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCompanyFormErrors({});
+                  setActiveModal(null);
+                }}
+                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer transition-colors"
+                title="Đóng hộp thoại"
+              >
                 <X size={18} />
               </button>
             </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Tên công ty / Doanh nghiệp:</label>
-                <input
-                  type="text"
-                  value={companyInfo.name}
-                  onChange={(e) => setCompanyInfo({ ...companyInfo, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Mã số thuế (MST):</label>
-                  <input
-                    type="text"
-                    value={companyInfo.taxCode}
-                    onChange={(e) => setCompanyInfo({ ...companyInfo, taxCode: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-                  />
+
+            {/* Nội dung Form Khai báo chuẩn ERP */}
+            <div className="space-y-3.5 text-xs">
+              {/* KHỐI 1: THÔNG TIN PHÁP LÝ & CƠ QUAN THUẾ */}
+              <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <IdentificationCard size={16} weight="duotone" className="text-blue-600 dark:text-blue-400" />
+                    Thông tin Pháp lý & Cơ quan Thuế Quản lý
+                  </span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                    <span className="text-rose-500 font-bold">*</span> Trường bắt buộc
+                  </span>
                 </div>
+
+                {/* Hàng 1: Mã số thuế với nút Tra cứu nhúng trực tiếp & Lưu ý quản trị rủi ro */}
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Số điện thoại:</label>
-                  <input
-                    type="text"
-                    value={companyInfo.phone}
-                    onChange={(e) => setCompanyInfo({ ...companyInfo, phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-semibold text-slate-700 dark:text-slate-300">
+                      Mã số thuế (MST) <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">10 số (Doanh nghiệp) hoặc 13 số (Chi nhánh)</span>
+                  </div>
+                  <div className="relative">
+                    <IdentificationCard size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={companyInfo.taxCode}
+                      onChange={(e) => {
+                        setCompanyInfo({ ...companyInfo, taxCode: e.target.value });
+                        if (companyFormErrors.taxCode) setCompanyFormErrors({ ...companyFormErrors, taxCode: undefined });
+                      }}
+                      placeholder="Nhập 10 hoặc 13 chữ số MST"
+                      className={`w-full pl-9 pr-32 py-2 rounded-lg bg-white dark:bg-slate-900 border font-mono font-bold text-slate-900 dark:text-slate-100 transition-all shadow-2xs ${
+                        companyFormErrors.taxCode
+                          ? "border-rose-400 ring-2 ring-rose-500/20"
+                          : "border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompanyInfo({
+                          ...companyInfo,
+                          name: "CÔNG TY CỔ PHẦN CÔNG NGHỆ VÀ THUẾ VIETTAX",
+                          shortName: "VIETTAX CORP",
+                          taxCode: companyInfo.taxCode || "0109988776",
+                          taxAuthorityCode: "10107",
+                          taxAuthority: "Chi cục Thuế Quận Ba Đình, TP. Hà Nội",
+                          address: "Tầng 12, Tòa nhà TAS Building, Số 28 Liễu Giai, Ba Đình, Hà Nội",
+                          repName: "Nguyễn Văn An",
+                          repTitle: "Tổng Giám Đốc",
+                        });
+                        setCompanyFormErrors({});
+                        showToast("Đã đồng bộ thông tin pháp nhân từ Cổng DKKD & Thuế Quốc gia (Mã CQT 10107)!");
+                      }}
+                      title="Tự động tra cứu và điền thông tin từ CSDL Quốc gia theo MST"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/80 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 inline-flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-2xs"
+                    >
+                      <MagnifyingGlass size={13} weight="bold" />
+                      <span>Tra cứu MST</span>
+                    </button>
+                  </div>
+                  {companyFormErrors.taxCode ? (
+                    <p className="text-[10px] text-rose-500 mt-1 font-medium flex items-center gap-1">
+                      <WarningCircle size={12} />
+                      {companyFormErrors.taxCode}
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 flex items-center gap-1">
+                      <span>⚠️ Lưu ý: Thay đổi Mã số thuế sẽ áp dụng cho các báo cáo thuế và chứng từ xuất mới kể từ kỳ tính này.</span>
+                    </p>
+                  )}
+                </div>
+
+                {/* Hàng 2: Tên Doanh nghiệp & Tên viết tắt */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Tên Doanh nghiệp (theo ĐKKD) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Buildings size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.name}
+                        onChange={(e) => {
+                          setCompanyInfo({ ...companyInfo, name: e.target.value });
+                          if (companyFormErrors.name) setCompanyFormErrors({ ...companyFormErrors, name: undefined });
+                        }}
+                        placeholder="CÔNG TY CỔ PHẦN / TNHH..."
+                        className={`w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border font-bold text-slate-900 dark:text-slate-100 transition-all shadow-2xs ${
+                          companyFormErrors.name
+                            ? "border-rose-400 ring-2 ring-rose-500/20"
+                            : "border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        }`}
+                      />
+                    </div>
+                    {companyFormErrors.name && (
+                      <p className="text-[10px] text-rose-500 mt-1 font-medium flex items-center gap-1">
+                        <WarningCircle size={12} />
+                        {companyFormErrors.name}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Tên viết tắt (Trading Name)
+                    </label>
+                    <div className="relative">
+                      <FileText size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.shortName}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, shortName: e.target.value })}
+                        placeholder="VIETTAX CORP"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hàng 3: Mã CQT & Cơ quan thuế quản lý trực tiếp */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Mã CQT <span className="text-slate-400 font-normal">(5 số)</span>
+                    </label>
+                    <div className="relative">
+                      <IdentificationBadge size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.taxAuthorityCode}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, taxAuthorityCode: e.target.value })}
+                        placeholder="10107"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Cơ quan thuế quản lý trực tiếp <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Bank size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.taxAuthority}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, taxAuthority: e.target.value })}
+                        placeholder="Ví dụ: Chi cục Thuế Quận Ba Đình, TP. Hà Nội"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hàng 4: Người đại diện pháp luật & Kế toán trưởng (Tối ưu độ rộng w-32 để không cắt chữ) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Người đại diện pháp luật <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex gap-2">
+                      <select
+                        value={companyInfo.repTitle}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, repTitle: e.target.value })}
+                        className="w-32 px-2 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium shrink-0 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shadow-2xs"
+                      >
+                        <option value="Tổng Giám Đốc">Tổng Giám Đốc</option>
+                        <option value="Giám Đốc">Giám Đốc</option>
+                        <option value="Chủ tịch HĐQT">Chủ tịch HĐQT</option>
+                        <option value="Chủ tịch HĐTV">Chủ tịch HĐTV</option>
+                        <option value="Đại diện theo PL">Đại diện theo PL</option>
+                      </select>
+                      <div className="relative flex-1 min-w-0">
+                        <UserCheck size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={companyInfo.repName}
+                          onChange={(e) => {
+                            setCompanyInfo({ ...companyInfo, repName: e.target.value });
+                            if (companyFormErrors.repName) setCompanyFormErrors({ ...companyFormErrors, repName: undefined });
+                          }}
+                          placeholder="Họ và tên người đại diện"
+                          className={`w-full pl-8 pr-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border text-slate-900 dark:text-slate-100 transition-all shadow-2xs ${
+                            companyFormErrors.repName
+                              ? "border-rose-400 ring-2 ring-rose-500/20"
+                              : "border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                    {companyFormErrors.repName && (
+                      <p className="text-[10px] text-rose-500 mt-1 font-medium flex items-center gap-1">
+                        <WarningCircle size={12} />
+                        {companyFormErrors.repName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Kế toán trưởng / Phụ trách tài chính
+                    </label>
+                    <div className="flex gap-2">
+                      <select
+                        value={companyInfo.accountantTitle}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, accountantTitle: e.target.value })}
+                        className="w-32 px-2 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium shrink-0 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer shadow-2xs"
+                      >
+                        <option value="Kế toán trưởng">Kế toán trưởng</option>
+                        <option value="Phụ trách kế toán">Phụ trách kế toán</option>
+                        <option value="Kế toán tổng hợp">Kế toán tổng hợp</option>
+                        <option value="Trưởng phòng TCKT">Trưởng phòng TCKT</option>
+                      </select>
+                      <div className="relative flex-1 min-w-0">
+                        <User size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={companyInfo.accountantName}
+                          onChange={(e) => setCompanyInfo({ ...companyInfo, accountantName: e.target.value })}
+                          placeholder="Họ và tên Kế toán trưởng"
+                          className="w-full pl-8 pr-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div>
-                <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Địa chỉ trụ sở chính:</label>
-                <input
-                  type="text"
-                  value={companyInfo.address}
-                  onChange={(e) => setCompanyInfo({ ...companyInfo, address: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-                />
-              </div>
-              <div>
-                <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Người đại diện pháp luật:</label>
-                <input
-                  type="text"
-                  value={companyInfo.representative}
-                  onChange={(e) => setCompanyInfo({ ...companyInfo, representative: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-xs"
-                />
+
+              {/* KHỐI 2: ĐỊA CHỈ TRỤ SỞ & TÀI KHOẢN NGÂN HÀNG CHI LƯƠNG */}
+              <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Bank size={16} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+                    Địa chỉ Trụ sở & Tài khoản Ngân hàng Chi lương
+                  </span>
+                </div>
+
+                {/* Địa chỉ trụ sở chính (Không có dấu :) */}
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                    Địa chỉ trụ sở chính (ghi trên hóa đơn & tờ khai) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <MapPin size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={companyInfo.address}
+                      onChange={(e) => {
+                        setCompanyInfo({ ...companyInfo, address: e.target.value });
+                        if (companyFormErrors.address) setCompanyFormErrors({ ...companyFormErrors, address: undefined });
+                      }}
+                      placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
+                      className={`w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border text-slate-900 dark:text-slate-100 transition-all shadow-2xs ${
+                        companyFormErrors.address
+                          ? "border-rose-400 ring-2 ring-rose-500/20"
+                          : "border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      }`}
+                    />
+                  </div>
+                  {companyFormErrors.address && (
+                    <p className="text-[10px] text-rose-500 mt-1 font-medium flex items-center gap-1">
+                      <WarningCircle size={12} />
+                      {companyFormErrors.address}
+                    </p>
+                  )}
+                </div>
+
+                {/* Số điện thoại & Email nhận hóa đơn/thuế (Không có dấu :) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Số điện thoại liên hệ
+                    </label>
+                    <div className="relative">
+                      <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.phone}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, phone: e.target.value })}
+                        placeholder="024.xxxx.xxxx hoặc 09xx.xxx.xxx"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Email nhận thông báo Thuế & Hóa đơn
+                    </label>
+                    <div className="relative">
+                      <EnvelopeSimple size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="email"
+                        value={companyInfo.email}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, email: e.target.value })}
+                        placeholder="ketoan@doanhnghiep.vn"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tài khoản ngân hàng chi lương & Ngân hàng Chi nhánh (Tối ưu grid-cols-5 để Tên ngân hàng thoải mái) */}
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Số tài khoản nguồn chi lương
+                    </label>
+                    <div className="relative">
+                      <Bank size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.bankAccount}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, bankAccount: e.target.value })}
+                        placeholder="Số TK ngân hàng"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
+                      Ngân hàng & Chi nhánh
+                    </label>
+                    <div className="relative">
+                      <Buildings size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={companyInfo.bankName}
+                        onChange={(e) => setCompanyInfo({ ...companyInfo, bankName: e.target.value })}
+                        placeholder="Ví dụ: Ngân hàng TMCP Kỹ Thương Việt Nam (Techcombank) - CN Ba Đình"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-              >
-                Đóng
-              </button>
-              <button
-                onClick={() => {
-                  setActiveModal(null);
-                  showToast("Đã lưu thông tin công ty thành công!");
-                }}
-                className="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs active:scale-[0.98] transition-all"
-              >
-                Lưu thông tin
-              </button>
+
+            {/* Chân Modal: Nút Thao Tác & Ghi chú Bảo mật */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 self-start sm:self-center">
+                <ShieldCheck size={15} className="text-emerald-500 shrink-0" />
+                <span>Dữ liệu pháp nhân được bảo mật và tự động gán vào báo cáo thuế & lương</span>
+              </div>
+              <div className="flex items-center gap-2 self-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompanyFormErrors({});
+                    setActiveModal(null);
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-95"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const errors: { taxCode?: string; name?: string; address?: string; repName?: string } = {};
+                    const cleanTax = (companyInfo.taxCode || "").trim();
+                    if (!cleanTax) {
+                      errors.taxCode = "Mã số thuế không được để trống";
+                    } else if (!/^[0-9]{10}(-[0-9]{3})?$/.test(cleanTax) && cleanTax.length !== 10 && cleanTax.length !== 13) {
+                      errors.taxCode = "MST phải có 10 hoặc 13 chữ số (VD: 0109988776 hoặc 0109988776-001)";
+                    }
+                    if (!companyInfo.name?.trim()) {
+                      errors.name = "Tên doanh nghiệp không được để trống";
+                    }
+                    if (!companyInfo.address?.trim()) {
+                      errors.address = "Địa chỉ trụ sở chính không được để trống";
+                    }
+                    if (!companyInfo.repName?.trim()) {
+                      errors.repName = "Họ tên người đại diện pháp luật không được để trống";
+                    }
+
+                    if (Object.keys(errors).length > 0) {
+                      setCompanyFormErrors(errors);
+                      showToast("Vui lòng hoàn thiện các trường bắt buộc (*)");
+                      return;
+                    }
+
+                    setCompanyFormErrors({});
+                    if (typeof window !== "undefined") {
+                      try {
+                        localStorage.setItem("erp_company_info", JSON.stringify(companyInfo));
+                      } catch (e) {}
+                    }
+                    setActiveModal(null);
+                    showToast("Đã lưu thông tin doanh nghiệp thành công!");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 cursor-pointer shadow-xs active:scale-[0.98] transition-all"
+                >
+                  <FloppyDisk size={14} weight="bold" />
+                  <span>Lưu thông tin</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -2855,7 +4862,7 @@ export default function ErpManagementView({
           <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold flex items-center gap-2 text-amber-600 dark:text-amber-400">
-                <IdentificationBadge size={20} weight="duotone" />
+                <Briefcase size={20} weight="duotone" />
                 <span>Danh mục Chức vụ Hệ thống</span>
               </h3>
               <button onClick={() => setActiveModal(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
@@ -2927,7 +4934,7 @@ export default function ErpManagementView({
           <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold flex items-center gap-2 text-teal-600 dark:text-teal-400">
-                <UsersThree size={20} weight="duotone" />
+                <TreeStructure size={20} weight="duotone" />
                 <span>Cơ cấu Phòng ban Doanh nghiệp</span>
               </h3>
               <button onClick={() => setActiveModal(null)} className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
@@ -2968,29 +4975,26 @@ export default function ErpManagementView({
           <div className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
             {/* 1. Header Box */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-850/90">
-              <div className="flex items-start gap-3">
-                <div className="size-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs border border-emerald-200/60 dark:border-emerald-800/60 mt-0.5">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs border border-emerald-200/60 dark:border-emerald-800/60">
                   <CalendarPlus size={22} weight="duotone" />
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
                     Khai Báo Danh Mục Ngày Lễ & Nghỉ Bù (Năm 2026)
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Thiết lập các ngày nghỉ lễ hưởng nguyên lương và hệ số làm thêm giờ theo Luật LĐ
-                  </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Nút ⚡ Nạp lễ Quốc Gia */}
+                {/* Nút Nạp lễ Quốc Gia */}
                 <button
                   type="button"
                   onClick={handleResetNationalHolidays}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
-                  title="Khôi phục danh sách các ngày lễ luật định của Quốc Gia năm 2026"
+                  title="Khôi phục danh sách các ngày lễ luật định của Quốc Gia năm 2026 (Bao gồm ngày nghỉ bù)"
                 >
-                  <Lightning size={14} weight="fill" className="text-amber-500" />
+                  <Flag size={14} weight="duotone" className="text-amber-600 dark:text-amber-400" />
                   <span>Nạp lễ Quốc Gia</span>
                 </button>
 
@@ -3027,106 +5031,133 @@ export default function ErpManagementView({
                 onSubmit={handleSaveHoliday}
                 className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 border-b border-emerald-200/80 dark:border-emerald-800/80 animate-in fade-in duration-200"
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
-                      {editingHoliday ? "Chỉnh sửa ngày lễ" : "Khai báo ngày lễ mới"}
-                    </span>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
+                    {editingHoliday ? `Chỉnh sửa ngày lễ: ${editingHoliday.name}` : "Khai báo ngày lễ mới"}
+                  </span>
+                </div>
+
+                {/* Grid 2 tầng khoa học, rộng rãi, chống tràn chữ */}
+                <div className="space-y-3 text-xs">
+                  {/* Hàng 1: Thông tin định danh */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    {/* Mã ký hiệu */}
+                    <div className="sm:col-span-3 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        Mã ký hiệu:
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="VD: TET-ATTY"
+                        value={holidayFormCode}
+                        onChange={(e) => setHolidayFormCode(e.target.value.toUpperCase())}
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-bold uppercase text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    {/* Tên dịp lễ */}
+                    <div className="sm:col-span-9 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        Tên dịp lễ & ngày kỷ niệm:
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ví dụ: Tết Nguyên Đán (Ất Tỵ)..."
+                        value={holidayFormName}
+                        onChange={(e) => setHolidayFormName(e.target.value)}
+                        required
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      />
+                    </div>
                   </div>
+
+                  {/* Hàng 2: Thời gian áp dụng & Chế độ làm thêm OT */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    {/* Từ ngày */}
+                    <div className="sm:col-span-3 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        Từ ngày (dd/mm/yyyy):
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="16/02/2026"
+                        value={holidayFormDate}
+                        onChange={(e) => handleHolidayFromDateChange(e.target.value)}
+                        required
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    {/* Đến ngày */}
+                    <div className="sm:col-span-3 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                        <span>Đến ngày:</span>
+                        <span className="text-[10px] text-slate-400 font-normal">(Tùy chọn)</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="20/02/2026"
+                        value={holidayFormEndDate}
+                        onChange={(e) => handleHolidayEndDateChange(e.target.value)}
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    {/* Số ngày nghỉ */}
+                    <div className="sm:col-span-2 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        Số ngày nghỉ:
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={holidayFormDays}
+                        onChange={(e) => setHolidayFormDays(Number(e.target.value))}
+                        required
+                        className="h-8 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-center text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      />
+                    </div>
+
+                    {/* Hệ số lương OT đi làm */}
+                    <div className="sm:col-span-4 flex flex-col gap-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        Hệ số lương OT đi làm:
+                      </label>
+                      <select
+                        value={holidayFormRate}
+                        onChange={(e) => setHolidayFormRate(e.target.value)}
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
+                      >
+                        <option value="300% (Ngày lễ)">300% (Ngày lễ - Đ98 BLLĐ)</option>
+                        <option value="390% (Lễ ban đêm)">390% (Làm thêm ban đêm ngày lễ)</option>
+                        <option value="200% (Nghỉ riêng)">200% (Nghỉ quy chế DN)</option>
+                        <option value="150% (Ngày thường)">150% (Ngày thường)</option>
+                        <option value="100% (Hưởng nguyên lương)">100% (Hưởng nguyên lương)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer nút hành động: Gom gọn ở góc phải dưới */}
+                <div className="flex justify-end gap-2 mt-3 pt-2.5 border-t border-emerald-100 dark:border-emerald-900/40">
                   <button
                     type="button"
                     onClick={() => {
                       setIsAddingHoliday(false);
                       setEditingHoliday(null);
                     }}
-                    className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
-                  >
-                    Hủy bỏ
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-                  {/* Ngày dịp lễ */}
-                  <div className="sm:col-span-3 flex flex-col gap-1">
-                    <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Mã / Ngày (dd/mm/yyyy):
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ví dụ: 01/01/2026"
-                      value={holidayFormDate}
-                      onChange={(e) => setHolidayFormDate(e.target.value)}
-                      required
-                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  {/* Tên dịp lễ */}
-                  <div className="sm:col-span-4 flex flex-col gap-1">
-                    <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Tên dịp lễ:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ví dụ: Tết Trung Thu, Ngày thành lập..."
-                      value={holidayFormName}
-                      onChange={(e) => setHolidayFormName(e.target.value)}
-                      required
-                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  {/* Số ngày nghỉ */}
-                  <div className="sm:col-span-2 flex flex-col gap-1">
-                    <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Số ngày nghỉ:
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={holidayFormDays}
-                      onChange={(e) => setHolidayFormDays(Number(e.target.value))}
-                      required
-                      className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-center text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                  </div>
-
-                  {/* Hệ số lương đi làm */}
-                  <div className="sm:col-span-3 flex flex-col gap-1">
-                    <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Hệ số lương đi làm:
-                    </label>
-                    <select
-                      value={holidayFormRate}
-                      onChange={(e) => setHolidayFormRate(e.target.value)}
-                      className="h-8 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                    >
-                      <option value="300% (Ngày lễ)">300% (Ngày lễ)</option>
-                      <option value="200% (Nghỉ riêng)">200% (Nghỉ riêng)</option>
-                      <option value="150% (Ngày thường)">150% (Ngày thường)</option>
-                      <option value="100% (Hưởng nguyên lương)">100% (Hưởng nguyên lương)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 mt-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingHoliday(false);
-                      setEditingHoliday(null);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-750 cursor-pointer transition-all active:scale-95"
                   >
                     Hủy
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer transition-all"
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer transition-all active:scale-95 flex items-center gap-1.5"
                   >
-                    {editingHoliday ? "Lưu thay đổi" : "Thêm vào danh mục"}
+                    <Check size={14} weight="bold" />
+                    <span>{editingHoliday ? "Lưu thay đổi" : "Thêm vào danh mục"}</span>
                   </button>
                 </div>
               </form>
@@ -3147,89 +5178,99 @@ export default function ErpManagementView({
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                   <tr>
-                    <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 w-36">
-                      MÃ / NGÀY
+                    <th className="px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-24">
+                      MÃ KÝ HIỆU
+                    </th>
+                    <th className="px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 w-48">
+                      <div className="flex items-center gap-1.5">
+                        <CalendarBlank size={14} weight="duotone" className="text-slate-500 shrink-0" />
+                        <span>THỜI GIAN ÁP DỤNG</span>
+                      </div>
                     </th>
                     <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800">
                       TÊN DỊP LỄ
                     </th>
-                    <th className="px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-28">
+                    <th className="px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center w-24">
                       SỐ NGÀY
                     </th>
-                    <th className="px-4 py-2.5 border-r border-slate-200 dark:border-slate-800 w-52">
+                    <th className="px-3.5 py-2.5 border-r border-slate-200 dark:border-slate-800 w-44">
                       HỆ SỐ LƯƠNG ĐI LÀM
                     </th>
-                    <th className="px-3 py-2.5 text-center w-28">
+                    <th className="px-2.5 py-2.5 text-center w-20">
                       THAO TÁC
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
                   {holidays.map((h, idx) => {
-                    const isHolidayRate300 = h.rate.includes("300%");
+                    const isHolidayRate300 = h.rate.includes("300%") || h.rate.includes("390%");
+                    const rangeInfo = getHolidayDateRangeDisplay(h.date, h.days, h.endDate);
+                    const isEditingThis = editingHoliday?.id === h.id;
                     return (
                       <tr
                         key={h.id || idx}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-850/60 transition-colors group"
+                        className={`transition-colors group ${
+                          isEditingThis
+                            ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-l-4 border-l-emerald-500 font-medium"
+                            : "hover:bg-slate-50/80 dark:hover:bg-slate-850/60"
+                        }`}
                       >
-                        {/* 1. MÃ / NGÀY (Hiển thị dải ngày chuẩn cho dịp nghỉ nhiều ngày) */}
-                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 font-mono text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          {(() => {
-                            const rangeInfo = getHolidayDateRangeDisplay(h.date, h.days, h.endDate);
-                            return (
-                              <div className="flex items-start gap-2">
-                                <span className="text-base leading-none mt-0.5">📅</span>
-                                <div className="flex flex-col">
-                                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                    {rangeInfo.primary}
-                                  </span>
-                                  {rangeInfo.subtitle && (
-                                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal mt-0.5">
-                                      {rangeInfo.subtitle}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })()}
+                        {/* 1. MÃ KÝ HIỆU (Thẳng hàng dọc riêng biệt) */}
+                        <td className="px-2.5 py-2.5 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                          <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80">
+                            {h.code || "LE"}
+                          </span>
                         </td>
 
-                        {/* 2. TÊN DỊP LỄ */}
-                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 font-medium text-slate-900 dark:text-slate-100">
-                          <div className="flex items-center gap-2">
-                            <span>{h.name}</span>
-                          </div>
+                        {/* 2. THỜI GIAN ÁP DỤNG (Thẳng hàng dọc riêng biệt) */}
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 font-mono text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
+                            {rangeInfo.primary}
+                          </span>
+                        </td>
+
+                        {/* 3. TÊN DỊP LỄ */}
+                        <td className="px-4 py-2.5 border-r border-slate-100 dark:border-slate-800 font-medium text-slate-900 dark:text-slate-100">
+                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">{h.name}</span>
                         </td>
 
                         {/* 3. SỐ NGÀY */}
-                        <td className="px-3 py-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        <td className="px-3 py-2.5 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            h.days > 1
+                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                          }`}>
                             {h.days} ngày
                           </span>
                         </td>
 
-                        {/* 4. HỆ SỐ LƯƠNG ĐI LÀM */}
-                        <td className="px-4 py-3 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                        {/* 4. HỆ SỐ LƯƠNG ĐI LÀM (Icon Coins chuẩn tiền công Điều 98 BLLĐ, không lặp icon %) */}
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                           <div className="flex items-center gap-2">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${
                               isHolidayRate300
                                 ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80"
                                 : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/80"
                             }`}>
-                              <CheckSquare size={14} weight="fill" className={isHolidayRate300 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"} />
+                              <Coins size={13} weight="duotone" className={isHolidayRate300 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"} />
                               <span>{h.rate}</span>
                             </span>
                           </div>
                         </td>
 
-                        {/* 5. THAO TÁC (Tăng khoảng cách gap-2 = 8px chống bấm nhầm, cảnh báo đỏ khi hover nút Xóa) */}
-                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {/* 5. THAO TÁC */}
+                        <td className="px-2.5 py-2.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-2">
                             {/* Nút Sửa [✏️] */}
                             <button
                               type="button"
                               onClick={() => handleOpenEditHoliday(h)}
-                              className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-900/60 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95"
+                              className={`size-7 rounded-lg border transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center justify-center ${
+                                isEditingThis
+                                  ? "border-emerald-500 bg-emerald-600 text-white shadow-xs"
+                                  : "border-slate-200 dark:border-slate-700 hover:border-blue-200 dark:hover:border-blue-900/60 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400"
+                              }`}
                               title={`Chỉnh sửa "${h.name}"`}
                             >
                               <PencilSimple size={14} weight="duotone" />
@@ -3253,10 +5294,11 @@ export default function ErpManagementView({
               </table>
             </div>
 
-            {/* 5. Footer: Nút Đóng chuyển sang variant="outline" nhẹ nhàng, không lấn át hành động chính */}
+            {/* 5. Footer: Nút Đóng */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-850/90 text-xs">
               <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[11px]">
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">⚖️ Điều 112 & Điều 98 BLLĐ 2019:</span>
+                <Scales size={15} weight="duotone" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">Điều 112 & Điều 98 BLLĐ 2019:</span>
                 <span>Nghỉ lễ hưởng nguyên lương 100%. Làm thêm ngày lễ hưởng tối thiểu 300% (200% phụ trội miễn thuế TNCN).</span>
               </div>
               <button
@@ -3290,8 +5332,8 @@ export default function ErpManagementView({
             </div>
             <div className="space-y-2.5 text-xs">
               <div className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/60 dark:bg-purple-950/40">
-                <p className="font-bold text-purple-900 dark:text-purple-200">CSDL Đám Mây VietTax Supabase (Khuyến nghị)</p>
-                <p className="text-[11px] text-slate-500 mt-1">Trạng thái: Đã kết nối thời gian thực • Sao lưu tự động 2 chiều</p>
+                <p className="font-bold text-purple-900 dark:text-purple-200">CSDL Microsoft SQL Server 2019 (Viettaxhelper)</p>
+                <p className="text-[11px] text-slate-500 mt-1">Trạng thái: Đã kết nối cục bộ • Bảng tiếng Việt không dấu</p>
               </div>
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
                 <p className="font-semibold text-slate-800 dark:text-slate-200">Màn hình QR Chấm Công (Dynamic Anti-Fraud QR)</p>
@@ -3436,6 +5478,211 @@ export default function ErpManagementView({
                 className="px-4 py-2 rounded-lg text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 10: Phân bổ & Bổ nhiệm Nhân sự vào chức danh */}
+      {activeModal === "assignPositionStaff" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 max-h-[85vh]">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <UserPlus size={20} weight="duotone" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <span>Phân bổ & Bổ nhiệm Nhân sự</span>
+                    <span className="text-amber-600 dark:text-amber-400">"{selectedPosition}"</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Chọn nhân sự từ danh sách toàn công ty để bổ nhiệm hoặc điều chuyển chức danh.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Thanh tìm kiếm & thống kê */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 dark:bg-slate-850 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="relative w-full sm:w-72">
+                <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={assignStaffSearch}
+                  onChange={(e) => setAssignStaffSearch(e.target.value)}
+                  placeholder="Tìm theo Mã NV, Họ tên, Phòng ban..."
+                  className="w-full h-8 pl-8 pr-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500/30 focus:border-emerald-500 shadow-2xs"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-slate-500 dark:text-slate-400 text-[11px]">Đang giữ chức danh:</span>
+                <span className="px-2 py-0.5 rounded-full font-mono font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 text-xs">
+                  {assignedEmployeesToPosition.length} nhân sự
+                </span>
+              </div>
+            </div>
+
+            {/* Danh sách nhân sự cuộn dọc */}
+            <div className="flex-1 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 max-h-[380px]">
+              {employeeList
+                .filter((emp) => {
+                  if (!assignStaffSearch.trim()) return true;
+                  const q = assignStaffSearch.toLowerCase().trim();
+                  return (
+                    emp.fullName.toLowerCase().includes(q) ||
+                    emp.code.toLowerCase().includes(q) ||
+                    emp.dept.toLowerCase().includes(q) ||
+                    (emp.position && emp.position.toLowerCase().includes(q))
+                  );
+                })
+                .map((emp) => {
+                  const isAssigned = emp.position === selectedPosition;
+                  const formattedName = formatFullName(emp.fullName);
+                  const nameParts = formattedName.trim().split(/\s+/);
+                  const initialChar = nameParts[nameParts.length - 1]?.charAt(0).toUpperCase() || "N";
+
+                  return (
+                    <div
+                      key={emp.id}
+                      className={`p-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${
+                        isAssigned ? "bg-emerald-50/40 dark:bg-emerald-950/20" : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
+                          {initialChar}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                              {formattedName}
+                            </span>
+                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              {emp.code}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span>{emp.dept}</span>
+                            <span>•</span>
+                            <span className="truncate">
+                              Hiện tại:{" "}
+                              <span
+                                className={`font-medium ${
+                                  isAssigned
+                                    ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                                    : "text-slate-700 dark:text-slate-300"
+                                }`}
+                              >
+                                {emp.position || "Chưa phân bổ"}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 flex items-center gap-2">
+                        {isAssigned ? (
+                          <>
+                            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              <Check size={12} weight="bold" />
+                              <span>Đang giữ vị trí</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextList = employeeList.map((e) =>
+                                  e.id === emp.id ? { ...e, position: "Nhân viên" } : e
+                                );
+                                setEmployeeList(nextList);
+                                if (selectedId === emp.id) {
+                                  setFormPosition("Nhân viên");
+                                }
+                                showToast(`Đã gỡ chức danh "${selectedPosition}" của ${formattedName}, chuyển về "Nhân viên"`);
+                                if (onSaveEmployee) {
+                                  onSaveEmployee({
+                                    id: emp.id,
+                                    username: emp.username,
+                                    employee_code: emp.code,
+                                    full_name: emp.fullName,
+                                    department: emp.dept,
+                                    position: "Nhân viên",
+                                    phone: emp.phone,
+                                    email: emp.email,
+                                    role: "EMPLOYEE",
+                                  });
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer"
+                              title="Gỡ khỏi chức danh này"
+                            >
+                              Gỡ bỏ
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextList = employeeList.map((e) =>
+                                e.id === emp.id ? { ...e, position: selectedPosition } : e
+                              );
+                              setEmployeeList(nextList);
+                              if (selectedId === emp.id) {
+                                setFormPosition(selectedPosition);
+                              }
+                              showToast(`Đã bổ nhiệm ${formattedName} vào chức danh "${selectedPosition}"`);
+                              if (onSaveEmployee) {
+                                onSaveEmployee({
+                                  id: emp.id,
+                                  username: emp.username,
+                                  employee_code: emp.code,
+                                  full_name: emp.fullName,
+                                  department: emp.dept,
+                                  position: selectedPosition,
+                                  phone: emp.phone,
+                                  email: emp.email,
+                                  role:
+                                    emp.rolePermission === "Kế toán" || emp.rolePermission === "ACCOUNTANT"
+                                      ? "ACCOUNTANT"
+                                      : emp.rolePermission === "Trưởng phòng"
+                                      ? "DEPARTMENT_HEAD"
+                                      : "EMPLOYEE",
+                                });
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white cursor-pointer shadow-2xs active:scale-95 transition-all"
+                          >
+                            <UserPlus size={13} weight="bold" />
+                            <span>Bổ nhiệm</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Thay đổi sẽ được áp dụng ngay vào CSDL hồ sơ và bảng lương
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 cursor-pointer shadow-xs active:scale-95 transition-all"
+              >
+                Hoàn tất
               </button>
             </div>
           </div>

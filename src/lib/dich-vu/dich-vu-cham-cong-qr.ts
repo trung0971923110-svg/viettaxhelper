@@ -7,7 +7,6 @@ import {
   timeStringToMinutes,
 } from "./dich-vu-dong-bo-cham-cong";
 import { RawPunchLog, CompanyEmployee } from "@/types/cham-cong";
-import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
 import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
 
 // Khóa bí mật HMAC cho Kiosk QR Code (Chống giả mạo mã QR)
@@ -341,11 +340,15 @@ export async function processQrAttendanceScan({
   const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : (firstInLog ? firstInLog.time.slice(0, 5) : empTodayLogs[0].time.slice(0, 5));
   const punchTimeOut = isFirstPunch ? null : vnTimeStr.slice(0, 5);
 
+  const store = ensureDataFile();
   const { shiftCode, shiftObj, isPreScheduled } = resolveEmployeeShift({
     empId: employee.id,
     dateObj: new Date(),
     timeIn: punchTimeIn,
     timeOut: punchTimeOut,
+    shifts: store.shifts,
+    schedules: store.schedules,
+    assignments: store.assignments,
   });
 
   const shiftStartMins = parseTimeToMinutes(shiftObj.firstHalfStart) ?? 8 * 60;

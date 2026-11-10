@@ -12,6 +12,8 @@ import {
   ArrowsClockwise,
   X,
   UsersThree,
+  CaretDoubleLeft,
+  CaretDoubleRight,
 } from "@phosphor-icons/react";
 import { CompanyEmployee } from "@/types/cham-cong";
 import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
@@ -36,6 +38,10 @@ export interface AttendanceEmployeeTreeProps {
   title?: string;
   isAdmin?: boolean;
   searchPlaceholder?: string;
+  employeeAlertMap?: Record<string, { status: "error" | "warning" | "ok"; text?: string }>;
+  isCollapsible?: boolean;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 // 4 phòng ban tiêu chuẩn doanh nghiệp
@@ -60,6 +66,10 @@ export default function AttendanceEmployeeTree({
   title = "Cơ Cấu Nhân Sự",
   isAdmin = true,
   searchPlaceholder = "Lọc phòng ban...",
+  employeeAlertMap,
+  isCollapsible = false,
+  isCollapsed = false,
+  onToggleCollapse,
 }: AttendanceEmployeeTreeProps) {
   const [treeSearch, setTreeSearch] = useState("");
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
@@ -160,6 +170,45 @@ export default function AttendanceEmployeeTree({
     return null;
   }
 
+  // TRẠNG THÁI THU GỌN: THANH ĐỨNG SLIM (W-12) GIẢI PHÓNG CHIỀU NGANG CHO BẢNG LƯƠNG
+  if (isCollapsible && isCollapsed) {
+    return (
+      <div
+        className={`bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs py-3 px-1.5 flex flex-col items-center gap-3 w-12 shrink-0 transition-all ${className}`}
+      >
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label="Mở rộng Cây cơ cấu phòng ban & nhân sự"
+          title="Mở rộng Cây cơ cấu phòng ban & nhân sự"
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
+        >
+          <CaretDoubleRight size={16} weight="bold" />
+        </button>
+        <div className="w-5 h-px bg-slate-200 dark:bg-slate-700" />
+        <button
+          type="button"
+          onClick={onSelectAll}
+          aria-label={`Toàn bộ nhân sự (${validEmployees.length})`}
+          title={`Toàn bộ nhân sự (${validEmployees.length})`}
+          className={`p-2 rounded-xl transition-all cursor-pointer ${
+            isAllSelected
+              ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold"
+              : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          }`}
+        >
+          <Buildings size={16} weight="duotone" />
+        </button>
+        <div
+          className="text-[10px] font-bold text-slate-400 dark:text-slate-500 select-none tracking-widest uppercase my-auto"
+          style={{ writingMode: "vertical-rl" }}
+        >
+          Cơ cấu ({validEmployees.length})
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col overflow-hidden ${className}`}
@@ -183,6 +232,7 @@ export default function AttendanceEmployeeTree({
             <button
               type="button"
               onClick={() => setTreeSearch("")}
+              aria-label="Xóa nội dung tìm kiếm"
               className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded-full"
             >
               <X size={12} />
@@ -191,6 +241,7 @@ export default function AttendanceEmployeeTree({
         </div>
         <button
           type="button"
+          aria-label="Làm mới hiển thị cây cơ cấu tổ chức"
           title="Làm mới hiển thị cây cơ cấu tổ chức (Refresh)"
           onClick={() => {
             if (onRefresh) onRefresh();
@@ -206,6 +257,17 @@ export default function AttendanceEmployeeTree({
             }`}
           />
         </button>
+        {isCollapsible && onToggleCollapse && (
+          <button
+            type="button"
+            aria-label="Thu gọn Cây danh mục"
+            title="Thu gọn Cây danh mục (Mở rộng toàn màn hình bảng lương)"
+            onClick={onToggleCollapse}
+            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
+          >
+            <CaretDoubleLeft size={15} weight="bold" />
+          </button>
+        )}
       </div>
 
       {/* Cây danh mục (Tree View) */}
@@ -277,7 +339,9 @@ export default function AttendanceEmployeeTree({
                       }}
                       className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer transition-all ${
                         isDeptSelected
-                          ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold border-l-2 border-amber-500 rounded-l-none"
+                          ? "bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 font-semibold border-l-2 border-blue-600 rounded-l-none"
+                          : deptEmps.length === 0
+                          ? "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-400 dark:text-slate-500 opacity-60 hover:opacity-100"
                           : "hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
                       }`}
                     >
@@ -294,11 +358,7 @@ export default function AttendanceEmployeeTree({
                           <CaretRight size={11} weight="bold" />
                         )}
                       </span>
-                      {isDeptExpanded ? (
-                        <FolderOpen size={15} weight="duotone" className="text-amber-500 shrink-0" />
-                      ) : (
-                        <Folder size={15} weight="duotone" className="text-amber-500 shrink-0" />
-                      )}
+                      <Buildings size={15} weight={isDeptSelected ? "fill" : "duotone"} className={isDeptSelected ? "text-blue-600 dark:text-blue-400 shrink-0" : "text-slate-400 dark:text-slate-500 shrink-0"} />
                       <span className="truncate">{dept.name}</span>
                       <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                         {deptEmps.length}
@@ -334,9 +394,29 @@ export default function AttendanceEmployeeTree({
                                   weight="duotone"
                                   className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"}
                                 />
-                                <span className="truncate">
+                                <span className="truncate flex-1">
                                   {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                                 </span>
+                                {(() => {
+                                  const alert =
+                                    employeeAlertMap?.[emp.id] ||
+                                    (emp.employee_code ? employeeAlertMap?.[emp.employee_code] : undefined) ||
+                                    { status: "ok" as const, text: "Chấm công đầy đủ" };
+                                  return (
+                                    <span
+                                      className={`w-2 h-2 rounded-full shrink-0 ${
+                                        alert.status === "error"
+                                          ? "bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-950"
+                                          : alert.status === "warning"
+                                          ? "bg-amber-400 ring-2 ring-amber-200 dark:ring-amber-950"
+                                          : isEmpActive
+                                          ? "bg-emerald-300 ring-2 ring-white shadow-xs"
+                                          : "bg-emerald-500"
+                                      }`}
+                                      title={alert.text}
+                                    />
+                                  );
+                                })()}
                               </div>
                             );
                           })
@@ -386,9 +466,29 @@ export default function AttendanceEmployeeTree({
                             weight="duotone"
                             className={isEmpActive ? "text-white shrink-0" : "text-slate-400 shrink-0"}
                           />
-                          <span className="truncate">
+                          <span className="truncate flex-1">
                             {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                           </span>
+                          {(() => {
+                            const alert =
+                              employeeAlertMap?.[emp.id] ||
+                              (emp.employee_code ? employeeAlertMap?.[emp.employee_code] : undefined) ||
+                              { status: "ok" as const, text: "Chấm công đầy đủ" };
+                            return (
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  alert.status === "error"
+                                    ? "bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-950"
+                                    : alert.status === "warning"
+                                    ? "bg-amber-400 ring-2 ring-amber-200 dark:ring-amber-950"
+                                    : isEmpActive
+                                    ? "bg-emerald-300 ring-2 ring-white shadow-xs"
+                                    : "bg-emerald-500"
+                                }`}
+                                title={alert.text}
+                              />
+                            );
+                          })()}
                         </div>
                       );
                     })}
@@ -401,16 +501,24 @@ export default function AttendanceEmployeeTree({
       </div>
 
       {/* Footer nhỏ tóm tắt bộ lọc đang chọn */}
-      <div className="p-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-        <span className="truncate">
+      <div className="py-2.5 px-3 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/80 text-[11px] flex items-center justify-between rounded-b-2xl shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span className="text-slate-500 dark:text-slate-400 font-normal">Đang xem:</span>
           {selectedEmployeeId ? (
-            <span className="text-blue-600 dark:text-blue-400 font-medium">Đang chọn: 1 NV</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-blue-100/80 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold text-[10px] truncate">
+              1 nhân viên
+            </span>
           ) : selectedDept ? (
-            <span className="text-amber-600 dark:text-amber-400 font-medium">Lọc: {selectedDept}</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold text-[10px] truncate">
+              {selectedDept}
+            </span>
           ) : (
-            <span>Tất cả nhân sự</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[10px] shadow-2xs">
+              Toàn bộ nhân sự ({validEmployees.length})
+            </span>
           )}
-        </span>
+        </div>
         {(!isAllSelected || treeSearch) && (
           <button
             type="button"
@@ -418,7 +526,7 @@ export default function AttendanceEmployeeTree({
               setTreeSearch("");
               onSelectAll();
             }}
-            className="text-[10px] text-blue-600 hover:underline cursor-pointer font-medium ml-1 shrink-0"
+            className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium ml-1.5 shrink-0 px-1.5 py-0.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/50"
           >
             Đặt lại
           </button>

@@ -10,7 +10,9 @@ import {
   XCircle,
   Play,
   FileArrowDown as FileDown,
+  Buildings,
   Buildings as Building2,
+  UsersThree,
   UsersThree as Users,
   CurrencyDollar as DollarSign,
   TrendDown as TrendingDown,
@@ -20,6 +22,7 @@ import {
   ArrowsClockwise as RefreshCw,
   Sparkle as Sparkles,
   Info,
+  BookOpen,
   ChartBar as BarChart3,
   CalendarCheck,
   Database,
@@ -40,17 +43,42 @@ import {
   Briefcase,
   Sliders,
   ArrowsCounterClockwise,
+  Bank,
+  ArrowRight,
+  ArrowUpRight,
+  Wallet,
+  LockKey,
+  LockKeyOpen,
+  PencilSimple,
+  Trash,
+  FileText,
+  Coins,
+  HandCoins,
+  Car,
+  HouseLine,
+  Target,
+  Medal,
+  Baby,
+  Scales,
+  Calculator,
+  TrendUp,
+  Percent,
+  MapPin,
 } from "@phosphor-icons/react";
-import { Clock, Timer } from "lucide-react";
+import Decimal from "decimal.js";
+import { TAX_RULES } from "@/constants/quy-tac-thue";
+import { useRouter } from "next/navigation";
+import { Clock, Timer, ChevronDown, ChevronUp } from "lucide-react";
 import CurrencyInput from "@/components/dung-chung/o-nhap-tien-te";
 import {
   RawEmployeeRow,
   ValidationError,
   CalculatedEmployeePayroll,
   PayrollBatchSummary,
+  ContractType,
 } from "@/types/bang-luong-hang-loat";
 import { Period } from "@/types/tien-luong";
-import { CompanyEmployee } from "@/types/cham-cong";
+import { CompanyEmployee, UserRole } from "@/types/cham-cong";
 import AttendanceEmployeeTree from "@/components/cham-cong/cay-nhan-vien-cham-cong";
 import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
 import {
@@ -58,6 +86,7 @@ import {
   parsePayrollExcel,
   validatePayrollData,
   exportPayrollExcel,
+  exportBankTransferExcel,
   SAMPLE_EMPLOYEES_DATA,
 } from "@/lib/excel/bang-luong-excel";
 import { calculatePayrollBatchAsync } from "@/lib/tinh-thue/dong-co-bang-luong-hang-loat";
@@ -156,6 +185,121 @@ export const DEFAULT_COMPANY_ALLOWANCES: CompanyAllowanceSetting[] = [
   },
 ];
 
+export interface FullAllowanceOption {
+  code: string;
+  name: string;
+  category: "tax_exempt" | "taxable";
+  defaultAmount: number;
+  legalBasis: string;
+  description: string;
+  isInsuranceSubject?: boolean;
+}
+
+export const FULL_ALLOWANCE_OPTIONS: FullAllowanceOption[] = [
+  // --- NHÓM 1: CÁC PHỤ CẤP MIỄN THUẾ TNCN (ĂN TRƯA, XĂNG XE, ĐIỆN THOẠI, TRANG PHỤC, NHÀ Ở) ---
+  {
+    code: "MEAL",
+    name: "Tiền Ăn Trưa / Ăn Giữa Ca",
+    category: "tax_exempt",
+    defaultAmount: 730000,
+    legalBasis: "Khoản 4 Điều 22 Thông tư 26/2015/TT-BTC",
+    description: "Miễn tối đa 730.000 đ/tháng (tính theo ngày công thực tế)",
+  },
+  {
+    code: "TRANSPORT",
+    name: "Phụ Cấp Xăng Xe / Đi Lại",
+    category: "tax_exempt",
+    defaultAmount: 500000,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    description: "Khoán chi công tác phí, xăng xe phục vụ công việc miễn thuế",
+  },
+  {
+    code: "PHONE",
+    name: "Phụ Cấp Điện Thoại / Liên Lạc",
+    category: "tax_exempt",
+    defaultAmount: 300000,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    description: "Khoán chi liên lạc công vụ phục vụ công việc miễn thuế",
+  },
+  {
+    code: "UNIFORM",
+    name: "Phụ Cấp Trang Phục",
+    category: "tax_exempt",
+    defaultAmount: 416000,
+    legalBasis: "Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013",
+    description: "Miễn tối đa 5.000.000 đ/năm (~416.000 đ/tháng)",
+  },
+  {
+    code: "HOUSING",
+    name: "Hỗ Trợ Nhà Ở (Thuê Nhà Hộ)",
+    category: "tax_exempt",
+    defaultAmount: 1000000,
+    legalBasis: "Điểm đ.1 Khoản 2 Điều 2 TT 111/2013",
+    description: "Miễn trong giới hạn 15% tổng thu nhập chịu thuế khác",
+  },
+
+  // --- NHÓM 2: PHỤ CẤP THEO HIỆU SUẤT & PHÚC LỢI (CHỊU THUẾ TNCN) ---
+  {
+    code: "ATTENDANCE",
+    name: "Phụ Cấp Chuyên Cần",
+    category: "taxable",
+    defaultAmount: 500000,
+    legalBasis: "Khoản 2 Điều 2 Thông tư 111/2013/TT-BTC",
+    description: "Thưởng đi làm đủ công • Chịu thuế TNCN 100%, không trích BHXH",
+  },
+  {
+    code: "RESPONSIBILITY",
+    name: "Phụ Cấp Trách Nhiệm / Chức Vụ",
+    category: "taxable",
+    defaultAmount: 1000000,
+    isInsuranceSubject: true,
+    legalBasis: "Điểm b Khoản 1 Điều 30 TT 59/2015/TT-BLĐTBXH",
+    description: "Phụ cấp quản lý, chức danh • Chịu thuế & Tính đóng BHXH",
+  },
+  {
+    code: "SENIORITY",
+    name: "Phụ Cấp Thâm Niên / Kỹ Năng",
+    category: "taxable",
+    defaultAmount: 500000,
+    isInsuranceSubject: true,
+    legalBasis: "Điểm b Khoản 1 Điều 30 TT 59/2015/TT-BLĐTBXH",
+    description: "Thưởng thâm niên cống hiến • Chịu thuế & Tính đóng BHXH",
+  },
+  {
+    code: "CHILD_CARE",
+    name: "Hỗ Trợ Nuôi Con Nhỏ / Giữ Trẻ",
+    category: "taxable",
+    defaultAmount: 500000,
+    legalBasis: "Khoản 2 Điều 2 TT 111/2013 & TT 59/2015",
+    description: "Hỗ trợ con nhỏ dưới 6 tuổi • Chịu thuế TNCN, không trích BHXH",
+  },
+];
+
+export function getAllowanceMicroIcon(code: string) {
+  switch (code.toUpperCase()) {
+    case "MEAL":
+      return <ForkKnife size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    case "TRANSPORT":
+      return <Car size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    case "PHONE":
+      return <PhoneCall size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    case "UNIFORM":
+      return <TShirt size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    case "HOUSING":
+      return <HouseLine size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    case "ATTENDANCE":
+      return <Target size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+    case "RESPONSIBILITY":
+      return <Briefcase size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+    case "SENIORITY":
+      return <Medal size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+    case "CHILD_CARE":
+      return <Baby size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+    default:
+      return <Sparkles size={13} className="shrink-0 text-slate-400" />;
+  }
+}
+
 import { isManagerOrAbove } from "@/lib/tinh-thue/tinh-phu-cap";
 export { isManagerOrAbove };
 
@@ -168,6 +312,29 @@ function applyAllowancesToEmployees(
   const companyCodes = new Set(allowances.map((a) => a.code));
 
   return employees.map((emp) => {
+    // Nếu nhân sự đã được tùy biến bổ sung/loại bỏ phụ cấp riêng lẻ: Giữ nguyên danh sách phụ cấp đã chỉnh
+    if (emp.hasCustomAllowances && emp.allowanceItems) {
+      return {
+        ...emp,
+        fullName: formatFullName(emp.fullName),
+      };
+    }
+
+    const stdDays = emp.standardWorkDays && emp.standardWorkDays > 0 ? emp.standardWorkDays : 26;
+    const actDays = emp.actualWorkDays !== undefined ? emp.actualWorkDays : stdDays;
+    const paidDays = emp.paidLeaveDays || 0;
+    const totalPaidDays = actDays + paidDays;
+
+    // Nếu nhân viên có 0 ngày công thực tế và 0 ngày nghỉ hưởng lương (vắng trọn kỳ):
+    // Cắt toàn bộ phụ cấp gắn với việc đi làm thực tế
+    if (totalPaidDays <= 0) {
+      return {
+        ...emp,
+        fullName: formatFullName(emp.fullName),
+        allowanceItems: [],
+      };
+    }
+
     // Giữ lại phụ cấp riêng không nằm trong danh mục công ty chuẩn
     const existingCustomItems = (emp.allowanceItems || []).filter(
       (item) => !companyCodes.has(item.code)
@@ -182,19 +349,31 @@ function applyAllowancesToEmployees(
       return true;
     });
 
-    // Gán các phụ cấp công ty hợp lệ
+    // Gán các phụ cấp công ty hợp lệ có tính tỷ lệ ngày công thực tế
     const updatedItems = [
       ...existingCustomItems,
-      ...applicableAllowances.map((a) => ({
-        code: a.code,
-        amount: a.amount,
-        customName: a.name,
-        note: a.legalBasis,
-      })),
+      ...applicableAllowances.map((a) => {
+        let finalAmount = a.amount;
+        // Tiền ăn trưa tính theo số ngày làm việc thực tế
+        if (a.code === "MEAL" && actDays < stdDays) {
+          finalAmount = Math.round((a.amount / stdDays) * actDays);
+        }
+        // Phụ cấp chuyên cần: nếu công thực tế < 20 ngày hoặc có ghi chú vắng, cắt chuyên cần
+        if (a.code === "ATTENDANCE" && (actDays < 20 || (emp.note && emp.note.includes("Vắng")))) {
+          finalAmount = 0;
+        }
+        return {
+          code: a.code,
+          amount: finalAmount,
+          customName: a.name,
+          note: a.legalBasis,
+        };
+      }).filter((item) => item.amount > 0),
     ];
 
     return {
       ...emp,
+      fullName: formatFullName(emp.fullName),
       allowanceItems: updatedItems,
     };
   });
@@ -220,6 +399,7 @@ function getAllowanceIcon(code: string) {
 }
 
 export default function BatchPayrollPage() {
+  const router = useRouter();
   const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
   const isElevated = Boolean(
     isAdmin ||
@@ -229,8 +409,36 @@ export default function BatchPayrollPage() {
     user?.username === "admin" ||
     user?.employee_code === "ADMIN01"
   );
-  const [period, setPeriod] = useState<Period>("H1_2026");
+  // Mặc định chọn tháng hiện tại theo thời gian thực
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+
+  // Tự động nhận diện kỳ tính thuế H1/H2 phù hợp với thời gian thực khi vào trang
+  const [period, setPeriod] = useState<Period>(() => {
+    const d = new Date();
+    const m = d.getMonth() + 1;
+    return m <= 6 ? "H1_2026" : "H2_2026";
+  });
   const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
+
+  // Kiểm tra trạng thái khóa kỳ chấm công từ Module Chấm công (ERP Freeze Period)
+  const [lockedAttendancePeriods, setLockedAttendancePeriods] = useState<string[]>([]);
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("erp_attendance_locked_periods");
+        if (saved) setLockedAttendancePeriods(JSON.parse(saved));
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const isCurrentMonthAttendanceLocked = useMemo(() => {
+    return lockedAttendancePeriods.includes(selectedMonth);
+  }, [lockedAttendancePeriods, selectedMonth]);
 
   const currentMonthStr = useMemo(() => {
     const d = new Date();
@@ -243,11 +451,28 @@ export default function BatchPayrollPage() {
     return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
   }, []);
 
-  // Mặc định chọn tháng hiện tại
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
+  // Tự động nhận diện kỳ tính thuế H1/H2 theo tháng chọn
+  const handleMonthChange = useCallback((newMonth: string) => {
+    setSelectedMonth(newMonth);
+    const parts = newMonth.split("-");
+    if (parts.length >= 2) {
+      const m = parseInt(parts[1], 10);
+      if (!isNaN(m)) {
+        // Tháng 1 - 6: H1_2026 (lương cơ sở 2.34tr), Tháng 7 - 12: H2_2026 (lương cơ sở 2.53tr)
+        setPeriod(m <= 6 ? "H1_2026" : "H2_2026");
+      }
+    }
+  }, []);
+
+  // Kiểm tra cảnh báo lệch kỳ tính thuế so với tháng chốt công
+  const isPeriodMismatched = useMemo(() => {
+    const parts = selectedMonth.split("-");
+    if (parts.length < 2) return false;
+    const m = parseInt(parts[1], 10);
+    if (isNaN(m)) return false;
+    const naturalPeriod: Period = m <= 6 ? "H1_2026" : "H2_2026";
+    return period !== naturalPeriod;
+  }, [selectedMonth, period]);
 
   // Nguồn dữ liệu: 'system' (Tự động đồng bộ Realtime từ Chấm công, Nhân sự, Tạm ứng) hoặc 'custom_file' (File Excel tải lên)
   const [dataSource, setDataSource] = useState<"system" | "custom_file">("system");
@@ -279,10 +504,13 @@ export default function BatchPayrollPage() {
 
   // Cụm cột "Phụ cấp & Hỗ trợ": bung ra các cột con (Miễn thuế / Chịu thuế) hoặc thu gọn
   const [isAllowanceColumnExpanded, setIsAllowanceColumnExpanded] = useState<boolean>(false);
+  // Trạng thái thu gọn / mở rộng cụm KPI tổng quan quỹ lương
+  const [isKpiExpanded, setIsKpiExpanded] = useState<boolean>(true);
 
-  // Bộ lọc bảng xem trước
+  // Bộ lọc bảng xem trước (mặc định BẬT ẩn nhân sự 0 ngày công để bảng lương gọn gàng)
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDept, setSelectedDept] = useState("all");
+  const [hideZeroWorkDays, setHideZeroWorkDays] = useState(true);
 
   // State Cây cơ cấu nhân sự & phòng ban (AttendanceEmployeeTree)
   const [companyEmployees, setCompanyEmployees] = useState<CompanyEmployee[]>([]);
@@ -290,6 +518,8 @@ export default function BatchPayrollPage() {
   const [treeSelectedEmpId, setTreeSelectedEmpId] = useState<string | null>(null);
   const [treeSelectedDept, setTreeSelectedDept] = useState<string | null>(null);
   const [treeSelectedEmp, setTreeSelectedEmp] = useState<CompanyEmployee | null>(null);
+  // Trạng thái thu gọn/mở rộng Cây cơ cấu phòng ban & nhân sự bên trái
+  const [isTreeCollapsed, setIsTreeCollapsed] = useState<boolean>(false);
 
   // Dropdown Thao tác Excel (Tải mẫu, Tải file khác, Xuất file báo cáo)
   const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState(false);
@@ -303,6 +533,36 @@ export default function BatchPayrollPage() {
   // Modal Hướng dẫn quy chế tính lương & thuế (thay thế các icon ? vụn vặt)
   const [isPolicyGuideOpen, setIsPolicyGuideOpen] = useState<boolean>(false);
 
+  // Modals khóa / mở khóa kỳ bảng lương
+  const [showLockModal, setShowLockModal] = useState<boolean>(false);
+  const [showUnlockModal, setShowUnlockModal] = useState<boolean>(false);
+  const [unlockReason, setUnlockReason] = useState<string>("");
+
+  // Modals thêm / sửa nhân sự trong bảng lương
+  const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const [editingEmployee, setEditingEmployee] = useState<RawEmployeeRow | null>(null);
+
+  // Form states cho thêm nhân sự mới
+  const [newEmpCode, setNewEmpCode] = useState<string>("");
+  const [newEmpName, setNewEmpName] = useState<string>("");
+  const [newEmpDept, setNewEmpDept] = useState<string>("Phòng Kỹ Thuật");
+  const [newEmpBaseSalary, setNewEmpBaseSalary] = useState<number>(10000000);
+  const [newEmpWorkDays, setNewEmpWorkDays] = useState<number>(26);
+  const [newEmpBonus, setNewEmpBonus] = useState<number>(0);
+  const [newEmpAdvance, setNewEmpAdvance] = useState<number>(0);
+  const [newEmpDependents, setNewEmpDependents] = useState<number>(0);
+  const [newEmpContractType, setNewEmpContractType] = useState<ContractType>("OFFICIAL");
+
+  // Form states cho sửa nhân sự
+  const [editEmpName, setEditEmpName] = useState<string>("");
+  const [editEmpDept, setEditEmpDept] = useState<string>("");
+  const [editEmpBaseSalary, setEditEmpBaseSalary] = useState<number>(0);
+  const [editEmpWorkDays, setEditEmpWorkDays] = useState<number>(26);
+  const [editEmpBonus, setEditEmpBonus] = useState<number>(0);
+  const [editEmpAdvance, setEditEmpAdvance] = useState<number>(0);
+  const [editEmpDependents, setEditEmpDependents] = useState<number>(0);
+  const [editEmpContractType, setEditEmpContractType] = useState<ContractType>("OFFICIAL");
+
   useEffect(() => {
     companyAllowancesRef.current = companyAllowances;
   }, [companyAllowances]);
@@ -310,6 +570,18 @@ export default function BatchPayrollPage() {
   useEffect(() => {
     companyEmployeesRef.current = companyEmployees;
   }, [companyEmployees]);
+
+  // Kích hoạt class chuyên biệt trên body khi mở modal phiếu lương để tối ưu in ấn 1 trang A4
+  useEffect(() => {
+    if (selectedEmployeeForPayslip) {
+      document.body.classList.add("payslip-printing-mode");
+    } else {
+      document.body.classList.remove("payslip-printing-mode");
+    }
+    return () => {
+      document.body.classList.remove("payslip-printing-mode");
+    };
+  }, [selectedEmployeeForPayslip]);
 
   // Áp dụng phụ cấp và tính toán lại toàn bộ bảng lương tức thì (Live Reactive Decimal.js)
   const applyAndRecalculate = useCallback(
@@ -334,7 +606,7 @@ export default function BatchPayrollPage() {
 
   const handleToggleAllowance = useCallback(
     async (code: string) => {
-      if (!isElevated) return;
+      if (!isElevated || isCurrentMonthAttendanceLocked) return;
       const next = companyAllowances.map((item) =>
         item.code === code ? { ...item, enabled: !item.enabled } : item
       );
@@ -342,12 +614,12 @@ export default function BatchPayrollPage() {
       companyAllowancesRef.current = next;
       await applyAndRecalculate(next, rawEmployees);
     },
-    [isElevated, companyAllowances, rawEmployees, applyAndRecalculate]
+    [isElevated, isCurrentMonthAttendanceLocked, companyAllowances, rawEmployees, applyAndRecalculate]
   );
 
   const handleChangeAllowanceAmount = useCallback(
     async (code: string, newAmount: number) => {
-      if (!isElevated) return;
+      if (!isElevated || isCurrentMonthAttendanceLocked) return;
       const next = companyAllowances.map((item) =>
         item.code === code ? { ...item, amount: Math.max(0, newAmount) } : item
       );
@@ -355,16 +627,399 @@ export default function BatchPayrollPage() {
       companyAllowancesRef.current = next;
       await applyAndRecalculate(next, rawEmployees);
     },
-    [isElevated, companyAllowances, rawEmployees, applyAndRecalculate]
+    [isElevated, isCurrentMonthAttendanceLocked, companyAllowances, rawEmployees, applyAndRecalculate]
   );
 
   const handleResetAllowances = useCallback(async () => {
-    if (!isElevated) return;
+    if (!isElevated || isCurrentMonthAttendanceLocked) return;
     const next = DEFAULT_COMPANY_ALLOWANCES;
     setCompanyAllowances(next);
     companyAllowancesRef.current = next;
     await applyAndRecalculate(next, rawEmployees);
-  }, [isElevated, rawEmployees, applyAndRecalculate]);
+  }, [isElevated, isCurrentMonthAttendanceLocked, rawEmployees, applyAndRecalculate]);
+
+  // Xử lý Bật/Tắt (Bổ sung / Loại bỏ) từng khoản phụ cấp cho từng nhân viên cụ thể trực tiếp trên phiếu lương
+  const handleToggleEmployeeAllowance = useCallback(
+    async (employeeCode: string, allowanceCode: string, enable: boolean) => {
+      if (isCurrentMonthAttendanceLocked) return;
+
+      const targetEmp = rawEmployees.find((e) => e.employeeCode === employeeCode);
+      if (!targetEmp) return;
+
+      const stdDays = targetEmp.standardWorkDays && targetEmp.standardWorkDays > 0 ? targetEmp.standardWorkDays : 26;
+      const actDays = targetEmp.actualWorkDays !== undefined ? targetEmp.actualWorkDays : stdDays;
+
+      // Lấy danh sách phụ cấp hiện tại của nhân viên
+      let currentItems = targetEmp.allowanceItems ? [...targetEmp.allowanceItems] : [];
+
+      // Nếu nhân viên chưa có allowanceItems (dữ liệu demo cũ chỉ có 2 số tổng), nạp từ breakdown hiện tại
+      if (currentItems.length === 0 && selectedEmployeeForPayslip?.allowanceBreakdown) {
+        currentItems = selectedEmployeeForPayslip.allowanceBreakdown
+          .filter((b) => b.totalAmount > 0)
+          .map((b) => ({
+            code: b.code,
+            amount: b.totalAmount,
+            customName: b.name,
+            note: b.note,
+          }));
+      }
+
+      if (enable) {
+        // Bổ sung phụ cấp
+        const existingIdx = currentItems.findIndex((it) => it.code === allowanceCode);
+        const def = FULL_ALLOWANCE_OPTIONS.find((d) => d.code === allowanceCode);
+        const compSetting = companyAllowances.find((c) => c.code === allowanceCode);
+        let defaultAmt = compSetting?.amount || def?.defaultAmount || 500000;
+
+        // Riêng tiền ăn trưa tính theo tỷ lệ ngày công thực tế
+        if (allowanceCode === "MEAL" && actDays < stdDays) {
+          const baseMeal = compSetting?.amount || def?.defaultAmount || 730000;
+          defaultAmt = Math.round((baseMeal / stdDays) * actDays);
+        }
+
+        if (existingIdx >= 0) {
+          currentItems[existingIdx] = {
+            ...currentItems[existingIdx],
+            amount: defaultAmt,
+          };
+        } else {
+          currentItems.push({
+            code: allowanceCode,
+            amount: defaultAmt,
+            customName: def?.name || allowanceCode,
+            note: def?.legalBasis || "",
+          });
+        }
+      } else {
+        // Loại bỏ phụ cấp
+        currentItems = currentItems.filter((it) => it.code !== allowanceCode);
+      }
+
+      const updatedRaw = rawEmployees.map((emp) => {
+        if (emp.employeeCode !== employeeCode) return emp;
+        return {
+          ...emp,
+          hasCustomAllowances: true,
+          allowanceItems: currentItems,
+        };
+      });
+
+      setRawEmployees(updatedRaw);
+
+      // Tính toán lại ngay lập tức cho toàn bộ bảng lương
+      const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(updatedRaw, period);
+      setCalculatedList(cList);
+      setSummary(cSum);
+      const fresh = cList.find((c) => c.employeeCode === employeeCode);
+      if (fresh) {
+        setSelectedEmployeeForPayslip(fresh);
+      }
+    },
+    [isCurrentMonthAttendanceLocked, rawEmployees, selectedEmployeeForPayslip, companyAllowances, period]
+  );
+
+  // Xử lý Chốt & Khóa kỳ bảng lương (Freeze Period Lock)
+  const handleConfirmLock = useCallback(() => {
+    if (lockedAttendancePeriods.includes(selectedMonth)) {
+      setShowLockModal(false);
+      return;
+    }
+    const nextLocked = [...lockedAttendancePeriods, selectedMonth];
+    setLockedAttendancePeriods(nextLocked);
+    try {
+      localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {
+      console.error(e);
+    }
+    // Ghi nhật ký kiểm toán (Audit Trail)
+    try {
+      const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
+      const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
+      const newLog = {
+        id: `audit_${Date.now()}`,
+        action: "LOCK_PERIOD",
+        monthKey: selectedMonth,
+        monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
+        performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
+        role: user?.role || "ADMIN",
+        reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
+        timestamp: new Date().toISOString(),
+      };
+      localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
+    } catch (e) {
+      console.error(e);
+    }
+    // Lưu và đóng băng bảng lương bền vững vào CSDL SQL Server 2019 Local
+    fetch("/api/bang-luong/luu-bang-luong", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "lock",
+        month: selectedMonth,
+        period,
+        payrolls: calculatedList,
+        reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
+      }),
+    }).catch((err) => console.warn("Lỗi lưu bảng lương xuống SQL Server:", err));
+
+    setShowLockModal(false);
+    setSyncMessage({
+      type: "success",
+      text: `Đã CHỐT & KHÓA thành công kỳ lương Tháng ${selectedMonth}! Dữ liệu đã đóng băng, toàn bộ thao tác Thêm, Sửa, Xóa đã bị khóa an toàn và lưu vào CSDL SQL Server.`,
+    });
+  }, [lockedAttendancePeriods, selectedMonth, period, calculatedList, user]);
+
+  // Xử lý Mở khóa kỳ bảng lương
+  const handleConfirmUnlock = useCallback(() => {
+    if (!unlockReason.trim()) {
+      alert("Vui lòng nhập lý do mở khóa kỳ công để lưu vào biên bản kiểm toán!");
+      return;
+    }
+    const nextLocked = lockedAttendancePeriods.filter((m) => m !== selectedMonth);
+    setLockedAttendancePeriods(nextLocked);
+    try {
+      localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {
+      console.error(e);
+    }
+    // Ghi nhật ký kiểm toán (Audit Trail)
+    try {
+      const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
+      const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
+      const newLog = {
+        id: `audit_${Date.now()}`,
+        action: "UNLOCK_PERIOD",
+        monthKey: selectedMonth,
+        monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
+        performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
+        role: user?.role || "ADMIN",
+        reason: unlockReason.trim(),
+        timestamp: new Date().toISOString(),
+      };
+      localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
+    } catch (e) {
+      console.error(e);
+    }
+
+    // Mở khóa trên CSDL SQL Server 2019 Local
+    fetch("/api/bang-luong/luu-bang-luong", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "unlock",
+        month: selectedMonth,
+        reason: unlockReason.trim(),
+      }),
+    }).catch((err) => console.warn("Lỗi mở khóa bảng lương trên SQL Server:", err));
+
+    setShowUnlockModal(false);
+    setUnlockReason("");
+    setSyncMessage({
+      type: "success",
+      text: `Đã mở khóa kỳ lương Tháng ${selectedMonth}. Hệ thống đã cấp lại quyền Thêm, Sửa, Xóa dữ liệu và cập nhật CSDL SQL Server.`,
+    });
+  }, [lockedAttendancePeriods, selectedMonth, unlockReason, user]);
+
+  // Xử lý Xóa nhân sự khỏi bảng lương
+  const handleDeleteEmployee = useCallback(
+    async (calcEmp: CalculatedEmployeePayroll) => {
+      if (isCurrentMonthAttendanceLocked) {
+        alert(`Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể xóa nhân sự khỏi bảng lương!`);
+        return;
+      }
+      if (!confirm(`Bạn có chắc chắn muốn xóa nhân sự [${calcEmp.employeeCode}] ${calcEmp.fullName} khỏi bảng lương tháng ${selectedMonth}?`)) {
+        return;
+      }
+      const nextRaw = rawEmployees.filter((r) => r.rowNumber !== calcEmp.rowNumber && r.employeeCode !== calcEmp.employeeCode);
+      setRawEmployees(nextRaw);
+      if (nextRaw.length > 0) {
+        const rawWithAllowances = applyAllowancesToEmployees(nextRaw, companyAllowancesRef.current, companyEmployeesRef.current);
+        const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
+        setCalculatedList(cList);
+        setSummary(cSum);
+      } else {
+        setCalculatedList([]);
+        setSummary(null);
+      }
+      setSyncMessage({
+        type: "success",
+        text: `Đã xóa nhân sự [${calcEmp.employeeCode}] ${calcEmp.fullName} khỏi bảng lương tháng ${selectedMonth}.`,
+      });
+    },
+    [isCurrentMonthAttendanceLocked, rawEmployees, selectedMonth, period]
+  );
+
+  // Mở modal Sửa nhân sự
+  const handleOpenEditModal = useCallback(
+    (calcEmp: CalculatedEmployeePayroll) => {
+      if (isCurrentMonthAttendanceLocked) {
+        alert(`Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể sửa đổi dữ liệu!`);
+        return;
+      }
+      const foundRaw = rawEmployees.find((r) => r.rowNumber === calcEmp.rowNumber || r.employeeCode === calcEmp.employeeCode);
+      const target = foundRaw || ({
+        rowNumber: calcEmp.rowNumber,
+        employeeCode: calcEmp.employeeCode,
+        fullName: calcEmp.fullName,
+        department: calcEmp.department,
+        region: calcEmp.region || "I",
+        contractType: calcEmp.contractType || "OFFICIAL",
+        baseSalary: calcEmp.baseSalary || 0,
+        actualWorkDays: calcEmp.actualWorkDays !== undefined ? calcEmp.actualWorkDays : 26,
+        taxableAllowances: 0,
+        nonTaxableAllowances: 0,
+        otNormalHours: 0,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+        bonusAmount: 0,
+        advanceAmount: 0,
+        dependents: calcEmp.dependentsCount || 0,
+      } as RawEmployeeRow);
+
+      setEditingEmployee(target);
+      setEditEmpName(target.fullName);
+      setEditEmpDept(target.department);
+      setEditEmpBaseSalary(target.baseSalary);
+      setEditEmpWorkDays(target.actualWorkDays !== undefined ? target.actualWorkDays : 26);
+      setEditEmpBonus(target.bonusAmount || 0);
+      setEditEmpAdvance(target.advanceAmount || 0);
+      setEditEmpDependents(target.dependents || 0);
+      setEditEmpContractType(target.contractType || "OFFICIAL");
+    },
+    [isCurrentMonthAttendanceLocked, rawEmployees, selectedMonth]
+  );
+
+  // Lưu chỉnh sửa nhân sự
+  const handleSaveEditEmployee = useCallback(
+    async () => {
+      if (isCurrentMonthAttendanceLocked) {
+        alert(`Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể lưu thay đổi!`);
+        return;
+      }
+      if (!editingEmployee) return;
+
+      const nextRaw = rawEmployees.map((r) => {
+        if (r.rowNumber === editingEmployee.rowNumber) {
+          return {
+            ...r,
+            fullName: editEmpName.trim() || r.fullName,
+            department: editEmpDept.trim() || r.department,
+            baseSalary: editEmpBaseSalary,
+            actualWorkDays: editEmpWorkDays,
+            bonusAmount: editEmpBonus,
+            advanceAmount: editEmpAdvance,
+            dependents: editEmpDependents,
+            contractType: editEmpContractType,
+          };
+        }
+        return r;
+      });
+
+      const rawWithAllowances = applyAllowancesToEmployees(nextRaw, companyAllowancesRef.current, companyEmployeesRef.current);
+      setRawEmployees(rawWithAllowances);
+      const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
+      setCalculatedList(cList);
+      setSummary(cSum);
+      setEditingEmployee(null);
+      setSyncMessage({
+        type: "success",
+        text: `Đã cập nhật số liệu lương của nhân sự [${editingEmployee.employeeCode}] ${editEmpName}!`,
+      });
+    },
+    [
+      isCurrentMonthAttendanceLocked,
+      selectedMonth,
+      editingEmployee,
+      rawEmployees,
+      editEmpName,
+      editEmpDept,
+      editEmpBaseSalary,
+      editEmpWorkDays,
+      editEmpBonus,
+      editEmpAdvance,
+      editEmpDependents,
+      editEmpContractType,
+      period,
+    ]
+  );
+
+  // Thêm nhân sự mới vào bảng lương
+  const handleAddEmployee = useCallback(
+    async () => {
+      if (isCurrentMonthAttendanceLocked) {
+        alert(`Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể thêm nhân sự mới!`);
+        return;
+      }
+      const code = newEmpCode.trim().toUpperCase();
+      const name = newEmpName.trim();
+      if (!code || !name) {
+        alert("Vui lòng nhập đầy đủ Mã nhân viên và Họ tên!");
+        return;
+      }
+      if (rawEmployees.some((r) => r.employeeCode.toUpperCase() === code)) {
+        alert(`Mã nhân viên ${code} đã tồn tại trong bảng lương!`);
+        return;
+      }
+
+      const nextRowNumber = rawEmployees.length > 0 ? Math.max(...rawEmployees.map((r) => r.rowNumber)) + 1 : 1;
+      const newRaw: RawEmployeeRow = {
+        rowNumber: nextRowNumber,
+        employeeCode: code,
+        fullName: name,
+        department: newEmpDept.trim() || "Phòng Kỹ Thuật",
+        region: "I",
+        contractType: newEmpContractType,
+        baseSalary: newEmpBaseSalary,
+        actualWorkDays: newEmpWorkDays,
+        bonusAmount: newEmpBonus,
+        advanceAmount: newEmpAdvance,
+        dependents: newEmpDependents,
+        taxableAllowances: 0,
+        nonTaxableAllowances: 0,
+        otNormalHours: 0,
+        otWeekendHours: 0,
+        otHolidayHours: 0,
+      };
+
+      const nextList = [...rawEmployees, newRaw];
+      const rawWithAllowances = applyAllowancesToEmployees(nextList, companyAllowancesRef.current, companyEmployeesRef.current);
+      setRawEmployees(rawWithAllowances);
+      const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
+      setCalculatedList(cList);
+      setSummary(cSum);
+      setIsAddModalOpen(false);
+
+      // Reset form
+      setNewEmpCode("");
+      setNewEmpName("");
+      setNewEmpBaseSalary(10000000);
+      setNewEmpWorkDays(26);
+      setNewEmpBonus(0);
+      setNewEmpAdvance(0);
+      setNewEmpDependents(0);
+      setSyncMessage({
+        type: "success",
+        text: `Đã thêm thành công nhân sự [${code}] ${name} vào bảng lương Tháng ${selectedMonth}!`,
+      });
+    },
+    [
+      isCurrentMonthAttendanceLocked,
+      selectedMonth,
+      newEmpCode,
+      newEmpName,
+      newEmpDept,
+      newEmpContractType,
+      newEmpBaseSalary,
+      newEmpWorkDays,
+      newEmpBonus,
+      newEmpAdvance,
+      newEmpDependents,
+      rawEmployees,
+      period,
+    ]
+  );
 
   // Đóng dropdown khi click bên ngoài
   useEffect(() => {
@@ -430,8 +1085,8 @@ export default function BatchPayrollPage() {
       full_name: r.fullName || "Nhân viên",
       employee_code: r.employeeCode || `NV${String(idx + 1).padStart(3, "0")}`,
       department: r.department || "Phòng Kỹ Thuật",
-      position: "Nhân viên",
-      role: "EMPLOYEE" as const,
+      position: r.position || "Nhân viên",
+      role: (r.role as UserRole) || "EMPLOYEE",
       permissions: ["ALL"],
       status: "active" as const,
       created_at: new Date().toISOString(),
@@ -443,6 +1098,9 @@ export default function BatchPayrollPage() {
   // 0. Hàm trích xuất & tính toán tự động từ Chấm công, Nhân sự và Tạm ứng ERP
   const fetchPayrollFromERP = useCallback(async (silent = false) => {
     if (isSyncingRef.current) return;
+
+
+
     isSyncingRef.current = true;
     if (!silent) {
       setIsSyncingERP(true);
@@ -478,7 +1136,7 @@ export default function BatchPayrollPage() {
       if (!silent) {
         setSyncMessage({
           type: "success",
-          text: `Đã tự động trích xuất và tính toán bảng lương cho ${rawWithAllowances.length} nhân sự từ dữ liệu Chấm công & Tạm ứng tháng ${selectedMonth}.`,
+          text: `Đã tính lương tự động ${rawWithAllowances.length} nhân sự (${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]})`,
         });
       }
     } catch (err: unknown) {
@@ -494,7 +1152,7 @@ export default function BatchPayrollPage() {
         setIsSyncingERP(false);
       }
     }
-  }, [selectedMonth, period]);
+  }, [companyName, selectedMonth, period]);
 
   // 1. Tự động đồng bộ khi vào trang hoặc khi đổi tháng / kỳ tính thuế / nguồn dữ liệu (KHÔNG để rawEmployees vào deps để tránh loop)
   useEffect(() => {
@@ -502,6 +1160,20 @@ export default function BatchPayrollPage() {
       fetchPayrollFromERP(false);
     }
   }, [selectedMonth, period, dataSource, fetchPayrollFromERP]);
+
+  // Lắng nghe tín hiệu cập nhật nhân sự toàn cục (Single Source of Truth) để làm mới bảng lương
+  useEffect(() => {
+    const handleEmployeeUpdated = () => {
+      fetchCompanyEmployees();
+      if (dataSource === "system") {
+        fetchPayrollFromERP(true);
+      }
+    };
+    window.addEventListener("employee_updated", handleEmployeeUpdated);
+    return () => {
+      window.removeEventListener("employee_updated", handleEmployeeUpdated);
+    };
+  }, [fetchCompanyEmployees, fetchPayrollFromERP, dataSource]);
 
   // 2. Tự động tính lại khi đổi kỳ thuế H1/H2 nếu đang dùng file Excel tải lên
   useEffect(() => {
@@ -515,7 +1187,7 @@ export default function BatchPayrollPage() {
     }
   }, [period]);
 
-  // 3. Tự động cập nhật ngầm khi người dùng quay lại tab hoặc khi có thay đổi từ Chấm công / Tạm ứng
+  // 3. Tự động cập nhật ngầm liên tục: khi quay lại tab, khi có sự kiện chấm công/lưu trữ, và polling định kỳ 30s
   useEffect(() => {
     if (dataSource !== "system" || !isAutoSyncEnabled) return;
 
@@ -531,16 +1203,186 @@ export default function BatchPayrollPage() {
     };
     window.addEventListener("storage", handleStorage);
 
+    const handleAttendanceUpdated = () => {
+      fetchPayrollFromERP(true);
+    };
+    window.addEventListener("attendance_updated", handleAttendanceUpdated);
+
+    // Tự động đồng bộ ngầm định kỳ mỗi 30 giây khi tab đang hiển thị
+    const autoSyncInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchPayrollFromERP(true);
+      }
+    }, 30000);
+
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("attendance_updated", handleAttendanceUpdated);
+      clearInterval(autoSyncInterval);
     };
   }, [dataSource, isAutoSyncEnabled, fetchPayrollFromERP]);
 
   const handleExtractFromAttendanceAndAdvances = () => {
+    if (isCurrentMonthAttendanceLocked) {
+      alert(`Kỳ lương Tháng ${selectedMonth} đã được CHỐT & KHÓA AN TOÀN. Toàn bộ dữ liệu lương đã đóng băng, không thể đồng bộ lại hoặc ghi đè!`);
+      return;
+    }
     setDataSource("system");
     fetchPayrollFromERP(false);
   };
+
+  // In Phiếu Lương Cá Nhân Chuyên Nghiệp (Isolated Iframe Print Engine - Chống trang trắng 100%)
+  const handlePrintPayslip = () => {
+    const printElement = document.getElementById("payslip-modal-printable");
+    if (!printElement) {
+      window.print();
+      return;
+    }
+
+    // Xóa iframe in cũ nếu còn tồn tại
+    const oldIframe = document.getElementById("payslip-print-iframe");
+    if (oldIframe) {
+      oldIframe.remove();
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "payslip-print-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.top = "0";
+    iframe.style.left = "0";
+    iframe.style.width = "100%";
+    iframe.style.height = "100%";
+    iframe.style.zIndex = "-99999";
+    iframe.style.opacity = "0.01";
+    iframe.style.pointerEvents = "none";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      window.print();
+      return;
+    }
+
+    const styleSheets = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((el) => el.outerHTML)
+      .join("\n");
+
+    const cloned = printElement.cloneNode(true) as HTMLElement;
+    cloned.querySelectorAll("[class*='print:hidden'], button, input[type='checkbox']").forEach((el) => el.remove());
+
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html lang="vi">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Phieu_Luong_${selectedEmployeeForPayslip?.employeeCode || "NV"}_Thang_${selectedMonth}</title>
+        ${styleSheets}
+        <style>
+          @page {
+            size: A4 portrait;
+            margin: 6mm 8mm;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            box-sizing: border-box !important;
+            animation: none !important;
+            transition: none !important;
+          }
+          html, body {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-family: var(--font-be-vietnam-pro), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+            font-size: 11.5px !important;
+            line-height: 1.35 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+          }
+          .payslip-print-wrapper {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 6px 10px !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 10px !important;
+          }
+          .payslip-print-wrapper > * {
+            max-height: none !important;
+            overflow: visible !important;
+            opacity: 1 !important;
+            transform: none !important;
+          }
+          .print-break-inside-avoid {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          .font-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="payslip-print-wrapper">
+          ${cloned.innerHTML}
+        </div>
+      </body>
+      </html>
+    `);
+    doc.close();
+
+    const runPrint = () => {
+      try {
+        if (!iframe.contentWindow) return;
+        iframe.contentWindow.focus();
+        iframe.contentWindow.onafterprint = () => {
+          setTimeout(() => {
+            try {
+              if (document.body.contains(iframe)) {
+                iframe.remove();
+              }
+            } catch {}
+          }, 500);
+        };
+        iframe.contentWindow.print();
+      } catch (err) {
+        console.error("Print error:", err);
+        const printWin = window.open("", "_blank", "width=850,height=1100");
+        if (printWin) {
+          printWin.document.open();
+          printWin.document.write(doc.documentElement.outerHTML);
+          printWin.document.close();
+          setTimeout(() => {
+            printWin.focus();
+            printWin.print();
+          }, 350);
+        }
+      }
+    };
+
+    setTimeout(runPrint, 350);
+  };
+
+  // Bắt phím tắt Ctrl + P / Cmd + P khi modal phiếu lương đang mở để tự động in qua iframe chống trang trắng
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && selectedEmployeeForPayslip) {
+        e.preventDefault();
+        handlePrintPayslip();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedEmployeeForPayslip]);
 
   // 1. Tải file mẫu
   const handleDownloadTemplate = async () => {
@@ -553,6 +1395,10 @@ export default function BatchPayrollPage() {
 
   // 2. Nạp dữ liệu mẫu nhanh (1-click Demo)
   const handleLoadSampleData = () => {
+    if (isCurrentMonthAttendanceLocked) {
+      alert(`Kỳ lương Tháng ${selectedMonth} đã được CHỐT & KHÓA. Vui lòng mở khóa trước khi nạp dữ liệu mới!`);
+      return;
+    }
     const formattedSample: RawEmployeeRow[] = SAMPLE_EMPLOYEES_DATA.map((emp, index) => ({
       ...emp,
       rowNumber: index + 3,
@@ -574,6 +1420,12 @@ export default function BatchPayrollPage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (isCurrentMonthAttendanceLocked) {
+      alert(`Kỳ lương Tháng ${selectedMonth} đã được CHỐT & KHÓA. Không thể tải file Excel để ghi đè dữ liệu!`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
 
     try {
       setFileName(file.name);
@@ -637,6 +1489,25 @@ export default function BatchPayrollPage() {
     }
   };
 
+  // 6. Xuất Bảng kê Chi trả Lương Ngân hàng (Internet Banking Batch Transfer)
+  const handleExportBankTransfer = async () => {
+    const targetList = filteredCalculated.length > 0 ? filteredCalculated : calculatedList;
+    if (targetList.length === 0) {
+      alert("Chưa có dữ liệu nhân sự để xuất bảng kê ngân hàng.");
+      return;
+    }
+    try {
+      await exportBankTransferExcel(
+        targetList,
+        selectedMonth,
+        companyName,
+        companyEmployeesRef.current.length > 0 ? companyEmployeesRef.current : companyEmployees
+      );
+    } catch (err: unknown) {
+      alert("Lỗi khi xuất bảng kê ngân hàng: " + ((err instanceof Error ? err.message : undefined) || "Lỗi không xác định"));
+    }
+  };
+
   // Danh sách các phòng ban duy nhất để lọc
   const departments = Array.from(
     new Set(rawEmployees.map((r) => r.department).filter(Boolean))
@@ -645,6 +1516,11 @@ export default function BatchPayrollPage() {
   // Lọc dữ liệu kết quả để hiển thị bảng theo Cây nhân sự & Phòng ban
   const filteredCalculated = useMemo(() => {
     return calculatedList.filter((item: CalculatedEmployeePayroll) => {
+      // 0. Lọc ẩn nhân sự 0 ngày công và 0đ lương (nếu bật toggle)
+      if (hideZeroWorkDays && (item.actualWorkDays ?? 0) === 0 && (item.grossSalary ?? 0) === 0) {
+        return false;
+      }
+
       // 1. Tìm kiếm theo từ khóa
       const matchSearch =
         !searchTerm ||
@@ -676,7 +1552,7 @@ export default function BatchPayrollPage() {
 
       return matchSearch && matchTree && matchDept;
     });
-  }, [calculatedList, searchTerm, treeSelectedEmpId, treeSelectedDept, treeSelectedEmp, selectedDept]);
+  }, [calculatedList, searchTerm, treeSelectedEmpId, treeSelectedDept, treeSelectedEmp, selectedDept, hideZeroWorkDays, isElevated, user]);
 
   // Tổng hợp quỹ lương động theo kết quả lọc (Cây nhân sự / Bộ phận / Tìm kiếm)
   const displaySummary = useMemo((): PayrollBatchSummary | null => {
@@ -696,6 +1572,11 @@ export default function BatchPayrollPage() {
     const totalFinalTakeHome = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.finalTakeHome, 0);
     const totalEmployerCost = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalEmployerCost, 0);
 
+    const totalBonus = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.bonusAmount || 0), 0);
+    const totalOtherDeductions = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.otherDeductions || 0), 0);
+    const totalNegativeClawback = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.isNegativeTakeHome && item.clawbackAmount ? item.clawbackAmount : 0), 0);
+    const totalActualBaseSalary = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.actualBaseSalary, 0);
+
     const departments: { [dept: string]: number } = {};
     filteredCalculated.forEach((emp) => {
       departments[emp.department] = (departments[emp.department] || 0) + 1;
@@ -706,6 +1587,10 @@ export default function BatchPayrollPage() {
       totalEmployees: filteredCalculated.length,
       totalGross,
       totalBaseSalary,
+      totalActualBaseSalary,
+      totalBonus,
+      totalOtherDeductions,
+      totalNegativeClawback,
       totalAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.totalAllowances || 0), 0),
       totalTaxExemptAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.nonTaxableAllowances, 0),
       totalTaxableAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.taxableAllowances, 0),
@@ -721,6 +1606,13 @@ export default function BatchPayrollPage() {
       departments,
     };
   }, [summary, filteredCalculated, treeSelectedEmpId, treeSelectedDept, selectedDept, searchTerm]);
+
+  // Đếm số lượng nhân sự có 0 ngày công và 0đ lương trong kỳ
+  const zeroWorkDaysCount = useMemo(() => {
+    return calculatedList.filter(
+      (emp) => (emp.actualWorkDays ?? 0) === 0 && (emp.grossSalary ?? 0) === 0
+    ).length;
+  }, [calculatedList]);
 
   const totalErrors = validationErrors.filter((e) => e.severity === "error").length;
   const totalWarnings = validationErrors.filter((e) => e.severity === "warning").length;
@@ -740,6 +1632,52 @@ export default function BatchPayrollPage() {
       ) || (filteredCalculated.length > 0 ? filteredCalculated[0] : calculatedList[0])
     );
   }, [user, isElevated, calculatedList, filteredCalculated]);
+
+  const [employeeShowAllBrackets, setEmployeeShowAllBrackets] = useState(false);
+  const [employeeAllowanceTab, setEmployeeAllowanceTab] = useState<"exempt" | "taxable" | "ot">("exempt");
+
+  const effectiveTaxRate = useMemo(() => {
+    if (!myPayslip || !myPayslip.grossSalary || myPayslip.grossSalary <= 0) return "0.00";
+    return new Decimal(myPayslip.pitAmount || 0)
+      .dividedBy(myPayslip.grossSalary)
+      .times(100)
+      .toFixed(2);
+  }, [myPayslip]);
+
+  // Phân rã 7 bậc thuế lũy tiến cho phiếu lương cá nhân của nhân viên
+  const myPayslipTaxBrackets = useMemo(() => {
+    if (!myPayslip || myPayslip.contractType === "PROBATION" || myPayslip.taxCalculationMethod === "FLAT_10") {
+      return [];
+    }
+    const assessableD = new Decimal(Math.max(0, myPayslip.assessableIncome || 0));
+    const brackets: { bracket: number; rate: number; taxableInBracket: number; taxAmount: number }[] = [];
+
+    for (let i = 0; i < TAX_RULES.BRACKETS_7.length; i++) {
+      const b = TAX_RULES.BRACKETS_7[i];
+      const bMinD = new Decimal(b.min);
+      const bMaxD = new Decimal(b.max);
+      const rateD = new Decimal(b.rate);
+
+      if (assessableD.greaterThan(bMinD)) {
+        const taxableInBracketD = Decimal.min(assessableD.minus(bMinD), bMaxD.minus(bMinD));
+        const taxAmountD = taxableInBracketD.times(rateD).round();
+        brackets.push({
+          bracket: b.bracket,
+          rate: b.rate,
+          taxableInBracket: taxableInBracketD.toNumber(),
+          taxAmount: taxAmountD.toNumber(),
+        });
+      } else {
+        brackets.push({
+          bracket: b.bracket,
+          rate: b.rate,
+          taxableInBracket: 0,
+          taxAmount: 0,
+        });
+      }
+    }
+    return brackets;
+  }, [myPayslip]);
 
     // Nếu chưa đăng nhập, hiển thị thông báo đăng nhập
   if (!authLoading && !user) {
@@ -768,37 +1706,1363 @@ export default function BatchPayrollPage() {
     );
   }
 
-  return (
-    <div className="w-full mx-auto px-1 sm:px-2 md:px-3 py-2 space-y-5">
-      {/* HEADER SECTION (FULL WIDTH MÀN HÌNH 22" ĐẾN 32") */}
-      <div className="w-full mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl">
-              <Building2 size={24} />
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5 flex-wrap">
-              <span>{isElevated ? "Bảng Lương Doanh Nghiệp & Kế Toán (Batch Excel)" : "Bảng Lương & Thu Nhập Cá Nhân"}</span>
-            </h1>
+  // =========================================================================
+  // GIAO DIỆN PHIẾU LƯƠNG CÁ NHÂN DÀNH CHO NHÂN VIÊN (ROLE: EMPLOYEE)
+  // Bảo mật tuyệt đối: Ẩn 100% công cụ quản trị, bảng tính hàng loạt, chi phí DN
+  // =========================================================================
+  if (!isElevated) {
+    return (
+      <div className="w-full max-w-7xl 2xl:max-w-[1700px] mx-auto px-3 sm:px-4 md:px-6 py-4 space-y-6 font-sans">
+        {/* Header phiếu lương cá nhân chuẩn Desktop ERP */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl shrink-0">
+                <FileText size={24} weight="duotone" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1.5">
+                    <FileText size={13} weight="bold" />
+                    <span>Phiếu lương điện tử chính thức • Kỳ lương: Tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}</span>
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
+                  Phiếu Lương &amp; Thuế TNCN Cá Nhân
+                </h1>
+              </div>
+            </div>
+          </div>
+
+          <div className="print:hidden flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap shrink-0 overflow-x-auto pb-0.5 sm:pb-0">
+            {/* Bộ chọn tháng */}
+            <MonthCalendarPicker
+              value={selectedMonth}
+              onChange={(val) => handleMonthChange(val)}
+              label=""
+              className="w-38 sm:w-44 shrink-0"
+            />
+
+            {/* Tải PDF phiếu lương */}
+            <button
+              type="button"
+              onClick={() => {
+                if (myPayslip) {
+                  setSelectedEmployeeForPayslip(myPayslip);
+                  setTimeout(() => {
+                    handlePrintPayslip();
+                  }, 200);
+                }
+              }}
+              disabled={!myPayslip}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-50 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+              title="Tải PDF phiếu lương cá nhân"
+            >
+              <FileDown size={15} weight="bold" />
+              <span>Tải PDF Phiếu Lương</span>
+            </button>
+
+            {/* Xem quy chế */}
             <button
               type="button"
               onClick={() => setIsPolicyGuideOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
-              title="Xem hướng dẫn quy chế bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+              title="Xem giải thích quy chế tính lương & thuế"
             >
-              <Info size={15} weight="bold" />
-              <span>Hướng dẫn quy chế</span>
+              <BookOpen size={15} weight="bold" />
+              <span>Quy chế</span>
             </button>
           </div>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-3xl">
-            Giải pháp tính toán hàng loạt bảng lương hàng trăm/hàng nghìn nhân viên trong tích tắc:
-            Tự động bóc tách OT miễn thuế, trích nộp BHXH/YT/TN, khấu trừ tạm ứng và xuất file Excel chuẩn Kế toán.
-          </p>
+        </div>
+
+        {/* Trạng thái Loading hoặc Empty */}
+        {isSyncingERP ? (
+          <div className="py-20 text-center space-y-3 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <RefreshCw size={32} className="animate-spin text-emerald-600 mx-auto" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Đang tải dữ liệu phiếu lương tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}...
+            </p>
+            <p className="text-xs text-slate-400">
+              Đang đồng bộ tự động từ hệ thống Chấm công &amp; Tạm ứng lương
+            </p>
+          </div>
+        ) : !myPayslip ? (
+          <div className="py-16 px-4 text-center space-y-4 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center mx-auto">
+              <AlertTriangle size={28} weight="duotone" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Chưa có dữ liệu bảng lương tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                Bảng lương kỳ này chưa được lập hoặc chưa có dữ liệu chấm công được ghi nhận. Vui lòng liên hệ Phòng Nhân sự / Kế toán nếu cần hỗ trợ.
+              </p>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => fetchPayrollFromERP(false)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+              >
+                <RefreshCw size={14} />
+                <span>Kiểm tra lại dữ liệu</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          (() => {
+            const actualWorkDays = myPayslip.actualWorkDays !== undefined ? myPayslip.actualWorkDays : 26;
+            const standardWorkDays = myPayslip.standardWorkDays || 26;
+            const paidLeaveDays = myPayslip.paidLeaveDays || 0;
+            const unpaidLeaveDays = myPayslip.unpaidLeaveDays || 0;
+            const totalPaidDays = Math.round((actualWorkDays + paidLeaveDays) * 10) / 10;
+            const actualWorkHours = myPayslip.actualWorkHours !== undefined ? myPayslip.actualWorkHours : Math.round(actualWorkDays * 8 * 10) / 10;
+            const paidLeaveHours = Math.round(paidLeaveDays * 8 * 10) / 10;
+            const totalPaidHours = Math.round(totalPaidDays * 8 * 10) / 10;
+            const otNormalHours = myPayslip.otNormalHours ?? 0;
+            const otWeekendHours = myPayslip.otWeekendHours ?? 0;
+            const otHolidayHours = myPayslip.otHolidayHours ?? 0;
+            const totalOTHours = myPayslip.totalOTHours ?? (otNormalHours + otWeekendHours + otHolidayHours);
+            const totalWorkHours = myPayslip.totalWorkHours ?? Math.round((actualWorkHours + totalOTHours) * 10) / 10;
+            const actualBaseSalary = myPayslip.actualBaseSalary ?? myPayslip.baseSalary;
+            const isProbation = myPayslip.contractType === 'PROBATION' || myPayslip.taxCalculationMethod === 'FLAT_10';
+            const isInsuranceExempt = myPayslip.isInsuranceExemptDueToUnpaidLeave || isProbation;
+            const hasBank = Boolean(myPayslip.bankAccountNumber && myPayslip.bankAccountNumber.trim());
+
+            const exemptAllowancesList = myPayslip.allowanceBreakdown?.filter((a) => a.category === "tax_exempt") || [];
+            const taxableAllowancesList = myPayslip.allowanceBreakdown?.filter((a) => a.category === "taxable") || [];
+            const exemptAllowancesCount = exemptAllowancesList.length > 0 ? exemptAllowancesList.length : (myPayslip.nonTaxableAllowances > 0 ? 1 : 0);
+            const taxableAllowancesCount = taxableAllowancesList.length > 0 ? taxableAllowancesList.length : (myPayslip.taxableAllowances > 0 ? 1 : 0);
+
+            const activeTaxBrackets = myPayslipTaxBrackets.filter((tb) => tb.taxableInBracket > 0);
+            const maxActiveBracket = activeTaxBrackets.length > 0 ? Math.max(...activeTaxBrackets.map((b) => b.bracket)) : 0;
+
+            const getAllowanceIcon = (name: string) => {
+              const lower = name.toLowerCase();
+              if (lower.includes("ăn") || lower.includes("trưa") || lower.includes("cơm")) return <ForkKnife size={13} className="text-emerald-500 shrink-0" />;
+              if (lower.includes("xăng") || lower.includes("đi lại") || lower.includes("xe")) return <Car size={13} className="text-blue-500 shrink-0" />;
+              if (lower.includes("điện thoại") || lower.includes("liên lạc") || lower.includes("phone")) return <PhoneCall size={13} className="text-teal-500 shrink-0" />;
+              if (lower.includes("trang phục") || lower.includes("đồng phục")) return <TShirt size={13} className="text-purple-500 shrink-0" />;
+              if (lower.includes("nhà ở") || lower.includes("thuê nhà")) return <HouseLine size={13} className="text-indigo-500 shrink-0" />;
+              if (lower.includes("chuyên cần")) return <Target size={13} className="text-amber-500 shrink-0" />;
+              if (lower.includes("trách nhiệm")) return <Briefcase size={13} className="text-blue-500 shrink-0" />;
+              if (lower.includes("thâm niên")) return <Medal size={13} className="text-amber-500 shrink-0" />;
+              if (lower.includes("con nhỏ") || lower.includes("con")) return <Baby size={13} className="text-rose-500 shrink-0" />;
+              return <Coins size={13} className="text-slate-400 shrink-0" />;
+            };
+
+            return (
+              <div className="space-y-6">
+                {/* 1. TRÊN CÙNG: THÔNG TIN NHÂN SỰ & TÀI KHOẢN THỤ HƯỞNG */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-base shrink-0">
+                        <User size={20} weight="bold" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                          {formatFullName(myPayslip.fullName)}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          Mã NV: <strong className="font-mono text-slate-800 dark:text-slate-200">{myPayslip.employeeCode}</strong> • {myPayslip.department}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-500">Chức vụ / Vị trí:</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{myPayslip.position || "Nhân viên"}</span>
+                      </div>
+                      <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-500">Tài khoản nhận lương:</span>
+                        {hasBank ? (
+                          <span className="font-mono font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <Bank size={14} className="text-emerald-600" />
+                            <span>{myPayslip.bankName || "Ngân hàng"} - {myPayslip.bankAccountNumber}</span>
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
+                            <HandCoins size={14} />
+                            <span>Chi tiền mặt tại thủ quỹ</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Chú thích định mức áp dụng */}
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-[10.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <strong>Định mức áp dụng:</strong> Giảm trừ bản thân 11.000.000 đ/tháng. Giảm trừ người phụ thuộc 4.400.000 đ/tháng. Trần BHXH/BHYT: 46.800.000 đ.
+                  </div>
+                </div>
+
+                {/* 2. HÀNG GIỮA: 2 CỘT CÂN ĐỐI (TRÁI: LƯƠNG & HỢP ĐỒNG, PHẢI: PHỤ CẤP & LÀM THÊM GIỜ) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                  {/* CỘT TRÁI (LG: 6 CỘT): THÔNG SỐ HỢP ĐỒNG & LƯƠNG CƠ BẢN */}
+                  <div className="lg:col-span-6 h-full flex flex-col">
+                    {/* Thẻ 1: Thông số Hợp đồng & Lương Cơ Bản */}
+                    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs h-full flex flex-col">
+                      {/* Header Card */}
+                      <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between min-h-[57px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileText size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                            Thông số Hợp đồng &amp; Lương Thỏa thuận
+                          </span>
+                        </div>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {formatVND(myPayslip.grossSalary)}
+                        </span>
+                      </div>
+
+                      {/* Body */}
+                      <div className="p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between">
+                      {/* Trạng thái Hợp đồng lao động thực tế của nhân sự */}
+                      <div>
+                        {isProbation ? (
+                          <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-800 dark:text-amber-300">
+                            <span className="size-2 rounded-full bg-amber-500 shrink-0"></span>
+                            <span>Hợp đồng thử việc (Thuế 10%)</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                            <span className="size-2 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span>Hợp đồng chính thức (Tính thuế lũy tiến)</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Lương Gross thỏa thuận */}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+                          Lương Gross thỏa thuận (VNĐ):
+                        </label>
+                        <div className="relative">
+                          <div className="w-full h-11 px-3.5 pr-12 text-base font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white flex items-center shadow-2xs">
+                            {formatVND(myPayslip.grossSalary)}
+                          </div>
+                          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                            đ
+                          </span>
+                        </div>
+                        {/* Quick info chips */}
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-emerald-600 text-white font-bold shadow-2xs">
+                            {actualWorkDays}/{standardWorkDays} công chuẩn
+                          </span>
+                          <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {actualWorkHours}h làm việc
+                          </span>
+                          {totalOTHours > 0 && (
+                            <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold">
+                              +{totalOTHours}h OT
+                            </span>
+                          )}
+                          {paidLeaveDays > 0 && (
+                            <span className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
+                              {paidLeaveDays} ngày phép
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Người phụ thuộc (Liên kết trực tiếp Module Người phụ thuộc) & Vùng lương */}
+                      <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              Người phụ thuộc:
+                            </label>
+                            {myPayslip.dependentsCount > 0 ? (
+                              <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                -{formatVND(myPayslip.dependentDeduction)}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-mono text-slate-400">0 đ</span>
+                            )}
+                          </div>
+                          
+                          {/* Thẻ liên kết trực tiếp với Module Người phụ thuộc */}
+                          <Link
+                            href="/toi-uu-thue?tab=dependents"
+                            className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs text-slate-800 dark:text-slate-200 hover:bg-indigo-50/60 hover:border-indigo-300 dark:hover:bg-indigo-950/40 transition-all group cursor-pointer"
+                            title="Bấm để xem chi tiết danh sách người phụ thuộc đã đăng ký tại module Người phụ thuộc"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <UsersThree size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                              <span className="font-bold font-mono text-slate-900 dark:text-white">
+                                {myPayslip.dependentsCount} người
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">
+                              <span>Hồ sơ</span>
+                              <ArrowRight size={11} />
+                            </span>
+                          </Link>
+                          <p className="text-[10px] text-slate-400 mt-1">Giảm 4.4Tr/người/tháng</p>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            Vùng lương (Trần BHTN):
+                          </label>
+                          <div className="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs text-slate-800 dark:text-slate-200">
+                            <span className="truncate font-medium">Vùng I (5.310.000 đ) — Hà Nội, TP.HCM</span>
+                            <MapPin size={14} className="text-slate-400 shrink-0" />
+                          </div>
+                          <p className="text-[10px] text-slate-400 mt-1">Trần: 106.200.000 đ</p>
+                        </div>
+                      </div>
+
+                      {/* Mức đóng bảo hiểm */}
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                          Mức đóng Bảo hiểm bắt buộc:
+                        </label>
+                        <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3.5 h-3.5 rounded-full border-2 border-emerald-600 flex items-center justify-center shrink-0">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-600"></div>
+                            </div>
+                            <span>
+                              {isInsuranceExempt
+                                ? "Miễn đóng BH (Nghỉ không lương >= 14 ngày hoặc Hợp đồng thử việc)"
+                                : "Đóng theo lương thực tế (tối đa bằng mức trần 46.8Tr)"}
+                            </span>
+                          </div>
+                          <div className="pl-5 text-[11px] text-slate-400">
+                            Lương căn cứ đóng BH kỳ này:{" "}
+                            <strong className="font-mono text-slate-700 dark:text-slate-300">
+                              {formatVND(myPayslip.baseSalary)}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CỘT PHẢI (LG: 6 CỘT): PHỤ CẤP & LÀM THÊM GIỜ (3 NHÓM THEO LUẬT) */}
+                  <div className="lg:col-span-6 h-full flex flex-col">
+                    {/* Thẻ 2: Phụ cấp & Làm thêm giờ (3 Nhóm theo Luật) */}
+                    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs h-full flex flex-col">
+                      {/* Header Card */}
+                      <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between min-h-[57px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Briefcase size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                Phụ cấp &amp; Làm thêm giờ (3 Nhóm)
+                              </span>
+                              {((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0)) > 0 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                  +{formatVND((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0))}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 3 Sub-tabs */}
+                      <div className="p-4 sm:p-5 space-y-3 flex-1 flex flex-col justify-between">
+                        <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-[11px] font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => setEmployeeAllowanceTab("exempt")}
+                            className={`py-1.5 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
+                              employeeAllowanceTab === "exempt"
+                                ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs font-bold"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            1. Miễn thuế ({exemptAllowancesCount})
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setEmployeeAllowanceTab("taxable")}
+                            className={`py-1.5 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
+                              employeeAllowanceTab === "taxable"
+                                ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-2xs font-bold"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            2. Chịu thuế ({taxableAllowancesCount})
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setEmployeeAllowanceTab("ot")}
+                            className={`py-1.5 px-1 rounded-lg transition-all text-center truncate cursor-pointer ${
+                              employeeAllowanceTab === "ot"
+                                ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-2xs font-bold"
+                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            3. Làm thêm ({totalOTHours}h)
+                          </button>
+                        </div>
+
+                        {/* Tab 1: Miễn thuế */}
+                        {employeeAllowanceTab === "exempt" && (
+                          <div className="space-y-2.5 pt-1">
+                            <div className="p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-start gap-1.5">
+                              <Info size={14} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>
+                                Các khoản phụ cấp này <strong>không phải đóng BHXH</strong> và được <strong>miễn thuế TNCN</strong> theo định mức quy định.
+                              </span>
+                            </div>
+
+                            <div className="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                              <div className="pt-2 flex items-center justify-between">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                  <ForkKnife size={13} className="text-emerald-600" />
+                                  <span>Ăn trưa / giữa ca (MEAL)</span>
+                                </span>
+                                <div className="text-right">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                    {formatVND(myPayslip.nonTaxableAllowances > 0 ? Math.min(myPayslip.nonTaxableAllowances, 730_000) : 0)}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block">Trần miễn: 730k/tháng</span>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 flex items-center justify-between">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                  <TShirt size={13} className="text-emerald-600" />
+                                  <span>Trang phục (UNIFORM)</span>
+                                </span>
+                                <div className="text-right">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
+                                  <span className="text-[10px] text-slate-400 block">Trần miễn: 5tr/năm (~416k/th)</span>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 flex items-center justify-between">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                  <PhoneCall size={13} className="text-emerald-600" />
+                                  <span>Điện thoại / Liên lạc (PHONE)</span>
+                                </span>
+                                <div className="text-right">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                    {formatVND(Math.max(0, (myPayslip.nonTaxableAllowances || 0) - 730_000))}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block">Khoán chi miễn 100%</span>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 flex items-center justify-between">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                  <Car size={13} className="text-emerald-600" />
+                                  <span>Xăng xe / Đi lại (TRANSPORT)</span>
+                                </span>
+                                <div className="text-right">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
+                                  <span className="text-[10px] text-slate-400 block">Khoán công tác có chứng từ</span>
+                                </div>
+                              </div>
+
+                              <div className="pt-2 flex items-center justify-between">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                  <HouseLine size={13} className="text-emerald-600" />
+                                  <span>Hỗ trợ Nhà ở / Thuê nhà (HOUSING)</span>
+                                </span>
+                                <div className="text-right">
+                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
+                                  <span className="text-[10px] text-slate-400 block">Tính thuế tối đa 15% TNCT khác</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Tab 2: Chịu thuế */}
+                        {employeeAllowanceTab === "taxable" && (
+                          <div className="space-y-2.5 pt-1">
+                            <div className="p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/40 text-[11px] text-purple-800 dark:text-purple-300 flex items-start gap-1.5">
+                              <Info size={14} className="shrink-0 mt-0.5 text-purple-600 dark:text-purple-400" />
+                              <span>
+                                Các khoản phụ cấp hiệu suất, trách nhiệm tính vào thu nhập chịu thuế TNCN khi quyết toán.
+                              </span>
+                            </div>
+
+                            <div className="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                              {taxableAllowancesList.length > 0 ? (
+                                taxableAllowancesList.map((a, i) => (
+                                  <div key={i} className="pt-2 flex items-center justify-between">
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                      {getAllowanceIcon(a.name)}
+                                      <span>{a.name}</span>
+                                    </span>
+                                    <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
+                                      {formatVND(a.totalAmount)}
+                                    </span>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="pt-2 flex items-center justify-between">
+                                  <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                    <Briefcase size={13} className="text-purple-600" />
+                                    <span>Phụ cấp chức vụ / Trách nhiệm / Chuyên cần</span>
+                                  </span>
+                                  <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
+                                    {formatVND(myPayslip.taxableAllowances)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Tab 3: Làm thêm giờ OT */}
+                        {employeeAllowanceTab === "ot" && (
+                          <div className="space-y-2.5 pt-1">
+                            <div className="p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-1.5">
+                              <Info size={14} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                              <span>
+                                Tiền làm thêm giờ (OT 150%, 200%, 300%) theo Điều 98 BLLĐ 2019. Phần phụ trội được <strong>MIỄN THUẾ TNCN 100%</strong>.
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-[11px]">
+                              <div>
+                                <span className="text-slate-500 block text-[10px]">Ngày thường (150%):</span>
+                                <strong className="font-mono text-slate-900 dark:text-white">{otNormalHours}h</strong>
+                                {myPayslip.otNormalAmount > 0 && (
+                                  <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otNormalAmount)}</div>
+                                )}
+                              </div>
+                              <div>
+                                <span className="text-slate-500 block text-[10px]">Ngày nghỉ (200%):</span>
+                                <strong className="font-mono text-slate-900 dark:text-white">{otWeekendHours}h</strong>
+                                {myPayslip.otWeekendAmount > 0 && (
+                                  <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otWeekendAmount)}</div>
+                                )}
+                              </div>
+                              <div>
+                                <span className="text-slate-500 block text-[10px]">Ngày lễ (300%):</span>
+                                <strong className="font-mono text-slate-900 dark:text-white">{otHolidayHours}h</strong>
+                                {myPayslip.otHolidayAmount > 0 && (
+                                  <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otHolidayAmount)}</div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1 text-xs pt-1">
+                              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                                <span>• Phần trả theo giờ chuẩn (chịu thuế):</span>
+                                <span className="font-mono">{formatVND(myPayslip.otTaxableAmount)}</span>
+                              </div>
+                              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                                <span>• Phần phụ trội làm thêm giờ (MIỄN THUẾ):</span>
+                                <span className="font-mono">+{formatVND(myPayslip.otExemptAmount)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. DƯỚI CÙNG: TOÀN BỘ KẾT QUẢ QUY ĐỔI & DIỄN GIẢI CHI TIẾT */}
+                <div className="space-y-5">
+                  {/* Thẻ 1: Thẻ Đen Kết Quả Tổng Quan (Dark Result Card) */}
+                  <div className="p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl shadow-xl border border-slate-800">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                        <div>
+                          <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-400 block mb-1">
+                            Kết quả quy đổi Gross ➔ Net
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                              {myPayslip.isNegativeTakeHome
+                                ? "Lương Thực Nhận: 0 đ"
+                                : hasBank
+                                ? `Lương Thực Nhận (NET): ${formatVND(myPayslip.netSalary)}`
+                                : `Thực Lĩnh Chi Tiền Mặt: ${formatVND(myPayslip.finalTakeHome)}`}
+                            </h3>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs">
+                              <Percent size={14} weight="bold" className="text-purple-400" />
+                              <span>Thuế suất thực tế:</span>
+                              <strong className="font-mono text-white text-sm">{effectiveTaxRate}%</strong>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-left sm:text-right flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                            Lương Gross
+                          </span>
+                          <span className="text-lg font-mono font-bold text-slate-100">
+                            {formatVND(myPayslip.grossSalary)}
+                          </span>
+                          <span className="text-[10px] text-slate-400 block font-mono">
+                            (CB: {formatVND(actualBaseSalary)}
+                            {myPayslip.totalAllowances > 0 ? ` + PC: ${formatVND(myPayslip.totalAllowances)}` : ""}
+                            {myPayslip.totalOTAmount > 0 ? ` + OT: ${formatVND(myPayslip.totalOTAmount)}` : ""})
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 4 Chỉ số cốt lõi */}
+                      <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-4">
+                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                          <span className="text-[10px] text-slate-400 block">Bảo hiểm NLĐ (10.5%)</span>
+                          <span className="text-xs sm:text-sm font-mono font-bold text-amber-400 mt-0.5 block">
+                            {isInsuranceExempt ? "0 đ" : formatDeductionVND(myPayslip.totalInsuranceEmployee)}
+                          </span>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                          <span className="text-[10px] text-slate-400 block">Thuế TNCN</span>
+                          <span className="text-xs sm:text-sm font-mono font-bold text-rose-400 mt-0.5 block">
+                            {formatDeductionVND(myPayslip.pitAmount)}
+                          </span>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                          <span className="text-[10px] text-slate-400 block">Giảm trừ gia cảnh</span>
+                          <span className="text-xs sm:text-sm font-mono font-bold text-emerald-400 mt-0.5 block">
+                            {formatVND(myPayslip.personalDeduction + myPayslip.dependentDeduction)}
+                          </span>
+                        </div>
+
+                        <div
+                          className="p-2.5 rounded-xl bg-white/5 border border-white/10"
+                          title="Tổng chi phí doanh nghiệp = Lương Gross + 21.5% Bảo hiểm NSDLĐ đóng"
+                        >
+                          <span className="text-[10px] text-slate-400 block">Doanh nghiệp trả</span>
+                          <span className="text-xs sm:text-sm font-mono font-bold text-blue-400 mt-0.5 block">
+                            {formatVND(myPayslip.totalEmployerCost ?? ((myPayslip.grossSalary || 0) + (myPayslip.totalInsuranceEmployer || 0)))}
+                          </span>
+                          <span className="text-[9px] text-slate-400 font-mono block mt-0.5">
+                            (Gross + 22% BH DN)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Thẻ 2: Bảng Diễn Giải Chi Tiết Khấu Trừ & Nghĩa Vụ Thuế (10 Mục chuẩn như ảnh) */}
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                      <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Receipt size={16} weight="duotone" className="text-emerald-600" />
+                          <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                            Chi tiết Khấu trừ &amp; Nghĩa vụ Thuế
+                          </h4>
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+                          {isProbation ? "Khấu trừ 10% tại nguồn" : "Biểu lũy tiến từng phần"}
+                        </span>
+                      </div>
+
+                      <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                        {/* 1. Lương cơ bản theo thỏa thuận */}
+                        <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                          <span>1. Lương cơ bản theo thỏa thuận</span>
+                          <span className="font-mono text-sm">{formatVND(actualBaseSalary)}</span>
+                        </div>
+
+                        {/* 2. Phụ cấp & Hỗ trợ (3 Nhóm theo Luật) */}
+                        <div className="py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                            <span>2. Phụ cấp &amp; Hỗ trợ (3 Nhóm theo Luật)</span>
+                            {myPayslip.totalAllowances > 0 ? (
+                              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                                +{formatVND(myPayslip.totalAllowances)}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                            )}
+                          </div>
+                          {myPayslip.totalAllowances > 0 && (
+                            <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
+                              {myPayslip.nonTaxableAllowances > 0 && (
+                                <div className="flex justify-between items-center">
+                                  <span>• Nhóm 1 (Được miễn thuế TNCN):</span>
+                                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                                    +{formatVND(myPayslip.nonTaxableAllowances)}
+                                  </span>
+                                </div>
+                              )}
+                              {myPayslip.taxableAllowances > 0 && (
+                                <div className="flex justify-between items-center">
+                                  <span>• Nhóm 2 (Chịu thuế TNCN):</span>
+                                  <span className="font-mono text-purple-600 dark:text-purple-400 font-medium">
+                                    +{formatVND(myPayslip.taxableAllowances)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 3. Tiền làm thêm giờ OT */}
+                        <div className="py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                            <span>
+                              3. Tiền làm thêm giờ {totalOTHours > 0 ? `(OT - ${totalOTHours}h)` : "(OT - 0h)"}
+                            </span>
+                            {myPayslip.totalOTAmount > 0 ? (
+                              <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">
+                                +{formatVND(myPayslip.totalOTAmount)}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                            )}
+                          </div>
+                          {myPayslip.totalOTAmount > 0 && (
+                            <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
+                              <div className="flex justify-between items-center">
+                                <span>• Phần trả bằng giờ bình thường (chịu thuế):</span>
+                                <span className="font-mono">{formatVND(myPayslip.otTaxableAmount)}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span>• Phần trả cao hơn quy định (MIỄN THUẾ TT 111):</span>
+                                <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                                  +{formatVND(myPayslip.otExemptAmount)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 4. Tổng thu nhập Gross */}
+                        <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
+                          <span>4. Tổng thu nhập Gross (1 + 2 + 3)</span>
+                          <span className="font-mono text-sm">{formatVND(myPayslip.grossSalary)}</span>
+                        </div>
+
+                        {/* 5. Các khoản thu nhập được miễn thuế */}
+                        <div className="py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                            <span>5. Các khoản thu nhập được miễn thuế</span>
+                            {((myPayslip.nonTaxableAllowances || 0) + (myPayslip.otExemptAmount || 0)) > 0 ? (
+                              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                                -{formatVND((myPayslip.nonTaxableAllowances || 0) + (myPayslip.otExemptAmount || 0))}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                            )}
+                          </div>
+                          {((myPayslip.nonTaxableAllowances || 0) + (myPayslip.otExemptAmount || 0)) > 0 && (
+                            <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
+                              {myPayslip.nonTaxableAllowances > 0 && (
+                                <div className="flex justify-between items-center">
+                                  <span>• Phụ cấp được miễn thuế (Ăn trưa, trang phục...):</span>
+                                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                                    -{formatVND(myPayslip.nonTaxableAllowances)}
+                                  </span>
+                                </div>
+                              )}
+                              {myPayslip.otExemptAmount > 0 && (
+                                <div className="flex justify-between items-center">
+                                  <span>• Tiền làm thêm giờ (OT) trả cao hơn quy định (TT 111):</span>
+                                  <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                                    -{formatVND(myPayslip.otExemptAmount)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 6. Thu nhập chịu thuế (TNCT) */}
+                        <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
+                          <span>6. Thu nhập chịu thuế (TNCT = Gross - Miễn thuế)</span>
+                          <span className="font-mono text-sm text-slate-900 dark:text-white">
+                            {formatVND(myPayslip.taxableIncome)}
+                          </span>
+                        </div>
+
+                        {/* 7. Bảo hiểm bắt buộc phần Người lao động (10.5%) */}
+                        <div className="py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
+                            <span>7. Bảo hiểm bắt buộc phần Người lao động (10.5%)</span>
+                            <span className="font-mono text-amber-600 dark:text-amber-400">
+                              {isInsuranceExempt ? "0 đ (Miễn đóng BH)" : formatDeductionVND(myPayslip.totalInsuranceEmployee)}
+                            </span>
+                          </div>
+                          {!isInsuranceExempt && (
+                            <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
+                              <div className="flex justify-between">
+                                <span>• Lương căn cứ đóng BH:</span>
+                                <span className="font-mono font-medium">
+                                  {formatVND(myPayslip.baseSalary)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• BHXH (8.0%):</span>
+                                <span className="font-mono">{formatVND(myPayslip.bhxhEmployee)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• BHYT (1.5%):</span>
+                                <span className="font-mono">{formatVND(myPayslip.bhytEmployee)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• BHTN (1.0%):</span>
+                                <span className="font-mono">{formatVND(myPayslip.bhtnEmployee)}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 8. Giảm trừ gia cảnh */}
+                        <div className="py-2.5 space-y-1 text-slate-600 dark:text-slate-400">
+                          <div className="flex justify-between font-semibold text-slate-700 dark:text-slate-300">
+                            <span>8. Giảm trừ gia cảnh</span>
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                              {isProbation ? "0 đ" : formatDeductionVND(myPayslip.personalDeduction + myPayslip.dependentDeduction)}
+                            </span>
+                          </div>
+                          {!isProbation && (
+                            <div className="pl-4 space-y-1 text-[11px] text-slate-500">
+                              <div className="flex justify-between">
+                                <span>• Giảm trừ bản thân người nộp thuế:</span>
+                                <span className="font-mono">{formatVND(myPayslip.personalDeduction)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• Giảm trừ người phụ thuộc ({myPayslip.dependentsCount} người x 4.4Tr):</span>
+                                <span className="font-mono">{formatVND(myPayslip.dependentDeduction)}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 9. Thu nhập tính thuế (TNTT) */}
+                        <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
+                          <span>9. Thu nhập tính thuế (TNTT = TNCT - BH - Giảm trừ)</span>
+                          <span className="font-mono text-purple-600 dark:text-purple-400 text-sm">
+                            {formatVND(myPayslip.assessableIncome)}
+                          </span>
+                        </div>
+
+                        {/* 10. Thuế thu nhập cá nhân (TNCN) & Bậc thuế */}
+                        <div className="py-2.5 space-y-2.5">
+                          <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                            <span>
+                              10. Thuế thu nhập cá nhân (TNCN)
+                              {isProbation && <span className="text-[10px] text-amber-600 ml-1.5 font-normal">(10% tại nguồn)</span>}
+                            </span>
+                            <span className="font-mono text-rose-600 dark:text-rose-400 text-sm">
+                              {formatDeductionVND(myPayslip.pitAmount)}
+                            </span>
+                          </div>
+
+                          {/* THƯỚC ĐO TIẾN TRÌNH BẬC THUẾ LŨY TIẾN (7 SEGMENTS FINTECH PROGRESS GAUGE) */}
+                          {!isProbation && (
+                            <div className="p-3 bg-purple-50/70 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-900/60 space-y-2.5">
+                              <div className="flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
+                                  <Scales size={16} weight="bold" className="text-purple-600 dark:text-purple-400" />
+                                  <span>Tiến trình bậc thuế:</span>
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[11px] font-mono font-bold shadow-2xs">
+                                    {maxActiveBracket > 0
+                                      ? `Đang chạm Bậc ${maxActiveBracket} (Thuế suất biên ${Math.round(TAX_RULES.BRACKETS_7[maxActiveBracket - 1].rate * 100)}%)`
+                                      : "Miễn thuế TNCN (0%)"}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-purple-700 dark:text-purple-300 font-medium hidden sm:inline">
+                                  Thuế suất thực tế: <strong className="font-mono font-bold">{effectiveTaxRate}%</strong>
+                                </span>
+                              </div>
+
+                              {/* Thanh tiến trình 7 đoạn (7-Segment Track) */}
+                              <div className="grid grid-cols-7 gap-1 h-2.5 rounded-full overflow-hidden bg-slate-200/80 dark:bg-slate-800 p-0.5">
+                                {TAX_RULES.BRACKETS_7.map((b) => {
+                                  const inB = myPayslipTaxBrackets.find((tb) => tb.bracket === b.bracket);
+                                  const tAmt = inB ? inB.taxableInBracket : 0;
+                                  const span = b.max === Infinity ? 50_000_000 : (b.max - b.min);
+                                  const pct = Math.min(100, Math.round((tAmt / span) * 100));
+                                  const isFull = pct >= 100;
+
+                                  return (
+                                    <div
+                                      key={b.bracket}
+                                      className="h-full rounded-sm overflow-hidden bg-slate-100 dark:bg-slate-750 relative"
+                                      title={`Bậc ${b.bracket} (${Math.round(b.rate * 100)}%): ${pct}%`}
+                                    >
+                                      {pct > 0 && (
+                                        <div
+                                          style={{ width: `${pct}%` }}
+                                          className={`h-full transition-all duration-500 ${
+                                            isFull
+                                              ? "bg-purple-600 dark:bg-purple-500"
+                                              : "bg-gradient-to-r from-purple-500 to-amber-500"
+                                          }`}
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Chú thích 7 bậc */}
+                              <div className="grid grid-cols-7 text-[10px] text-center font-mono text-slate-500 dark:text-slate-400">
+                                {TAX_RULES.BRACKETS_7.map((b) => {
+                                  const isReached = b.bracket <= maxActiveBracket && maxActiveBracket > 0;
+                                  const isCurrent = b.bracket === maxActiveBracket;
+                                  return (
+                                    <div key={b.bracket} className="flex flex-col items-center">
+                                      <span className={`font-semibold ${isCurrent ? "text-purple-700 dark:text-purple-300 font-bold" : isReached ? "text-purple-600/80 dark:text-purple-400/80" : ""}`}>
+                                        B{b.bracket}
+                                      </span>
+                                      <span className={`text-[9px] ${isCurrent ? "text-purple-700 dark:text-purple-300 font-bold" : "text-slate-400"}`}>
+                                        {Math.round(b.rate * 100)}%
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* BẢNG CHI TIẾT TỪNG BẬC THUẾ (HIỂN THỊ THÔNG MINH) */}
+                          {!isProbation && (
+                            <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                              <table className="w-full text-left text-[11px] border-collapse bg-white dark:bg-slate-900">
+                                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800">
+                                  <tr>
+                                    <th className="px-2.5 py-1.5">Bậc thuế</th>
+                                    <th className="px-2.5 py-1.5">Thu nhập tính thuế</th>
+                                    <th className="px-2.5 py-1.5 text-center">Thuế suất</th>
+                                    <th className="px-2.5 py-1.5 text-right">Tiền thuế</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                  {TAX_RULES.BRACKETS_7.filter(
+                                    (b) => employeeShowAllBrackets || b.bracket <= Math.max(1, maxActiveBracket)
+                                  ).map((b) => {
+                                    const inBracket = myPayslipTaxBrackets.find((tb) => tb.bracket === b.bracket);
+                                    const taxableAmt = inBracket ? inBracket.taxableInBracket : 0;
+                                    const taxAmt = inBracket ? inBracket.taxAmount : 0;
+                                    const isActive = taxableAmt > 0;
+                                    const span = b.max === Infinity ? 50_000_000 : (b.max - b.min);
+                                    const pct = Math.min(100, Math.round((taxableAmt / span) * 100));
+
+                                    return (
+                                      <tr
+                                        key={b.bracket}
+                                        className={`transition-colors ${
+                                          isActive
+                                            ? "bg-purple-50/50 dark:bg-purple-950/20 font-medium text-slate-900 dark:text-slate-100"
+                                            : "text-slate-400 dark:text-slate-500"
+                                        }`}
+                                      >
+                                        <td className="px-2.5 py-1.5">
+                                          <div className="flex items-center gap-1.5">
+                                            <span>Bậc {b.bracket} ({b.description})</span>
+                                            {isActive && (
+                                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${
+                                                pct >= 100
+                                                  ? "bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300"
+                                                  : "bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300"
+                                              }`}>
+                                                {pct >= 100 ? "Đầy 100%" : `Đạt ${pct}%`}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </td>
+                                        <td className="px-2.5 py-1.5 font-mono">
+                                          {taxableAmt > 0 ? (
+                                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                              {formatVND(taxableAmt)}
+                                            </span>
+                                          ) : (
+                                            "0 đ"
+                                          )}
+                                        </td>
+                                        <td className="px-2.5 py-1.5 text-center font-bold">
+                                          {Math.round(b.rate * 100)}%
+                                        </td>
+                                        <td className="px-2.5 py-1.5 text-right font-mono font-bold">
+                                          {taxAmt > 0 ? (
+                                            <span className="text-rose-600 dark:text-rose-400">
+                                              {formatVND(taxAmt)}
+                                            </span>
+                                          ) : (
+                                            "0 đ"
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+
+                                  {/* Dòng tóm tắt các bậc chưa phát sinh */}
+                                  {!employeeShowAllBrackets && maxActiveBracket < 7 && (
+                                    <tr className="bg-slate-50/70 dark:bg-slate-850/50 text-slate-500 dark:text-slate-400">
+                                      <td colSpan={4} className="px-2.5 py-2">
+                                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0"></span>
+                                            <span>
+                                              {maxActiveBracket === 0 ? (
+                                                "Toàn bộ 7 bậc thuế: Chưa phát sinh nghĩa vụ nộp thuế (0 đ)"
+                                              ) : (
+                                                <>
+                                                  <strong>Bậc {maxActiveBracket + 1} → Bậc 7 ({Math.round(TAX_RULES.BRACKETS_7[maxActiveBracket].rate * 100)}% – 35%):</strong> Chưa chạm ngưỡng (0 đ)
+                                                </>
+                                              )}
+                                            </span>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => setEmployeeShowAllBrackets(true)}
+                                            className="inline-flex items-center gap-0.5 text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 font-semibold underline underline-offset-2 shrink-0 cursor-pointer"
+                                          >
+                                            <span>Hiện {maxActiveBracket === 0 ? "7 bậc" : `${7 - maxActiveBracket} bậc còn lại`}</span>
+                                            <ChevronDown className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+
+                                  {employeeShowAllBrackets && maxActiveBracket < 7 && (
+                                    <tr className="bg-slate-50/50 dark:bg-slate-850/30 text-slate-500">
+                                      <td colSpan={4} className="px-2.5 py-1 text-center">
+                                        <button
+                                          type="button"
+                                          onClick={() => setEmployeeShowAllBrackets(false)}
+                                          className="inline-flex items-center gap-0.5 text-[10px] text-purple-600 hover:text-purple-700 dark:text-purple-400 font-semibold underline underline-offset-2 cursor-pointer"
+                                        >
+                                          <span>Thu gọn các bậc 0 đ</span>
+                                          <ChevronUp className="w-3 h-3" />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  )}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 11. Khấu trừ tạm ứng lương (EWA) nếu có */}
+                        {(myPayslip.advanceAmount || 0) > 0 && (
+                          <div className="py-2 flex items-center justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                            <span>11. Khấu trừ tạm ứng lương trong kỳ (EWA)</span>
+                            <span className="font-mono">{formatDeductionVND(myPayslip.advanceAmount)}</span>
+                          </div>
+                        )}
+
+                        {/* 12. Khấu trừ khác nếu có */}
+                        {(myPayslip.otherDeductions || 0) > 0 && (
+                          <div className="py-2 flex items-center justify-between text-rose-600 dark:text-rose-400">
+                            <span>12. Các khoản khấu trừ khác (Kỷ luật, bồi hoàn)</span>
+                            <span className="font-mono">{formatDeductionVND(myPayslip.otherDeductions || 0)}</span>
+                          </div>
+                        )}
+
+                        {/* Dòng Tổng kết thực lĩnh (Closing Ledger Balance) chuẩn mực kế toán */}
+                        <div className="py-2.5 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/80 flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white mt-2 shadow-2xs">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-extrabold text-emerald-800 dark:text-emerald-300">
+                              {(myPayslip.advanceAmount || 0) > 0
+                                ? (hasBank ? "Lương Thực Lĩnh Chuyển Khoản (Sau tạm ứng):" : "Thực Lĩnh Chi Tiền Mặt (Sau tạm ứng):")
+                                : (hasBank ? "Lương Thực Nhận Chuyển Khoản (NET):" : "Thực Lĩnh Chi Tiền Mặt:")}
+                            </span>
+                          </div>
+                          <span className="font-mono text-base font-black text-emerald-700 dark:text-emerald-300">
+                            {formatVND(myPayslip.finalTakeHome)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Cảnh báo nợ lương nếu có hoặc thông tin tài khoản thụ hưởng */}
+                    {(myPayslip.isNegativeTakeHome || hasBank) && (
+                      <div className="space-y-2">
+                        {myPayslip.isNegativeTakeHome && (
+                          <div className="p-4 bg-rose-600 text-white rounded-2xl flex flex-col gap-2 shadow-lg border border-rose-500">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <span className="text-xs font-bold uppercase tracking-wider block">NỢ LƯƠNG KỲ SAU (CLAWBACK)</span>
+                                <span className="text-[11px] opacity-90">Tạm ứng vượt quá mức lương thực nhận</span>
+                              </div>
+                              <span className="text-2xl font-extrabold tabular-nums tracking-tight font-mono">
+                                {formatVND(myPayslip.finalTakeHome)}
+                              </span>
+                            </div>
+                            <div className="p-2.5 bg-rose-700/60 rounded-xl text-[11px] leading-relaxed border border-rose-400/40">
+                              <strong>Thông báo thu hồi:</strong> Bạn đã tạm ứng {formatVND(myPayslip.advanceAmount)} trong kỳ, vượt quá mức Net thực nhận ({formatVND(myPayslip.netSalary)}). Số dư nợ <strong>{formatVND(myPayslip.clawbackAmount ?? Math.abs(myPayslip.finalTakeHome))}</strong> sẽ được tự động cấn trừ vào kỳ lương tháng tiếp theo. Lệnh chuyển khoản kỳ này là <strong>0 đ</strong>.
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Tài khoản thụ hưởng */}
+                        {hasBank && !myPayslip.isNegativeTakeHome && (
+                          <div className="px-3.5 py-2.5 bg-white dark:bg-slate-900 rounded-xl text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between border border-slate-200 dark:border-slate-800 shadow-xs">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <Bank size={15} className="text-emerald-600 dark:text-emerald-400" />
+                              <span>Tài khoản thụ hưởng chuyển khoản: <strong>{myPayslip.bankName || "Ngân hàng"}</strong></span>
+                            </span>
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              {myPayslip.bankAccountNumber}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Quick action links cho nhân viên */}
+                    <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Link
+                        href="/cham-cong"
+                        className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all shadow-xs group flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <Clock size={20} />
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                              Bảng Chấm Công Cá Nhân
+                            </h4>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Kiểm tra giờ vào/ra, làm thêm giờ và xác nhận công tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight size={18} className="text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
+                      </Link>
+
+                      <Link
+                        href="/tam-ung-luong"
+                        className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all shadow-xs group flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <HandCoins size={20} />
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                              Tạm Ứng Lương Linh Hoạt (EWA)
+                            </h4>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Gửi yêu cầu ứng lương sớm an toàn dựa trên ngày công đã tích lũy
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight size={18} className="text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+            );
+          })()
+        )}
+
+        {/* Modal Hướng dẫn quy chế tính lương & thuế */}
+        {isPolicyGuideOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
+              <div className="flex items-start justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
+                    <BookOpen size={22} weight="duotone" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                      Hướng Dẫn Quy Chế Tính Lương &amp; Thuế TNCN
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Quy chuẩn pháp lý bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPolicyGuideOpen(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Đóng cửa sổ"
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
+
+              <div className="space-y-3.5 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <Clock size={16} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>Làm thêm giờ (OT), Làm đêm &amp; Phần phụ trội miễn thuế TNCN</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Điều 98 BLLĐ 2019 &amp; Điểm i TT 111/2013
+                    </span>
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                    <p>
+                      • <strong>Tỷ lệ trả lương (Điều 98 Bộ luật Lao động 2019):</strong> Làm thêm ngày thường tối thiểu <strong>150%</strong>, Ngày nghỉ tuần tối thiểu <strong>200%</strong>, Ngày lễ/Tết tối thiểu <strong>300%</strong>. Nếu làm việc vào ban đêm (22h - 6h) được trả thêm ít nhất <strong>30%</strong>; làm thêm giờ ban đêm được hưởng thêm ít nhất <strong>20%</strong> lương ban ngày (tổng mức nhận từ <strong>210%</strong>, <strong>270%</strong> đến <strong>390%</strong>).
+                    </p>
+                    <p>
+                      • <strong>Bóc tách miễn thuế TNCN (Điểm i Khoản 1 Điều 3 TT 111/2013/TT-BTC):</strong> Chỉ phần tiền lương trả theo giờ làm việc bình thường (<strong>100%</strong>) tính vào thu nhập chịu thuế; toàn bộ <strong>phần tiền phụ trội trả cao hơn</strong> (50%, 100%, 200%, hoặc phụ trội làm đêm) được <strong>miễn 100% thuế TNCN</strong>.
+                    </p>
+                    <p className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[10.5px]">
+                      <strong>Điều kiện quyết toán thuế hợp lệ:</strong> Doanh nghiệp bắt buộc phải có <strong>phiếu đăng ký/phê duyệt làm thêm giờ</strong> và <strong>bảng theo dõi chấm công bóc tách số giờ OT riêng</strong> kèm quy định cụ thể trong HĐLĐ/Thỏa ước LĐTT. Nếu không có chứng từ theo dõi riêng, khi thanh tra quyết toán cơ quan thuế sẽ xuất toán và truy thu thuế TNCN trên toàn bộ số tiền OT.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400" />
+                      <span>Trích nộp Bảo hiểm bắt buộc (BHXH, BHYT, BHTN)</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      QĐ 595 &amp; Luật BHXH &amp; Điểm a TT 111/2013
+                    </span>
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                    <p>
+                      • <strong>Tỷ lệ trích đóng NLĐ (10.5%):</strong> BHXH <strong>8%</strong>, BHYT <strong>1.5%</strong>, BHTN <strong>1%</strong>. Toàn bộ khoản trích 10.5% này được <strong>trừ khỏi thu nhập trước khi tính thuế TNCN</strong> (theo Điểm a Khoản 1 Điều 9 Thông tư 111/2013/TT-BTC).
+                    </p>
+                    <p>
+                      • <strong>Mức trần đóng bảo hiểm (Capping Salary):</strong>
+                      <br />
+                      - <em>BHXH &amp; BHYT:</em> Khống chế tối đa bằng <strong>20 lần mức lương cơ sở</strong> (Hiện hành trần là <strong>46.800.000 đ/tháng</strong> với mức lương cơ sở 2.340.000đ; sang kỳ H2/2026 trần là <strong>50.600.000 đ</strong> với mức 2.530.000đ). Thu nhập vượt quá mức trần này không bị trích thêm BHXH, BHYT.
+                      <br />
+                      - <em>BHTN:</em> Khống chế tối đa bằng <strong>20 lần mức lương tối thiểu vùng</strong> (Vùng I tối đa là <strong>99.200.000 đ/tháng</strong>).
+                    </p>
+                    <p className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[10.5px]">
+                      <strong>Điều kiện miễn đóng BH khi nghỉ không lương:</strong> Theo Khoản 3 Điều 85 Luật BHXH &amp; QĐ 595/QĐ-BHXH, người lao động nghỉ việc không hưởng lương từ <strong>14 ngày làm việc trở lên</strong> trong tháng thì tháng đó cả NLĐ và Doanh nghiệp đều <strong>không phải đóng BHXH, BHYT, BHTN</strong> (tiền trích bảo hiểm hiển thị 0 đ).
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3. Giảm trừ gia cảnh & Phân loại HĐLĐ */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <User size={16} className="text-blue-600 dark:text-blue-400" />
+                      <span>Giảm trừ gia cảnh &amp; Phân loại Hợp đồng lao động</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      NQ 954/2020 &amp; Điều 25 TT 111/2013
+                    </span>
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                    <p>
+                      • <strong>Mức giảm trừ gia cảnh (Nghị quyết 954/2020/UBTVQH14):</strong>
+                      <br />
+                      - <em>Giảm trừ bản thân:</em> <strong>11.000.000 đ/tháng</strong> (132.000.000 đ/năm).
+                      <br />
+                      - <em>Giảm trừ người phụ thuộc:</em> <strong>4.400.000 đ/người/tháng</strong> (áp dụng khi có đăng ký MST người phụ thuộc và nộp hồ sơ chứng minh hợp lệ theo quy định).
+                    </p>
+                    <p>
+                      • <strong>Phân loại hợp đồng &amp; Phương pháp tính thuế TNCN:</strong>
+                      <br />
+                      - <em>Hợp đồng lao động chính thức ($\ge$ 3 tháng):</em> Tính thuế theo <strong>Biểu lũy tiến từng phần 7 bậc</strong> (từ 5% đến 35%) trên thu nhập tính thuế sau khi đã trừ BH bắt buộc và các khoản giảm trừ gia cảnh.
+                      <br />
+                      - <em>Hợp đồng Thử việc / Vãng lai / Dưới 3 tháng:</em> Khấu trừ thuế TNCN <strong>10% tại nguồn</strong> đối với mỗi lần chi trả thu nhập từ <strong>2.000.000 đ trở lên</strong> (theo Điều 25 Thông tư 111/2013/TT-BTC), không được áp dụng giảm trừ gia cảnh người phụ thuộc.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 4. Phụ cấp miễn thuế TNCN & Không tính BHXH */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <ForkKnife size={16} className="text-teal-600 dark:text-teal-400" />
+                      <span>Định mức Phụ cấp được MIỄN THUẾ TNCN &amp; KHÔNG TÍNH BHXH</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                      TT 26/2015 &amp; TT 111/2013 &amp; TT 59/2015
+                    </span>
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                    <p>
+                      • <strong>Tiền ăn trưa / ăn giữa ca:</strong> Miễn thuế TNCN tối đa <strong>730.000 đ/tháng</strong> (Khoản 4 Điều 22 Thông tư 26/2015/TT-BTC) và không tính đóng BHXH (Khoản 3 Điều 30 Thông tư 59/2015/TT-BLĐTBXH). Phần chi vượt mức 730.000 đ sẽ tính vào thu nhập chịu thuế TNCN.
+                    </p>
+                    <p>
+                      • <strong>Phụ cấp điện thoại, xăng xe, công tác phí:</strong> Miễn thuế TNCN theo mức khoán chi công việc hợp lý quy định trong quy chế tài chính nội bộ công ty (Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013).
+                    </p>
+                    <p>
+                      • <strong>Phụ cấp trang phục:</strong> Chi bằng tiền tối đa không quá <strong>5.000.000 đ/người/năm</strong> (bình quân khoảng 416.000 đ/tháng theo Khoản 4 Điều 22 TT 26/2015). Nếu cấp bằng hiện vật được miễn toàn bộ.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 5. Tạm ứng lương EWA */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                      <Receipt size={16} className="text-purple-600 dark:text-purple-400" />
+                      <span>Tạm ứng lương linh hoạt (Earned Wage Access - EWA)</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                      Khoản 2 Điều 8 TT 111/2013 &amp; Đối soát EWA
+                    </span>
+                  </div>
+                  <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                    <p>
+                      • <strong>Bản chất khấu trừ chuyển khoản:</strong> Số tiền tạm ứng được cấn trừ trực tiếp khi giải ngân chuyển khoản cuối kỳ theo công thức: <code>Thực Lĩnh = Lương NET - Tạm ứng EWA - Khấu trừ khác</code>.
+                    </p>
+                    <p>
+                      • <strong>Nguyên tắc thuế TNCN (Khoản 2 Điều 8 Thông tư 111/2013/TT-BTC):</strong> Việc tạm ứng giữa tháng là nghiệp vụ thanh toán trước công nợ lương nội bộ, <strong>hoàn toàn không làm thay đổi thu nhập chịu thuế hoặc nghĩa vụ thuế TNCN</strong> của nhân sự trong kỳ. Toàn bộ tiền thuế TNCN chỉ được chốt một lần trên tổng thu nhập phát sinh cả tháng.
+                    </p>
+                    <p className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/50 text-rose-800 dark:text-rose-300 text-[10.5px]">
+                      <strong>Cơ chế an toàn tài chính &amp; Nợ lương kỳ sau (Clawback):</strong> Trường hợp nhân viên đã tạm ứng vượt quá mức Lương Net thực nhận (do nửa cuối tháng nghỉ không lương, nghỉ ốm dài ngày, hoặc phát sinh các khoản bồi hoàn/kỷ luật), số dư nợ âm sẽ được hệ thống tự động ghi nhận và <strong>cấn trừ vào kỳ lương tháng tiếp theo</strong>. Lệnh chi trả ngân hàng kỳ này được giữ ở mức <strong>0 đ</strong> để bảo đảm an toàn quỹ doanh nghiệp.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsPolicyGuideOpen(false)}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
+                >
+                  Đã hiểu quy chế
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`w-full mx-auto px-1 sm:px-2 md:px-3 py-2 pb-24 sm:pb-32 space-y-5 print:p-0 print:m-0 print:pb-0 ${selectedEmployeeForPayslip ? "is-printing-payslip" : ""}`}>
+      {/* HEADER SECTION (FULL WIDTH MÀN HÌNH 22" ĐẾN 32") */}
+      <div className="w-full mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 print:hidden">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl shrink-0">
+              <FileSpreadsheet size={24} weight="duotone" />
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              {isElevated ? "Bảng Lương Doanh Nghiệp & Quản Trị Thuế ERP" : "Bảng Lương & Thu Nhập Cá Nhân"}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 self-start md:self-center shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsPolicyGuideOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+            title="Xem hướng dẫn quy chế bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế"
+          >
+            <BookOpen size={16} weight="bold" />
+            <span>Hướng dẫn quy chế</span>
+          </button>
         </div>
       </div>
 
       {/* THANH THIẾT LẬP KỲ ÁP DỤNG & CÔNG TY & TRÍCH XUẤT ERP & THAO TÁC EXCEL */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 print:hidden">
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Tên Doanh nghiệp / Tổ chức
@@ -820,61 +3084,82 @@ export default function BatchPayrollPage() {
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Kỳ tính thuế &amp; Lương
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 h-[38px]">
             <button
               type="button"
-              onClick={() => setPeriod("H1_2026")}
-              className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-all truncate ${
-                period === "H1_2026"
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+              onClick={() => !isCurrentMonthAttendanceLocked && setPeriod("H1_2026")}
+              disabled={isCurrentMonthAttendanceLocked}
+              title={
+                isCurrentMonthAttendanceLocked
+                  ? "Kỳ công đã bị khóa - không thể đổi kỳ thuế"
+                  : "Kỳ 6 tháng đầu năm 2026: Mức lương cơ sở 2.340.000đ"
+              }
+              className={`h-full px-1.5 text-xs font-semibold rounded-xl border transition-all truncate flex items-center justify-center ${
+                isCurrentMonthAttendanceLocked
+                  ? period === "H1_2026"
+                    ? "bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-400 cursor-not-allowed opacity-80"
+                    : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-50"
+                  : period === "H1_2026"
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm cursor-pointer"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               }`}
             >
-              H1 2026 (CS 2.34tr)
+              6T Đầu năm (2.34tr)
             </button>
             <button
               type="button"
-              onClick={() => setPeriod("H2_2026")}
-              className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-all truncate ${
-                period === "H2_2026"
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+              onClick={() => !isCurrentMonthAttendanceLocked && setPeriod("H2_2026")}
+              disabled={isCurrentMonthAttendanceLocked}
+              title={
+                isCurrentMonthAttendanceLocked
+                  ? "Kỳ công đã bị khóa - không thể đổi kỳ thuế"
+                  : "Kỳ 6 tháng cuối năm 2026: Mức lương cơ sở 2.530.000đ"
+              }
+              className={`h-full px-1.5 text-xs font-semibold rounded-xl border transition-all truncate flex items-center justify-center ${
+                isCurrentMonthAttendanceLocked
+                  ? period === "H2_2026"
+                    ? "bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-400 cursor-not-allowed opacity-80"
+                    : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-50"
+                  : period === "H2_2026"
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm cursor-pointer"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               }`}
             >
-              H2 2026 (CS 2.53tr)
+              6T Cuối năm (2.53tr)
             </button>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Tháng chốt công ERP
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Tháng chốt công
+            </label>
+            {isCurrentMonthAttendanceLocked ? (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 px-2 py-0.5 rounded border border-rose-300 dark:border-rose-800"
+                title="Kỳ lương tháng này đã được chốt và đóng băng an toàn. Sử dụng nút trên thanh tiêu đề để Mở khóa nếu cần hiệu chỉnh."
+              >
+                <LockKey size={12} weight="fill" className="text-rose-600" /> Đã khóa chốt
+              </span>
+            ) : (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800"
+                title="Kỳ lương đang mở. Sau khi kiểm tra xong, bấm 'Chốt & Khóa kỳ' ở thanh tiêu đề để đóng băng số liệu."
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Đang mở
+              </span>
+            )}
+          </div>
           <MonthCalendarPicker
             value={selectedMonth}
-            onChange={(val) => setSelectedMonth(val)}
+            onChange={(val) => handleMonthChange(val)}
             label=""
             className="w-full"
           />
         </div>
 
-        <div className="flex flex-col justify-end">
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Đồng bộ dữ liệu
-          </label>
-          <button
-            type="button"
-            onClick={handleExtractFromAttendanceAndAdvances}
-            disabled={isSyncingERP}
-            title="Đồng bộ dữ liệu mới nhất từ Chấm công, Hồ sơ nhân sự và Tạm ứng lương để tính toán bảng lương"
-            className="w-full h-[38px] flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-50/70 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
-          >
-            <RefreshCw size={14} className={`shrink-0 ${isSyncingERP ? "animate-spin text-emerald-600 dark:text-emerald-400" : "text-emerald-600 dark:text-emerald-400"}`} />
-            <span className="truncate">{isSyncingERP ? "Đang đồng bộ..." : "Đồng bộ dữ liệu mới nhất"}</span>
-          </button>
-        </div>
-
-        {/* CỘT 5: THAO TÁC EXCEL DROPDOWN (GOM NHÓM: TẢI MẪU, TẢI FILE KHÁC, XUẤT FILE BÁO CÁO) */}
+        {/* CỘT 4: THAO TÁC EXCEL DROPDOWN (GOM NHÓM: TẢI MẪU, TẢI FILE KHÁC, XUẤT FILE BÁO CÁO, XUẤT BẢNG KÊ NGÂN HÀNG) */}
         <div className="relative flex flex-col justify-end" ref={excelDropdownRef}>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
             Thao tác tệp bảng lương
@@ -946,7 +3231,7 @@ export default function BatchPayrollPage() {
 
               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-              {/* 3. Xuất file báo cáo */}
+              {/* 3. Xuất file báo cáo đầy đủ Gross - Net */}
               <button
                 type="button"
                 onClick={() => {
@@ -968,16 +3253,59 @@ export default function BatchPayrollPage() {
                   </div>
                 </div>
               </button>
+
+              {/* 4. Xuất Bảng kê Chi trả Lương Ngân hàng (Internet Banking) */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleExportBankTransfer();
+                  setIsExcelDropdownOpen(false);
+                }}
+                disabled={calculatedList.length === 0}
+                className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <div className="p-2 rounded-lg bg-blue-600 text-white group-hover:bg-blue-700 shrink-0 mt-0.5 shadow-xs">
+                  <Bank size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                    Xuất bảng kê Ngân hàng (.xlsx)
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    Định dạng chi lương Internet Banking
+                  </div>
+                </div>
+              </button>
             </div>
           )}
         </div>
+
+        {/* BANNER CẢNH BÁO LỆCH KỲ TÍNH THUẾ SO VỚI THÁNG CHỐT CÔNG */}
+        {isPeriodMismatched && (
+          <div className="col-span-1 sm:col-span-2 lg:col-span-5 p-2.5 px-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200 animate-in fade-in duration-150">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={16} className="text-amber-600 shrink-0" weight="bold" />
+              <span>
+                <strong>Cảnh báo kỳ tính lương &amp; thuế:</strong> Tháng <strong>{selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}</strong> thuộc giai đoạn <strong>{parseInt(selectedMonth.split("-")[1] || "1", 10) <= 6 ? "H1 (Lương cơ sở 2.34tr)" : "H2 (Lương cơ sở 2.53tr)"}</strong>, nhưng hệ thống đang chọn tính theo biểu <strong>{period === "H1_2026" ? "H1 (2.34tr)" : "H2 (2.53tr)"}</strong>.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPeriod(parseInt(selectedMonth.split("-")[1] || "1", 10) <= 6 ? "H1_2026" : "H2_2026")}
+              className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 self-end sm:self-center shadow-xs"
+            >
+              Chuyển về chuẩn {parseInt(selectedMonth.split("-")[1] || "1", 10) <= 6 ? "H1" : "H2"}
+            </button>
+          </div>
+        )}
+
       </div>
 
       {/* BỐ CỤC CHÍNH: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TRÁI) + BẢNG LƯƠNG & KPI (PHẢI) */}
-      <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start">
+      <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start print:mt-0 print:block print:w-full">
         {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHỈ CHO ADMIN */}
         {isAdmin && (
-          <div className="w-full lg:w-72 2xl:w-80 3xl:w-88 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin">
+          <div className={`${isTreeCollapsed ? "w-12" : "w-full lg:w-72 2xl:w-80 3xl:w-88"} shrink-0 sticky top-20 transition-all duration-200 print:hidden`}>
             <AttendanceEmployeeTree
               employees={treeEmployees}
               selectedEmployeeId={treeSelectedEmpId}
@@ -988,28 +3316,31 @@ export default function BatchPayrollPage() {
               onRefresh={fetchCompanyEmployees}
               title="Cơ cấu Lương & Nhân sự"
               isAdmin={isAdmin}
+              isCollapsible={true}
+              isCollapsed={isTreeCollapsed}
+              onToggleCollapse={() => setIsTreeCollapsed(!isTreeCollapsed)}
             />
           </div>
         )}
 
         {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI (TỰ ĐỘNG LẤP ĐẦY KHÔNG GIAN CÒN LẠI) */}
-        <div className="flex-1 min-w-0 space-y-6 w-full min-h-[calc(100vh-180px)]">
+        <div className="flex-1 min-w-0 space-y-6 w-full min-h-[calc(100vh-180px)] print:min-h-0 print:space-y-0 print:w-full print:block">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
           {isAdmin && (treeSelectedDept || treeSelectedEmp) && (
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs">
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs print:hidden">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                   Đang lọc bảng lương theo:
                 </span>
                 {treeSelectedDept && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
-                    <Folder size={14} />
+                    <Folder size={14} weight="duotone" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                     {treeSelectedDept}
                   </span>
                 )}
                 {treeSelectedEmp && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
-                    <User size={14} />
+                    <User size={14} weight="bold" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                     {treeSelectedEmp.employee_code} - {formatFullName(treeSelectedEmp.full_name)}
                   </span>
                 )}
@@ -1028,7 +3359,7 @@ export default function BatchPayrollPage() {
           )}
 
           {/* DẢI TRẠNG THÁI HỢP NHẤT: LIVE ERP / NGUỒN DỮ LIỆU + KIỂM TRA DỮ LIỆU (GỘP TẦNG 3 & TẦNG 5) */}
-          <div className="bg-gradient-to-r from-emerald-50/70 via-teal-50/50 to-emerald-50/70 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-emerald-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 p-3 shadow-xs text-xs">
+          <div className="bg-gradient-to-r from-emerald-50/70 via-teal-50/50 to-emerald-50/70 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-emerald-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 p-3 shadow-xs text-xs print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Bên trái: Trạng thái Live ERP & Nguồn dữ liệu & Thời gian đồng bộ */}
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
@@ -1042,25 +3373,6 @@ export default function BatchPayrollPage() {
 
                 {dataSource === "system" ? (
                   <>
-                    {/* Badge trạng thái Live ERP */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="relative flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                      </span>
-                      <span className="font-bold text-emerald-900 dark:text-emerald-200">
-                        Live ERP
-                      </span>
-                    </div>
-
-                    <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">|</span>
-
-                    {/* Dữ liệu Chấm công & Tạm ứng ERP */}
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/80 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 shadow-2xs">
-                      <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>Dữ liệu Chấm công &amp; Tạm ứng ERP ({rawEmployees.length} nhân sự)</span>
-                    </span>
-
                     {/* Nội dung kết quả đồng bộ hoặc thời gian */}
                     {syncMessage ? (
                       <span className={`inline-flex items-center gap-1 font-medium ${syncMessage.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-800 dark:text-emerald-300"}`}>
@@ -1069,7 +3381,7 @@ export default function BatchPayrollPage() {
                         ) : (
                           <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                         )}
-                        <span className="truncate max-w-xs">{syncMessage.text}</span>
+                        <span className="truncate max-w-sm sm:max-w-md">{syncMessage.text}</span>
                         {lastSyncedAt && (
                           <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] ml-1 hidden lg:inline">
                             ({lastSyncedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})
@@ -1125,6 +3437,7 @@ export default function BatchPayrollPage() {
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <XCircle size={13} className="text-slate-400 dark:text-slate-500" />
                     <span>Lỗi: 0</span>
                   </span>
                 )}
@@ -1174,6 +3487,7 @@ export default function BatchPayrollPage() {
             )}
           </div>
 
+
           {/* TRẠNG THÁI ĐANG ĐỒNG BỘ HOẶC TÍNH TOÁN (SPINNER) */}
           {(isSyncingERP || isProcessing) && (
             <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200 dark:border-emerald-800 text-center flex flex-col items-center justify-center gap-2 shadow-xs animate-pulse">
@@ -1194,7 +3508,7 @@ export default function BatchPayrollPage() {
             <div className="p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center flex flex-col items-center justify-center gap-2">
               <Info size={28} className="text-slate-400 opacity-60" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                Chưa có dữ liệu bảng lương cho tháng {selectedMonth}
+                Chưa có dữ liệu bảng lương cho tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}
               </p>
               <p className="text-xs text-slate-400 max-w-md">
                 Vui lòng chọn tháng khác bằng bộ chọn tháng phía trên hoặc bấm "Tải file Excel khác" để tính toán ngay.
@@ -1203,7 +3517,7 @@ export default function BatchPayrollPage() {
           )}
 {/* BƯỚC 3: TỔNG QUAN TÀI CHÍNH TOÀN CÔNG TY (KPI DASHBOARD) */}
       {activeSummary && (
-        <div className="mt-8 flex flex-col gap-6">
+        <div className="mt-8 flex flex-col gap-6 print:hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1219,6 +3533,18 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* Nút hành động */}
+            {isElevated ? (
+              <button
+                type="button"
+                onClick={() => setIsKpiExpanded(!isKpiExpanded)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-all shadow-2xs cursor-pointer self-start sm:self-center"
+                title={isKpiExpanded ? "Thu gọn cụm KPI để ưu tiên không gian hiển thị bảng lương" : "Mở rộng 7 thẻ KPI quỹ lương"}
+              >
+                {isKpiExpanded ? <CaretUp size={14} weight="bold" /> : <CaretDown size={14} weight="bold" />}
+                <span>{isKpiExpanded ? "Thu gọn KPI" : "Mở rộng KPI"}</span>
+              </button>
+            ) : null}
+
             {/* Nút hành động xem phiếu cá nhân (cho nhân viên) */}
             {!isElevated && myPayslip && (
               <div className="flex items-center gap-2 flex-wrap">
@@ -1254,7 +3580,7 @@ export default function BatchPayrollPage() {
                     Phiếu Lương Điện Tử • Tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}
                   </span>
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                    {myPayslip.fullName} ({myPayslip.employeeCode})
+                    {formatFullName(myPayslip.fullName)} ({myPayslip.employeeCode})
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Phòng ban: {myPayslip.department} • Vùng lương: Vùng {myPayslip.region}
@@ -1285,25 +3611,32 @@ export default function BatchPayrollPage() {
           )}
 
           {/* 7 THẺ KPI TỔNG HỢP QUỸ LƯƠNG GROSS - NET TOÀN DOANH NGHIỆP */}
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          {isKpiExpanded && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-3">
             {/* 1. Tổng Gross */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-slate-400 block truncate">
-                1. TỔNG QUỸ GROSS
-              </span>
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-slate-400 truncate">
+                  1. TỔNG QUỸ GROSS
+                </span>
+                <Wallet size={15} className="text-slate-400 dark:text-slate-500 shrink-0" weight="duotone" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
                 {formatVND(activeSummary.totalGross)}
               </p>
               <span className="text-[10px] text-slate-400 font-mono tabular-nums truncate block">
-                OT: {formatVND(activeSummary.totalOTAmount)}
+                {activeSummary.totalBonus > 0 ? `Thưởng: ${formatVND(activeSummary.totalBonus)} • ` : ""}OT: {formatVND(activeSummary.totalOTAmount)}
               </span>
             </div>
 
             {/* 2. Tổng BH NLĐ */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block truncate">
-                2. BH NLĐ (10.5%)
-              </span>
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 truncate">
+                  2. BH NLĐ (10.5%)
+                </span>
+                <ShieldCheck size={15} className="text-amber-500 shrink-0" weight="duotone" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate my-1">
                 {formatVND(activeSummary.totalEmployeeInsurance)}
               </p>
@@ -1311,10 +3644,13 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 3. Tổng Thuế TNCN */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 block truncate">
-                3. THUẾ TNCN
-              </span>
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 truncate">
+                  3. THUẾ TNCN
+                </span>
+                <Scales size={15} className="text-purple-500 shrink-0" weight="duotone" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate my-1">
                 {formatVND(activeSummary.totalPIT)}
               </p>
@@ -1322,10 +3658,13 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 4. Tổng Lương NET (Gross - BH - Thuế) */}
-            <div className="p-3.5 pb-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 block truncate">
-                4. TỔNG LƯƠNG NET
-              </span>
+            <div className="p-3.5 pb-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">
+                  4. TỔNG LƯƠNG NET
+                </span>
+                <CheckCircle2 size={15} className="text-blue-600 dark:text-blue-400 shrink-0" weight="duotone" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-blue-800 dark:text-blue-300 truncate my-1">
                 {formatVND(activeSummary.totalNet)}
               </p>
@@ -1333,10 +3672,13 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 5. Tổng Tạm Ứng */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 block truncate">
-                5. TẠM ỨNG (EWA)
-              </span>
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 truncate">
+                  5. TẠM ỨNG (EWA)
+                </span>
+                <TrendingDown size={15} className="text-red-500 shrink-0" weight="bold" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-red-700 dark:text-red-400 truncate my-1">
                 {formatVND(activeSummary.totalAdvance)}
               </p>
@@ -1344,29 +3686,44 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 6. Tổng Thực Lĩnh (Net - Tạm ứng) */}
-            <div className="p-3.5 pb-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 block truncate">
-                6. THỰC LĨNH CK
-              </span>
+            <div className="p-3.5 pb-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm hover:shadow-md hover:border-emerald-400 dark:hover:border-emerald-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                  6. THỰC LĨNH CK
+                </span>
+                <Sparkles size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" weight="fill" />
+              </div>
               <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate my-1">
                 {formatVND(activeSummary.totalFinalTakeHome)}
               </p>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate block">Net - Tạm ứng</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate block">
+                {activeSummary.totalNegativeClawback > 0 ? (
+                  <span className="text-red-600 dark:text-red-400 font-bold" title="Tổng số tiền tạm ứng vượt lương Net của các nhân sự âm, cần thu hồi cấn trừ vào kỳ sau">
+                    Nợ thu hồi: -{formatVND(activeSummary.totalNegativeClawback)}
+                  </span>
+                ) : (
+                  "Net - Tạm ứng"
+                )}
+              </span>
             </div>
 
-            {/* 7. Chi Phí Doanh Nghiệp */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm min-w-0 flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 block truncate">
-                7. CHI PHÍ DN (22%)
-              </span>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
-                {formatVND(activeSummary.totalEmployerCost)}
+            {/* 7. Chi Phí Doanh Nghiệp (22% Bảo hiểm + 2% KPCĐ NĐ 191/2013) */}
+            <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1 2xl:col-span-1 p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate" title="Chi phí trích theo lương gồm 22% BHXH/BHYT/BHTN + 2% Kinh phí công đoàn theo NĐ 191/2013/NĐ-CP">
+                  7. CHI PHÍ DN (24%)
+                </span>
+                <Buildings size={15} className="text-slate-400 dark:text-slate-500 shrink-0" weight="duotone" />
+              </div>
+              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1" title="Tổng chi phí = Lương Gross + 22% Bảo hiểm DN + 2% Kinh phí công đoàn">
+                {formatVND(activeSummary.totalEmployerCost + Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}
               </p>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block">
-                BH: {formatVND(activeSummary.totalEmployerInsurance)}
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block" title={`Bảo hiểm DN đóng 22%: ${formatVND(activeSummary.totalEmployerInsurance)} | Kinh phí công đoàn 2%: ${formatVND(Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}`}>
+                BH (22%): {formatVND(activeSummary.totalEmployerInsurance)} • CĐ (2%): {formatVND(Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}
               </span>
             </div>
           </div>
+          )}
 
           {/* BƯỚC 3.5: CẤU HÌNH CHÍNH SÁCH PHỤ CẤP & PHÚC LỢI DOANH NGHIỆP (KHÚC GIỮA) */}
           {!isAllowanceConfigExpanded ? (
@@ -1440,9 +3797,6 @@ export default function BatchPayrollPage() {
                         Áp dụng hàng loạt
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      Bật/tắt ô kiểm để áp dụng hoặc sửa số tiền phụ cấp cho toàn bộ nhân sự theo thời gian thực.
-                    </p>
                   </div>
                 </div>
 
@@ -1580,10 +3934,45 @@ export default function BatchPayrollPage() {
           )}
 
           {/* BƯỚC 4: BẢNG XEM TRƯỚC CHI TIẾT ĐẦY ĐỦ GROSS - NET */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm overflow-hidden print:hidden">
+            {/* BANNER CẢNH BÁO KỲ CÔNG ĐÃ KHÓA CHỐT */}
+            {isCurrentMonthAttendanceLocked && (
+              <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-900 dark:text-rose-200 shadow-2xs animate-in fade-in duration-200">
+                <div className="flex items-center gap-3">
+                  <span className="p-2.5 rounded-2xl bg-rose-200/80 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 shrink-0">
+                    <LockKey size={20} weight="fill" />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <strong className="font-extrabold text-rose-950 dark:text-rose-100 text-sm">
+                        KỲ LƯƠNG ĐÃ KHÓA CHỐT CÔNG ({selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]})
+                      </strong>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-200 dark:bg-rose-900/80 text-rose-800 dark:text-rose-200 font-extrabold uppercase tracking-wide border border-rose-300 dark:border-rose-700">
+                        Chỉ Đọc (Read-Only)
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-rose-700 dark:text-rose-300 mt-0.5">
+                      Toàn bộ số liệu ngày công, lương, thưởng, tạm ứng và chính sách phụ cấp của kỳ này đã đóng băng. Không thể thêm, sửa, xóa hoặc đồng bộ đè dữ liệu để bảo đảm an toàn kiểm toán.
+                    </p>
+                  </div>
+                </div>
+                {isElevated && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUnlockModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 font-bold text-xs transition-all shadow-2xs cursor-pointer self-start sm:self-center shrink-0 active:scale-95"
+                    title="Mở khóa kỳ lương để chỉnh sửa số liệu (yêu cầu ghi lý do kiểm toán)"
+                  >
+                    <LockKeyOpen size={14} weight="bold" />
+                    <span>Mở khóa kỳ</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* THANH TÌM KIẾM & BỘ LỌC */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
                 <div className="relative flex-1 sm:w-64">
                   <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
                   <input
@@ -1591,8 +3980,18 @@ export default function BatchPayrollPage() {
                     placeholder="Tìm theo Mã NV hoặc Tên..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer transition-colors"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X size={14} weight="bold" />
+                    </button>
+                  )}
                 </div>
 
                 {departments.length > 0 && (
@@ -1609,6 +4008,35 @@ export default function BatchPayrollPage() {
                     ))}
                   </select>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => setHideZeroWorkDays(!hideZeroWorkDays)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                    hideZeroWorkDays
+                      ? "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 shadow-2xs"
+                      : zeroWorkDaysCount > 0
+                      ? "bg-amber-50/40 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100/50"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
+                  title={
+                    hideZeroWorkDays
+                      ? `Đang ẩn ${zeroWorkDaysCount} nhân sự 0 ngày công (dữ liệu demo chưa phát sinh). Bấm để hiển thị lại toàn bộ.`
+                      : zeroWorkDaysCount > 0
+                      ? `Có ${zeroWorkDaysCount} nhân sự 0 ngày công và 0đ lương trong kỳ. Bấm để ẩn khỏi bảng kê.`
+                      : "Ẩn những nhân sự có 0 ngày công và 0đ lương trong kỳ"
+                  }
+                >
+                  <span className={`w-2 h-2 rounded-full ${hideZeroWorkDays ? "bg-amber-500 animate-pulse" : zeroWorkDaysCount > 0 ? "bg-amber-400" : "bg-slate-400"}`}></span>
+                  <span>
+                    {hideZeroWorkDays
+                      ? `Đang ẩn (${zeroWorkDaysCount}) nhân sự 0 công`
+                      : zeroWorkDaysCount > 0
+                      ? `Ẩn 0 công (${zeroWorkDaysCount})`
+                      : "Ẩn 0 công"}
+                  </span>
+                </button>
+
               </div>
 
               <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
@@ -1619,17 +4047,59 @@ export default function BatchPayrollPage() {
                 <span>
                   Hiển thị <strong>{filteredCalculated.length}</strong> / {calculatedList.length} nhân sự
                 </span>
+                {isElevated && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isCurrentMonthAttendanceLocked) {
+                        setShowUnlockModal(true);
+                      } else {
+                        setShowLockModal(true);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 border ml-1 ${
+                      isCurrentMonthAttendanceLocked
+                        ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100"
+                        : "bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white border-amber-600 shadow-amber-500/20"
+                    }`}
+                    title={
+                      isCurrentMonthAttendanceLocked
+                        ? `Kỳ ${selectedMonth} đang KHÓA. Nhấn để mở khóa điều chỉnh.`
+                        : `Bấm để Chốt & Khóa kỳ ${selectedMonth} (ngăn sửa công/lương).`
+                    }
+                  >
+                    {isCurrentMonthAttendanceLocked ? (
+                      <>
+                        <LockKeyOpen size={14} weight="bold" className="text-rose-600 dark:text-rose-400" />
+                        <span>Mở Khóa Kỳ</span>
+                      </>
+                    ) : (
+                      <>
+                        <LockKey size={14} weight="fill" />
+                        <span>Chốt &amp; Khóa Kỳ</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
 
             {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[660px]">
-              <table className="w-full min-w-[1360px] text-left text-xs whitespace-nowrap border-separate border-spacing-0">
+              <table className="w-full min-w-[1560px] text-left text-xs whitespace-nowrap border-separate border-spacing-0">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold">
                   <tr>
                     <th className="px-1.5 py-2.5 w-16 min-w-16 text-center sticky left-0 bg-slate-50 dark:bg-slate-800 z-30 font-bold border-b border-slate-200 dark:border-slate-700">Mã NV</th>
                     <th className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] sticky left-16 bg-slate-50 dark:bg-slate-800 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-bold border-b border-slate-200 dark:border-slate-700">Họ và Tên</th>
                     <th className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] border-b border-slate-200 dark:border-slate-700">Bộ Phận</th>
+                    {isElevated && (
+                      <th className="px-2 py-2.5 text-center min-w-[80px] border-b border-slate-200 dark:border-slate-700 font-semibold">
+                        Thao tác
+                      </th>
+                    )}
+                    <th className="px-2 py-2.5 text-center min-w-[90px] border-b border-slate-200 dark:border-slate-700 font-semibold" title="Công thực tế / Công chuẩn (theo bảng chấm công tháng)">
+                      Công (TT/C)
+                    </th>
                     <th className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Lương CB</th>
 
                     {/* CỤM CỘT PHỤ CẤP & HỖ TRỢ (3 NHÓM CHUẨN THUẾ) */}
@@ -1643,11 +4113,10 @@ export default function BatchPayrollPage() {
                               e.stopPropagation();
                               setIsAllowanceColumnExpanded(true);
                             }}
-                            title="Bung cột chi tiết: PC Miễn thuế (Ăn trưa, ĐT...) và PC Chịu thuế (Chức vụ, CC...)"
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/60 text-[10px] text-amber-800 dark:text-amber-200 transition-all cursor-pointer font-bold"
+                            title="Mở rộng chi tiết: PC Miễn thuế (Ăn trưa, ĐT...) và PC Chịu thuế (Chức vụ, CC...)"
+                            className="p-1 rounded bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 transition-all cursor-pointer"
                           >
-                            <Plus size={10} weight="bold" />
-                            <span>Bung</span>
+                            <Plus size={11} weight="bold" />
                           </button>
                         </div>
                       </th>
@@ -1665,7 +4134,7 @@ export default function BatchPayrollPage() {
                               title="Thu gọn cụm cột Phụ cấp"
                               className="p-1 rounded bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 transition-all cursor-pointer"
                             >
-                              <Minus size={10} weight="bold" />
+                              <Minus size={11} weight="bold" />
                             </button>
                           </div>
                         </th>
@@ -1676,19 +4145,20 @@ export default function BatchPayrollPage() {
                     )}
 
                     <th className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Tiền OT</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 min-w-[115px] border-b border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400">Thưởng / KPI</th>
                     <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/70 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
                       Tổng Gross
                     </th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 text-amber-600 dark:text-amber-400 min-w-[125px] border-b border-slate-200 dark:border-slate-700">BH NLĐ (10.5%)</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 text-amber-600 dark:text-amber-400 min-w-[130px] border-b border-slate-200 dark:border-slate-700">BH NLĐ (10.5%)</th>
                     <th className="px-1.5 py-2.5 text-center w-16 min-w-16 border-b border-slate-200 dark:border-slate-700">NPT</th>
                     <th className="px-2.5 py-2.5 text-right pr-3 text-purple-600 dark:text-purple-400 font-bold min-w-[125px] border-b border-slate-200 dark:border-slate-700">Thuế TNCN</th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-blue-700 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-blue-700 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700" title="Lương NET = Tổng Gross - BH NLĐ (10.5%) - Thuế TNCN">
                       Lương NET
                     </th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-red-600 dark:text-red-400 bg-red-100/70 dark:bg-red-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-red-600 dark:text-red-400 bg-red-100/70 dark:bg-red-950/60 min-w-[130px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Các khoản tạm ứng lương đã giải ngân trong kỳ (khấu trừ vào lương thực lĩnh)">
                       Tạm Ứng
                     </th>
-                    <th className="px-3 py-2.5 text-right pr-3 font-extrabold text-emerald-800 dark:text-emerald-300 bg-[#d1fae5] dark:bg-[#064e3b] sticky right-0 z-30 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[130px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700">
+                    <th className="px-3 py-2.5 text-right pr-3 font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950 sticky right-0 z-30 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[135px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Thực lĩnh chuyển khoản = Lương NET - Tạm ứng kỳ này">
                       Thực Lĩnh
                     </th>
                   </tr>
@@ -1696,7 +4166,7 @@ export default function BatchPayrollPage() {
                 <tbody>
                   {filteredCalculated.length === 0 ? (
                     <tr>
-                      <td colSpan={isAllowanceColumnExpanded ? 13 : 12} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm border-b border-slate-100 dark:border-slate-800">
+                      <td colSpan={isAllowanceColumnExpanded ? (isElevated ? 16 : 15) : (isElevated ? 15 : 14)} className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm border-b border-slate-100 dark:border-slate-800">
                         Không tìm thấy nhân sự phù hợp với điều kiện tìm kiếm.
                       </td>
                     </tr>
@@ -1710,21 +4180,115 @@ export default function BatchPayrollPage() {
                         <td className="px-1.5 py-2.5 w-16 min-w-16 text-center font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.employeeCode}
                         </td>
-                        <td className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-16 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-b border-slate-100 dark:border-slate-800/80">
-                          {emp.fullName}
+                        <td className="px-2.5 py-2.5 min-w-[145px] max-w-[185px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-16 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-b border-slate-100 dark:border-slate-800/80">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate">{formatFullName(emp.fullName)}</span>
+                            {emp.contractType === 'PROBATION' || emp.taxCalculationMethod === 'FLAT_10' ? (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300/80 shrink-0" title="Thử việc / Vãng lai: Khấu trừ 10% tại nguồn theo Điều 25 TT 111, miễn trích BHXH">
+                                Thử việc 10%
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] truncate text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80" title={emp.department}>
                           {emp.department}
                         </td>
+                        {isElevated && (
+                          <td
+                            className="px-2 py-2.5 text-center min-w-[80px] border-b border-slate-100 dark:border-slate-800/80"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isCurrentMonthAttendanceLocked}
+                                onClick={() => handleOpenEditModal(emp)}
+                                title={
+                                  isCurrentMonthAttendanceLocked
+                                    ? `Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể chỉnh sửa!`
+                                    : "Sửa thông tin lương, ngày công & thưởng"
+                                }
+                                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95"
+                              >
+                                <PencilSimple size={14} weight="bold" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isCurrentMonthAttendanceLocked}
+                                onClick={() => handleDeleteEmployee(emp)}
+                                title={
+                                  isCurrentMonthAttendanceLocked
+                                    ? `Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể xóa!`
+                                    : "Xóa nhân sự khỏi bảng lương"
+                                }
+                                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-95"
+                              >
+                                <Trash size={14} weight="bold" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                        <td 
+                          className="px-2 py-2.5 text-center min-w-[90px] font-mono text-[11px] border-b border-slate-100 dark:border-slate-800/80"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/cham-cong?tab=tong-hop-bao-cao&empId=${encodeURIComponent(emp.employeeCode)}`);
+                          }}
+                        >
+                          <span 
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+                              (emp.actualWorkDays ?? 26) >= (emp.standardWorkDays ?? 26)
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-950/70"
+                                : (emp.actualWorkDays ?? 0) === 0
+                                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/80 hover:bg-rose-100 dark:hover:bg-rose-950/70"
+                                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950/70"
+                            }`} 
+                            title={`Thực tế: ${emp.actualWorkDays ?? 26} công / Chuẩn: ${emp.standardWorkDays ?? 26} công${emp.isInsuranceExemptDueToUnpaidLeave ? ' (Nghỉ > 14 ngày làm việc - Tạm dừng đóng BHXH theo Khoản 3 Điều 85 Luật BHXH)' : ''} • Bấm để xem chi tiết chấm công`}
+                          >
+                            <span>{emp.actualWorkDays ?? 26}/{emp.standardWorkDays ?? 26}</span>
+                            <ArrowUpRight size={10} weight="bold" className="opacity-70 group-hover:opacity-100 shrink-0" />
+                          </span>
+                        </td>
                         <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
-                          {formatVND(emp.baseSalary)}
+                          <div>{formatVND(emp.actualBaseSalary)}</div>
+                          {emp.actualBaseSalary !== emp.baseSalary && (
+                            <div className="text-[10px] text-slate-400 font-normal" title={`Lương hợp đồng nguyên tháng: ${formatVND(emp.baseSalary)}`}>
+                              HĐ: {formatVND(emp.baseSalary)}
+                            </div>
+                          )}
                         </td>
 
                         {/* HIỂN THỊ CỤM CỘT PHỤ CẤP & HỖ TRỢ */}
                         {!isAllowanceColumnExpanded ? (
                           <td className="px-2.5 py-2.5 text-right pr-3 min-w-[145px] font-mono tabular-nums text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                             {(emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances)) > 0 ? (
-                              <span className="font-semibold text-slate-900 dark:text-white">
+                              <span
+                                className="font-semibold text-slate-900 dark:text-white cursor-help"
+                                title={
+                                  emp.allowanceBreakdown && emp.allowanceBreakdown.length > 0
+                                    ? `Bóc tách phụ cấp theo ngày công thực tế (${emp.actualWorkDays ?? 26}/26 công):\n` +
+                                      emp.allowanceBreakdown
+                                        .map(
+                                          (item) =>
+                                            `• ${item.name}: ${formatVND(item.totalAmount)} (${
+                                              item.taxExemptAmount > 0
+                                                ? `Miễn thuế: ${formatVND(item.taxExemptAmount)}`
+                                                : "Chịu thuế"
+                                            })`
+                                        )
+                                        .join("\n") +
+                                      `\n=> Tổng cộng: ${formatVND(
+                                        emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances)
+                                      )} (Miễn thuế: ${formatVND(emp.nonTaxableAllowances)} | Chịu thuế: ${formatVND(
+                                        emp.taxableAllowances
+                                      )})`
+                                    : `Tổng phụ cấp: ${formatVND(
+                                        emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances)
+                                      )}\n• Phụ cấp miễn thuế: ${formatVND(emp.nonTaxableAllowances)}\n• Phụ cấp chịu thuế: ${formatVND(
+                                        emp.taxableAllowances
+                                      )}`
+                                }
+                              >
                                 {formatVND(emp.totalAllowances ?? (emp.taxableAllowances + emp.nonTaxableAllowances))}
                               </span>
                             ) : (
@@ -1751,57 +4315,244 @@ export default function BatchPayrollPage() {
                             <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[115px] font-mono tabular-nums text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800/80">
+                          {emp.bonusAmount && emp.bonusAmount > 0 ? (
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400" title="Thưởng hiệu quả / KPI (chịu thuế TNCN, không trích BHXH)">
+                              {formatVND(emp.bonusAmount)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                          )}
+                        </td>
                         <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.grossSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-amber-600 dark:text-amber-400 border-b border-slate-100 dark:border-slate-800/80">
-                          {emp.totalInsuranceEmployee > 0 ? formatVND(emp.totalInsuranceEmployee) : <span className="text-slate-300 dark:text-slate-600">-</span>}
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] font-mono tabular-nums text-amber-600 dark:text-amber-400 border-b border-slate-100 dark:border-slate-800/80">
+                          {emp.isInsuranceExemptDueToUnpaidLeave ? (
+                            <span
+                              className="inline-flex flex-col items-end cursor-help"
+                              title="Khoản 3 Điều 85 Luật BHXH & QĐ 595/QĐ-BHXH: Nghỉ việc không hưởng lương từ 14 ngày làm việc trở lên trong tháng thì không đóng BHXH, BHYT, BHTN tháng này."
+                            >
+                              <span className="text-slate-500 dark:text-slate-400 font-semibold">0 đ</span>
+                              <span className="text-[9px] text-amber-600 dark:text-amber-400 font-semibold">Nghỉ &gt; 14d (Miễn BH)</span>
+                            </span>
+                          ) : emp.taxCalculationMethod === "FLAT_10" ? (
+                            <span
+                              className="inline-flex flex-col items-end cursor-help"
+                              title="Hợp đồng thử việc / vãng lai dưới 3 tháng: Không thuộc diện tham gia BHXH bắt buộc"
+                            >
+                              <span className="text-slate-400 dark:text-slate-500">0 đ</span>
+                              <span className="text-[9px] text-slate-400 font-normal">Thử việc (Miễn BH)</span>
+                            </span>
+                          ) : emp.totalInsuranceEmployee > 0 ? (
+                            formatVND(emp.totalInsuranceEmployee)
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                          )}
                         </td>
                         <td className="px-1.5 py-2.5 text-center w-16 min-w-16 text-slate-700 dark:text-slate-300 font-mono tabular-nums border-b border-slate-100 dark:border-slate-800/80">
                           {emp.dependentsCount}
                         </td>
                         <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400 border-b border-slate-100 dark:border-slate-800/80">
-                          {emp.pitAmount > 0 ? formatVND(emp.pitAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
+                          {emp.pitAmount > 0 ? (
+                            <div>
+                              <span>{formatVND(emp.pitAmount)}</span>
+                              {emp.taxCalculationMethod === "FLAT_10" && (
+                                <span className="block text-[9px] font-normal text-amber-600 dark:text-amber-400">
+                                  (10% vãng lai)
+                                </span>
+                              )}
+                            </div>
+                          ) : emp.grossSalary > 0 ? (
+                            <div
+                              className="cursor-help"
+                              title={`Căn cứ Luật Thuế TNCN & TT 111/2013/TT-BTC:\n• Tổng thu nhập Gross: ${formatVND(emp.grossSalary)}\n• Giảm trừ bản thân: 11.000.000 đ/tháng${emp.dependentsCount > 0 ? `\n• Giảm trừ người phụ thuộc (${emp.dependentsCount} người): ${formatVND(emp.dependentsCount * 4400000)}` : ""}${emp.nonTaxableAllowances > 0 ? `\n• Phụ cấp miễn thuế: ${formatVND(emp.nonTaxableAllowances)}` : ""}${emp.otExemptAmount > 0 ? `\n• OT làm thêm giờ miễn thuế: ${formatVND(emp.otExemptAmount)}` : ""}\n=> Thu nhập tính thuế ≤ 0 đ (Thuế TNCN = 0 đ)`}
+                            >
+                              <span className="text-slate-400 dark:text-slate-500 font-normal">0 đ</span>
+                              <span className="block text-[9px] text-slate-400 dark:text-slate-500 font-normal">
+                                (Miễn thuế)
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                          )}
                         </td>
                         <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.netSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-red-600 dark:text-red-400 bg-red-50/40 dark:bg-red-950/20 border-b border-slate-100 dark:border-slate-800/80">
-                          {emp.advanceAmount > 0 ? formatVND(emp.advanceAmount) : <span className="text-slate-300 dark:text-slate-600">-</span>}
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-bold text-red-600 dark:text-red-400 bg-red-50/40 dark:bg-red-950/20 border-b border-slate-100 dark:border-slate-800/80">
+                          {emp.advanceAmount > 0 ? (
+                            <div>
+                              <div>{formatVND(emp.advanceAmount)}</div>
+                              {(() => {
+                                const baseEarned = emp.actualBaseSalary !== undefined ? emp.actualBaseSalary : (emp.baseSalary || 0);
+                                if (emp.actualWorkDays === 0 || baseEarned === 0) {
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 px-1 py-0.2 rounded-xs mt-0.5"
+                                      title="Cảnh báo kiểm soát dòng tiền: Nhân viên có 0 ngày công thực tế trong tháng nhưng phát sinh tạm ứng lương. Cần thu hồi gấp hoặc đối soát lại ngày công!"
+                                    >
+                                      <AlertTriangle size={9} weight="fill" className="shrink-0" />
+                                      <span>0 công (Âm lương)</span>
+                                    </span>
+                                  );
+                                }
+                                if (baseEarned > 0 && emp.advanceAmount > baseEarned * 0.7) {
+                                  const ratio = Math.round((emp.advanceAmount / baseEarned) * 100);
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 px-1 py-0.2 rounded-xs mt-0.5"
+                                      title={`Cảnh báo Quản trị dòng tiền: Tạm ứng chiếm ${ratio}% lương công tích lũy (vượt trần an toàn 70%). Rủi ro nợ khó đòi nếu nhân sự nghỉ việc!`}
+                                    >
+                                      <AlertTriangle size={9} weight="fill" className="shrink-0" />
+                                      <span>{ratio}% công (&gt; 70%)</span>
+                                    </span>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </div>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                          )}
                         </td>
-                        <td className="px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] bg-[#ecfdf5] dark:bg-[#062016] group-hover:bg-[#d1fae5] dark:group-hover:bg-[#064e3b] font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap min-w-[130px] border-b border-slate-100 dark:border-slate-800/80">
-                          {formatVND(emp.finalTakeHome)}
+                        <td 
+                          className={`px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] font-mono tabular-nums font-extrabold whitespace-nowrap min-w-[135px] border-b border-slate-100 dark:border-slate-800/80 cursor-help ${
+                            emp.isNegativeTakeHome
+                              ? "bg-red-50 dark:bg-red-950/40 group-hover:bg-red-100 dark:group-hover:bg-red-950/60 text-red-600 dark:text-red-400"
+                              : "bg-emerald-50 dark:bg-emerald-950/60 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400"
+                          }`}
+                          title={`Quy tắc chốt: Lương NET ${formatVND(emp.netSalary)} - Tạm ứng ${formatVND(emp.advanceAmount)} = Thực lĩnh ${formatVND(emp.finalTakeHome)}`}
+                        >
+                          <div>{formatVND(emp.finalTakeHome)}</div>
+                          {emp.isNegativeTakeHome ? (
+                            <div className="text-[10px] font-bold text-red-500 dark:text-red-400 tracking-tight">
+                              Nợ lương kỳ sau
+                            </div>
+                          ) : emp.advanceAmount > 0 ? (
+                            <div className="text-[9.5px] font-medium text-amber-600 dark:text-amber-400/90 tracking-tight" title={`Đã khấu trừ tạm ứng: ${formatVND(emp.advanceAmount)}`}>
+                              (-{formatVND(emp.advanceAmount)} tạm ứng)
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
+                {filteredCalculated.length > 0 && activeSummary && (
+                  <tfoot className="bg-slate-50 dark:bg-slate-800/90 font-bold border-t-2 border-slate-300 dark:border-slate-700">
+                    <tr>
+                      <td className="px-1.5 py-3 w-16 min-w-16 text-center font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 sticky left-0 bg-slate-100 dark:bg-slate-800 z-20 border-t-2 border-slate-300 dark:border-slate-700">
+                        Tổng
+                      </td>
+                      <td className="px-2.5 py-3 min-w-[145px] max-w-[185px] font-bold text-slate-800 dark:text-slate-200 sticky left-16 bg-slate-100 dark:bg-slate-800 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-t-2 border-slate-300 dark:border-slate-700 truncate">
+                        {filteredCalculated.length} nhân sự
+                      </td>
+                      <td className="px-2.5 py-3 min-w-[110px] max-w-[140px] border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50"></td>
+                      {isElevated && (
+                        <td className="px-2 py-3 min-w-[80px] border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50"></td>
+                      )}
+                      <td className="px-2 py-3 text-center min-w-[90px] font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50" title="Tổng ngày công thực tế của các nhân sự hiển thị">
+                        {filteredCalculated.reduce((sum, item) => sum + (item.actualWorkDays ?? 26), 0)} công
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        {formatVND(activeSummary.totalActualBaseSalary || activeSummary.totalBaseSalary)}
+                      </td>
+
+                      {!isAllowanceColumnExpanded ? (
+                        <td className="px-2.5 py-3 text-right pr-3 min-w-[145px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20">
+                          {formatVND(activeSummary.totalAllowances)}
+                        </td>
+                      ) : (
+                        <>
+                          <td className="px-2.5 py-3 text-right pr-3 min-w-[135px] font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 border-t-2 border-slate-300 dark:border-slate-700 bg-emerald-50/50 dark:bg-emerald-950/30">
+                            {formatVND(activeSummary.totalTaxExemptAllowances)}
+                          </td>
+                          <td className="px-2.5 py-3 text-right pr-3 min-w-[135px] font-mono tabular-nums font-bold text-purple-700 dark:text-purple-400 border-t-2 border-slate-300 dark:border-slate-700 bg-purple-50/50 dark:bg-purple-950/30">
+                            {formatVND(activeSummary.totalTaxableAllowances)}
+                          </td>
+                        </>
+                      )}
+
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        {formatVND(activeSummary.totalOTAmount)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[115px] font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        {formatVND(activeSummary.totalBonus)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                        {formatVND(activeSummary.totalGross)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 border-t-2 border-slate-300 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20">
+                        {formatVND(activeSummary.totalEmployeeInsurance)}
+                      </td>
+                      <td className="px-1.5 py-3 text-center w-16 min-w-16 font-mono font-bold text-slate-700 dark:text-slate-300 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                        {filteredCalculated.reduce((sum, item) => sum + (item.dependentsCount || 0), 0)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-purple-700 dark:text-purple-400 border-t-2 border-slate-300 dark:border-slate-700 bg-purple-50/40 dark:bg-purple-950/20">
+                        {formatVND(activeSummary.totalPIT)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-blue-800 dark:text-blue-300 border-t-2 border-slate-300 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/60">
+                        {formatVND(activeSummary.totalNet)}
+                      </td>
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-extrabold text-red-600 dark:text-red-400 border-t-2 border-slate-300 dark:border-slate-700 bg-red-100/70 dark:bg-red-950/60">
+                        {formatVND(activeSummary.totalAdvance)}
+                      </td>
+                      <td className="px-3 py-3 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] bg-emerald-100 dark:bg-emerald-950 font-mono tabular-nums font-extrabold text-emerald-800 dark:text-emerald-300 whitespace-nowrap min-w-[135px] border-t-2 border-emerald-400 dark:border-emerald-600">
+                        {formatVND(activeSummary.totalFinalTakeHome)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </div>
 
-          {/* MODAL XEM PHIẾU LƯƠNG CÁ NHÂN CHI TIẾT (PAYSLIP GROSS - NET) */}
-          {selectedEmployeeForPayslip && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
+        {/* MODAL XEM PHIẾU LƯƠNG CÁ NHÂN CHI TIẾT (PAYSLIP GROSS - NET) */}
+        {selectedEmployeeForPayslip && (
+          <div className="payslip-modal-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:static print:inset-auto print:z-auto print:bg-transparent print:backdrop-blur-none print:p-0 print:m-0 print:block print:w-full print:h-auto print:overflow-visible">
+            <div id="payslip-modal-printable" className="printable-payslip payslip-modal-content bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150 print:border-none print:shadow-none print:rounded-none print:max-w-none print:w-full print:max-h-none print:h-auto print:overflow-visible print:p-2 print:m-0 print:gap-3.5 print:bg-white print:text-slate-900 print:animate-none print:transform-none print:opacity-100">
                 {/* Modal Header */}
-                <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:pb-2">
                   <div className="flex items-center gap-3">
-                    <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl">
-                      <Receipt size={24} />
+                    <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl shadow-xs">
+                      <FileText size={24} weight="duotone" />
                     </span>
                     <div>
-                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                        Phiếu Lương Chi Tiết Gross - Net
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {selectedEmployeeForPayslip.fullName} ({selectedEmployeeForPayslip.employeeCode}) • {selectedEmployeeForPayslip.department}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                          Phiếu Lương Chi Tiết Gross - Net
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                          Tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {formatFullName(selectedEmployeeForPayslip.fullName)} ({selectedEmployeeForPayslip.employeeCode})
+                        </span>
+                        <span>• {selectedEmployeeForPayslip.department}</span>
+                        <span>• {selectedEmployeeForPayslip.position || "Nhân viên"}</span>
+                        {selectedEmployeeForPayslip.contractType === 'PROBATION' || selectedEmployeeForPayslip.taxCalculationMethod === 'FLAT_10' ? (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                            Thử việc / Vãng lai (10%)
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                            HĐ chính thức
+                          </span>
+                        )}
+                        {selectedEmployeeForPayslip.isInsuranceExemptDueToUnpaidLeave && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                            Nghỉ ≥14d (Miễn BH)
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <button
                     onClick={() => setSelectedEmployeeForPayslip(null)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors print:hidden"
                   >
                     <X size={20} />
                   </button>
@@ -1811,26 +4562,32 @@ export default function BatchPayrollPage() {
                 {(() => {
                   const actualWorkDays = selectedEmployeeForPayslip.actualWorkDays !== undefined ? selectedEmployeeForPayslip.actualWorkDays : 26;
                   const standardWorkDays = selectedEmployeeForPayslip.standardWorkDays || 26;
+                  const paidLeaveDays = selectedEmployeeForPayslip.paidLeaveDays || 0;
+                  const unpaidLeaveDays = selectedEmployeeForPayslip.unpaidLeaveDays || 0;
+                  const totalPaidDays = Math.round((actualWorkDays + paidLeaveDays) * 10) / 10;
                   const actualWorkHours = selectedEmployeeForPayslip.actualWorkHours !== undefined ? selectedEmployeeForPayslip.actualWorkHours : Math.round(actualWorkDays * 8 * 10) / 10;
                   const otNormalHours = selectedEmployeeForPayslip.otNormalHours ?? 0;
                   const otWeekendHours = selectedEmployeeForPayslip.otWeekendHours ?? 0;
                   const otHolidayHours = selectedEmployeeForPayslip.otHolidayHours ?? 0;
                   const totalOTHours = selectedEmployeeForPayslip.totalOTHours ?? (otNormalHours + otWeekendHours + otHolidayHours);
                   const totalWorkHours = selectedEmployeeForPayslip.totalWorkHours ?? Math.round((actualWorkHours + totalOTHours) * 10) / 10;
+                  const actualBaseSalary = selectedEmployeeForPayslip.actualBaseSalary ?? selectedEmployeeForPayslip.baseSalary;
+                  const isProbation = selectedEmployeeForPayslip.contractType === 'PROBATION' || selectedEmployeeForPayslip.taxCalculationMethod === 'FLAT_10';
+                  const isInsuranceExempt = selectedEmployeeForPayslip.isInsuranceExemptDueToUnpaidLeave || isProbation;
 
                   return (
-                    <div className="flex flex-col gap-4 text-xs">
+                    <div className="flex flex-col gap-4 text-xs print:gap-2">
                       {/* Khối I: Thu nhập Gross */}
-                      <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60">
-                        <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+                      <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:rounded-xl print:bg-white">
+                        <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1.5 print:pb-1">
                           <span>I. TỔNG THU NHẬP GROSS</span>
                           <span className="font-mono text-emerald-600 dark:text-emerald-400">
                             {formatVND(selectedEmployeeForPayslip.grossSalary)}
                           </span>
                         </div>
 
-                        {/* THẺ THỐNG KÊ TỔNG GIỜ LÀM VIỆC & SỐ GIỜ TĂNG CA */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 bg-white dark:bg-slate-900/70 rounded-xl border border-slate-200/80 dark:border-slate-700/60 mb-3 shadow-2xs">
+                        {/* THẺ THỐNG KÊ TỔNG GIỜ LÀM VIỆC & SỐ GIỜ TĂNG CA & ĐƠN GIÁ */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 bg-white dark:bg-slate-900/70 rounded-xl border border-slate-200/80 dark:border-slate-700/60 mb-3 shadow-2xs print:p-2 print:mb-2 print:gap-1.5">
                           <div className="flex flex-col">
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               Tổng giờ làm việc
@@ -1865,8 +4622,11 @@ export default function BatchPayrollPage() {
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                               Đơn giá lương giờ
                             </span>
-                            <div className="text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5">
-                              {formatVND(selectedEmployeeForPayslip.hourlyRate)}
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <Coins size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span className="text-sm font-bold text-slate-900 dark:text-white font-mono">
+                                {formatVND(selectedEmployeeForPayslip.hourlyRate)}
+                              </span>
                             </div>
                             <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
                               Chuẩn {standardWorkDays * 8}h / tháng
@@ -1877,106 +4637,250 @@ export default function BatchPayrollPage() {
                         <div className="space-y-2.5 text-slate-600 dark:text-slate-300">
                           <div>
                             <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-200">
-                              <span>1. Lương cơ bản theo ngày công:</span>
-                              <span className="font-mono">{formatVND(selectedEmployeeForPayslip.baseSalary)}</span>
+                              <span>1. Lương cơ bản theo ngày công thực tế:</span>
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">{formatVND(actualBaseSalary)}</span>
                             </div>
-                            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pl-2 mt-0.5">
+                            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pl-2 mt-0.5 flex-wrap">
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-medium text-[10px]">
-                                <Clock size={11} />
-                                {actualWorkDays}/{standardWorkDays} công ({actualWorkHours} giờ)
+                                <CalendarCheck size={12} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                                {paidLeaveDays > 0 ? (
+                                  <>Tổng {totalPaidDays}/{standardWorkDays} công tính lương ({actualWorkDays} thực tế + {paidLeaveDays} phép năm)</>
+                                ) : (
+                                  <>{actualWorkDays}/{standardWorkDays} công ({actualWorkHours} giờ)</>
+                                )}
                               </span>
-                              <span>•</span>
-                              <span>Tổng giờ làm: <strong className="font-mono text-slate-700 dark:text-slate-300">{totalWorkHours}h</strong> (gồm {actualWorkHours}h chuẩn + {totalOTHours}h OT)</span>
+                              {unpaidLeaveDays > 0 && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-medium text-[10px]">
+                                  {unpaidLeaveDays} nghỉ không lương
+                                </span>
+                              )}
+                              <span>• Lương HĐ: <strong className="font-mono text-slate-700 dark:text-slate-300">{formatVND(selectedEmployeeForPayslip.baseSalary)}</strong></span>
                             </div>
                           </div>
 
                           {/* CỤM PHỤ CẤP & HỖ TRỢ THEO 3 NHÓM CHUẨN THUẾ & BHXH */}
-                          <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
-                            <div className="flex justify-between font-bold text-slate-900 dark:text-white">
-                              <span>2. Phụ cấp &amp; Hỗ trợ (Tổng cộng):</span>
+                          <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-2">
+                            <div className="flex justify-between items-baseline font-bold text-slate-900 dark:text-white">
+                              <div>
+                                <span>2. Phụ cấp &amp; Hỗ trợ (Tổng cộng):</span>
+                                
+                              </div>
                               <span className="font-mono text-emerald-600 dark:text-emerald-400">
                                 {formatVND(selectedEmployeeForPayslip.totalAllowances ?? (selectedEmployeeForPayslip.taxableAllowances + selectedEmployeeForPayslip.nonTaxableAllowances))}
                               </span>
                             </div>
 
-                            {/* NHÓM 1: CÁC PHỤ CẤP MIỄN THUẾ TNCN */}
-                            <div className="pl-2 space-y-1">
-                              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold text-[11px]">
-                                <span className="flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                  <span>Nhóm 1: Phụ cấp miễn thuế TNCN (Ăn trưa, ĐT, Trang phục, Xăng xe...):</span>
-                                </span>
-                                <span className="font-mono">{formatVND(selectedEmployeeForPayslip.nonTaxableAllowances)}</span>
-                              </div>
+                            {(() => {
+                              // Danh mục Nhóm 1: Miễn thuế
+                              const exemptCatalog = FULL_ALLOWANCE_OPTIONS.filter((o) => o.category === "tax_exempt");
+                              const extraExempt = (selectedEmployeeForPayslip.allowanceBreakdown || [])
+                                .filter((a) => a.category === "tax_exempt" && !exemptCatalog.some((c) => c.code === a.code))
+                                .map((a) => ({
+                                  code: a.code,
+                                  name: a.name,
+                                  category: "tax_exempt" as const,
+                                  defaultAmount: a.totalAmount,
+                                  legalBasis: a.note || "",
+                                  description: a.note || "",
+                                }));
+                              const allGroup1 = [...exemptCatalog, ...extraExempt];
 
-                              {selectedEmployeeForPayslip.allowanceBreakdown && selectedEmployeeForPayslip.allowanceBreakdown.some(a => a.category === "tax_exempt") ? (
-                                <div className="pl-4 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                  {selectedEmployeeForPayslip.allowanceBreakdown
-                                    .filter(a => a.category === "tax_exempt")
-                                    .map((a, i) => (
-                                      <div key={i} className="flex justify-between">
-                                        <span>• {a.name}:</span>
-                                        <span className="font-mono">
-                                          {formatVND(a.totalAmount)}
-                                          {a.excessTaxableAmount > 0 && (
-                                            <span className="text-rose-500 ml-1">
-                                              (Vượt hạn mức +{formatVND(a.excessTaxableAmount)} tính thuế)
-                                            </span>
-                                          )}
-                                        </span>
-                                      </div>
-                                    ))}
-                                </div>
-                              ) : (
-                                <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400">
-                                  <span>• Tiền ăn trưa, điện thoại, công tác phí miễn thuế theo hạn mức quy định</span>
-                                </div>
-                              )}
-                            </div>
+                              // Danh mục Nhóm 2: Chịu thuế
+                              const taxableCatalog = FULL_ALLOWANCE_OPTIONS.filter((o) => o.category === "taxable");
+                              const extraTaxable = (selectedEmployeeForPayslip.allowanceBreakdown || [])
+                                .filter((a) => a.category === "taxable" && !taxableCatalog.some((c) => c.code === a.code))
+                                .map((a) => ({
+                                  code: a.code,
+                                  name: a.name,
+                                  category: "taxable" as const,
+                                  defaultAmount: a.totalAmount,
+                                  isInsuranceSubject: a.isInsuranceSubject,
+                                  legalBasis: a.note || "",
+                                  description: a.note || "",
+                                }));
+                              const allGroup2 = [...taxableCatalog, ...extraTaxable];
 
-                            {/* NHÓM 2: PHỤ CẤP THEO HIỆU SUẤT & PHÚC LỢI (CHỊU THUẾ TNCN) */}
-                            <div className="pl-2 space-y-1">
-                              <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold text-[11px]">
-                                <span className="flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
-                                  <span>Nhóm 2: Phụ cấp hiệu suất &amp; phúc lợi (Chịu thuế TNCN):</span>
-                                </span>
-                                <span className="font-mono">{formatVND(selectedEmployeeForPayslip.taxableAllowances)}</span>
-                              </div>
+                              return (
+                                <>
+                                  {/* NHÓM 1: CÁC PHỤ CẤP MIỄN THUẾ TNCN */}
+                                  <div className={`pl-2 space-y-1 ${selectedEmployeeForPayslip.nonTaxableAllowances === 0 ? "print:hidden" : ""}`}>
+                                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold text-[11px]">
+                                      <span className="flex items-center gap-1.5">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        <span>Nhóm 1: Phụ cấp miễn thuế TNCN (Ăn trưa, ĐT, Trang phục, Xăng xe, Nhà ở...):</span>
+                                      </span>
+                                      <span className="font-mono">{formatVND(selectedEmployeeForPayslip.nonTaxableAllowances)}</span>
+                                    </div>
 
-                              {selectedEmployeeForPayslip.allowanceBreakdown && selectedEmployeeForPayslip.allowanceBreakdown.some(a => a.category === "taxable") ? (
-                                <div className="pl-4 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                  {selectedEmployeeForPayslip.allowanceBreakdown
-                                    .filter(a => a.category === "taxable")
-                                    .map((a, i) => (
-                                      <div key={i} className="flex justify-between items-center">
-                                        <span className="flex items-center gap-1">
-                                          <span>• {a.name}</span>
-                                          {a.isInsuranceSubject && (
-                                            <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
-                                              Đóng BHXH
-                                            </span>
-                                          )}:
-                                        </span>
-                                        <span className="font-mono">{formatVND(a.totalAmount)}</span>
-                                      </div>
-                                    ))}
-                                </div>
-                              ) : (
-                                <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400">
-                                  <span>• Phụ cấp trách nhiệm, chuyên cần, chức vụ</span>
-                                </div>
-                              )}
-                            </div>
+                                    <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      {allGroup1.map((item) => {
+                                        const activeDetail = selectedEmployeeForPayslip.allowanceBreakdown?.find(
+                                          (b) => b.code === item.code && b.totalAmount > 0
+                                        );
+                                        const isChecked = !!activeDetail;
+                                        const currentAmount = activeDetail ? activeDetail.totalAmount : 0;
+                                        const excessTaxable = activeDetail?.excessTaxableAmount || 0;
+
+                                        return (
+                                          <label
+                                            key={item.code}
+                                            className={`flex flex-col justify-between p-1.5 px-2 rounded-xl border transition-all cursor-pointer select-none ${
+                                              isChecked
+                                                ? "bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200/90 dark:border-emerald-800/60 shadow-2xs print:p-1"
+                                                : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
+                                            } ${!isChecked ? "print:hidden" : ""}`}
+                                          >
+                                            {/* Hàng 1: Checkbox + Micro-Icon + Tên phụ cấp đầy đủ */}
+                                            <div className="flex items-start gap-1.5 min-w-0">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                disabled={isCurrentMonthAttendanceLocked}
+                                                onChange={(e) =>
+                                                  handleToggleEmployeeAllowance(
+                                                    selectedEmployeeForPayslip.employeeCode,
+                                                    item.code,
+                                                    e.target.checked
+                                                  )
+                                                }
+                                                className="w-3.5 h-3.5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-emerald-600 shrink-0 print:hidden"
+                                              />
+                                              <div className="mt-0.5">{getAllowanceMicroIcon(item.code)}</div>
+                                              <span
+                                                className={`text-[11px] leading-tight break-words flex-1 ${
+                                                  isChecked
+                                                    ? "font-semibold text-slate-800 dark:text-slate-200"
+                                                    : "text-slate-600 dark:text-slate-400"
+                                                }`}
+                                              >
+                                                {item.name}
+                                              </span>
+                                            </div>
+
+                                            {/* Hàng 2: Trạng thái miễn thuế & Số tiền thực tính / Định mức */}
+                                            <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
+                                              {excessTaxable > 0 ? (
+                                                <span className="text-[9px] text-rose-500 font-medium">
+                                                  (Vượt trần: +{formatVND(excessTaxable)})
+                                                </span>
+                                              ) : item.code === "MEAL" && isChecked && actualWorkDays < standardWorkDays ? (
+                                                <span className="text-[9px] text-emerald-700 dark:text-emerald-400 font-medium">
+                                                  Miễn thuế ({actualWorkDays}/{standardWorkDays} công thực tế)
+                                                </span>
+                                              ) : (
+                                                <span className="text-[9px] text-slate-400 dark:text-slate-500">Miễn thuế TNCN</span>
+                                              )}
+                                              <div className="font-mono text-right pl-1">
+                                                {isChecked ? (
+                                                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                                    {formatVND(currentAmount)}
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-slate-400 dark:text-slate-500 italic">
+                                                    Định mức: {formatVND(item.defaultAmount)}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* NHÓM 2: PHỤ CẤP THEO HIỆU SUẤT & PHÚC LỢI (CHỊU THUẾ TNCN) */}
+                                  <div className={`pl-2 space-y-1 pt-1 ${selectedEmployeeForPayslip.taxableAllowances === 0 ? "print:hidden" : ""}`}>
+                                    <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold text-[11px]">
+                                      <span className="flex items-center gap-1.5">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                                        <span>Nhóm 2: Phụ cấp hiệu suất &amp; phúc lợi (Chịu thuế TNCN):</span>
+                                      </span>
+                                      <span className="font-mono">{formatVND(selectedEmployeeForPayslip.taxableAllowances)}</span>
+                                    </div>
+
+                                    <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      {allGroup2.map((item) => {
+                                        const activeDetail = selectedEmployeeForPayslip.allowanceBreakdown?.find(
+                                          (b) => b.code === item.code && b.totalAmount > 0
+                                        );
+                                        const isChecked = !!activeDetail;
+                                        const currentAmount = activeDetail ? activeDetail.totalAmount : 0;
+                                        const isInsurance = item.isInsuranceSubject || activeDetail?.isInsuranceSubject;
+
+                                        return (
+                                          <label
+                                            key={item.code}
+                                            className={`flex flex-col justify-between p-1.5 px-2 rounded-xl border transition-all cursor-pointer select-none ${
+                                              isChecked
+                                                ? "bg-purple-50/60 dark:bg-purple-950/25 border-purple-200/90 dark:border-purple-800/60 shadow-2xs print:p-1"
+                                                : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
+                                            } ${!isChecked ? "print:hidden" : ""}`}
+                                          >
+                                            {/* Hàng 1: Checkbox + Micro-Icon + Tên phụ cấp đầy đủ */}
+                                            <div className="flex items-start gap-1.5 min-w-0">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                disabled={isCurrentMonthAttendanceLocked}
+                                                onChange={(e) =>
+                                                  handleToggleEmployeeAllowance(
+                                                    selectedEmployeeForPayslip.employeeCode,
+                                                    item.code,
+                                                    e.target.checked
+                                                  )
+                                                }
+                                                className="w-3.5 h-3.5 mt-0.5 rounded text-purple-600 focus:ring-purple-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-purple-600 shrink-0 print:hidden"
+                                              />
+                                              <div className="mt-0.5">{getAllowanceMicroIcon(item.code)}</div>
+                                              <span
+                                                className={`text-[11px] leading-tight break-words flex-1 ${
+                                                  isChecked
+                                                    ? "font-semibold text-slate-800 dark:text-slate-200"
+                                                    : "text-slate-600 dark:text-slate-400"
+                                                }`}
+                                              >
+                                                {item.name}
+                                              </span>
+                                            </div>
+
+                                            {/* Hàng 2: Badge Đóng BHXH / Phân loại & Số tiền */}
+                                            <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
+                                              {isInsurance ? (
+                                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                                  Đóng BHXH
+                                                </span>
+                                              ) : (
+                                                <span className="text-[9px] text-slate-400 dark:text-slate-500">Chịu thuế TNCN</span>
+                                              )}
+                                              <div className="font-mono text-right pl-1">
+                                                {isChecked ? (
+                                                  <span className="font-bold text-purple-600 dark:text-purple-400">
+                                                    {formatVND(currentAmount)}
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-slate-400 dark:text-slate-500 italic">
+                                                    Định mức: {formatVND(item.defaultAmount)}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </div>
 
                           {/* NHÓM 3: TIỀN LÀM THÊM GIỜ & LÀM ĐÊM (OT) */}
                           <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
                             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
                               <span className="flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                <Timer size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
                                 <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%, 200%, 300%):</span>
-                                <span className="ml-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                                <span className="ml-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                                   {totalOTHours > 0 ? `${totalOTHours} giờ tăng ca` : `0 giờ tăng ca`}
                                 </span>
                               </span>
@@ -2032,106 +4936,261 @@ export default function BatchPayrollPage() {
                               </div>
                             )}
                           </div>
+
+                          {/* NHÓM 4: THƯỞNG HIỆU QUẢ CÔNG VIỆC / KPI (NẾU CÓ) */}
+                          {selectedEmployeeForPayslip.bonusAmount !== undefined && selectedEmployeeForPayslip.bonusAmount > 0 && (
+                            <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1">
+                              <div className="flex justify-between font-bold text-slate-900 dark:text-white">
+                                <span className="flex items-center gap-1.5">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                  <span>4. Thưởng hiệu quả / KPI / Dự án:</span>
+                                  <span className="text-[10px] font-normal text-slate-500">(Tính thuế TNCN, không trích BHXH)</span>
+                                </span>
+                                <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                                  {formatVND(selectedEmployeeForPayslip.bonusAmount)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                  {/* Khối II: Các khoản giảm trừ theo luật */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60">
-                    <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
-                      <span className="font-mono text-purple-600 dark:text-purple-400">
-                        {formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
-                      </span>
-                    </div>
-                    <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
-                      <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
-                        <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
-                        <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}</span>
-                      </div>
-                      <div className="pl-4 text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
-                        <div className="flex justify-between">
-                          <span>• BHXH (8%):</span>
-                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhxhEmployee)}</span>
+                      {/* Khối II: Các khoản giảm trừ theo luật */}
+                      <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:rounded-xl print:bg-white">
+                        <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1 print:pb-1">
+                          <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
+                          <span className="font-mono text-purple-600 dark:text-purple-400">
+                            {formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
+                          </span>
                         </div>
-                        <div className="flex justify-between">
-                          <span>• BHYT (1.5%):</span>
-                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhytEmployee)}</span>
+
+
+
+                        {isProbation && (
+                          <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2 mb-2.5 print:p-2 print:mb-1.5">
+                            <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                            <div>
+                              <div className="font-bold">Hợp đồng Thử việc / Vãng lai dưới 3 tháng:</div>
+                              <div>Không thuộc đối tượng tham gia BHXH bắt buộc. Khấu trừ thuế TNCN 10% tại nguồn theo Điều 25 Thông tư 111/2013/TT-BTC đối với thu nhập từ 2.000.000đ trở lên. Không áp dụng giảm trừ gia cảnh người phụ thuộc.</div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5 text-slate-600 dark:text-slate-300 print:space-y-1">
+                          <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
+                            <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
+                            <span className="font-mono">
+                              {isInsuranceExempt ? "0 đ (Miễn đóng BH)" : formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}
+                            </span>
+                          </div>
+
+                          {!isInsuranceExempt && (
+                            <div className="pl-4 text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
+                              <div className="flex justify-between">
+                                <span>• BHXH (8%):</span>
+                                <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhxhEmployee)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• BHYT (1.5%):</span>
+                                <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhytEmployee)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>• BHTN (1%):</span>
+                                <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhtnEmployee)}</span>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium">
+                            <span className="flex items-center gap-1.5 flex-wrap">
+                              <span>Thu nhập chịu thuế (TNCT):</span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
+                                (Gross {formatVND(selectedEmployeeForPayslip.grossSalary)} - Miễn thuế {formatVND(selectedEmployeeForPayslip.nonTaxableAllowances + (selectedEmployeeForPayslip.otExemptAmount || 0))})
+                              </span>
+                            </span>
+                            <span className="font-mono">{formatVND(selectedEmployeeForPayslip.taxableIncome)}</span>
+                          </div>
+
+                          {isProbation ? (
+                            <div className="flex justify-between text-slate-500 dark:text-slate-400 text-[11px]">
+                              <span>Giảm trừ gia cảnh bản thân &amp; người phụ thuộc:</span>
+                              <span className="font-mono">0 đ (Không áp dụng HĐ Thử việc / Vãng lai)</span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex justify-between">
+                                <span>Giảm trừ gia cảnh bản thân:</span>
+                                <span className="font-mono">{formatVND(selectedEmployeeForPayslip.personalDeduction)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Giảm trừ {selectedEmployeeForPayslip.dependentsCount} người phụ thuộc:</span>
+                                <span className="font-mono">{formatVND(selectedEmployeeForPayslip.dependentDeduction)}</span>
+                              </div>
+                            </>
+                          )}
+
+                          <div className="flex justify-between">
+                            <span>Thu nhập tính thuế:</span>
+                            <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.assessableIncome)}</span>
+                          </div>
+
+                          <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
+                            <span>
+                              {isProbation
+                                ? "Thuế TNCN khấu trừ 10% tại nguồn (Điều 25 TT 111/2013):"
+                                : "Thuế TNCN phải nộp (Biểu lũy tiến từng phần):"}
+                            </span>
+                            <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.pitAmount)}</span>
+                          </div>
                         </div>
-                        <div className="flex justify-between">
-                          <span>• BHTN (1%):</span>
-                          <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.bhtnEmployee)}</span>
+                      </div>
+
+                      {/* Khối III: Lương Net & Thực lĩnh */}
+                      <div className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-200 dark:border-blue-900/50 print:p-2.5 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:rounded-xl print:bg-white">
+                        <div className="flex justify-between items-center font-extrabold text-blue-900 dark:text-blue-300 text-sm mb-2 pb-2 border-b border-blue-200 dark:border-blue-800 print:mb-1 print:pb-1">
+                          <span>III. LƯƠNG NET (Gross - BH NLĐ - Thuế TNCN)</span>
+                          <span className="font-mono text-base">{formatVND(selectedEmployeeForPayslip.netSalary)}</span>
+                        </div>
+
+                        <div className="space-y-1.5 text-slate-700 dark:text-slate-300 print:space-y-1">
+                          <div className="flex justify-between text-red-600 dark:text-red-400">
+                            <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
+                            <span className="font-mono font-medium">{formatDeductionVND(selectedEmployeeForPayslip.advanceAmount)}</span>
+                          </div>
+                          {selectedEmployeeForPayslip.otherDeductions !== undefined && selectedEmployeeForPayslip.otherDeductions > 0 && (
+                            <div className="flex justify-between text-rose-600 dark:text-rose-400">
+                              <span>Các khoản khấu trừ khác (Kỷ luật, bồi hoàn, công nợ):</span>
+                              <span className="font-mono font-medium">{formatDeductionVND(selectedEmployeeForPayslip.otherDeductions)}</span>
+                            </div>
+                          )}
+
+                          {selectedEmployeeForPayslip.advanceAmount > 0 && (() => {
+                            const baseEarned = selectedEmployeeForPayslip.actualBaseSalary || selectedEmployeeForPayslip.baseSalary || 0;
+                            if (baseEarned > 0 && selectedEmployeeForPayslip.advanceAmount > baseEarned * 0.7) {
+                              const ratio = Math.round((selectedEmployeeForPayslip.advanceAmount / baseEarned) * 100);
+                              return (
+                                <div className="mt-2.5 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl text-[11px] text-rose-900 dark:text-rose-200 flex items-start gap-2 print:hidden">
+                                  <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" weight="fill" />
+                                  <div>
+                                    <strong className="block text-rose-800 dark:text-rose-300">Cảnh báo Quản trị dòng tiền (Chính sách EWA):</strong>
+                                    <span>Khoản tạm ứng ({formatVND(selectedEmployeeForPayslip.advanceAmount)}) chiếm <strong>{ratio}%</strong> lương công chuẩn tích lũy ({formatVND(baseEarned)}), vượt trần an toàn 70%. Cần giám sát chặt chẽ ngày công thực tế của nhân sự để tránh rủi ro nợ khó đòi nếu nhân sự nghỉ việc trước ngày chốt lương!</span>
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </div>
+
+                        {selectedEmployeeForPayslip.isNegativeTakeHome ? (
+                          <div className="mt-3 p-4 bg-rose-600 text-white rounded-2xl flex flex-col gap-2 shadow-lg border border-rose-500 print:mt-1.5 print:p-2.5">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <span className="text-xs font-bold uppercase tracking-wider block">NỢ LƯƠNG KỲ SAU (CLAWBACK)</span>
+                                <span className="text-[11px] opacity-90">Tạm ứng vượt quá mức lương thực nhận</span>
+                              </div>
+                              <span className="text-2xl font-extrabold tabular-nums tracking-tight font-mono">
+                                {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
+                              </span>
+                            </div>
+                            <div className="p-2.5 bg-rose-700/60 rounded-xl text-[11px] leading-relaxed border border-rose-400/40">
+                              <strong>Cảnh báo Kế toán &amp; Nhân sự:</strong> Nhân viên đã tạm ứng {formatVND(selectedEmployeeForPayslip.advanceAmount)} trong kỳ, vượt quá mức Net thực nhận ({formatVND(selectedEmployeeForPayslip.netSalary)}). Số dư nợ <strong>{formatVND(selectedEmployeeForPayslip.clawbackAmount ?? Math.abs(selectedEmployeeForPayslip.finalTakeHome))}</strong> sẽ được tự động cấn trừ vào kỳ lương tháng tiếp theo. Lệnh chi trả ngân hàng kỳ này được giữ ở mức <strong>0 đ</strong> để bảo đảm an toàn quỹ doanh nghiệp.
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-3 p-3 bg-emerald-600 text-white rounded-xl flex justify-between items-center shadow-md print:mt-1.5 print:p-2">
+                            <div>
+                              <span className="text-xs font-bold block uppercase tracking-wide">
+                                {selectedEmployeeForPayslip.bankAccountNumber ? "THỰC LĨNH CHUYỂN KHOẢN" : "THỰC LĨNH CHI TIỀN MẶT"}
+                              </span>
+                              <span className="text-[10px] text-emerald-100 font-medium">(Net trừ Tạm ứng &amp; Khấu trừ kỳ này)</span>
+                            </div>
+                            <span className="text-2xl font-extrabold tabular-nums tracking-tight font-mono">
+                              {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Thông tin tài khoản ngân hàng chi trả / Phương thức thanh toán */}
+                        <div className="mt-2.5 px-3 py-2 bg-white/80 dark:bg-slate-900/80 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between border border-blue-200/60 dark:border-blue-900/50 print:mt-1.5 print:px-2.5 print:py-1">
+                          <span className="flex items-center gap-1.5 font-medium">
+                            {selectedEmployeeForPayslip.bankAccountNumber ? (
+                              <Bank size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <HandCoins size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                            )}
+                            <span>Hình thức chi trả: <strong>{selectedEmployeeForPayslip.bankAccountNumber ? (selectedEmployeeForPayslip.bankName || "Chuyển khoản ngân hàng") : "Chi tiền mặt tại quỹ"}</strong></span>
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-white">
+                            {selectedEmployeeForPayslip.bankAccountNumber ? selectedEmployeeForPayslip.bankAccountNumber : "Tiền mặt (Chưa có STK)"}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex justify-between pt-1">
-                        <span>Giảm trừ gia cảnh bản thân:</span>
-                        <span className="font-mono">{formatVND(selectedEmployeeForPayslip.personalDeduction)}</span>
+                      {/* Khối IV: Chi phí Doanh nghiệp đóng (Thông tin quản trị) */}
+                      <div className="p-3 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex justify-between items-center border border-slate-200/60 dark:border-slate-700/60 print:p-2 print:border-slate-300 print:break-inside-avoid print:bg-white">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                          <Building2 size={14} className="text-slate-500 shrink-0" />
+                          <span>IV. TỔNG CHI PHÍ NHÂN SỰ DOANH NGHIỆP (Gross + 22% BH NSDLĐ):</span>
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                          {formatVND(selectedEmployeeForPayslip.totalEmployerCost)}
+                          <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400 ml-1.5">
+                            (Gồm {isInsuranceExempt ? "0 đ BH" : `${formatVND(selectedEmployeeForPayslip.totalInsuranceEmployer)} BH DN`})
+                          </span>
+                        </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span>Giảm trừ {selectedEmployeeForPayslip.dependentsCount} người phụ thuộc:</span>
-                        <span className="font-mono">{formatVND(selectedEmployeeForPayslip.dependentDeduction)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Thu nhập tính thuế:</span>
-                        <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.assessableIncome)}</span>
-                      </div>
-                      <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
-                        <span>Thuế TNCN phải nộp (Biểu lũy tiến từng phần):</span>
-                        <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.pitAmount)}</span>
+
+                      {/* Khối chữ ký xác nhận chứng từ (Chuẩn kế toán TT 200/2014 & in ấn) */}
+                      <div className="pt-3 pb-1 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center print:border-slate-300 print:break-inside-avoid print:pt-2.5">
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">Người lập biểu</span>
+                          <span className="text-[9px] text-slate-400 italic">(Ký, họ tên)</span>
+                          <div className="h-14 sm:h-16 print:h-12 flex items-end justify-center">
+                            <span className="text-[10px] text-slate-500 font-medium">Bộ phận C&amp;B</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">Kế toán trưởng</span>
+                          <span className="text-[9px] text-slate-400 italic">(Ký, họ tên)</span>
+                          <div className="h-14 sm:h-16 print:h-12 flex items-end justify-center">
+                            <span className="text-[10px] text-slate-500 font-medium">Kiểm soát</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">Giám đốc</span>
+                          <span className="text-[9px] text-slate-400 italic">(Ký, đóng dấu)</span>
+                          <div className="h-14 sm:h-16 print:h-12 flex items-end justify-center">
+                            <span className="text-[10px] text-slate-500 font-medium">Thủ trưởng đơn vị</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">Người nhận tiền</span>
+                          <span className="text-[9px] text-slate-400 italic">{selectedEmployeeForPayslip.bankAccountNumber ? "(Xác nhận qua NH)" : "(Ký nhận tiền mặt)"}</span>
+                          <div className="h-14 sm:h-16 print:h-12 flex items-end justify-center">
+                            <span className="text-[10px] text-slate-500 font-medium">{formatFullName(selectedEmployeeForPayslip.fullName)}</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Khối III: Lương Net & Thực lĩnh */}
-                  <div className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-200 dark:border-blue-900/50">
-                    <div className="flex justify-between items-center font-extrabold text-blue-900 dark:text-blue-300 text-sm mb-2 pb-2 border-b border-blue-200 dark:border-blue-800">
-                      <span>III. LƯƠNG NET (Gross - BH NLĐ - Thuế TNCN)</span>
-                      <span className="font-mono text-base">{formatVND(selectedEmployeeForPayslip.netSalary)}</span>
-                    </div>
-
-                    <div className="space-y-1.5 text-slate-700 dark:text-slate-300">
-                      <div className="flex justify-between text-red-600 dark:text-red-400">
-                        <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
-                        <span className="font-mono font-medium">{formatDeductionVND(selectedEmployeeForPayslip.advanceAmount)}</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 p-3 bg-emerald-600 text-white rounded-xl flex justify-between items-center shadow-md">
-                      <div>
-                        <span className="text-xs font-semibold block opacity-90">IV. THỰC LĨNH CHUYỂN KHOẢN</span>
-                        <span className="text-[10px] opacity-80">(Net trừ Tạm ứng)</span>
-                      </div>
-                      <span className="text-2xl font-extrabold tabular-nums tracking-tight">
-                        {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Khối IV: Chi phí Doanh nghiệp đóng (Thông tin quản trị) */}
-                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] text-slate-500 dark:text-slate-400 flex justify-between items-center">
-                    <span>Chi phí Doanh nghiệp bảo hiểm đóng thêm (22% BHXH, YT, TN, TNLĐ):</span>
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
-                      {formatVND(selectedEmployeeForPayslip.totalInsuranceEmployer)} • Tổng chi phí DN: {formatVND(selectedEmployeeForPayslip.totalEmployerCost)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
+                  );
+                })()}
 
                 {/* Modal Footer */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2">
-                  <button
-                    onClick={() => window.print()}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-colors"
-                  >
-                    <Printer size={15} />
-                    <span>In Phiếu Lương</span>
-                  </button>
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2 print:hidden">
                   <button
                     onClick={() => setSelectedEmployeeForPayslip(null)}
-                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors"
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition-colors"
                   >
                     Đóng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintPayslip}
+                    className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer active:scale-95"
+                  >
+                    <Printer size={15} />
+                    <span>In Phiếu Lương / Xuất PDF</span>
                   </button>
                 </div>
               </div>
@@ -2140,13 +5199,13 @@ export default function BatchPayrollPage() {
 
           {/* MODAL HƯỚNG DẪN QUY CHẾ TÍNH LƯƠNG & BẢO HIỂM & THUẾ (ERP STANDARD) */}
           {isPolicyGuideOpen && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
                 {/* Modal Header */}
                 <div className="flex items-start justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
-                      <Info size={22} weight="bold" />
+                      <BookOpen size={22} weight="duotone" />
                     </div>
                     <div>
                       <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
@@ -2170,68 +5229,135 @@ export default function BatchPayrollPage() {
                 {/* Modal Body: 4 thẻ quy chế chi tiết */}
                 <div className="space-y-3.5 text-xs">
                   {/* 1. OT & Miễn thuế */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                         <Clock size={16} className="text-emerald-600 dark:text-emerald-400" />
-                        <span>Làm thêm giờ (OT) &amp; Phần phụ trội miễn thuế TNCN</span>
+                        <span>Làm thêm giờ (OT), Làm đêm &amp; Phần phụ trội miễn thuế TNCN</span>
                       </div>
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        Điểm i Khoản 1 Điều 3 TT 111/2013
+                        Điều 98 BLLĐ 2019 &amp; Điểm i TT 111/2013
                       </span>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Lương làm thêm giờ trả theo tỷ lệ luật định: Ngày thường tối thiểu <strong>150%</strong>, Ngày nghỉ tuần <strong>200%</strong>, Ngày lễ/Tết <strong>300%</strong>. Phần tiền phụ trội vượt trên mức lương làm việc bình thường (50%, 100%, 200%) được <strong>miễn 100% thuế TNCN</strong>; chỉ phần lương 100% cơ bản tính vào thu nhập chịu thuế.
-                    </p>
+                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                      <p>
+                        • <strong>Tỷ lệ trả lương (Điều 98 Bộ luật Lao động 2019):</strong> Làm thêm ngày thường tối thiểu <strong>150%</strong>, Ngày nghỉ tuần tối thiểu <strong>200%</strong>, Ngày lễ/Tết tối thiểu <strong>300%</strong>. Nếu làm việc vào ban đêm (22h - 6h) được trả thêm ít nhất <strong>30%</strong>; làm thêm giờ ban đêm được hưởng thêm ít nhất <strong>20%</strong> lương ban ngày (tổng mức nhận từ <strong>210%</strong>, <strong>270%</strong> đến <strong>390%</strong>).
+                      </p>
+                      <p>
+                        • <strong>Bóc tách miễn thuế TNCN (Điểm i Khoản 1 Điều 3 TT 111/2013/TT-BTC):</strong> Chỉ phần tiền lương trả theo giờ làm việc bình thường (<strong>100%</strong>) tính vào thu nhập chịu thuế; toàn bộ <strong>phần tiền phụ trội trả cao hơn</strong> (50%, 100%, 200%, hoặc phụ trội làm đêm) được <strong>miễn 100% thuế TNCN</strong>.
+                      </p>
+                      <p className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[10.5px]">
+                        <strong>Điều kiện quyết toán thuế hợp lệ:</strong> Doanh nghiệp bắt buộc phải có <strong>phiếu đăng ký/phê duyệt làm thêm giờ</strong> và <strong>bảng theo dõi chấm công bóc tách số giờ OT riêng</strong> kèm quy định cụ thể trong HĐLĐ/Thỏa ước LĐTT. Nếu không có chứng từ theo dõi riêng, khi thanh tra quyết toán cơ quan thuế sẽ xuất toán và truy thu thuế TNCN trên toàn bộ số tiền OT.
+                      </p>
+                    </div>
                   </div>
 
                   {/* 2. Bảo hiểm bắt buộc */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                         <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400" />
                         <span>Trích nộp Bảo hiểm bắt buộc (BHXH, BHYT, BHTN)</span>
                       </div>
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                        QĐ 595/QĐ-BHXH &amp; Luật BHXH
+                        QĐ 595 &amp; Luật BHXH &amp; Điểm a TT 111/2013
                       </span>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                      • <strong>Người lao động trích 10.5%</strong>: BHXH 8%, BHYT 1.5%, BHTN 1%. Khoản này được trừ toàn bộ khỏi thu nhập trước khi tính thuế TNCN.<br />
-                      • <strong>Doanh nghiệp đóng thêm 21.5% - 22%</strong>: BHXH 17.5%, BHYT 3%, BHTN 1%, BHTNLĐ 0.5% (tính vào chi phí hợp lý của doanh nghiệp).
-                    </p>
+                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                      <p>
+                        • <strong>Người lao động trích 10.5%:</strong> BHXH <strong>8%</strong>, BHYT <strong>1.5%</strong>, BHTN <strong>1%</strong>. Khoản này được trừ toàn bộ khỏi thu nhập trước khi tính thuế TNCN (theo Điểm a Khoản 1 Điều 9 TT 111/2013/TT-BTC).
+                      </p>
+                      <p>
+                        • <strong>Doanh nghiệp đóng thêm 21.5% - 22%:</strong> BHXH 17.5%, BHYT 3%, BHTN 1%, BHTNLĐ 0.5% (tính vào chi phí hợp lý được trừ khi tính thuế TNDN).
+                      </p>
+                      <p>
+                        • <strong>Mức trần đóng bảo hiểm (Capping Salary):</strong>
+                        <br />
+                        - <em>BHXH &amp; BHYT:</em> Khống chế tối đa bằng <strong>20 lần mức lương cơ sở</strong> (Hiện hành trần là <strong>46.800.000 đ/tháng</strong> với mức lương cơ sở 2.340.000đ; sang kỳ H2/2026 trần là <strong>50.600.000 đ</strong> với mức 2.530.000đ). Thu nhập vượt quá mức trần này không bị trích thêm BHXH, BHYT.
+                        <br />
+                        - <em>BHTN:</em> Khống chế tối đa bằng <strong>20 lần mức lương tối thiểu vùng</strong> (Vùng I tối đa là <strong>99.200.000 đ/tháng</strong>).
+                      </p>
+                      <p className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-[10.5px]">
+                        <strong>Điều kiện miễn đóng BH khi nghỉ không lương:</strong> Theo Khoản 3 Điều 85 Luật BHXH &amp; QĐ 595/QĐ-BHXH, người lao động nghỉ việc không hưởng lương từ <strong>14 ngày làm việc trở lên</strong> trong tháng thì tháng đó cả NLĐ và Doanh nghiệp đều <strong>không phải đóng BHXH, BHYT, BHTN</strong> (tiền trích bảo hiểm hiển thị 0 đ).
+                      </p>
+                    </div>
                   </div>
 
-                  {/* 3. Tạm ứng lương EWA */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                  {/* 3. Giảm trừ gia cảnh & Phân loại HĐLĐ */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <User size={16} className="text-blue-600 dark:text-blue-400" />
+                        <span>Giảm trừ gia cảnh &amp; Phân loại Hợp đồng lao động</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        NQ 954/2020 &amp; Điều 25 TT 111/2013
+                      </span>
+                    </div>
+                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                      <p>
+                        • <strong>Mức giảm trừ gia cảnh (Nghị quyết 954/2020/UBTVQH14):</strong>
+                        <br />
+                        - <em>Giảm trừ bản thân:</em> <strong>11.000.000 đ/tháng</strong> (132.000.000 đ/năm).
+                        <br />
+                        - <em>Giảm trừ người phụ thuộc:</em> <strong>4.400.000 đ/người/tháng</strong> (áp dụng khi có đăng ký MST người phụ thuộc và nộp hồ sơ chứng minh hợp lệ theo quy định).
+                      </p>
+                      <p>
+                        • <strong>Phân loại hợp đồng &amp; Phương pháp tính thuế TNCN:</strong>
+                        <br />
+                        - <em>Hợp đồng lao động chính thức ($\ge$ 3 tháng):</em> Tính thuế theo <strong>Biểu lũy tiến từng phần 7 bậc</strong> (từ 5% đến 35%) trên thu nhập tính thuế sau khi đã trừ BH bắt buộc và các khoản giảm trừ gia cảnh.
+                        <br />
+                        - <em>Hợp đồng Thử việc / Vãng lai / Dưới 3 tháng:</em> Khấu trừ thuế TNCN <strong>10% tại nguồn</strong> đối với mỗi lần chi trả thu nhập từ <strong>2.000.000 đ trở lên</strong> (theo Điều 25 Thông tư 111/2013/TT-BTC), không được áp dụng giảm trừ gia cảnh người phụ thuộc.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 4. Phụ cấp miễn thuế TNCN & Không tính BHXH */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                        <ForkKnife size={16} className="text-teal-600 dark:text-teal-400" />
+                        <span>Định mức Phụ cấp được MIỄN THUẾ TNCN &amp; KHÔNG TÍNH BHXH</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                        TT 26/2015 &amp; TT 111/2013 &amp; TT 59/2015
+                      </span>
+                    </div>
+                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                      <p>
+                        • <strong>Tiền ăn trưa / ăn giữa ca:</strong> Miễn thuế TNCN tối đa <strong>730.000 đ/tháng</strong> (Khoản 4 Điều 22 Thông tư 26/2015/TT-BTC) và không tính đóng BHXH (Khoản 3 Điều 30 Thông tư 59/2015/TT-BLĐTBXH). Phần chi vượt mức 730.000 đ sẽ tính vào thu nhập chịu thuế TNCN.
+                      </p>
+                      <p>
+                        • <strong>Phụ cấp điện thoại, xăng xe, công tác phí:</strong> Miễn thuế TNCN theo mức khoán chi công việc hợp lý quy định trong quy chế tài chính nội bộ công ty (Tiết đ.4 Điểm đ Khoản 2 Điều 2 TT 111/2013).
+                      </p>
+                      <p>
+                        • <strong>Phụ cấp trang phục:</strong> Chi bằng tiền tối đa không quá <strong>5.000.000 đ/người/năm</strong> (bình quân khoảng 416.000 đ/tháng theo Khoản 4 Điều 22 TT 26/2015). Nếu cấp bằng hiện vật được miễn toàn bộ.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 5. Tạm ứng lương EWA */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                         <Receipt size={16} className="text-purple-600 dark:text-purple-400" />
                         <span>Tạm ứng lương linh hoạt (Earned Wage Access - EWA)</span>
                       </div>
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                        Khấu trừ chuyển khoản
+                        Khoản 2 Điều 8 TT 111/2013 &amp; Đối soát EWA
                       </span>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Số tiền tạm ứng được khấu trừ trực tiếp khi giải ngân chuyển khoản cuối kỳ: <code>Thực Lĩnh = Lương NET - Tạm ứng EWA</code>. Việc tạm ứng giữa tháng hoàn toàn không làm thay đổi thu nhập chịu thuế hoặc nghĩa vụ thuế TNCN của nhân sự.
-                    </p>
-                  </div>
-
-                  {/* 4. Batch Excel Engine */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                        <FileSpreadsheet size={16} className="text-blue-600 dark:text-blue-400" />
-                        <span>Tính lương hàng loạt &amp; Xuất tệp Excel chuẩn Kế toán</span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                        Decimal.js 100%
-                      </span>
+                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 text-[11px] sm:text-xs">
+                      <p>
+                        • <strong>Bản chất khấu trừ chuyển khoản:</strong> Số tiền tạm ứng được cấn trừ trực tiếp khi giải ngân chuyển khoản cuối kỳ theo công thức: <code>Thực Lĩnh = Lương NET - Tạm ứng EWA - Khấu trừ khác</code>.
+                      </p>
+                      <p>
+                        • <strong>Nguyên tắc thuế TNCN (Khoản 2 Điều 8 Thông tư 111/2013/TT-BTC):</strong> Việc tạm ứng giữa tháng là nghiệp vụ thanh toán trước công nợ lương nội bộ, <strong>hoàn toàn không làm thay đổi thu nhập chịu thuế hoặc nghĩa vụ thuế TNCN</strong> của nhân sự trong kỳ. Toàn bộ tiền thuế TNCN chỉ được chốt một lần trên tổng thu nhập phát sinh cả tháng.
+                      </p>
+                      <p className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-900/50 text-rose-800 dark:text-rose-300 text-[10.5px]">
+                        <strong>Cơ chế an toàn tài chính &amp; Nợ lương kỳ sau (Clawback):</strong> Trường hợp nhân viên đã tạm ứng vượt quá mức Lương Net thực nhận (do nửa cuối tháng nghỉ không lương, nghỉ ốm dài ngày, hoặc phát sinh các khoản bồi hoàn/kỷ luật), số dư nợ âm sẽ được hệ thống tự động ghi nhận và <strong>cấn trừ vào kỳ lương tháng tiếp theo</strong>. Lệnh chi trả ngân hàng kỳ này được giữ ở mức <strong>0 đ</strong> để bảo đảm an toàn quỹ doanh nghiệp.
+                      </p>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Toàn bộ phép tính tài chính được xử lý chính xác tuyệt đối qua engine Decimal.js (chống sai số dấu phẩy động). Hỗ trợ tải file mẫu chuẩn, kiểm tra lỗi hợp lệ tự động và xuất file Excel chi tiết cho phòng Kế toán.
-                    </p>
                   </div>
                 </div>
 
@@ -2248,6 +5374,484 @@ export default function BatchPayrollPage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL 1: XÁC NHẬN KHÓA CHỐT CÔNG & BẢNG LƯƠNG */}
+      {showLockModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150 print:hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-lg w-full p-6 flex flex-col gap-5">
+            <div className="flex items-start gap-3.5">
+              <div className="p-3 rounded-2xl bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 shrink-0">
+                <LockKey size={26} weight="fill" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Khóa Chốt Kỳ Lương Tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Đóng băng toàn bộ số liệu tính lương, chấm công và tạm ứng của kỳ này.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLockModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-rose-900 dark:text-rose-100">
+                <AlertTriangle size={16} weight="fill" className="shrink-0 text-rose-600" />
+                <span>Hành động có hiệu lực trên toàn hệ thống ERP:</span>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-[11.5px] leading-relaxed">
+                <li>
+                  <strong>Ngăn chặn mọi thay đổi:</strong> Không ai có thể Thêm, Sửa hoặc Xóa nhân sự trong bảng lương của kỳ này.
+                </li>
+                <li>
+                  <strong>Khóa đồng bộ &amp; Tải file:</strong> Chức năng đồng bộ Chấm công - Tạm ứng và upload file Excel mới sẽ bị vô hiệu hóa.
+                </li>
+                <li>
+                  <strong>Đóng băng Chấm công:</strong> Kỳ công của tháng này bên module Chấm công cũng sẽ đồng thời bị khóa chốt để phục vụ kiểm toán thuế.
+                </li>
+              </ul>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowLockModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLock}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 active:scale-95 text-white transition-all shadow-md shadow-rose-600/20 cursor-pointer"
+              >
+                <LockKey size={14} weight="fill" />
+                <span>Xác nhận Khóa Chốt</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: MỞ KHÓA CHỐT KỲ CÔNG & LƯƠNG (GIẢI TRÌNH BẮT BUỘC) */}
+      {showUnlockModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150 print:hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-lg w-full p-6 flex flex-col gap-5">
+            <div className="flex items-start gap-3.5">
+              <div className="p-3 rounded-2xl bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 shrink-0">
+                <LockKeyOpen size={26} weight="fill" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Mở Khóa Chốt Kỳ Lương Tháng {selectedMonth.split("-")[1]}/{selectedMonth.split("-")[0]}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Yêu cầu bắt buộc giải trình lý do mở khóa để ghi vết Nhật ký kiểm toán (Audit Log).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnlockModal(false);
+                  setUnlockReason("");
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-200 space-y-1.5">
+              <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-100">
+                <AlertTriangle size={15} weight="fill" className="shrink-0 text-amber-600" />
+                <span>Cảnh báo an toàn kiểm toán:</span>
+              </div>
+              <p className="text-[11.5px] leading-relaxed">
+                Sau khi mở khóa, kế toán có thể điều chỉnh lại ngày công, thêm/sửa/xóa nhân viên hoặc chính sách phụ cấp. Toàn bộ thao tác và lý do giải trình sẽ được lưu vĩnh viễn vào hệ thống.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                <span>Lý do mở khóa kỳ lương <span className="text-rose-500">*</span></span>
+                <span className="text-[10px] text-slate-400">Tối thiểu 5 ký tự</span>
+              </label>
+              <textarea
+                rows={3}
+                value={unlockReason}
+                onChange={(e) => setUnlockReason(e.target.value)}
+                placeholder="Ví dụ: Bổ sung nhân sự mới vào làm ngày 28/02, đối soát lại giờ tăng ca thiếu sót của bộ phận Kỹ thuật..."
+                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnlockModal(false);
+                  setUnlockReason("");
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={!unlockReason.trim() || unlockReason.trim().length < 5}
+                onClick={handleConfirmUnlock}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-all shadow-md shadow-amber-600/20 cursor-pointer"
+              >
+                <LockKeyOpen size={14} weight="fill" />
+                <span>Xác nhận Mở Khóa</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: SỬA DỮ LIỆU NHÂN SỰ TRÊN BẢNG LƯƠNG */}
+      {editingEmployee !== null && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150 print:hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 rounded-2xl">
+                  <PencilSimple size={22} weight="bold" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Sửa Dữ Liệu Lương: [{editingEmployee.employeeCode}]
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Cập nhật ngày công, lương cơ bản, thưởng, tạm ứng và giảm trừ
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingEmployee(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Form Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Họ và tên</label>
+                <input
+                  type="text"
+                  value={editEmpName}
+                  onChange={(e) => setEditEmpName(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Phòng ban</label>
+                <input
+                  type="text"
+                  value={editEmpDept}
+                  onChange={(e) => setEditEmpDept(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Lương cơ bản HĐ (VNĐ)</label>
+                <CurrencyInput
+                  value={editEmpBaseSalary}
+                  onChange={(val) => setEditEmpBaseSalary(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Ngày công thực tế (ngày)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="31"
+                  value={editEmpWorkDays}
+                  onChange={(e) => setEditEmpWorkDays(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Thưởng hiệu quả / KPI (VNĐ)</label>
+                <CurrencyInput
+                  value={editEmpBonus}
+                  onChange={(val) => setEditEmpBonus(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tạm ứng lương EWA (VNĐ)</label>
+                <CurrencyInput
+                  value={editEmpAdvance}
+                  onChange={(val) => setEditEmpAdvance(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Người phụ thuộc (NPT)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="15"
+                  value={editEmpDependents}
+                  onChange={(e) => setEditEmpDependents(parseInt(e.target.value, 10) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Loại hợp đồng</label>
+                <select
+                  value={editEmpContractType}
+                  onChange={(e) => setEditEmpContractType(e.target.value as ContractType)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="OFFICIAL">Hợp đồng chính thức (Biểu lũy tiến + Trích BHXH)</option>
+                  <option value="PROBATION">Thử việc / Vãng lai (Khấu trừ 10% + Miễn BHXH)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingEmployee(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEditEmployee}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 active:scale-95 text-white transition-all shadow-md shadow-blue-600/20 cursor-pointer"
+              >
+                <CheckCircle2 size={14} weight="bold" />
+                <span>Lưu Thay Đổi</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: THÊM NHÂN SỰ VÀO BẢNG LƯƠNG */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150 print:hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
+            {/* Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl">
+                  <Plus size={22} weight="bold" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Thêm Nhân Sự Vào Bảng Lương (Tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth})
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Nhập tay hoặc chọn nhanh nhân viên đã đăng ký từ Hồ sơ Công ty
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Quick Select from companyEmployees */}
+            {companyEmployees.length > 0 && (
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
+                  Chọn nhanh từ danh sách nhân viên công ty:
+                </label>
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    const found = companyEmployees.find(
+                      (emp) => (emp.employee_code || emp.attendanceCode || emp.attendance_code || emp.id) === val
+                    );
+                    if (found) {
+                      const code = found.employee_code || found.attendanceCode || found.attendance_code || found.id;
+                      setNewEmpCode(code);
+                      setNewEmpName(found.full_name);
+                      setNewEmpDept(found.department || "Phòng Kỹ Thuật");
+                      setNewEmpBaseSalary(found.base_salary || found.salary || 10000000);
+                      setNewEmpWorkDays(26);
+                      setNewEmpBonus(0);
+                      setNewEmpAdvance(0);
+                      setNewEmpDependents(0);
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="">-- Chọn nhân viên để tự động điền thông tin --</option>
+                  {companyEmployees.map((emp) => {
+                    const code = emp.employee_code || emp.attendanceCode || emp.attendance_code || emp.id;
+                    const salary = emp.base_salary || emp.salary || 0;
+                    return (
+                      <option key={emp.id} value={code}>
+                        [{code}] {emp.full_name} {emp.department ? `- ${emp.department}` : ""} {salary > 0 ? `(${formatVND(salary)})` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
+            {/* Form Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Mã nhân viên <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newEmpCode}
+                  onChange={(e) => setNewEmpCode(e.target.value.toUpperCase())}
+                  placeholder="NV001..."
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none uppercase"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Họ và tên <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newEmpName}
+                  onChange={(e) => setNewEmpName(e.target.value)}
+                  placeholder="Nguyễn Văn A..."
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Phòng ban</label>
+                <input
+                  type="text"
+                  value={newEmpDept}
+                  onChange={(e) => setNewEmpDept(e.target.value)}
+                  placeholder="Phòng Kỹ Thuật..."
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Lương cơ bản HĐ (VNĐ)</label>
+                <CurrencyInput
+                  value={newEmpBaseSalary}
+                  onChange={(val) => setNewEmpBaseSalary(val)}
+                  placeholder="10,000,000"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Ngày công thực tế (ngày)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="31"
+                  value={newEmpWorkDays}
+                  onChange={(e) => setNewEmpWorkDays(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Thưởng hiệu quả / KPI (VNĐ)</label>
+                <CurrencyInput
+                  value={newEmpBonus}
+                  onChange={(val) => setNewEmpBonus(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Tạm ứng lương EWA (VNĐ)</label>
+                <CurrencyInput
+                  value={newEmpAdvance}
+                  onChange={(val) => setNewEmpAdvance(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Người phụ thuộc (NPT)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="15"
+                  value={newEmpDependents}
+                  onChange={(e) => setNewEmpDependents(parseInt(e.target.value, 10) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Loại hợp đồng</label>
+                <select
+                  value={newEmpContractType}
+                  onChange={(e) => setNewEmpContractType(e.target.value as ContractType)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="OFFICIAL">Hợp đồng chính thức (Biểu lũy tiến 7 bậc + Trích BHXH 10.5%)</option>
+                  <option value="PROBATION">Thử việc / Vãng lai (Khấu trừ thuế 10% + Miễn đóng BHXH)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={handleAddEmployee}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Thêm Vào Bảng Lương</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
         </div>

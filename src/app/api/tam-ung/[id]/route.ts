@@ -140,6 +140,27 @@ async function handleUpdate(
       else if (s === "rejected") normalizedStatus = "rejected";
     }
 
+    const approvedAmt = isElevated && approved_amount !== undefined ? Number(approved_amount) : finalAmount;
+    const targetLimit = Number(existing.max_advance_limit) || 0;
+
+    // Chặn duyệt vượt trần an toàn EWA (70% lương công tích lũy)
+    if (
+      isElevated &&
+      (normalizedStatus === "approved" || normalizedStatus === "disbursed") &&
+      targetLimit > 0 &&
+      approvedAmt !== undefined &&
+      approvedAmt > targetLimit &&
+      !body.allow_overlimit_override
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Số tiền phê duyệt (${approvedAmt.toLocaleString("vi-VN")} đ) vượt quá trần an toàn EWA (${targetLimit.toLocaleString("vi-VN")} đ - tối đa 70% công tích lũy). Rủi ro thâm hụt quỹ lương và nợ khó đòi!`,
+        },
+        { status: 400 }
+      );
+    }
+
     const reviewerName = isElevated ? (body.reviewer || user.full_name || user.username || "Quản trị viên") : (user.full_name || user.username || "Nhân viên");
     const reviewerRole = roleUpper || "EMPLOYEE";
 

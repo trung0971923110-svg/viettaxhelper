@@ -19,7 +19,7 @@ export default function RealtimeSalaryHistory() {
             Lịch sử tính toán (Đồng bộ Realtime)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Dữ liệu tự động cập nhật 2 chiều khi có thay đổi trên Supabase
+            Dữ liệu đồng bộ trực tiếp với CSDL Microsoft SQL Server 2019
           </p>
         </div>
 
@@ -74,11 +74,11 @@ export default function RealtimeSalaryHistory() {
       {/* List / Table */}
       {loading && records.length === 0 ? (
         <div className="py-8 text-center text-sm text-slate-400">
-          Đang tải dữ liệu từ Supabase...
+          Đang tải dữ liệu từ CSDL SQL Server...
         </div>
       ) : records.length === 0 ? (
         <div className="py-8 text-center text-sm text-slate-400">
-          Chưa có lịch sử tính toán nào. Dữ liệu sẽ xuất hiện ở đây ngay khi bạn lưu hoặc chèn trên Supabase!
+          Chưa có lịch sử tính toán nào. Dữ liệu sẽ xuất hiện ở đây ngay khi bạn lưu hoặc chèn trên hệ thống!
         </div>
       ) : (
         <div className="overflow-x-auto">

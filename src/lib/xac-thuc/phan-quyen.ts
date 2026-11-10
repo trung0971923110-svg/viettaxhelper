@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { UserRole } from "@/types/cham-cong";
-import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 
 /**
@@ -60,39 +60,7 @@ export async function extractUserFromRequest(
     if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
       const token = authHeader.slice(7).trim();
       if (token) {
-        // A. Thử xác thực với Supabase Auth
-        if (isSupabaseConfigured) {
-          try {
-            const { data: { user: sbUser }, error } = await supabase.auth.getUser(token);
-            if (!error && sbUser) {
-              // Truy vấn bảng public.users để lấy role và thông tin chi tiết mới nhất
-              const { data: profile } = await supabase
-                .from("users")
-                .select("id, email, username, full_name, role, department, position, status")
-                .eq("id", sbUser.id)
-                .maybeSingle();
-
-              const resolvedRole = normalizeRole(profile?.role || sbUser.user_metadata?.role);
-              const fullName = profile?.full_name || sbUser.user_metadata?.full_name || sbUser.email || "";
-
-              return {
-                id: sbUser.id,
-                email: sbUser.email || profile?.email || "",
-                username: profile?.username || sbUser.user_metadata?.username || sbUser.email?.split("@")[0] || "",
-                full_name: fullName,
-                name: fullName,
-                role: resolvedRole,
-                department: profile?.department || "",
-                position: profile?.position || "",
-                status: profile?.status || "active",
-              };
-            }
-          } catch (e) {
-            console.warn("[Auth] Lỗi giải mã Bearer token qua Supabase:", e);
-          }
-        }
-
-        // B. Thử giải mã Token Base64 dự phòng (nếu truyền session token dạng base64)
+        // A. Thử giải mã Token Base64 (nếu truyền session token dạng base64)
         try {
           const decoded = Buffer.from(token, "base64").toString("utf-8");
           const parsed = JSON.parse(decoded);
@@ -146,33 +114,28 @@ export async function extractUserFromRequest(
       if (user && (user.id || user.username)) {
         let liveRole = user.role;
 
-        // Truy vấn dữ liệu mới nhất từ Supabase (nếu có kết nối) để cập nhật kịp thời khi Admin vừa đổi quyền
-        if (isSupabaseConfigured) {
-          try {
-            // Tra cứu bảng company_employees trước
-            const query = user.id && user.id.length > 20
-              ? supabase.from("company_employees").select("role, status").eq("id", user.id).maybeSingle()
-              : supabase.from("company_employees").select("role, status").eq("username", user.username).maybeSingle();
+        // Truy vấn dữ liệu mới nhất từ SQL Server để cập nhật kịp thời khi Admin vừa đổi quyền
+        try {
+          const pool = await getSqlPool();
+          const req = pool.request();
+          const empId = user.id || "";
+          const empUsername = user.username || "";
+          req.input("id", sql.NVarChar, empId);
+          req.input("username", sql.NVarChar, empUsername);
 
-            const { data: emp } = await query;
-            if (emp) {
-              if (emp.status === "locked" || emp.status === "inactive") {
-                return null;
-              }
-              liveRole = emp.role;
-            } else if (user.id) {
-              // Tra cứu bảng public.users
-              const { data: u } = await supabase.from("users").select("role, status").eq("id", user.id).maybeSingle();
-              if (u) {
-                if (u.status === "locked" || u.status === "inactive") {
-                  return null;
-                }
-                liveRole = u.role;
-              }
+          const result = await req.query(`
+            SELECT TOP 1 role, status FROM nhan_vien WHERE id = @id OR username = @username
+          `);
+
+          const emp = result.recordset[0];
+          if (emp) {
+            if (emp.status === "locked" || emp.status === "inactive") {
+              return null;
             }
-          } catch {
-            // Sử dụng role đã lưu trong session nếu truy vấn DB gặp sự cố
+            liveRole = emp.role;
           }
+        } catch {
+          // Sử dụng role đã lưu trong session nếu truy vấn DB gặp sự cố
         }
 
         const normalized = normalizeRole(liveRole);

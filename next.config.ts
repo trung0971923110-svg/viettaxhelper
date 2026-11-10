@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   async rewrites() {
     return [
       { source: "/api/departments/:path*", destination: "/api/phong-ban/:path*" },

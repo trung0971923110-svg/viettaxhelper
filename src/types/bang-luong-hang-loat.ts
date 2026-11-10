@@ -1,6 +1,8 @@
 import { Region, Period } from './tien-luong';
 import { EmployeeAllowanceItem, AllowanceCalculationDetail } from './phu-cap';
 
+export type ContractType = 'OFFICIAL' | 'PROBATION' | 'COLLABORATOR' | 'SEASONAL';
+
 export interface RawEmployeeRow {
   rowNumber: number;
   employeeCode: string;
@@ -8,19 +10,25 @@ export interface RawEmployeeRow {
   department: string;
   position?: string;
   role?: string;
+  contractType?: ContractType; // Loại HĐLĐ: Chính thức, Thử việc, Cộng tác viên, Thời vụ
   region: Region;
-  baseSalary: number; // Lương cơ bản đóng bảo hiểm
+  baseSalary: number; // Lương cơ bản theo hợp đồng (đóng bảo hiểm)
   taxableAllowances: number; // Phụ cấp chịu thuế (trách nhiệm, chức vụ...)
   nonTaxableAllowances: number; // Phụ cấp miễn thuế (ăn trưa, điện thoại, trang phục...)
+  bonusAmount?: number; // Tiền thưởng hiệu quả / KPI (chịu thuế TNCN, không tính BHXH)
+  otherDeductions?: number; // Khấu trừ khác (phạt vi phạm, hoàn trả tài sản...)
   allowanceItems?: EmployeeAllowanceItem[];
+  hasCustomAllowances?: boolean; // Nhân sự có cấu hình phụ cấp riêng theo từng người
   standardWorkDays?: number; // Ngày công tiêu chuẩn trong tháng (mặc định 26 ngày)
   actualWorkDays?: number; // Ngày công thực tế làm việc
-  paidLeaveDays?: number; // Ngày nghỉ hưởng nguyên lương
+  paidLeaveDays?: number; // Ngày nghỉ hưởng nguyên lương (phép năm, lễ tết, công tác)
   otNormalHours: number; // Tăng ca ngày thường (150%)
   otWeekendHours: number; // Tăng ca ngày nghỉ (200%)
   otHolidayHours: number; // Tăng ca ngày lễ (300%)
   dependents: number; // Số người phụ thuộc
   advanceAmount: number; // Tạm ứng trong kỳ
+  bankAccountNumber?: string; // Số tài khoản ngân hàng chi lương
+  bankName?: string; // Tên ngân hàng thụ hưởng
   note?: string;
 }
 
@@ -36,21 +44,27 @@ export interface CalculatedEmployeePayroll {
   employeeCode: string;
   fullName: string;
   department: string;
+  position?: string;
+  role?: string;
   region: Region;
+  contractType?: ContractType;
   
   // Ngày công & Giờ làm việc
   standardWorkDays?: number;
   actualWorkDays?: number;
   paidLeaveDays?: number;
+  unpaidLeaveDays?: number;
   standardWorkHours?: number; // Giờ công chuẩn (VD 208h)
   actualWorkHours?: number; // Giờ làm việc thực tế (actualWorkDays x 8h)
   totalWorkHours?: number; // Tổng giờ làm việc = Giờ chuẩn thực tế + Tổng giờ OT
 
-  // Thu nhập
-  baseSalary: number;
+  // Thu nhập & Lương cơ bản
+  baseSalary: number; // Lương hợp đồng nguyên tháng
+  actualBaseSalary: number; // Lương cơ bản theo ngày công thực tế (prorated)
   taxableAllowances: number;
   nonTaxableAllowances: number;
   totalAllowances: number;
+  bonusAmount?: number; // Tiền thưởng KPI
   allowanceBreakdown?: AllowanceCalculationDetail[];
   
   // Chi tiết OT (Giờ & Tiền)
@@ -74,6 +88,7 @@ export interface CalculatedEmployeePayroll {
   bhytEmployee: number; // 1.5%
   bhtnEmployee: number; // 1%
   totalInsuranceEmployee: number; // 10.5%
+  isInsuranceExemptDueToUnpaidLeave?: boolean; // Miễn đóng BHXH do nghỉ không lương >= 14 ngày (Khoản 3 Điều 85 Luật BHXH)
 
   // Bảo hiểm Doanh nghiệp (NSSLĐ)
   bhxhEmployer: number; // 17.5%
@@ -84,20 +99,28 @@ export interface CalculatedEmployeePayroll {
   totalEmployerCost: number; // Gross + BH Doanh nghiệp
 
   // Giảm trừ gia cảnh
-  personalDeduction: number; // 11.000.000
+  personalDeduction: number; // 11.000.000 (0 đối với Thử việc/Vãng lai)
   dependentsCount: number;
-  dependentDeduction: number; // 4.400.000 x N
+  dependentDeduction: number; // 4.400.000 x N (0 đối với Thử việc/Vãng lai)
   totalDeductions: number;
 
   // Thuế TNCN
+  taxCalculationMethod?: 'PROGRESSIVE' | 'FLAT_10'; // Biểu lũy tiến từng phần hay khấu trừ 10% tại nguồn
   taxableIncome: number; // Thu nhập chịu thuế = Gross - (Phụ cấp miễn thuế + OT miễn thuế)
   assessableIncome: number; // Thu nhập tính thuế = Thu nhập chịu thuế - Bảo hiểm NLĐ - Giảm trừ gia cảnh
   pitAmount: number; // Thuế TNCN phải nộp
 
-  // Bù trừ & Thực lĩnh
-  advanceAmount: number; // Tạm ứng lương đã nhận
+  // Bù trừ, Khấu trừ & Thực lĩnh
+  advanceAmount: number; // Tạm ứng lương đã nhận (EWA)
+  otherDeductions?: number; // Khấu trừ khác
   netSalary: number; // Lương Net trước tạm ứng = Gross - BH NLĐ - Thuế TNCN
-  finalTakeHome: number; // Thực lĩnh chuyển khoản = Net - Tạm ứng
+  finalTakeHome: number; // Thực lĩnh chuyển khoản = Net - Tạm ứng - Khấu trừ khác (có thể âm)
+  isNegativeTakeHome?: boolean; // Thực lĩnh âm (Nợ lương cần thu hồi kỳ sau)
+  clawbackAmount?: number; // Số tiền nợ lương âm
+
+  // Thông tin thanh toán ngân hàng
+  bankAccountNumber?: string;
+  bankName?: string;
   note?: string;
 }
 
@@ -106,6 +129,10 @@ export interface PayrollBatchSummary {
   totalEmployees: number;
   totalGross: number;
   totalBaseSalary: number;
+  totalActualBaseSalary?: number;
+  totalBonus: number;
+  totalOtherDeductions: number;
+  totalNegativeClawback: number; // Tổng nợ lương kỳ sau từ các nhân viên có thực lĩnh âm
   totalAllowances: number;
   totalTaxExemptAllowances: number;
   totalTaxableAllowances: number;

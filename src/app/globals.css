@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* 1. Khóa cố định chế độ sáng toàn hệ thống (Chỉ giữ chế độ sáng - Light Mode Only) */
-@custom-variant dark (&:where(.dark-mode-disabled));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* 2. Theme tokens chuẩn hóa & Breakpoints màn hình Desktop lớn (22" - 32" Full Screen) */
 @theme {
@@ -11,25 +11,56 @@
   --color-primary-dark: #065f46;
   --breakpoint-3xl: 1920px;
   --breakpoint-4xl: 2560px;
+  --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-:root, .dark {
-  color-scheme: light !important;
-  --background: #f8fafc; /* Slate-50 dịu mắt, tăng độ nổi cho card trắng */
-  --foreground: #0f172a; /* Slate-900 */
+:root {
+  color-scheme: light;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #020617;
+  --foreground: #f8fafc;
 }
 
 html {
-  color-scheme: light !important;
-  scroll-behavior: smooth;
+  color-scheme: light;
+scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   min-height: 100vh;
+}
+
+/* 2.1 Chuẩn hóa hiển thị con số tài chính & kế toán (Tabular Figures & Lining Numbers) */
+table,
+th,
+td,
+.tabular-nums,
+input[type="number"],
+input[inputmode="numeric"],
+input[inputmode="decimal"] {
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-feature-settings: "tnum" 1, "lnum" 1;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* 2.2 Khoảng đệm an toàn Safe Area cho thiết bị di động chuẩn UI/UX Pro Max */
+.safe-area-bottom {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0.375rem));
+
 }
 
 /* 3. Tinh chỉnh thanh cuộn tinh tế, thanh thoát chuẩn Shadcn / UI-UX Pro Max */
@@ -51,9 +82,140 @@ body {
   background: #94a3b8;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 /* Firefox */
 * {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
 
+/* 4. Tự động ẩn Trợ lý AI nổi khi mở Drawer duyệt chấm công vắng để không che nút Duyệt chính */
+body[data-leave-drawer-open="true"] .ai-chat-fab {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(16px) scale(0.95);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* 5. Tối ưu in ấn phiếu lương chuẩn 1 trang A4: Loại bỏ trang nền, hiển thị duy nhất Phiếu Lương */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 6mm 8mm;
+  }
+
+  html, body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Ẩn triệt để toàn bộ khung ngoài website (Header, Footer, Chatbot, Navigation) */
+  header,
+  footer,
+  aside,
+  nav,
+  .ai-chat-box,
+  .ai-chat-fab,
+  .mobile-bottom-nav,
+  #ai-chat-bubble,
+  [data-ai-chat] {
+    display: none !important;
+  }
+
+  /* =========================================================================
+     TRƯỜNG HỢP: IN PHIẾU LƯƠNG CÁ NHÂN (PAYSLIP PRINTING)
+     Đưa duy nhất .printable-payslip lên vị trí (0,0) của trang A4,
+     ẩn toàn bộ các thành phần khác trên trang bằng visibility để triệt tiêu lỗi trang trắng
+     ========================================================================= */
+  body.payslip-printing-mode {
+    background: #ffffff !important;
+  }
+
+  body.payslip-printing-mode * {
+    visibility: hidden;
+  }
+
+  body.payslip-printing-mode .printable-payslip,
+  body.payslip-printing-mode .printable-payslip * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Định cấu hình container bao quanh Phiếu Lương khi in */
+  .payslip-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Phiếu Lương neo cứng từ đầu trang A4, chiều cao tự nhiên theo nội dung */
+  .printable-payslip {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    z-index: 999999 !important;
+  }
+
+  /* Đảm bảo toàn bộ thẻ con không bị cắt xén hay che khuất */
+  .printable-payslip > * {
+    max-height: none !important;
+    overflow: visible !important;
+    opacity: 1 !important;
+    animation: none !important;
+  }
+
+  /* Ẩn các nút bấm thao tác, checkbox, chân trang modal không in */
+  .print\:hidden,
+  [class*="print:hidden"],
+  input[type="checkbox"],
+  .printable-payslip button,
+  .payslip-modal-backdrop button {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Tránh cắt đôi các khối nghiệp vụ và chữ ký khi sang trang */
+  .print-break-inside-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

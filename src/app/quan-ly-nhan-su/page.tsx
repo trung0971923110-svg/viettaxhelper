@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleNotch as Loader2 } from "@phosphor-icons/react";
 import ErpManagementView from "@/components/quan-ly/giao-dien-quan-ly-erp";
+import TrangThongTinCaNhan from "@/components/ca-nhan/trang-thong-tin-ca-nhan";
 import { CompanyEmployee, Department } from "@/types/cham-cong";
 
 import { useAuth } from "@/hooks/dung-xac-thuc";
@@ -139,6 +140,9 @@ function QuanLyContent() {
         });
       }
       await loadData();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("employee_updated", { detail: empData }));
+      }
     } catch (err) {
       console.warn("Lỗi lưu nhân viên:", err);
     }
@@ -154,10 +158,21 @@ function QuanLyContent() {
         method: "DELETE",
       });
       await loadData();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("employee_updated", { detail: { id: empId } }));
+      }
     } catch (err) {
       console.warn("Lỗi xóa nhân viên:", err);
     }
   };
+
+  if (!isElevated || rawTab === "ca-nhan" || rawTab === "profile") {
+    return (
+      <div className="w-full h-full flex-1 min-h-0 flex flex-col overflow-y-auto">
+        <TrangThongTinCaNhan />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full h-full flex-1 min-h-0 flex flex-col overflow-hidden">

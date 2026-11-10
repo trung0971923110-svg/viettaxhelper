@@ -1,21 +1,20 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { extractUserFromRequest } from "@/lib/xac-thuc/phan-quyen";
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { getAttendanceRecords, checkIn, checkOut } from "@/lib/dich-vu/dich-vu-nhan-vien";
 
-async function getSessionUser() {
+async function getSessionUser(request?: Request) {
+  const user = await extractUserFromRequest(request);
+  if (user) return user;
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get("company_session");
   if (!sessionCookie?.value) return null;
-  try {
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
+  return decodeSessionCookie(sessionCookie.value);
 }
 
 export async function GET(request: Request) {
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
@@ -49,7 +48,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
+  const user = await getSessionUser(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }

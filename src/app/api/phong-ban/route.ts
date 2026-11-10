@@ -85,8 +85,16 @@ export async function POST(request: Request) {
     }
 
     // 4. Chỉ định trưởng phòng
-    if (action === "assign_head" || (deptId && employeeId)) {
-      const result = await assignDepartmentHead(deptId, employeeId);
+    if (action === "assign_head" || (deptId && employeeId) || (body.deptName && body.employeeName)) {
+      const targetDeptId = String(deptId || body.deptName || body.name || "").trim();
+      const targetEmpId = String(employeeId || body.employeeName || body.managerName || "").trim();
+      if (!targetDeptId || !targetEmpId) {
+        return NextResponse.json(
+          { success: false, message: "Thiếu thông tin phòng ban hoặc nhân viên được chỉ định làm trưởng phòng" },
+          { status: 400 }
+        );
+      }
+      const result = await assignDepartmentHead(targetDeptId, targetEmpId);
       if (result.error) {
         return NextResponse.json({ success: false, message: result.error }, { status: 400 });
       }

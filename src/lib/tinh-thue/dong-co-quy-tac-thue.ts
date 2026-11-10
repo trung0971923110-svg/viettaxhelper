@@ -80,6 +80,13 @@ export const CURRENT_TAX_POLICY_2026: TaxPolicyConfig = {
   ],
 };
 
+// 2.1 BẢNG CẤU HÌNH THUẾ HIỆN HÀNH KỲ H2_2026 (Giữ nguyên luật thuế hiện hành 11tr/4.4tr theo NQ 954/2020, trần lương cơ sở 2.53tr)
+export const CURRENT_TAX_POLICY_H2_2026: TaxPolicyConfig = {
+  ...CURRENT_TAX_POLICY_2026,
+  versionName: "Luật Thuế TNCN Hiện Hành & Lương Cơ Sở H2/2026 (Biểu 7 Bậc)",
+  baseSalary: 2530000,
+};
+
 // 3. BẢNG CẤU HÌNH DỰ THẢO SỬA ĐỔI (Đề xuất 15.5tr/6.2tr và Biểu 5 Bậc)
 export const PROPOSED_TAX_POLICY_2026: TaxPolicyConfig = {
   versionName: "Dự Thảo Luật Thuế TNCN Sửa Đổi (Biểu 5 Bậc Mới)",

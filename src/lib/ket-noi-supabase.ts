@@ -1,21 +1,108 @@
-import { createClient } from "@supabase/supabase-js";
-
-// Đọc URL và Anon Key từ biến môi trường
-const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://rgpurpmmsjsyqgnzbtrz.supabase.co";
-const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_replace_with_your_actual_key";
-
-export const isSupabaseConfigured = Boolean(
-  supabaseAnonKey &&
-  supabaseAnonKey !== "sb_publishable_replace_with_your_actual_key" &&
-  !supabaseAnonKey.includes("replace_with_your_actual_key")
-);
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 
 /**
- * Supabase client instance dùng cho toàn bộ ứng dụng VietTaxHelper
+ * File tương thích ngược: Supabase đã được gỡ bỏ hoàn toàn khỏi dự án.
+ * Hệ thống sử dụng Microsoft SQL Server 2019 (Viettaxhelper) qua src/lib/ket-noi-sqlserver.ts.
  */
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const isSupabaseConfigured = false;
+
+export type MockRow = {
+  [key: string]: unknown;
+  id?: string;
+  username?: string;
+  email?: string;
+  full_name?: string;
+  employee_code?: string;
+  role?: string;
+  department?: string;
+  position?: string;
+  phone_number?: string | null;
+  phone?: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_account_name?: string | null;
+  email_notifications?: boolean;
+  sms_notifications?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  password?: string;
+};
+
+export interface MockQueryResult<T = MockRow> {
+  data: T[] | null;
+  error: { message: string } | null;
+}
+
+export interface MockSingleResult<T = MockRow> {
+  data: T | null;
+  error: { message: string } | null;
+}
+
+export interface MockQueryBuilder<T = MockRow> extends PromiseLike<MockQueryResult<T>> {
+  select: (cols?: string) => MockQueryBuilder<T>;
+  insert: (values: unknown) => MockQueryBuilder<T>;
+  update: (values: unknown) => MockQueryBuilder<T>;
+  delete: () => MockQueryBuilder<T>;
+  upsert: (values: unknown, options?: unknown) => MockQueryBuilder<T>;
+  eq: (col: string, val: unknown) => MockQueryBuilder<T>;
+  neq: (col: string, val: unknown) => MockQueryBuilder<T>;
+  gte: (col: string, val: unknown) => MockQueryBuilder<T>;
+  lte: (col: string, val: unknown) => MockQueryBuilder<T>;
+  or: (filter: string) => MockQueryBuilder<T>;
+  ilike: (col: string, val: unknown) => MockQueryBuilder<T>;
+  order: (col: string, options?: unknown) => MockQueryBuilder<T>;
+  limit: (count: number) => Promise<{ data: T[]; error: { message: string } | null }>;
+  range: (from: number, to: number) => Promise<{ data: T[]; error: { message: string } | null }>;
+  maybeSingle: () => Promise<MockSingleResult<T>>;
+  single: () => Promise<MockSingleResult<T>>;
+  data?: T[] | null;
+  error?: { message: string } | null;
+}
+
+const createMockBuilder = <T = MockRow>(): MockQueryBuilder<T> => {
+  const defaultListResult: MockQueryResult<T> = { data: [], error: null };
+  const defaultSingleResult: MockSingleResult<T> = { data: null, error: null };
+  const builder: MockQueryBuilder<T> = {
+    select: () => builder,
+    insert: () => builder,
+    update: () => builder,
+    delete: () => builder,
+    upsert: () => builder,
+    eq: () => builder,
+    neq: () => builder,
+    gte: () => builder,
+    lte: () => builder,
+    or: () => builder,
+    ilike: () => builder,
+    order: () => builder,
+    limit: async () => ({ data: [], error: null }),
+    range: async () => ({ data: [], error: null }),
+    maybeSingle: async () => defaultSingleResult,
+    single: async () => defaultSingleResult,
+    then: (onfulfilled, onrejected) => Promise.resolve(defaultListResult).then(onfulfilled, onrejected),
+    data: [],
+    error: null,
+  };
+  return builder;
+};
+
+export const supabase = {
+  auth: {
+    getUser: async () => ({ data: { user: null }, error: new Error("Supabase đã được gỡ bỏ khỏi dự án.") }),
+    exchangeCodeForSession: async () => ({ data: { session: null, user: null }, error: new Error("Supabase đã được gỡ bỏ.") }),
+  },
+  from: (_table: string) => createMockBuilder(),
+  channel: (_name: string) => ({
+    on: function () {
+      return this;
+    },
+    subscribe: (callback?: (status: string) => void) => {
+      callback?.("CLOSED");
+      return {};
+    },
+  }),
+  removeChannel: (_channel: unknown) => {},
+};
 
 /**
  * Định nghĩa cấu trúc dữ liệu bản ghi tính thuế/lương
@@ -39,105 +126,97 @@ export interface SalaryRecord extends SalaryRecordPayload {
 }
 
 /**
- * Lưu kết quả tính lương & thuế vào Supabase
- * @param record Thông tin bản ghi tính lương
- * @returns { data, error } Kết quả từ Supabase
+ * Lưu kết quả tính lương & thuế vào SQL Server bảng bang_luong
  */
 export async function saveSalaryRecord(record: SalaryRecordPayload) {
   try {
-    const { data, error } = await supabase
-      .from("salary_records")
-      .insert([
-        {
-          user_id: record.user_id || null,
-          gross_salary: record.gross_salary,
-          net_salary: record.net_salary,
-          insurance_amount: record.insurance_amount,
-          tax_amount: record.tax_amount,
-          dependents: record.dependents,
-          region: record.region,
-          period: record.period || "H1_2026",
-          calculation_direction: record.calculation_direction || "gross-to-net",
-          note: record.note || null,
-        },
-      ])
-      .select()
-      .single();
+    const pool = await getSqlPool();
+    const id = typeof crypto !== "undefined" ? crypto.randomUUID() : `sal_${Date.now()}`;
+    const req = pool.request();
+    req.input("id", sql.NVarChar, id);
+    req.input("user_id", sql.NVarChar, record.user_id || null);
+    req.input("calc_dir", sql.NVarChar, record.calculation_direction || "gross-to-net");
+    req.input("gross", sql.Decimal(18, 2), record.gross_salary);
+    req.input("net", sql.Decimal(18, 2), record.net_salary);
+    req.input("ins", sql.Decimal(18, 2), record.insurance_amount);
+    req.input("tax", sql.Decimal(18, 2), record.tax_amount);
+    req.input("dep", sql.Int, record.dependents || 0);
+    req.input("reg", sql.NVarChar, record.region || "I");
+    req.input("period", sql.NVarChar, record.period || "H1_2026");
+    req.input("note", sql.NVarChar, record.note || null);
 
-    if (error) {
-      console.error("Lỗi khi lưu kết quả tính thuế vào Supabase:", error.message);
-      return { data: null, error };
-    }
+    const result = await req.query(`
+      INSERT INTO bang_luong (
+        id, user_id, calculation_direction, gross_salary, net_salary,
+        insurance_amount, tax_amount, dependents, region, period, note, created_at
+      )
+      VALUES (
+        @id, @user_id, @calc_dir, @gross, @net,
+        @ins, @tax, @dep, @reg, @period, @note, GETDATE()
+      );
+      SELECT TOP 1 * FROM bang_luong WHERE id = @id;
+    `);
 
-    return { data, error: null };
-  } catch (err) {
-    console.error("Ngoại lệ khi gọi saveSalaryRecord:", err);
+    return { data: result.recordset[0] as SalaryRecord, error: null };
+  } catch (err: unknown) {
+    console.error("Lỗi khi lưu kết quả tính thuế vào SQL Server:", err);
     return { data: null, error: err };
   }
 }
 
 /**
- * Lấy lịch sử các lần tính toán lương & thuế
- * @param options Bộ lọc lịch sử: userId (tùy chọn) và limit (mặc định 20)
- * @returns { data, error } Danh sách bản ghi lịch sử
+ * Lấy lịch sử các lần tính toán lương & thuế từ SQL Server bảng bang_luong
  */
 export async function getSalaryHistory(options?: {
   userId?: string;
   limit?: number;
 }) {
   try {
-    const limit = options?.limit ?? 20;
-    let query = supabase
-      .from("salary_records")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(limit);
+    const limit = options?.limit ?? 30;
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("limit", sql.Int, limit);
+
+    let query = `
+      SELECT TOP (@limit) 
+        id, user_id, calculation_direction, gross_salary, net_salary,
+        insurance_amount, tax_amount, dependents, region, period, note, created_at
+      FROM bang_luong
+    `;
 
     if (options?.userId) {
-      query = query.eq("user_id", options.userId);
+      req.input("userId", sql.NVarChar, options.userId);
+      query += ` WHERE user_id = @userId`;
     }
 
-    const { data, error } = await query;
+    query += ` ORDER BY created_at DESC;`;
 
-    if (error) {
-      console.error("Lỗi khi lấy lịch sử tính toán từ Supabase:", error.message);
-      return { data: null, error };
-    }
-
-    return { data: data as SalaryRecord[], error: null };
-  } catch (err) {
-    console.error("Ngoại lệ khi gọi getSalaryHistory:", err);
+    const result = await req.query(query);
+    return { data: result.recordset as SalaryRecord[], error: null };
+  } catch (err: unknown) {
+    console.error("Lỗi khi lấy lịch sử tính toán từ SQL Server:", err);
     return { data: null, error: err };
   }
 }
 
 /**
- * Xóa một bản ghi tính lương theo ID
+ * Xóa một bản ghi tính lương theo ID từ SQL Server bảng bang_luong
  */
 export async function deleteSalaryRecord(id: string) {
   try {
-    const { error } = await supabase
-      .from("salary_records")
-      .delete()
-      .eq("id", id);
-
-    if (error) {
-      console.error("Lỗi khi xóa bản ghi:", error.message);
-      return { success: false, error };
-    }
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar, id);
+    await req.query("DELETE FROM bang_luong WHERE id = @id;");
     return { success: true, error: null };
-  } catch (err) {
-    console.error("Ngoại lệ khi gọi deleteSalaryRecord:", err);
+  } catch (err: unknown) {
+    console.error("Lỗi khi xóa bản ghi trên SQL Server:", err);
     return { success: false, error: err };
   }
 }
 
 /**
- * Đăng ký lắng nghe sự kiện Realtime hai chiều trên bảng salary_records
- * @param onInsert Callback khi có bản ghi mới được thêm từ bất kỳ đâu
- * @param onUpdate Callback khi có bản ghi được sửa
- * @param onDelete Callback khi có bản ghi bị xóa
- * @returns Channel subscription để có thể unsubscribe khi component unmount
+ * Đăng ký lắng nghe sự kiện
  */
 export function subscribeToSalaryRecords(callbacks: {
   onInsert?: (newRecord: SalaryRecord) => void;
@@ -145,33 +224,6 @@ export function subscribeToSalaryRecords(callbacks: {
   onDelete?: (oldRecordId: string) => void;
   onStatusChange?: (status: string) => void;
 }) {
-  const channel = supabase
-    .channel("realtime_salary_records_channel")
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "salary_records" },
-      (payload) => {
-        callbacks.onInsert?.(payload.new as SalaryRecord);
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "salary_records" },
-      (payload) => {
-        callbacks.onUpdate?.(payload.new as SalaryRecord);
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "DELETE", schema: "public", table: "salary_records" },
-      (payload) => {
-        callbacks.onDelete?.(payload.old?.id);
-      }
-    )
-    .subscribe((status) => {
-      callbacks.onStatusChange?.(status);
-    });
-
-  return channel;
+  callbacks.onStatusChange?.("connected");
+  return { unsubscribe: () => {} };
 }
-

@@ -184,22 +184,30 @@ export default function Header() {
           
           {/* 1. Logo & Brand Identity */}
           <div className="flex-shrink-0 flex items-center">
-            <Link href="/cham-cong" className="flex items-center gap-3 group focus:outline-none">
-              <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-md shadow-emerald-500/25 group-hover:shadow-emerald-500/40 group-hover:scale-105 transition-all duration-200">
-                <Calculator className="w-5 h-5 text-white" />
+            <Link href="/cham-cong" className="flex items-center gap-2.5 sm:gap-3.5 group focus:outline-none">
+              <div className="relative flex items-center justify-center w-10 h-10 min-[360px]:w-11 sm:w-12 min-[360px]:h-11 sm:h-12 rounded-xl min-[360px]:rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-[0_4px_20px_rgba(16,185,129,0.38)] ring-2 ring-emerald-400/40 dark:ring-emerald-400/50 group-hover:scale-105 group-hover:shadow-[0_6px_28px_rgba(16,185,129,0.6)] group-hover:ring-emerald-400/70 transition-all duration-300 shrink-0 overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                <Calculator className="w-5 h-5 min-[360px]:w-6 sm:w-6.5 min-[360px]:h-6 sm:h-6.5 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.25)]" />
               </div>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">
-                    VietTax<span className="text-emerald-600 dark:text-emerald-400">Helper</span>
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <span className="font-black text-lg min-[360px]:text-2xl sm:text-[1.75rem] tracking-tight leading-none text-slate-950 dark:text-white drop-shadow-xs dark:drop-shadow-[0_2px_14px_rgba(255,255,255,0.25)] truncate">
+                    VietTax<span className="bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 dark:from-emerald-400 dark:via-teal-300 dark:to-cyan-300 bg-clip-text text-transparent font-black drop-shadow-[0_0_22px_rgba(16,185,129,0.5)] dark:drop-shadow-[0_0_30px_rgba(52,211,153,0.65)]">Helper</span>
                   </span>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80">
-                    2026
+                  <span className="hidden min-[380px]:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black font-mono tracking-wider bg-emerald-500/15 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-300 border border-emerald-400/60 dark:border-emerald-500/60 shadow-[0_0_12px_rgba(16,185,129,0.3)] group-hover:shadow-[0_0_18px_rgba(16,185,129,0.5)] transition-all shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_6px_#10b981]" />
+                    <span>2026</span>
                   </span>
                 </div>
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block tracking-wide -mt-0.5">
-                  Chuẩn Luật Thuế TNCN Mới Nhất
-                </span>
+                <div className="hidden sm:flex items-center gap-1.5 mt-1">
+                  <span className="text-[11px] sm:text-[11.5px] font-bold text-slate-700 dark:text-slate-200 tracking-wide flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 shadow-[0_0_4px_#10b981]" />
+                    <span>Chuẩn Luật Thuế TNCN Mới Nhất</span>
+                  </span>
+                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 tracking-wider font-mono">
+                    LIVE ERP
+                  </span>
+                </div>
               </div>
             </Link>
           </div>

@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import {
   CompanyEmployee,
   AttendanceRecord,
@@ -8,6 +9,9 @@ import {
   UserProfile,
   RawPunchLog,
   LeaveRecord,
+  ErpShift,
+  ErpSchedule,
+  ErpScheduleAssignment,
 } from "@/types/cham-cong";
 import {
   sendPaymentDisbursementEmail,
@@ -16,6 +20,7 @@ import {
 } from "@/lib/dich-vu/dich-vu-email";
 import fs from "fs";
 import path from "path";
+import { Decimal } from "decimal.js";
 
 // File lưu dữ liệu dự phòng khi chưa cấu hình Supabase hoặc chạy offline
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
@@ -176,8 +181,8 @@ export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
     department: "Phòng Kỹ Thuật",
     month: "2026-10",
     accrued_days: 12,
-    accrued_salary: 6545455,
-    max_advance_limit: 4800000,
+    accrued_salary: 5538462,
+    max_advance_limit: 3876923,
     advance_amount: 3000000,
     approved_amount: 3000000,
     reason: "Chi phí y tế phát sinh",
@@ -254,6 +259,107 @@ export const DEFAULT_ADVANCES: SalaryAdvanceRequest[] = [
   },
 ];
 
+export interface DependentItem {
+  id: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  dependentName: string;
+  relationship: "Con dưới 18 tuổi" | "Con theo học ĐH/CĐ" | "Cha/Mẹ hết tuổi LĐ" | "Thân nhân khuyết tật" | "Khác";
+  idNumber: string;
+  taxCode?: string;
+  birthDate: string;
+  startDate: string;
+  status: "ACTIVE" | "PENDING_DOCS" | "EXPIRED";
+  documentsStatus: "SUBMITTED" | "MISSING" | "VERIFIED";
+  notes?: string;
+  attachedFileName?: string;
+  attachedFileSize?: string;
+}
+
+export const DEFAULT_DEPENDENTS: DependentItem[] = [
+  {
+    id: "npt-001",
+    employeeCode: "NV004",
+    employeeName: "Nguyễn Thành Trung",
+    department: "Phòng Kỹ Thuật",
+    dependentName: "Nguyễn Minh An",
+    relationship: "Con dưới 18 tuổi",
+    idNumber: "001201804567",
+    taxCode: "8523419082",
+    birthDate: "2018-05-12",
+    startDate: "2020-01",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Giấy khai sinh bản sao chứng thực",
+    attachedFileName: "GKS_NguyenMinhAn_BanSaoCongChung.pdf",
+    attachedFileSize: "1.4 MB",
+  },
+  {
+    id: "npt-002",
+    employeeCode: "NV004",
+    employeeName: "Nguyễn Thành Trung",
+    department: "Phòng Kỹ Thuật",
+    dependentName: "Nguyễn Thùy Chi",
+    relationship: "Con dưới 18 tuổi",
+    idNumber: "001202209876",
+    birthDate: "2022-09-20",
+    startDate: "2022-10",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Giấy khai sinh bản sao chứng thực",
+    attachedFileName: "GKS_NguyenThuyChi_CongChung.pdf",
+    attachedFileSize: "1.8 MB",
+  },
+  {
+    id: "npt-003",
+    employeeCode: "NV001",
+    employeeName: "Trần Thị Lan",
+    department: "Phòng Kế Toán",
+    dependentName: "Lê Thị Mai",
+    relationship: "Cha/Mẹ hết tuổi LĐ",
+    idNumber: "036160002134",
+    taxCode: "8129038472",
+    birthDate: "1960-03-15",
+    startDate: "2021-01",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Mẹ đẻ - Hết tuổi lao động, không có thu nhập",
+    attachedFileName: "CCCD_LeThiMai_XacNhanCuTru.pdf",
+    attachedFileSize: "2.1 MB",
+  },
+  {
+    id: "npt-004",
+    employeeCode: "NV005",
+    employeeName: "Phạm Hoàng Đức",
+    department: "Phòng Marketing",
+    dependentName: "Phạm Tuấn Kiệt",
+    relationship: "Con theo học ĐH/CĐ",
+    idNumber: "001200603412",
+    birthDate: "2006-11-04",
+    startDate: "2026-09",
+    status: "PENDING_DOCS",
+    documentsStatus: "MISSING",
+    notes: "Sinh viên ĐH Bách Khoa - Cần bổ sung Giấy xác nhận sinh viên",
+  },
+  {
+    id: "npt-005",
+    employeeCode: "KT001",
+    employeeName: "Vũ Mai Hương",
+    department: "Phòng Nhân Sự",
+    dependentName: "Vũ Văn Hùng",
+    relationship: "Cha/Mẹ hết tuổi LĐ",
+    idNumber: "030158004521",
+    birthDate: "1958-08-22",
+    startDate: "2022-03",
+    status: "ACTIVE",
+    documentsStatus: "VERIFIED",
+    notes: "Cha đẻ - Không có lương hưu/thu nhập",
+    attachedFileName: "CCCD_VuVanHung_XacNhanThuNhap.pdf",
+    attachedFileSize: "1.2 MB",
+  },
+];
+
 export interface CompanyDataStore {
   employees: CompanyEmployee[];
   attendance: AttendanceRecord[];
@@ -262,7 +368,204 @@ export interface CompanyDataStore {
   advances?: SalaryAdvanceRequest[];
   raw_punch_logs?: RawPunchLog[];
   leave_records?: LeaveRecord[];
+  dependents?: DependentItem[];
+  shifts?: ErpShift[];
+  schedules?: ErpSchedule[];
+  assignments?: ErpScheduleAssignment[];
 }
+
+
+export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
+  {
+    id: "shift-c1",
+    code: "C1",
+    name: "Ca sáng",
+    category: "WORK",
+    shiftType: "Ca sáng",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "07:30:00",
+    firstHalfEnd: "09:30:00",
+    firstHalfMinutes: 120,
+    secondHalfStart: "09:30:00",
+    secondHalfEnd: "11:30:00",
+    secondHalfMinutes: 120,
+    otStartTimeAfterShift: "11:30:00",
+    detectStart: "06:30:00",
+    detectEnd: "12:30:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 0,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-c2",
+    code: "C2",
+    name: "Ca chiều",
+    category: "WORK",
+    shiftType: "Ca chiều",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "14:00:00",
+    firstHalfEnd: "18:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "18:00:00",
+    secondHalfEnd: "22:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "22:00:00",
+    detectStart: "12:00:00",
+    detectEnd: "23:59:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 0,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-hc",
+    code: "HC",
+    name: "Hành chính",
+    category: "WORK",
+    shiftType: "Hành chính",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "08:00:00",
+    firstHalfEnd: "12:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "13:00:00",
+    secondHalfEnd: "17:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "17:00:00",
+    detectStart: "06:00:00",
+    detectEnd: "22:00:00",
+    allowLateMinutes: 15,
+    allowEarlyMinutes: 15,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 60,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-c3",
+    code: "C3",
+    name: "Ca tối",
+    category: "WORK",
+    shiftType: "Ca tối",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "18:00:00",
+    firstHalfEnd: "22:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "22:30:00",
+    secondHalfEnd: "02:30:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "02:30:00",
+    detectStart: "16:00:00",
+    detectEnd: "04:00:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 30,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+  {
+    id: "shift-cd",
+    code: "CD",
+    name: "Ca đêm",
+    category: "WORK",
+    shiftType: "Hành chính",
+    inOutStatus: "Xen kẽ trạng thái",
+    workType: "Ngày thường (100%)",
+    pairingMode: "Vào đầu - Ra cuối",
+    leaveTypeRef: "",
+    firstHalfStart: "22:00:00",
+    firstHalfEnd: "02:00:00",
+    firstHalfMinutes: 240,
+    secondHalfStart: "02:00:00",
+    secondHalfEnd: "06:00:00",
+    secondHalfMinutes: 240,
+    otStartTimeAfterShift: "06:00:00",
+    detectStart: "20:00:00",
+    detectEnd: "08:00:00",
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    attendanceUnitMinutes: 1,
+    otUnitMinutes: 1,
+    breakTotalMinutes: 0,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    addBreakToWorkTime: true,
+    singlePunchCounted: true,
+    compensateOtToWorkTime: false,
+    allowOutNoDeduction: false,
+    workHours: 8.0,
+    workCoefficient: 1.0,
+  },
+];
+
+export const DEFAULT_ERP_SCHEDULES: ErpSchedule[] = [
+  {
+    id: "sched-lt1",
+    code: "LT1",
+    name: "Lịch trình 1 (Tự động nhận diện ca)",
+    inOutMode: "Chọn giờ tự động - Đi qua đêm",
+    allDays: true,
+    shifts: [
+      { id: "s-1", sun: "", mon: "C1", tue: "C1", wed: "C1", thu: "C1", fri: "C1", sat: "C1" },
+      { id: "s-2", sun: "", mon: "HC", tue: "HC", wed: "HC", thu: "HC", fri: "HC", sat: "HC" },
+      { id: "s-3", sun: "", mon: "C2", tue: "C2", wed: "C2", thu: "C2", fri: "C2", sat: "" },
+      { id: "s-4", sun: "", mon: "C3", tue: "C3", wed: "C3", thu: "C3", fri: "C3", sat: "" },
+      { id: "s-5", sun: "", mon: "CD", tue: "CD", wed: "CD", thu: "CD", fri: "CD", sat: "" },
+    ],
+    mondayShift: "HC",
+    tuesdayShift: "HC",
+    wednesdayShift: "HC",
+    thursdayShift: "HC",
+    fridayShift: "HC",
+    saturdayShift: "HC",
+    sundayShift: "OFF",
+  },
+];
 
 export function ensureDataFile(): CompanyDataStore {
   try {
@@ -321,6 +624,18 @@ export function ensureDataFile(): CompanyDataStore {
     }
     if (!parsed.leave_records) {
       parsed.leave_records = [];
+      changed = true;
+    }
+    if (!parsed.shifts || parsed.shifts.length === 0) {
+      parsed.shifts = DEFAULT_ERP_SHIFTS;
+      changed = true;
+    }
+    if (!parsed.schedules || parsed.schedules.length === 0) {
+      parsed.schedules = DEFAULT_ERP_SCHEDULES;
+      changed = true;
+    }
+    if (!parsed.dependents || parsed.dependents.length === 0) {
+      parsed.dependents = DEFAULT_DEPENDENTS;
       changed = true;
     }
     if (changed) {
@@ -402,45 +717,156 @@ function sanitizeEmployeeForSupabase(emp: Partial<CompanyEmployee>) {
   return out;
 }
 
+export async function syncAttendanceToSqlDirect(rec: AttendanceRecord) {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), rec.id);
+    req.input("employee_id", sql.NVarChar(100), rec.employee_id || null);
+    req.input("employee_code", sql.NVarChar(50), rec.employee_code || null);
+    req.input("employee_name", sql.NVarChar(255), rec.employee_name || null);
+    req.input("department", sql.NVarChar(100), rec.department || null);
+    req.input("date", sql.NVarChar(50), rec.date || null);
+    req.input("check_in_time", sql.NVarChar(50), rec.check_in_time || null);
+    req.input("check_out_time", sql.NVarChar(50), rec.check_out_time || null);
+    req.input("status", sql.NVarChar(50), rec.status || "on_time");
+    req.input("work_hours", sql.Decimal(10, 2), rec.work_hours ?? 0);
+    req.input("work_day", sql.Decimal(10, 2), rec.work_day ?? 0);
+    req.input("ot_hours", sql.Decimal(10, 2), rec.ot_hours ?? 0);
+    req.input("shift_code", sql.NVarChar(50), rec.shift_code || "HC");
+    req.input("leave_type", sql.NVarChar(50), rec.leave_type || null);
+    req.input("is_paid_leave", sql.Bit, rec.is_paid_leave ? 1 : 0);
+    req.input("late_minutes", sql.Decimal(10, 2), rec.late_minutes ?? 0);
+    req.input("early_minutes", sql.Decimal(10, 2), rec.early_minutes ?? 0);
+    req.input("note", sql.NVarChar(sql.MAX), rec.note || null);
+
+    await req.query(`
+      IF EXISTS (SELECT 1 FROM cham_cong WHERE id = @id OR (employee_id = @employee_id AND date = @date))
+        UPDATE cham_cong SET 
+          check_in_time = COALESCE(@check_in_time, check_in_time),
+          check_out_time = COALESCE(@check_out_time, check_out_time),
+          status = COALESCE(@status, status),
+          work_hours = @work_hours,
+          work_day = @work_day,
+          ot_hours = @ot_hours,
+          shift_code = @shift_code,
+          leave_type = @leave_type,
+          is_paid_leave = @is_paid_leave,
+          late_minutes = @late_minutes,
+          early_minutes = @early_minutes,
+          note = @note,
+          updated_at = GETDATE()
+        WHERE id = @id OR (employee_id = @employee_id AND date = @date);
+      ELSE
+        INSERT INTO cham_cong (
+          id, employee_id, employee_code, employee_name, department,
+          date, check_in_time, check_out_time, status, work_hours,
+          work_day, ot_hours, shift_code, leave_type, is_paid_leave,
+          late_minutes, early_minutes, note, created_at, updated_at
+        ) VALUES (
+          @id, @employee_id, @employee_code, @employee_name, @department,
+          @date, @check_in_time, @check_out_time, @status, @work_hours,
+          @work_day, @ot_hours, @shift_code, @leave_type, @is_paid_leave,
+          @late_minutes, @early_minutes, @note, GETDATE(), GETDATE()
+        );
+    `);
+  } catch (sqlErr) {
+    console.warn("Lỗi đồng bộ cham_cong sang SQL Server:", sqlErr);
+  }
+}
+
+export async function syncEmployeeToSqlDirect(emp: CompanyEmployee) {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), emp.id);
+    req.input("username", sql.NVarChar(100), emp.username || null);
+    req.input("password", sql.NVarChar(255), emp.password || "123456");
+    req.input("full_name", sql.NVarChar(255), emp.full_name || null);
+    req.input("employee_code", sql.NVarChar(50), emp.employee_code || null);
+    req.input("email", sql.NVarChar(255), emp.email || null);
+    req.input("phone", sql.NVarChar(50), emp.phone || emp.phone_number || null);
+    req.input("role", sql.NVarChar(50), emp.role || "EMPLOYEE");
+    req.input("department", sql.NVarChar(100), emp.department || null);
+    req.input("position", sql.NVarChar(100), emp.position || null);
+    req.input("base_salary", sql.Decimal(18, 2), emp.base_salary || 0);
+    req.input("permissions", sql.NVarChar(sql.MAX), JSON.stringify(emp.permissions || ["cham_cong", "xem_luong"]));
+    req.input("status", sql.NVarChar(50), emp.status || "active");
+    req.input("phone_number", sql.NVarChar(50), emp.phone_number || emp.phone || null);
+    req.input("bank_name", sql.NVarChar(100), emp.bank_name || null);
+    req.input("bank_account_number", sql.NVarChar(100), emp.bank_account_number || null);
+    req.input("bank_account_name", sql.NVarChar(255), emp.bank_account_name || null);
+
+    await req.query(`
+      IF EXISTS (SELECT 1 FROM nhan_vien WHERE id = @id OR username = @username OR employee_code = @employee_code)
+        UPDATE nhan_vien SET 
+          full_name = @full_name,
+          employee_code = @employee_code,
+          email = @email,
+          phone = @phone,
+          role = @role,
+          department = @department,
+          position = @position,
+          base_salary = @base_salary,
+          permissions = @permissions,
+          status = @status,
+          phone_number = @phone_number,
+          bank_name = @bank_name,
+          bank_account_number = @bank_account_number,
+          bank_account_name = @bank_account_name,
+          updated_at = GETDATE()
+        WHERE id = @id OR username = @username OR employee_code = @employee_code;
+      ELSE
+        INSERT INTO nhan_vien (
+          id, username, password, full_name, employee_code, email, phone, role,
+          department, position, base_salary, permissions, status, created_at, updated_at,
+          phone_number, bank_name, bank_account_number, bank_account_name
+        ) VALUES (
+          @id, @username, @password, @full_name, @employee_code, @email, @phone, @role,
+          @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
+          @phone_number, @bank_name, @bank_account_number, @bank_account_name
+        );
+    `);
+  } catch (sqlErr) {
+    console.warn("Lỗi đồng bộ nhan_vien sang SQL Server:", sqlErr);
+  }
+}
+
 export async function getEmployees(options?: { includeSuperAdmin?: boolean }): Promise<CompanyEmployee[]> {
   const includeSuperAdmin = !!options?.includeSuperAdmin;
 
-  // 1. Ưu tiên đọc từ Supabase nếu đã cấu hình
-  if (isSupabaseConfigured) {
-    try {
-      let query = supabase
-        .from("company_employees")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!includeSuperAdmin) {
-        query = query.neq("role", "SUPER_ADMIN");
-      }
-
-      const { data, error } = await query;
-
-      if (!error && data && data.length > 0) {
-        // Đồng bộ 2 chiều: lưu cache mới nhất từ Supabase vào file local
-        const store = ensureDataFile();
-        store.employees = data as CompanyEmployee[];
-        saveDataFile(store);
-
-        const filtered = (includeSuperAdmin
-          ? (data as CompanyEmployee[])
-          : (data as CompanyEmployee[]).filter((emp) => {
-              const r = String(emp.role || "").toUpperCase();
-              return r !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
-            })
-        ).filter((emp) => {
-          const n = (emp.full_name || "").toLowerCase().trim();
-          return !n.includes("nguyễn văn a") && !n.includes("trần thị b") && !n.includes("lê văn c");
-        });
-
-        return filtered;
-      }
-    } catch (err) {
-      console.warn("Không kết nối được bảng company_employees trên Supabase, dùng dữ liệu dự phòng:", err);
+  // 1. Đọc trực tiếp từ CSDL SQL Server 2019 (bảng nhan_vien)
+  try {
+    const pool = await getSqlPool();
+    let query = "SELECT * FROM nhan_vien";
+    if (!includeSuperAdmin) {
+      query += " WHERE role != 'SUPER_ADMIN' AND username != 'admin' AND employee_code != 'ADMIN01'";
     }
+    query += " ORDER BY created_at DESC";
+
+    const res = await pool.request().query(query);
+    if (res.recordset && res.recordset.length > 0) {
+      const mapped = res.recordset.map((row: Record<string, unknown>) => {
+        let permissions = row.permissions;
+        if (typeof permissions === "string") {
+          try { permissions = JSON.parse(permissions); } catch {}
+        }
+        return {
+          ...row,
+          permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
+          base_salary: Number(row.base_salary) || 0,
+        };
+      }) as CompanyEmployee[];
+
+      const filtered = mapped.filter((emp) => {
+        const n = (emp.full_name || "").toLowerCase().trim();
+        return !n.includes("nguyễn văn a") && !n.includes("trần thị b") && !n.includes("lê văn c");
+      });
+
+      return filtered;
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc nhan_vien từ SQL Server, dùng dữ liệu dự phòng:", err);
   }
 
   // 2. Fallback đọc dữ liệu local
@@ -462,20 +888,28 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
   const normalized = (identifier || "").trim().toLowerCase();
   if (!normalized) return null;
   
-  if (isSupabaseConfigured) {
-    try {
-      const { data, error } = await supabase
-        .from("company_employees")
-        .select("*")
-        .or(`username.ilike.${normalized},employee_code.ilike.${normalized},email.ilike.${normalized}`)
-        .maybeSingle();
-
-      if (!error && data) {
-        return data as CompanyEmployee;
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar, normalized);
+    const res = await req.query(`
+      SELECT TOP 1 * FROM nhan_vien 
+      WHERE username = @id OR employee_code = @id OR email = @id
+    `);
+    if (res.recordset[0]) {
+      const row = res.recordset[0] as Record<string, unknown>;
+      let permissions = row.permissions;
+      if (typeof permissions === "string") {
+        try { permissions = JSON.parse(permissions); } catch {}
       }
-    } catch (err) {
-      console.warn("Lỗi tra cứu nhân viên trên Supabase:", err);
+      return {
+        ...row,
+        permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
+        base_salary: Number(row.base_salary) || 0,
+      } as CompanyEmployee;
     }
+  } catch (err) {
+    console.warn("Lỗi tra cứu nhan_vien từ SQL Server:", err);
   }
 
   const store = ensureDataFile();
@@ -599,6 +1033,11 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
   }
   saveDataFile(store);
 
+  // 5. Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleEmployeeToSql(newEmp))
+    .catch((sqlErr) => console.warn("Lỗi tự động sync nhân viên sang SQL Server:", sqlErr));
+
   return { data: newEmp, error: null };
 }
 
@@ -617,7 +1056,7 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
         .eq("id", id)
         .maybeSingle();
       if (sbEmp) {
-        currentEmp = sbEmp as CompanyEmployee;
+        currentEmp = sbEmp as unknown as CompanyEmployee;
       }
     } catch (err) {
       console.warn("Lỗi đọc nhân viên từ Supabase trước khi update:", err);
@@ -680,19 +1119,104 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
   const bName = payload.bank_name || payload.bankName || (payloadRec.bank_name as string) || (payloadRec.bankName as string);
   const bAcc = payload.bank_account_number || payload.bankAccountNumber || (payloadRec.bank_account_number as string) || (payloadRec.bankAccountNumber as string);
   const bAccName = payload.bank_account_name || payload.bankAccountName || (payloadRec.bank_account_name as string) || (payloadRec.bankAccountName as string);
-  if ((bName || bAcc || bAccName) && store.advances && Array.isArray(store.advances)) {
+  if (store.advances && Array.isArray(store.advances)) {
     for (const adv of store.advances) {
       const matchId = adv.employee_id === updated.id;
       const matchCode = updated.employee_code && adv.employee_code && adv.employee_code.trim().toUpperCase() === updated.employee_code.trim().toUpperCase();
       if (matchId || matchCode) {
+        if (updated.full_name) adv.employee_name = updated.full_name;
+        if (updated.department) adv.department = updated.department;
+        if (updated.position) adv.position = updated.position;
+        if (updated.role) adv.role = updated.role;
+        if (updated.employee_code) adv.employee_code = updated.employee_code;
         if (bName) adv.bank_name = bName;
         if (bAcc) adv.bank_account_number = bAcc;
         if (bAccName) adv.bank_account_name = bAccName;
+
+        if (updated.base_salary && adv.accrued_days) {
+          const accruedD = new Decimal(updated.base_salary).times(adv.accrued_days).dividedBy(26).round();
+          adv.accrued_salary = accruedD.toNumber();
+          adv.max_advance_limit = accruedD.times(0.7).round().toNumber();
+        }
       }
     }
   }
 
+  // Đồng bộ cascade tức thời sang toàn bộ bản ghi chấm công cục bộ
+  if (store.attendance && Array.isArray(store.attendance)) {
+    for (const att of store.attendance) {
+      const matchId = att.employee_id === updated.id;
+      const matchCode = updated.employee_code && att.employee_code && att.employee_code.trim().toUpperCase() === updated.employee_code.trim().toUpperCase();
+      if (matchId || matchCode) {
+        if (updated.full_name) att.employee_name = updated.full_name;
+        if (updated.department) att.department = updated.department;
+        if (updated.position) att.position = updated.position;
+        if (updated.role) att.role = updated.role;
+        if (updated.employee_code) att.employee_code = updated.employee_code;
+      }
+    }
+  }
+
+  // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
+  // Nếu nhân sự này được cập nhật làm Trưởng phòng (role DEPARTMENT_HEAD hoặc position có 'trưởng phòng')
+  // thì người tiền nhiệm / các nhân sự khác trong cùng phòng ban đang là Trưởng phòng SẼ TỰ ĐỘNG VỀ LÀM NHÂN VIÊN
+  const isLeaderUpdate =
+    updated.role === "DEPARTMENT_HEAD" ||
+    (updated.position && /trưởng phòng|truong phong|tp kt|tp\./i.test(updated.position));
+
+  const targetDept = updated.department || payload.department || currentEmp?.department;
+
+  if (isLeaderUpdate && targetDept) {
+    const demotedEmployees: CompanyEmployee[] = [];
+    store.employees.forEach((emp, idx) => {
+      const isSameDept = emp.department && emp.department.toLowerCase() === targetDept.toLowerCase();
+      const isOtherEmp = emp.id !== updated.id && emp.employee_code !== updated.employee_code;
+
+      if (isSameDept && isOtherEmp) {
+        const wasLeader =
+          String(emp.role || "").toUpperCase() === "DEPARTMENT_HEAD" ||
+          /trưởng phòng|truong phong|tp kt|tp\./i.test(emp.position || "");
+
+        if (wasLeader) {
+          store.employees[idx] = {
+            ...store.employees[idx],
+            position: "Nhân viên",
+            role: "EMPLOYEE",
+            updated_at: new Date().toISOString(),
+          };
+          demotedEmployees.push(store.employees[idx]);
+        }
+      }
+    });
+
+    if (store.departments && Array.isArray(store.departments)) {
+      const dIdx = store.departments.findIndex((d) => d.name.toLowerCase() === targetDept.toLowerCase());
+      if (dIdx !== -1) {
+        store.departments[dIdx] = {
+          ...store.departments[dIdx],
+          head_employee_id: updated.id,
+          head_employee_name: updated.full_name,
+        };
+      }
+    }
+
+    if (demotedEmployees.length > 0) {
+      import("./dich-vu-dong-bo-sqlserver")
+        .then(async (m) => {
+          for (const demoted of demotedEmployees) {
+            await m.syncSingleEmployeeToSql(demoted);
+          }
+        })
+        .catch((err) => console.warn("Lỗi sync demoted employees sang SQL Server:", err));
+    }
+  }
+
   saveDataFile(store);
+
+  // 3. Tự động đồng bộ cập nhật nhân viên sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleEmployeeToSql(updated))
+    .catch((sqlErr) => console.warn("Lỗi tự động sync cập nhật nhân viên sang SQL Server:", sqlErr));
 
   return { data: updated, error: null };
 }
@@ -739,6 +1263,11 @@ export async function deleteEmployee(id: string): Promise<{ success: boolean; er
   store.employees = store.employees.filter((e) => e.id !== id);
   saveDataFile(store);
 
+  // 3. Tự động xóa nhân viên khỏi Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.deleteEmployeeFromSql(id))
+    .catch((sqlErr) => console.warn("Lỗi tự động xóa nhân viên khỏi SQL Server:", sqlErr));
+
   return { success: true, error: null };
 }
 
@@ -752,43 +1281,91 @@ export async function getAttendanceRecords(filter?: {
   month?: string; // YYYY-MM
 }): Promise<AttendanceRecord[]> {
   const employees = await getEmployees();
-  const empMap = new Map(employees.map((e) => [e.id, e]));
+  const empMap = new Map<string, CompanyEmployee>();
+  employees.forEach((e) => {
+    if (e.id) empMap.set(e.id, e);
+    if (e.employee_code) {
+      empMap.set(e.employee_code.trim(), e);
+      empMap.set(e.employee_code.trim().toUpperCase(), e);
+      empMap.set(e.employee_code.trim().toLowerCase(), e);
+    }
+    if (e.username) {
+      empMap.set(e.username.toLowerCase(), e);
+    }
+  });
 
-  // Đọc từ Supabase nếu có
-  if (isSupabaseConfigured) {
-    try {
-      let query = supabase.from("attendance_records").select("*").order("date", { ascending: false });
-      if (filter?.employeeId) {
-        query = query.eq("employee_id", filter.employeeId);
-      }
-      if (filter?.date) {
-        query = query.eq("date", filter.date);
-      }
-      if (filter?.month) {
-        query = query.gte("date", `${filter.month}-01`).lte("date", `${filter.month}-31`);
-      }
+  // 1. ĐỌC TRỰC TIẾP TỪ SQL SERVER 2019 LOCAL (Sử dụng LEFT JOIN nhan_vien để lấy thông tin mới nhất)
+  try {
+    const pool = await getSqlPool();
+    let query = `
+      SELECT 
+        c.*,
+        e.full_name AS e_full_name,
+        e.employee_code AS e_code,
+        e.department AS e_department,
+        e.position AS e_position,
+        e.role AS e_role
+      FROM cham_cong c
+      LEFT JOIN nhan_vien e ON (c.employee_id = e.id OR c.employee_code = e.employee_code)
+      WHERE 1=1
+    `;
+    const req = pool.request();
+    if (filter?.employeeId) {
+      req.input("empId", sql.NVarChar(100), filter.employeeId);
+      query += " AND (c.employee_id = @empId OR c.employee_code = @empId)";
+    }
+    if (filter?.date) {
+      req.input("fDate", sql.NVarChar(50), filter.date);
+      query += " AND c.date = @fDate";
+    }
+    if (filter?.month) {
+      req.input("fMonth", sql.NVarChar(50), `${filter.month}%`);
+      query += " AND c.date LIKE @fMonth";
+    }
+    query += " ORDER BY c.date DESC, c.created_at DESC";
 
-      const { data, error } = await query;
-      if (!error && data) {
-        return (data as AttendanceRecord[]).map((rec) => {
-          const emp = empMap.get(rec.employee_id);
-          return {
-            ...rec,
-            employee_name: emp?.full_name || rec.employee_name || "Nhân viên",
-            employee_code: emp?.employee_code || rec.employee_code || "",
-            department: emp?.department || rec.department || "",
-          };
-        });
-      }
-    } catch {}
+    const res = await req.query(query);
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((r: Record<string, unknown>) => {
+        const emp =
+          empMap.get(String(r.employee_id || "")) ||
+          (r.employee_code ? empMap.get(String(r.employee_code).trim().toUpperCase()) : undefined);
+        return {
+          id: String(r.id),
+          employee_id: emp?.id || String(r.employee_id || ""),
+          employee_code: emp?.employee_code || (r.e_code ? String(r.e_code) : "") || String(r.employee_code || ""),
+          employee_name: emp?.full_name || (r.e_full_name ? String(r.e_full_name) : "") || String(r.employee_name || "Nhân viên"),
+          department: emp?.department || (r.e_department ? String(r.e_department) : "") || String(r.department || ""),
+          position: emp?.position || (r.e_position ? String(r.e_position) : "") || undefined,
+          role: emp?.role || (r.e_role ? String(r.e_role) : "") || undefined,
+          date: String(r.date || ""),
+          check_in_time: r.check_in_time ? String(r.check_in_time) : null,
+          check_out_time: r.check_out_time ? String(r.check_out_time) : null,
+          status: (r.status as AttendanceRecord["status"]) || "on_time",
+          work_hours: Number(r.work_hours) || 0,
+          work_day: Number(r.work_day) || 0,
+          ot_hours: Number(r.ot_hours) || 0,
+          shift_code: String(r.shift_code || "HC"),
+          leave_type: r.leave_type ? String(r.leave_type) : null,
+          is_paid_leave: Boolean(r.is_paid_leave),
+          late_minutes: Number(r.late_minutes) || 0,
+          early_minutes: Number(r.early_minutes) || 0,
+          note: r.note ? String(r.note) : undefined,
+          created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+          updated_at: r.updated_at ? new Date(r.updated_at as string).toISOString() : new Date().toISOString(),
+        };
+      });
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc cham_cong từ SQL Server, chuyển sang đọc local:", err);
   }
 
-  // Fallback đọc local
+  // 2. Fallback đọc dữ liệu local cache
   const store = ensureDataFile();
   let list = store.attendance;
 
   if (filter?.employeeId) {
-    list = list.filter((r) => r.employee_id === filter.employeeId);
+    list = list.filter((r) => r.employee_id === filter.employeeId || r.employee_code === filter.employeeId);
   }
   if (filter?.date) {
     list = list.filter((r) => r.date === filter.date);
@@ -799,12 +1376,17 @@ export async function getAttendanceRecords(filter?: {
 
   return list
     .map((rec) => {
-      const emp = empMap.get(rec.employee_id);
+      const emp =
+        empMap.get(rec.employee_id) ||
+        (rec.employee_code ? empMap.get(rec.employee_code.trim().toUpperCase()) : undefined);
       return {
         ...rec,
+        employee_id: emp?.id || rec.employee_id,
         employee_name: emp?.full_name || rec.employee_name || "Nhân viên",
         employee_code: emp?.employee_code || rec.employee_code || "",
         department: emp?.department || rec.department || "",
+        position: emp?.position || rec.position || undefined,
+        role: emp?.role || rec.role || undefined,
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -859,6 +1441,11 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
   }
 
   saveDataFile(store);
+
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAttendanceToSql(newRecord))
+    .catch((err) => console.warn("Lỗi sync checkIn sang SQL Server:", err));
 
   // Đồng bộ Supabase
   if (isSupabaseConfigured) {
@@ -927,6 +1514,11 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
   store.attendance[recordIdx] = updated;
   saveDataFile(store);
 
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAttendanceToSql(updated))
+    .catch((err) => console.warn("Lỗi sync checkOut sang SQL Server:", err));
+
   // Đồng bộ Supabase
   if (isSupabaseConfigured) {
     try {
@@ -954,6 +1546,11 @@ export async function adminUpdateAttendance(id: string, payload: Partial<Attenda
   store.attendance[idx] = updated;
   saveDataFile(store);
 
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAttendanceToSql(updated))
+    .catch((err) => console.warn("Lỗi sync adminUpdateAttendance sang SQL Server:", err));
+
   if (isSupabaseConfigured) {
     try {
       await supabase.from("attendance_records").update(payload).eq("id", id);
@@ -968,7 +1565,27 @@ export async function adminUpdateAttendance(id: string, payload: Partial<Attenda
 // ============================================================================
 export async function getCompanyDepartments(): Promise<Department[]> {
   const store = ensureDataFile();
-  const departments = store.departments || DEFAULT_DEPARTMENTS;
+  let departments = store.departments || DEFAULT_DEPARTMENTS;
+
+  // 1. Đọc trực tiếp từ CSDL SQL Server 2019 (bảng phong_ban)
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM phong_ban ORDER BY name ASC");
+    if (res.recordset && res.recordset.length > 0) {
+      departments = res.recordset.map((row: Record<string, unknown>) => ({
+        id: String(row.id),
+        code: String(row.code || ""),
+        name: String(row.name || ""),
+        description: row.description ? String(row.description) : "",
+        head_employee_id: row.head_employee_id ? String(row.head_employee_id) : undefined,
+        head_employee_name: row.head_employee_name ? String(row.head_employee_name) : undefined,
+        member_count: Number(row.member_count) || 0,
+        total_salary: Number(row.total_salary) || 0,
+      }));
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc phong_ban từ SQL Server, dùng dữ liệu dự phòng:", err);
+  }
 
   // Tính số lượng nhân sự và tổng quỹ lương cho từng phòng ban (bỏ qua SUPER_ADMIN)
   return departments.map((dept) => {
@@ -1055,6 +1672,11 @@ export async function createDepartment(payload: {
   store.departments.push(newDept);
   saveDataFile(store);
 
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleDepartmentToSql(newDept))
+    .catch((err) => console.warn("Lỗi sync createDepartment sang SQL Server:", err));
+
   // Đồng bộ lên Supabase nếu có bảng lưu trữ
   if (isSupabaseConfigured) {
     try {
@@ -1070,13 +1692,22 @@ export async function assignDepartmentHead(
   employeeId: string
 ): Promise<{ data: Department | null; error: string | null }> {
   const store = ensureDataFile();
-  const deptIdx = (store.departments || []).findIndex((d) => d.id === deptId || d.code === deptId);
+  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
+
+  const deptIdx = (store.departments || []).findIndex(
+    (d) => d.id === deptId || d.code === deptId || d.name.toLowerCase() === deptId.toLowerCase()
+  );
 
   if (deptIdx === -1) {
     return { data: null, error: "Không tìm thấy phòng ban" };
   }
 
-  const employee = store.employees.find((e) => e.id === employeeId);
+  const dept = store.departments[deptIdx];
+  const deptName = dept.name;
+
+  const employee = store.employees.find(
+    (e) => e.id === employeeId || e.employee_code === employeeId || e.full_name.toLowerCase() === employeeId.toLowerCase()
+  );
   if (!employee) {
     return { data: null, error: "Không tìm thấy nhân viên được chỉ định" };
   }
@@ -1086,27 +1717,68 @@ export async function assignDepartmentHead(
     return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thể được chỉ định làm trưởng phòng ban." };
   }
 
-  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
+  // 1. QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
+  // Hạ chức tất cả các nhân sự khác trong cùng phòng ban đang là Trưởng phòng về làm "Nhân viên"
+  const demotedEmployees: CompanyEmployee[] = [];
+  store.employees.forEach((emp, idx) => {
+    const isSameDept = emp.department && emp.department.toLowerCase() === deptName.toLowerCase();
+    const isOther = emp.id !== employee.id && emp.employee_code !== employee.employee_code;
 
+    if (isSameDept && isOther) {
+      const isOldHead =
+        String(emp.role || "").toUpperCase() === "DEPARTMENT_HEAD" ||
+        /trưởng phòng|truong phong|tp kt|tp\./i.test(emp.position || "");
+
+      if (isOldHead) {
+        store.employees[idx] = {
+          ...store.employees[idx],
+          position: "Nhân viên",
+          role: "EMPLOYEE",
+          updated_at: new Date().toISOString(),
+        };
+        demotedEmployees.push(store.employees[idx]);
+      }
+    }
+  });
+
+  // 2. Bổ nhiệm Trưởng phòng mới
+  const empIdx = store.employees.findIndex((e) => e.id === employee.id || e.employee_code === employee.employee_code);
+  const headTitle = deptName.toLowerCase().startsWith("phòng") ? `Trưởng ${deptName}` : `Trưởng Phòng ${deptName}`;
+
+  if (empIdx !== -1) {
+    store.employees[empIdx] = {
+      ...store.employees[empIdx],
+      position: headTitle,
+      role: "DEPARTMENT_HEAD",
+      department: deptName,
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  // 3. Cập nhật phòng ban
   store.departments[deptIdx] = {
     ...store.departments[deptIdx],
     head_employee_id: employee.id,
     head_employee_name: employee.full_name,
   };
 
-  // Cập nhật chức vụ của nhân viên thành Trưởng phòng (nếu chưa phải Admin)
-  const empIdx = store.employees.findIndex((e) => e.id === employeeId);
-  if (empIdx !== -1 && store.employees[empIdx].role !== "admin") {
-    store.employees[empIdx] = {
-      ...store.employees[empIdx],
-      position: `Trưởng ${store.departments[deptIdx].name}`,
-      department: store.departments[deptIdx].name,
-      updated_at: new Date().toISOString(),
-    };
-  }
-
+  const updatedDept = store.departments[deptIdx];
   saveDataFile(store);
-  return { data: store.departments[deptIdx], error: null };
+
+  // 4. Tự động đồng bộ SQL Server cho Trưởng phòng mới, người cũ bị hạ chức, và phòng ban
+  import("./dich-vu-dong-bo-sqlserver")
+    .then(async (m) => {
+      await m.syncSingleDepartmentToSql(updatedDept);
+      if (empIdx !== -1) {
+        await m.syncSingleEmployeeToSql(store.employees[empIdx]);
+      }
+      for (const demoted of demotedEmployees) {
+        await m.syncSingleEmployeeToSql(demoted);
+      }
+    })
+    .catch((err) => console.warn("Lỗi sync assignDepartmentHead sang SQL Server:", err));
+
+  return { data: updatedDept, error: null };
 }
 
 export async function updateDepartmentName(
@@ -1148,7 +1820,13 @@ export async function updateDepartmentName(
     return e;
   });
 
+  const updatedDept = store.departments[deptIdx];
   saveDataFile(store);
+
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleDepartmentToSql(updatedDept))
+    .catch((err) => console.warn("Lỗi sync updateDepartmentName sang SQL Server:", err));
 
   if (isSupabaseConfigured) {
     try {
@@ -1185,6 +1863,11 @@ export async function deleteDepartment(
 
   store.departments.splice(deptIdx, 1);
   saveDataFile(store);
+
+  // Tự động xóa khỏi Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.deleteDepartmentFromSql(deptId))
+    .catch((err) => console.warn("Lỗi sync deleteDepartment khỏi SQL Server:", err));
 
   if (isSupabaseConfigured) {
     try {
@@ -1363,7 +2046,45 @@ export async function updateAttendanceAdjustmentStatus(
 // ============================================================================
 export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
   const store = ensureDataFile();
-  const allAdvances = store.advances || DEFAULT_ADVANCES;
+  let allAdvances: SalaryAdvanceRequest[] = [];
+
+  // 1. Đọc trực tiếp từ CSDL SQL Server 2019 (bảng tam_ung_luong)
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM tam_ung_luong ORDER BY created_at DESC");
+    if (res.recordset && res.recordset.length > 0) {
+      allAdvances = res.recordset.map((row: Record<string, unknown>) => ({
+        id: String(row.id),
+        employee_id: String(row.employee_id || ""),
+        employee_code: String(row.employee_code || ""),
+        employee_name: String(row.employee_name || ""),
+        department: String(row.department || ""),
+        month: String(row.month || ""),
+        accrued_days: Number(row.accrued_days) || 0,
+        accrued_salary: Number(row.accrued_salary) || 0,
+        max_advance_limit: Number(row.max_advance_limit) || 0,
+        advance_amount: Number(row.advance_amount) || 0,
+        approved_amount: row.approved_amount !== null && row.approved_amount !== undefined ? Number(row.approved_amount) : undefined,
+        fee_amount: Number(row.fee_amount) || 0,
+        fee_payer: (row.fee_payer as SalaryAdvanceRequest["fee_payer"]) || "company",
+        reason: String(row.reason || ""),
+        status: (row.status as SalaryAdvanceRequest["status"]) || "pending",
+        bank_name: row.bank_name ? String(row.bank_name) : undefined,
+        bank_account_number: row.bank_account_number ? String(row.bank_account_number) : undefined,
+        bank_account_name: row.bank_account_name ? String(row.bank_account_name) : undefined,
+        payout_method: (row.payout_method as SalaryAdvanceRequest["payout_method"]) || "bank_transfer",
+        recovery_period: (row.recovery_period as SalaryAdvanceRequest["recovery_period"]) || "current_month",
+        created_at: row.created_at ? new Date(row.created_at as string).toISOString() : new Date().toISOString(),
+      }));
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc tam_ung_luong từ SQL Server, dùng dữ liệu dự phòng:", err);
+  }
+
+  // 2. Fallback nếu SQL Server chưa có dữ liệu hoặc gặp lỗi
+  if (allAdvances.length === 0) {
+    allAdvances = store.advances || DEFAULT_ADVANCES;
+  }
 
   const validEmployees = store.employees || DEFAULT_EMPLOYEES;
   const validEmpIds = new Set(validEmployees.map((e) => e.id));
@@ -1397,13 +2118,52 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
     return empIdMatch || empCodeMatch;
   });
 
-  // Tự động đồng bộ ngân hàng, STK, Tên chủ thẻ từ hồ sơ nhân viên mới nhất
+  // Tự động đồng bộ toàn diện họ tên, phòng ban, chức vụ, vai trò, ngân hàng và hạn mức từ hồ sơ nhân viên mới nhất (Single Source of Truth)
+  let hasSyncChanges = false;
   for (const adv of filtered) {
     const emp =
       empMap.get(adv.employee_id) ||
       (adv.employee_code ? empMap.get(adv.employee_code.trim().toUpperCase()) : undefined);
 
     if (emp) {
+      if (emp.full_name && adv.employee_name !== emp.full_name) {
+        adv.employee_name = emp.full_name;
+        hasSyncChanges = true;
+      }
+      if (emp.department && adv.department !== emp.department) {
+        adv.department = emp.department;
+        hasSyncChanges = true;
+      }
+      if (emp.position && adv.position !== emp.position) {
+        adv.position = emp.position;
+        hasSyncChanges = true;
+      }
+      if (emp.role && adv.role !== emp.role) {
+        adv.role = emp.role;
+        hasSyncChanges = true;
+      }
+      if (emp.employee_code && adv.employee_code !== emp.employee_code) {
+        adv.employee_code = emp.employee_code;
+        hasSyncChanges = true;
+      }
+      if (emp.id && adv.employee_id !== emp.id) {
+        adv.employee_id = emp.id;
+        hasSyncChanges = true;
+      }
+
+      // Tự động cập nhật hạn mức tích lũy nếu có mức lương mới
+      if (emp.base_salary && adv.accrued_days) {
+        const accruedD = new Decimal(emp.base_salary).times(adv.accrued_days).dividedBy(26).round();
+        const maxLimitD = accruedD.times(0.7).round();
+        const accruedVal = accruedD.toNumber();
+        const maxLimitVal = maxLimitD.toNumber();
+        if (adv.accrued_salary !== accruedVal) {
+          adv.accrued_salary = accruedVal;
+          adv.max_advance_limit = maxLimitVal;
+          hasSyncChanges = true;
+        }
+      }
+
       const empRecord = emp as unknown as Record<string, unknown>;
       const currentBankName =
         emp.bank_name ||
@@ -1423,24 +2183,24 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
 
       if (currentBankName && adv.bank_name !== currentBankName) {
         adv.bank_name = currentBankName;
-        hasBankSyncChanges = true;
+        hasSyncChanges = true;
       }
       if (currentBankAcc && adv.bank_account_number !== currentBankAcc) {
         adv.bank_account_number = currentBankAcc;
-        hasBankSyncChanges = true;
+        hasSyncChanges = true;
       }
       if (currentAccName && adv.bank_account_name !== currentAccName) {
         adv.bank_account_name = currentAccName;
-        hasBankSyncChanges = true;
+        hasSyncChanges = true;
       }
     }
   }
 
-  if (hasBankSyncChanges && store.advances) {
+  if (hasSyncChanges && store.advances) {
     try {
       saveDataFile(store);
     } catch (saveErr) {
-      console.warn("[getSalaryAdvances] Không thể lưu đồng bộ ngân hàng nền:", saveErr);
+      console.warn("[getSalaryAdvances] Không thể lưu đồng bộ nền:", saveErr);
     }
   }
 
@@ -1531,6 +2291,9 @@ export async function updateSalaryAdvanceStatus(
 
   store.advances[idx] = updated;
   saveDataFile(store);
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAdvanceToSql(updated))
+    .catch((err) => console.warn("Lỗi sync advance sang SQL Server:", err));
   return { data: updated, emailResult, error: null };
 }
 export async function createSalaryAdvance(params: {
@@ -1618,6 +2381,9 @@ export async function createSalaryAdvance(params: {
 
   store.advances.unshift(newAdvance);
   saveDataFile(store);
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAdvanceToSql(newAdvance))
+    .catch((err) => console.warn("Lỗi sync new advance sang SQL Server:", err));
   return { data: newAdvance, error: null };
 }
 
@@ -1806,6 +2572,9 @@ export async function updateSalaryAdvanceFull(params: {
 
   store.advances[idx] = updated;
   saveDataFile(store);
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleAdvanceToSql(updated))
+    .catch((err) => console.warn("Lỗi sync advance sang SQL Server:", err));
   return { data: updated, emailResult, error: null };
 }
 
@@ -1818,6 +2587,9 @@ export async function deleteSalaryAdvance(id: string): Promise<{ success: boolea
   }
   store.advances.splice(idx, 1);
   saveDataFile(store);
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.deleteAdvanceFromSql(id))
+    .catch((err) => console.warn("Lỗi delete advance khỏi SQL Server:", err));
   return { success: true, error: null };
 }
 
@@ -1939,7 +2711,7 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
       const { data: u } = await userQuery;
       if (u) {
         return {
-          id: u.id,
+          id: u.id || identifier,
           username: u.username || u.email?.split("@")[0] || "user",
           email: u.email || "",
           full_name: u.full_name || u.username || "",
@@ -1959,7 +2731,7 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           bank_account_name: u.bank_account_name ?? null,
           email_notifications: typeof u.email_notifications === "boolean" ? u.email_notifications : true,
           sms_notifications: typeof u.sms_notifications === "boolean" ? u.sms_notifications : false,
-          created_at: u.created_at,
+          created_at: u.created_at || new Date().toISOString(),
           updated_at: u.updated_at,
         };
       }
@@ -1972,10 +2744,10 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
       const { data: emp } = await empQuery;
       if (emp) {
         return {
-          id: emp.id,
-          username: emp.username,
+          id: emp.id || identifier,
+          username: emp.username || identifier,
           email: emp.email || "",
-          full_name: emp.full_name || emp.username,
+          full_name: emp.full_name || emp.username || identifier,
           employee_code: emp.employee_code || "",
           role: emp.role || "EMPLOYEE",
           department: emp.department || "",
@@ -1992,7 +2764,7 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           bank_account_name: emp.bank_account_name ?? null,
           email_notifications: typeof emp.email_notifications === "boolean" ? emp.email_notifications : true,
           sms_notifications: typeof emp.sms_notifications === "boolean" ? emp.sms_notifications : false,
-          created_at: emp.created_at,
+          created_at: emp.created_at || new Date().toISOString(),
           updated_at: emp.updated_at,
         };
       }
@@ -2282,4 +3054,108 @@ export async function updateUserProfile(
   return { data: refreshed, error: null };
 }
 
+// ============================================================================
+// 12. NHÓM HÀM QUẢN LÝ NGƯỜI PHỤ THUỘC (DEPENDENTS & NPT)
+// ============================================================================
+export async function getDependentsList(): Promise<DependentItem[]> {
+  const store = ensureDataFile();
+  return store.dependents || DEFAULT_DEPENDENTS;
+}
 
+export async function getActiveDependentsCountForEmployee(employeeCode: string): Promise<number> {
+  const store = ensureDataFile();
+  const list = store.dependents || DEFAULT_DEPENDENTS;
+  const code = (employeeCode || "").trim().toUpperCase();
+  return list.filter(
+    (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
+  ).length;
+}
+
+export async function saveDependentItem(item: DependentItem): Promise<DependentItem> {
+  const store = ensureDataFile();
+  if (!store.dependents) store.dependents = [...DEFAULT_DEPENDENTS];
+  const idx = store.dependents.findIndex((d) => d.id === item.id);
+  if (idx >= 0) {
+    store.dependents[idx] = item;
+  } else {
+    store.dependents.unshift(item);
+  }
+  // Đồng bộ lại dependentsCount cho employee trong store
+  const code = item.employeeCode?.trim().toUpperCase();
+  const activeCount = store.dependents.filter(
+    (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
+  ).length;
+  store.employees = store.employees.map((e) => {
+    if (e.employee_code?.trim().toUpperCase() === code) {
+      return { ...e, dependentsCount: activeCount, dependents_count: activeCount };
+    }
+    return e;
+  });
+
+  saveDataFile(store);
+  return item;
+}
+
+export async function deleteDependentItem(id: string): Promise<boolean> {
+  const store = ensureDataFile();
+  if (!store.dependents) return false;
+  const target = store.dependents.find((d) => d.id === id);
+  store.dependents = store.dependents.filter((d) => d.id !== id);
+  if (target) {
+    const code = target.employeeCode?.trim().toUpperCase();
+    const activeCount = store.dependents.filter(
+      (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
+    ).length;
+    store.employees = store.employees.map((e) => {
+      if (e.employee_code?.trim().toUpperCase() === code) {
+        return { ...e, dependentsCount: activeCount, dependents_count: activeCount };
+      }
+      return e;
+    });
+  }
+  saveDataFile(store);
+  return true;
+}
+
+
+
+
+// ============================================================================
+// NGHIỆP VỤ CA LÀM VIỆC & LỊCH TRÌNH DOANH NGHIỆP (SHIFTS & SCHEDULES)
+// ============================================================================
+export async function getCompanyShifts(): Promise<ErpShift[]> {
+  const store = ensureDataFile();
+  return store.shifts || DEFAULT_ERP_SHIFTS;
+}
+
+export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]> {
+  const store = ensureDataFile();
+  store.shifts = shifts;
+  saveDataFile(store);
+  return shifts;
+}
+
+export async function getCompanySchedules(): Promise<ErpSchedule[]> {
+  const store = ensureDataFile();
+  return store.schedules || DEFAULT_ERP_SCHEDULES;
+}
+
+export async function saveCompanySchedules(schedules: ErpSchedule[]): Promise<ErpSchedule[]> {
+  const store = ensureDataFile();
+  store.schedules = schedules;
+  saveDataFile(store);
+  return schedules;
+}
+
+
+export async function getCompanyAssignments(): Promise<ErpScheduleAssignment[]> {
+  const store = ensureDataFile();
+  return store.assignments || [];
+}
+
+export async function saveCompanyAssignments(assignments: ErpScheduleAssignment[]): Promise<ErpScheduleAssignment[]> {
+  const store = ensureDataFile();
+  store.assignments = assignments;
+  saveDataFile(store);
+  return assignments;
+}

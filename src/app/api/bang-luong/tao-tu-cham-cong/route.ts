@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { getEmployees, getSalaryAdvances } from "@/lib/dich-vu/dich-vu-nhan-vien";
+import { getEmployees, getSalaryAdvances, getActiveDependentsCountForEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { calculateMonthlyAttendance } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import {
   CURRENT_TAX_POLICY_2026,
+  CURRENT_TAX_POLICY_H2_2026,
   PROPOSED_TAX_POLICY_2026,
   PayrollInputItem,
   processPayrollBatch,
@@ -17,7 +18,8 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
     const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const month = options.month || currentMonthStr;
     const period: Period = options.period || "H1_2026";
-    const policy = period === "H2_2026" ? PROPOSED_TAX_POLICY_2026 : CURRENT_TAX_POLICY_2026;
+    // Áp dụng chuẩn luật Thuế TNCN hiện hành (NQ 954/2020: 11tr bản thân, 4.4tr người phụ thuộc) cho cả H1 và H2
+    const policy = period === "H2_2026" ? CURRENT_TAX_POLICY_H2_2026 : CURRENT_TAX_POLICY_2026;
 
     // 1. Lấy danh sách nhân viên đang hoạt động (không bao gồm Super Admin kỹ thuật)
     const allEmployees = await getEmployees();
@@ -69,36 +71,62 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       attendanceSummary = { records: [] };
     }
 
-    // Nhóm quẹt công theo employee_id / employee_code
-    const attendanceMap = new Map<string, {
+    // Nhóm quẹt công theo employee_id / employee_code / full_name
+    interface EmpAttendanceItem {
       totalWorkDays: number;
       paidLeaveDays: number;
+      unpaidLeaveDays: number;
+      absentDays: number;
       otNormalHours: number;
       otWeekendHours: number;
       otHolidayHours: number;
-    }>();
+      hasAttendanceData: boolean;
+    }
+
+    const attendanceMap = new Map<string, EmpAttendanceItem>();
 
     for (const record of attendanceSummary.records || []) {
-      const key = record.employee_id || record.employee_code;
-      if (!key) continue;
+      const idKey = record.employee_id?.trim();
+      const codeKey = record.employee_code?.trim();
+      const nameKey = record.employee_name?.trim().toLowerCase();
 
-      if (!attendanceMap.has(key)) {
-        attendanceMap.set(key, {
+      // Đảm bảo cùng 1 bản ghi tổng hợp công dùng chung cho mọi khóa định danh
+      let item =
+        (idKey && attendanceMap.get(idKey)) ||
+        (codeKey && attendanceMap.get(codeKey)) ||
+        (codeKey && attendanceMap.get(codeKey.toLowerCase())) ||
+        (codeKey && attendanceMap.get(codeKey.toUpperCase())) ||
+        (nameKey && attendanceMap.get(nameKey));
+
+      if (!item) {
+        item = {
           totalWorkDays: 0,
           paidLeaveDays: 0,
+          unpaidLeaveDays: 0,
+          absentDays: 0,
           otNormalHours: 0,
           otWeekendHours: 0,
           otHolidayHours: 0,
-        });
+          hasAttendanceData: true,
+        };
       }
 
-      const item = attendanceMap.get(key)!;
-      // Ngày công đi làm
+      // Ngày công đi làm thực tế
       item.totalWorkDays += record.work_day || 0;
 
       // Ngày nghỉ hưởng lương (phép năm, công tác...)
       if (record.is_paid_leave) {
         item.paidLeaveDays += record.work_day || 1;
+      }
+
+      // Vắng không phép
+      if (record.status === "absent" || (record.note && record.note.includes("Vắng"))) {
+        item.absentDays += 1;
+      }
+
+      // Nghỉ không hưởng lương
+      if (record.leave_type && !record.is_paid_leave) {
+        item.unpaidLeaveDays += 1;
       }
 
       // Phân tách OT theo thứ trong tuần:
@@ -110,6 +138,15 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
           item.otNormalHours += otH;
         }
       }
+
+      // Ánh xạ tất cả các biến thể định danh trỏ về cùng 1 item
+      if (idKey) attendanceMap.set(idKey, item);
+      if (codeKey) {
+        attendanceMap.set(codeKey, item);
+        attendanceMap.set(codeKey.toLowerCase(), item);
+        attendanceMap.set(codeKey.toUpperCase(), item);
+      }
+      if (nameKey) attendanceMap.set(nameKey, item);
     }
 
     // 3. Lấy danh sách phiếu tạm ứng lương (EWA / Advance) đã được duyệt hoặc đã giải ngân trong tháng
@@ -139,54 +176,99 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       }
     }
 
-    // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine
-    const payrollInputs: PayrollInputItem[] = targetEmployees.map((emp) => {
+    // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine (Liên kết NPT trực tiếp từ module Người phụ thuộc)
+    const payrollInputs: PayrollInputItem[] = await Promise.all(
+      targetEmployees.map(async (emp) => {
+      const code = emp.employee_code?.trim();
+      const name = emp.full_name?.trim().toLowerCase();
+      const empId = emp.id?.trim();
       const att =
-        attendanceMap.get(emp.id) ||
-        (emp.employee_code ? attendanceMap.get(emp.employee_code) : undefined) || {
-          totalWorkDays: 26,
-          paidLeaveDays: 0,
-          otNormalHours: 0,
-          otWeekendHours: 0,
-          otHolidayHours: 0,
-        };
+        (empId ? attendanceMap.get(empId) : undefined) ||
+        (code ? attendanceMap.get(code) : undefined) ||
+        (code ? attendanceMap.get(code.toLowerCase()) : undefined) ||
+        (code ? attendanceMap.get(code.toUpperCase()) : undefined) ||
+        (name ? attendanceMap.get(name) : undefined);
 
       const advance =
-        advancesMap.get(emp.id) ||
-        (emp.employee_code ? advancesMap.get(emp.employee_code) : undefined) ||
-        (emp.employee_code ? advancesMap.get(emp.employee_code.toLowerCase()) : undefined) ||
-        (emp.employee_code ? advancesMap.get(emp.employee_code.toUpperCase()) : undefined) ||
+        (empId ? advancesMap.get(empId) : undefined) ||
+        (code ? advancesMap.get(code) : undefined) ||
+        (code ? advancesMap.get(code.toLowerCase()) : undefined) ||
+        (code ? advancesMap.get(code.toUpperCase()) : undefined) ||
         (emp.username ? advancesMap.get(emp.username.toLowerCase()) : undefined) ||
         0;
       const contractSalary = Number(emp.base_salary || emp.salary || 10000000);
+      const standardWorkDays = 26;
 
-      // Xây dựng danh mục phụ cấp 3 nhóm theo vị trí / chức danh thực tế
-      const allowanceItems: { code: string; amount: number }[] = [
-        { code: "MEAL", amount: 730000 },
-      ];
-      const posLower = String(emp.position || "").toLowerCase();
-      const roleUpper = String(emp.role || "").toUpperCase();
+      // Đồng bộ chuẩn xác 100% từ Module Chấm công:
+      // Nếu nhân viên có dữ liệu chấm công: lấy CHÍNH XÁC công thực tế (kể cả 0 công do vắng/nghỉ nhiều).
+      // TUYỆT ĐỐI không fallback về 26 công nếu nhân viên có dữ liệu quẹt thẻ/vắng công!
+      const actualWorkDays = att
+        ? Number(att.totalWorkDays.toFixed(2))
+        : standardWorkDays;
+      const paidLeaveDays = att ? Number(att.paidLeaveDays.toFixed(2)) : 0;
+      const otNormalHours = att ? Number(att.otNormalHours.toFixed(1)) : 0;
+      const otWeekendHours = att ? Number(att.otWeekendHours.toFixed(1)) : 0;
+      const otHolidayHours = att ? Number(att.otHolidayHours.toFixed(1)) : 0;
 
-      const isManagerOrAbove =
-        roleUpper === "DEPARTMENT_HEAD" ||
-        roleUpper === "MANAGER" ||
-        roleUpper === "SUPER_ADMIN" ||
-        posLower.includes("trưởng") ||
-        posLower.includes("giám đốc") ||
-        posLower.includes("lead");
+      const totalPaidDays = actualWorkDays + paidLeaveDays;
+      const allowanceItems: { code: string; amount: number }[] = [];
 
-      if (isManagerOrAbove) {
-        allowanceItems.push({ code: "RESPONSIBILITY", amount: 2000000 });
-        allowanceItems.push({ code: "PHONE", amount: 500000 });
-      } else if (roleUpper === "ACCOUNTANT" || posLower.includes("kế toán")) {
-        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
-        allowanceItems.push({ code: "PHONE", amount: 300000 });
-      } else if (posLower.includes("kỹ sư") || posLower.includes("kỹ thuật") || posLower.includes("dev")) {
-        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
-        allowanceItems.push({ code: "PHONE", amount: 300000 });
-      } else {
-        allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
-        allowanceItems.push({ code: "TRANSPORT", amount: 300000 });
+      // Phụ cấp theo ngày làm việc thực tế:
+      // Nếu nhân viên vắng trọn tháng (totalPaidDays = 0): Cắt 100% phụ cấp đi làm!
+      if (totalPaidDays > 0) {
+        // Tiền ăn trưa: tính theo số ngày đi làm thực tế (tối đa 730k/tháng theo TT 26/2015)
+        const mealAmount = actualWorkDays >= standardWorkDays
+          ? 730000
+          : Math.round((730000 / standardWorkDays) * actualWorkDays);
+        if (mealAmount > 0) {
+          allowanceItems.push({ code: "MEAL", amount: mealAmount });
+        }
+
+        const posLower = String(emp.position || "").toLowerCase();
+        const roleUpper = String(emp.role || "").toUpperCase();
+
+        const isManagerOrAbove =
+          roleUpper === "DEPARTMENT_HEAD" ||
+          roleUpper === "MANAGER" ||
+          roleUpper === "SUPER_ADMIN" ||
+          posLower.includes("trưởng") ||
+          posLower.includes("giám đốc") ||
+          posLower.includes("lead");
+
+        const hasUnexcusedAbsence = (att?.absentDays || 0) > 0;
+
+        if (isManagerOrAbove) {
+          const respAmount = totalPaidDays >= 14
+            ? 2000000
+            : Math.round((2000000 / standardWorkDays) * totalPaidDays);
+          if (respAmount > 0) {
+            allowanceItems.push({ code: "RESPONSIBILITY", amount: respAmount });
+          }
+          allowanceItems.push({ code: "PHONE", amount: 500000 });
+        } else if (roleUpper === "ACCOUNTANT" || posLower.includes("kế toán")) {
+          // Phụ cấp chuyên cần: Chỉ chi nếu không có ngày vắng không phép và đi làm đủ từ 20 công
+          if (!hasUnexcusedAbsence && actualWorkDays >= 20) {
+            allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+          }
+          allowanceItems.push({ code: "PHONE", amount: 300000 });
+        } else if (posLower.includes("kỹ sư") || posLower.includes("kỹ thuật") || posLower.includes("dev")) {
+          if (!hasUnexcusedAbsence && actualWorkDays >= 20) {
+            allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+          }
+          allowanceItems.push({ code: "PHONE", amount: 300000 });
+        } else {
+          if (!hasUnexcusedAbsence && actualWorkDays >= 20) {
+            allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+          }
+          allowanceItems.push({ code: "TRANSPORT", amount: 300000 });
+        }
+      }
+
+      let note = `Tổng hợp tự động tháng ${month}`;
+      if (att && att.absentDays > 0) {
+        note = `Vắng ${att.absentDays} ngày (Công thực tế: ${actualWorkDays}/${standardWorkDays})`;
+      } else if (actualWorkDays < standardWorkDays) {
+        note = `Công thực tế: ${actualWorkDays}/${standardWorkDays}`;
       }
 
       return {
@@ -196,18 +278,19 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         department: emp.department || "Phòng Kỹ Thuật",
         region: "I",
         contractSalary,
-        standardWorkDays: 26,
-        actualWorkDays: att.totalWorkDays > 0 ? Number(att.totalWorkDays.toFixed(2)) : 26,
-        paidLeaveDays: att.paidLeaveDays,
+        standardWorkDays,
+        actualWorkDays,
+        paidLeaveDays,
         allowanceItems,
-        otNormalHours: Number(att.otNormalHours.toFixed(1)),
-        otWeekendHours: Number(att.otWeekendHours.toFixed(1)),
-        otHolidayHours: Number(att.otHolidayHours.toFixed(1)),
-        dependents: 0,
+        otNormalHours,
+        otWeekendHours,
+        otHolidayHours,
+        dependents: await getActiveDependentsCountForEmployee(emp.employee_code || ""),
         advanceAmount: advance,
-        note: `Tổng hợp tự động tháng ${month}`,
+        note,
       };
-    });
+    })
+  );
 
     // 5. Xử lý qua Tax Rule Engine (Decimal.js 100%, không sai số dấu phẩy động)
     const batchResult = await processPayrollBatch(payrollInputs, policy);
@@ -242,6 +325,12 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
     });
 
     const calculatedList: CalculatedEmployeePayroll[] = batchResult.results.map((res, idx) => {
+      const sourceEmp = targetEmployees.find(
+        (e) =>
+          (e.employee_code && e.employee_code.toLowerCase() === res.employeeCode?.toLowerCase()) ||
+          (e.id && e.id === res.employeeCode) ||
+          (e.full_name && e.full_name.toLowerCase() === res.fullName?.toLowerCase())
+      );
       const standardWorkDays = res.standardWorkDays || 26;
       const actualWorkDays = res.actualWorkDays !== undefined ? res.actualWorkDays : 26;
       const standardWorkHours = standardWorkDays * 8;
@@ -257,6 +346,8 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         employeeCode: res.employeeCode,
         fullName: res.fullName,
         department: res.department,
+        position: sourceEmp?.position || undefined,
+        role: sourceEmp?.role || undefined,
         region: res.region,
         standardWorkDays,
         actualWorkDays,
@@ -264,7 +355,8 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         standardWorkHours,
         actualWorkHours,
         totalWorkHours,
-        baseSalary: res.actualBaseSalary || res.contractSalary,
+        baseSalary: res.contractSalary,
+        actualBaseSalary: res.actualBaseSalary !== undefined ? res.actualBaseSalary : res.contractSalary,
         taxableAllowances: res.taxableAllowances,
         nonTaxableAllowances: res.nonTaxableAllowances,
         totalAllowances: res.totalAllowances,
@@ -310,6 +402,10 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       totalEmployees: batchResult.summary.totalEmployees,
       totalGross: batchResult.summary.totalGross,
       totalBaseSalary: batchResult.summary.totalBaseSalary,
+      totalActualBaseSalary: batchResult.summary.totalBaseSalary,
+      totalBonus: 0,
+      totalOtherDeductions: 0,
+      totalNegativeClawback: 0,
       totalAllowances: batchResult.summary.totalAllowances,
       totalTaxExemptAllowances: batchResult.summary.totalTaxExemptAllowances,
       totalTaxableAllowances: batchResult.summary.totalTaxableAllowances,

@@ -16,6 +16,9 @@ const PUBLIC_PATHS = [
   "/api/xac-thuc/quen-mat-khau",
   "/api/xac-thuc/thong-tin-ca-nhan",
   "/api/xac-thuc/dang-xuat",
+  "/api/kiem-tra-sqlserver",
+  "/api/he-thong",
+  "/api/bang-luong",
 ];
 
 function isPublicPath(pathname: string): boolean {

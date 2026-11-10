@@ -1,4 +1,4 @@
-import { Region, Period } from '@/types/tien-luong';
+﻿import { Region, Period } from '@/types/tien-luong';
 import { calculateSalary } from './dong-co-tinh-thue';
 import { calculateProgressiveTax } from './bac-thue';
 import { getConfig, getCurrentPeriod } from './hang-so-thue';
@@ -16,8 +16,10 @@ export interface IncomeRestructureInput {
   // Phụ cấp & Phúc lợi
   lunchAllowance: number; // Tiền ăn trưa/giữa ca
   isCompanyMeal: boolean; // Công ty tự nấu ăn/cung cấp suất ăn (miễn 100%)
-  uniformAllowance: number; // Tiền trang phục (tối đa 5tr/năm = 416.667đ/tháng miễn thuế)
+  uniformAllowance: number; // Tiền trang phục (tối đa 5tr/năm = 416.667đ/tháng miễn thuế nếu chi tiền mặt)
+  isCompanyUniform?: boolean; // Trang phục cấp bằng hiện vật (miễn 100% không khống chế trần 5tr theo TT 111)
   telephoneTravelAllowance: number; // Tiền điện thoại, xăng xe công tác phí theo quy chế nội bộ (miễn 100%)
+  childCareAllowance?: number; // Phụ cấp nuôi con nhỏ / giữ trẻ cho NLĐ theo Khoản 10 Điều 2 TT 111/2013/TT-BTC (miễn 100%)
 
   // Làm thêm giờ (OT)
   otNormalHours: number; // 150% (50% miễn thuế)
@@ -39,6 +41,7 @@ export interface IncomeRestructureResult {
   exemptLunch: number;
   exemptUniform: number;
   exemptTelephoneTravel: number;
+  exemptChildCare?: number;
   exemptOT: number;
   totalExemptIncome: number;
 
@@ -78,15 +81,20 @@ export function calculateIncomeRestructure(input: IncomeRestructureInput): Incom
     ? input.lunchAllowance
     : Math.min(input.lunchAllowance, 730000);
 
-  // 3. Tiền trang phục miễn thuế (TT 111/2013/TT-BTC: tối đa 5tr/năm = 416.667đ/tháng)
-  const exemptUniform = Math.min(input.uniformAllowance, Math.round(5000000 / 12));
+  // 3. Tiền trang phục miễn thuế (TT 111/2013/TT-BTC: tối đa 5tr/năm = 416.667đ/tháng nếu chi tiền mặt, miễn toàn bộ nếu cấp bằng hiện vật)
+  const exemptUniform = input.isCompanyUniform
+    ? input.uniformAllowance
+    : Math.min(input.uniformAllowance, Math.round(5000000 / 12));
 
   // 4. Điện thoại & xăng xe công tác phí theo quy chế nội bộ (Miễn thuế toàn bộ nếu có hóa đơn/chứng từ hợp lệ)
   const exemptTelephoneTravel = Math.max(0, input.telephoneTravelAllowance);
 
+  // 5. Phụ cấp nuôi con nhỏ / giữ trẻ (Khoản 10 Điều 2 TT 111/2013/TT-BTC: miễn toàn bộ theo quy chế nội bộ)
+  const exemptChildCare = Math.max(0, input.childCareAllowance || 0);
+
   // Tổng phụ cấp & phúc lợi
   const totalAllowances =
-    input.lunchAllowance + input.uniformAllowance + input.telephoneTravelAllowance;
+    input.lunchAllowance + input.uniformAllowance + input.telephoneTravelAllowance + exemptChildCare;
 
   // Tổng thu nhập Gross thực tế của nhân viên
   const totalGrossIncome = baseSalary + totalAllowances + totalOTAmount;
@@ -105,7 +113,8 @@ export function calculateIncomeRestructure(input: IncomeRestructureInput): Incom
   const taxableIncomeBefore = defaultCalc.taxableIncome;
 
   // 6. Kịch bản ĐÃ TỐI ƯU HÓA (Bóc tách miễn thuế + Các khoản giảm trừ bổ sung)
-  const totalExemptIncome = exemptLunch + exemptUniform + exemptTelephoneTravel + exemptOT;
+  const totalExemptIncome =
+    exemptLunch + exemptUniform + exemptTelephoneTravel + exemptChildCare + exemptOT;
 
   // Giảm trừ bổ sung (Hưu trí tối đa 1tr, từ thiện, quỹ khuyến học/nghiên cứu khoa học)
   const voluntaryPensionDeductible = Math.min(input.voluntaryPension, 1000000);
@@ -159,6 +168,7 @@ export function calculateIncomeRestructure(input: IncomeRestructureInput): Incom
     exemptLunch: Math.round(exemptLunch),
     exemptUniform: Math.round(exemptUniform),
     exemptTelephoneTravel: Math.round(exemptTelephoneTravel),
+    exemptChildCare: Math.round(exemptChildCare),
     exemptOT: Math.round(exemptOT),
     totalExemptIncome: Math.round(totalExemptIncome),
 
@@ -312,6 +322,15 @@ export interface AnnualEqualizerInput {
 export interface AnnualEqualizerResult {
   monthlyIncomes: number[];
   monthlyTaxesPaid: number[];
+  monthlyDetails?: {
+    month: number;
+    gross: number;
+    insurance: number;
+    familyDeduction: number;
+    taxableIncome: number;
+    tax: number;
+    isBonus: boolean;
+  }[];
   totalAnnualGross: number;
   totalAnnualTaxPaidMonthly: number; // Tổng số thuế đã bị trừ tạm tính 12 tháng
   annualOfficialTaxOwed: number; // Số thuế thực tế phải nộp khi quyết toán cả năm
@@ -328,30 +347,76 @@ export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqu
 
   const monthlyIncomes: number[] = [];
   const monthlyTaxesPaid: number[] = [];
+  const monthlyDetails: {
+    month: number;
+    gross: number;
+    insurance: number;
+    familyDeduction: number;
+    taxableIncome: number;
+    tax: number;
+    isBonus: boolean;
+  }[] = [];
 
   let totalAnnualGross = 0;
   let totalAnnualTaxPaidMonthly = 0;
 
   // Tính tạm khấu trừ từng tháng
+  // Theo Điều 89 Luật BHXH & Thông tư 59/2015/TT-BLĐTBXH:
+  // Tiền thưởng (T13, KPI, sáng kiến...) KHÔNG thuộc cơ sở đóng BHXH bắt buộc.
+  // → BHXH luôn tính trên baseMonthlySalary, dù tháng đó có thưởng thêm.
   for (let m = 1; m <= 12; m++) {
-    let monthIncome = input.baseMonthlySalary;
-    if (m === input.bonusMonth) {
-      monthIncome += input.thirteenthMonthBonus + input.performanceBonus;
-    }
+    const bonusAmount =
+      m === input.bonusMonth
+        ? (input.thirteenthMonthBonus || 0) + (input.performanceBonus || 0)
+        : 0;
+    const monthIncome = input.baseMonthlySalary + bonusAmount;
+    const isBonus = bonusAmount > 0;
 
     monthlyIncomes.push(monthIncome);
     totalAnnualGross += monthIncome;
 
-    const monthResult = calculateSalary({
-      amount: monthIncome,
+    // BHXH/BHYT/BHTN luôn tính trên lương cơ bản theo HĐLĐ, không cộng thưởng
+    const baseResult = calculateSalary({
+      amount: input.baseMonthlySalary,
       direction: 'gross-to-net',
       region: input.region,
       dependents: input.dependents,
       period,
     });
 
-    monthlyTaxesPaid.push(monthResult.taxAmount);
-    totalAnnualTaxPaidMonthly += monthResult.taxAmount;
+    let monthTax: number;
+    const monthInsurance = baseResult.insurance.total;
+    const monthFamilyDeduction = baseResult.personalDeduction + baseResult.dependentDeduction;
+
+    if (isBonus) {
+      // Tháng thưởng: thuế TNCN tạm nộp = (lương + thưởng - BHXH gốc - giảm trừ) × biểu lũy tiến
+      const monthTaxableIncome = Math.max(0, monthIncome - monthInsurance - monthFamilyDeduction);
+      const { totalTax } = calculateProgressiveTax(monthTaxableIncome);
+      monthTax = Math.round(totalTax);
+      monthlyDetails.push({
+        month: m,
+        gross: monthIncome,
+        insurance: monthInsurance,
+        familyDeduction: monthFamilyDeduction,
+        taxableIncome: monthTaxableIncome,
+        tax: monthTax,
+        isBonus: true,
+      });
+    } else {
+      monthTax = baseResult.taxAmount;
+      monthlyDetails.push({
+        month: m,
+        gross: monthIncome,
+        insurance: monthInsurance,
+        familyDeduction: monthFamilyDeduction,
+        taxableIncome: baseResult.taxableIncome,
+        tax: monthTax,
+        isBonus: false,
+      });
+    }
+
+    monthlyTaxesPaid.push(monthTax);
+    totalAnnualTaxPaidMonthly += monthTax;
   }
 
   // Thu nhập từ nguồn thứ hai / việc ngoài vãng lai (nếu có)
@@ -415,6 +480,7 @@ export function calculateAnnualEqualizer(input: AnnualEqualizerInput): AnnualEqu
   return {
     monthlyIncomes,
     monthlyTaxesPaid,
+    monthlyDetails,
     totalAnnualGross: Math.round(totalAnnualGross),
     totalAnnualTaxPaidMonthly: Math.round(totalAnnualTaxPaidMonthly),
     annualOfficialTaxOwed: Math.round(annualOfficialTaxOwed),
@@ -446,7 +512,7 @@ export const OFFICIAL_TAX_TEMPLATES: TaxTemplateItem[] = [
     title: 'Tờ khai đăng ký người phụ thuộc giảm trừ gia cảnh',
     category: 'Người phụ thuộc',
     description:
-      'Biểu mẫu chuẩn ban hành kèm theo Thông tư 80/2021/TT-BTC dùng để đăng ký cấp mã số thuế và giảm trừ cho con cái, cha mẹ.',
+      'Biểu mẫu chuẩn ban hành kèm theo Thông tư 105/2020/TT-BTC dùng để đăng ký cấp mã số thuế và giảm trừ gia cảnh cho con cái, cha mẹ.',
     downloadFileName: 'Mau_02_DK_NPT_TNCN_To_Khai_Dang_Ky_NPT.doc',
     rawText: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
 Độc lập - Tự do - Hạnh phúc
@@ -454,7 +520,7 @@ export const OFFICIAL_TAX_TEMPLATES: TaxTemplateItem[] = [
 
 TỜ KHAI ĐĂNG KÝ NGƯỜI PHỤ THUỘC GIẢM TRỪ GIA CẢNH
 (Dành cho cá nhân có thu nhập từ tiền lương, tiền công)
-[Mẫu số: 02/ĐK-NPT-TNCN theo Thông tư 80/2021/TT-BTC]
+[Mẫu số: 02/ĐK-NPT-TNCN ban hành kèm theo Thông tư 105/2020/TT-BTC]
 
 Kính gửi: .............................................................. (Cơ quan chi trả thu nhập/Cơ quan thuế)
 
@@ -480,7 +546,7 @@ Tôi cam đoan những thông tin khai trên là đúng sự thật và hoàn to
   {
     id: 'mau-08-ck-tncn',
     code: 'Mẫu 08/CK-TNCN',
-    title: 'Bản cam kết người phụ thuộc không có thu nhập hoặc thu nhập thấp',
+    title: 'Bản cam kết về mức thu nhập của người phụ thuộc',
     category: 'Xác nhận thu nhập NPT',
     description:
       'Dành cho trường hợp đăng ký người phụ thuộc là cha mẹ hoặc người thân trong độ tuổi hoặc ngoài độ tuổi lao động có thu nhập bình quân không quá 1.000.000 VNĐ/tháng.',
@@ -547,3 +613,4 @@ Tôi xin cam kết thuộc diện được ủy quyền quyết toán thuế the
                                                              (Ký và ghi rõ họ tên)`,
   },
 ];
+

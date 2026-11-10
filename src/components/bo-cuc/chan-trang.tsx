@@ -15,7 +15,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800/80 mt-auto transition-colors">
+    <footer className="hidden md:block print:hidden bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800/80 mt-auto transition-colors">
       <div className="w-full mx-auto py-8 px-3 sm:px-5 lg:px-6 2xl:px-8 3xl:px-10">
         <div className="md:flex md:items-center md:justify-between gap-6">
           {/* Quick Links */}

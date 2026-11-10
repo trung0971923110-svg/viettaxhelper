@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { title, content, category, priority, author, author_role, target_department, is_pinned } = body;
+    const { title, content, category, priority, author, author_role, target_department, is_pinned, document_number, attachment_url } = body;
 
     if (!title || !content) {
       return NextResponse.json(
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
       author_role: author_role || "SUPER_ADMIN",
       target_department: target_department || "ALL",
       is_pinned: !!is_pinned,
+      document_number,
+      attachment_url,
     });
 
     return NextResponse.json({

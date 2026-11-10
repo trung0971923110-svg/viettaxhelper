@@ -10,6 +10,8 @@ export interface CompanyAnnouncement {
   author: string;
   author_role: string;
   target_department?: string;
+  document_number?: string;
+  attachment_url?: string;
   created_at: string;
   updated_at: string;
   is_pinned?: boolean;
@@ -50,20 +52,20 @@ function writeCompanyData(data: CompanyDataFile): boolean {
 const DEFAULT_ANNOUNCEMENTS: CompanyAnnouncement[] = [
   {
     id: "ann-001",
-    title: "🎉 Thông báo Kế hoạch Du lịch & Team Building Mùa Thu 2026",
-    category: "EVENT",
+    title: "Kế hoạch Đánh giá Thi đua & Quyết toán Tài chính Cuối Năm 2026",
+    category: "POLICY",
     priority: "HIGH",
     author: "Ban Giám Đốc & Công Đoàn",
     author_role: "SUPER_ADMIN",
     target_department: "ALL",
-    content: "Kính gửi toàn thể Cán bộ - Nhân viên công ty,\n\nBan Giám Đốc trân trọng thông báo chương trình Gala Team Building 2026 với chủ đề: 'Gắn Kết Vươn Xa' sẽ được tổ chức từ ngày 15/10 đến 17/10/2026 tại Đà Lạt.\n\n- Thời gian: 3 ngày 2 đêm.\n- Toàn bộ chi phí ăn ở, di chuyển và gala do công ty đài thọ 100%.\n- Các Trưởng phòng vui lòng chốt danh sách nhân sự tham gia trước ngày 10/10/2026.\n\nChúc toàn thể anh chị em có một chuyến đi vui vẻ và ý nghĩa!",
-    created_at: new Date(Date.now() - 3600 * 1000 * 4).toISOString(),
-    updated_at: new Date(Date.now() - 3600 * 1000 * 4).toISOString(),
+    content: "Kính gửi toàn thể Cán bộ - Nhân viên công ty,\n\nBan Giám Đốc thông báo kế hoạch tổng kết hoạt động sản xuất kinh doanh và đánh giá thi đua khen thưởng năm 2026:\n\n1. Thời gian đánh giá KPI: Từ ngày 15/11 đến hết ngày 30/11/2026 trên cổng ERP Nhân sự.\n2. Quyết toán tài chính & tạm ứng: Các phòng ban khẩn trương hoàn thiện hồ sơ chứng từ thanh quyết toán chi phí công tác, tạm ứng EWA trước ngày 05/12/2026.\n3. Xét duyệt khen thưởng & Lương tháng 13: Dự kiến công bố trong Hội nghị Tổng kết năm vào trung tuần tháng 12/2026.\n\nĐề nghị các Trưởng bộ phận phổ biến và nghiêm túc triển khai thực hiện.",
+    created_at: new Date(Date.now() - 3600 * 1000 * 18).toISOString(),
+    updated_at: new Date(Date.now() - 3600 * 1000 * 18).toISOString(),
     is_pinned: true,
   },
   {
     id: "ann-002",
-    title: "⚡ Thông báo Khẩn: Bảo trì nâng cấp Hệ thống Máy chủ & Đường truyền",
+    title: "Thông báo Khẩn: Bảo trì nâng cấp Hệ thống Máy chủ & Đường truyền",
     category: "IMPORTANT",
     priority: "URGENT",
     author: "Phòng Kỹ Thuật & IT",
@@ -76,7 +78,7 @@ const DEFAULT_ANNOUNCEMENTS: CompanyAnnouncement[] = [
   },
   {
     id: "ann-003",
-    title: "📋 Triển khai Chính sách Tạm Ứng Lương Linh Hoạt (EWA 24/7) Chuẩn 2026",
+    title: "Triển khai Chính sách Tạm Ứng Lương Linh Hoạt (EWA 24/7) Chuẩn 2026",
     category: "POLICY",
     priority: "NORMAL",
     author: "Phòng Kế Toán & Tài Chính",
@@ -115,6 +117,8 @@ export function createAnnouncement(payload: {
   author: string;
   author_role: string;
   target_department?: string;
+  document_number?: string;
+  attachment_url?: string;
   is_pinned?: boolean;
 }): CompanyAnnouncement {
   const data = readCompanyData();
@@ -131,6 +135,8 @@ export function createAnnouncement(payload: {
     author: payload.author || "Ban Quản Trị",
     author_role: payload.author_role || "SUPER_ADMIN",
     target_department: payload.target_department || "ALL",
+    document_number: payload.document_number?.trim() || undefined,
+    attachment_url: payload.attachment_url?.trim() || undefined,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     is_pinned: !!payload.is_pinned,

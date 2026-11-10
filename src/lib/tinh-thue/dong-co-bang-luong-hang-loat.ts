@@ -59,6 +59,8 @@ export function calculateEmployeePayroll(
   }
 
   const advanceAmountD = new Decimal(Math.max(0, raw.advanceAmount || 0));
+  const bonusAmountD = new Decimal(Math.max(0, raw.bonusAmount || 0));
+  const otherDeductionsD = new Decimal(Math.max(0, raw.otherDeductions || 0));
 
   // 1. Tính toán ngày công và giờ làm việc
   const standardWorkDays = raw.standardWorkDays && raw.standardWorkDays > 0 ? raw.standardWorkDays : 26;
@@ -66,6 +68,22 @@ export function calculateEmployeePayroll(
   const paidLeaveDays = raw.paidLeaveDays || 0;
   const standardWorkHours = standardWorkDays * 8;
   const actualWorkHours = Math.round(actualWorkDays * 8 * 10) / 10;
+
+  // Lương cơ bản theo ngày công thực tế (Prorated Base Salary)
+  // Tổng ngày công hưởng lương = Ngày công thực tế + Ngày nghỉ hưởng nguyên lương (phép năm, lễ tết...)
+  const totalPaidDaysD = Decimal.min(new Decimal(standardWorkDays), new Decimal(actualWorkDays).plus(paidLeaveDays));
+  const actualBaseSalaryD = standardWorkDays > 0
+    ? baseSalaryD.dividedBy(standardWorkDays).times(totalPaidDaysD).round()
+    : baseSalaryD;
+
+  // Nếu người lao động không đi làm ngày nào trong tháng (0 công và 0 ngày nghỉ hưởng lương):
+  // Cắt toàn bộ phụ cấp gắn với việc đi làm thực tế
+  if (totalPaidDaysD.equals(0)) {
+    taxableAllowancesD = new Decimal(0);
+    nonTaxableAllowancesD = new Decimal(0);
+    insuranceAllowanceD = new Decimal(0);
+    allowanceBreakdown = [];
+  }
 
   // Đơn giá lương giờ (chuẩn standardWorkDays ngày công x 8h = standardWorkHours giờ)
   const hourlyRateD = baseSalaryD.greaterThan(0)
@@ -98,99 +116,176 @@ export function calculateEmployeePayroll(
   const otExemptAmountD = otNormalExemptD.plus(otWeekendExemptD).plus(otHolidayExemptD);
   const otTaxableAmountD = otNormalTaxableD.plus(otWeekendTaxableD).plus(otHolidayTaxableD);
 
-  // 3. Tổng thu nhập Gross
-  const grossSalaryD = baseSalaryD
+  // 3. Tổng thu nhập Gross = Lương CB thực tế + Phụ cấp chịu thuế + Phụ cấp miễn thuế + Tiền OT + Tiền Thưởng/KPI
+  const grossSalaryD = actualBaseSalaryD
     .plus(taxableAllowancesD)
     .plus(nonTaxableAllowancesD)
-    .plus(totalOTAmountD);
+    .plus(totalOTAmountD)
+    .plus(bonusAmountD);
 
-  // 4. Bảo hiểm bắt buộc
-  // Mức trần đóng BHXH, BHYT (20 lần lương cơ sở)
-  const bhxhCapD = new Decimal(config.insuranceConfig.insuranceCap);
-  // Mức trần đóng BHTN (20 lần lương tối thiểu vùng)
-  const bhtnCapValue = config.insuranceConfig.bhtnCap[raw.region] || config.insuranceConfig.bhtnCap['I'];
-  const bhtnCapD = new Decimal(bhtnCapValue);
+  // 4. Nhận diện loại Hợp đồng & Đối tượng Thử việc / Vãng lai / Thời vụ (Điều 25 TT 111/2013)
+  const posLower = String(raw.position || '').toLowerCase();
+  const roleLower = String(raw.role || '').toLowerCase();
+  const noteLower = String(raw.note || '').toLowerCase();
 
-  // Lương làm căn cứ đóng BH (lương cơ bản theo HĐLĐ + các khoản phụ cấp đóng BH theo luật)
-  const insuranceBaseD = baseSalaryD.plus(insuranceAllowanceD);
-  const baseForBhxhBhytD = Decimal.min(insuranceBaseD, bhxhCapD);
-  const baseForBhtnD = Decimal.min(insuranceBaseD, bhtnCapD);
+  const isProbationOrCollaborator =
+    raw.contractType === 'PROBATION' ||
+    raw.contractType === 'COLLABORATOR' ||
+    raw.contractType === 'SEASONAL' ||
+    posLower.includes('thử việc') ||
+    posLower.includes('thực tập') ||
+    posLower.includes('cộng tác') ||
+    posLower.includes('học việc') ||
+    posLower.includes('thời vụ') ||
+    roleLower.includes('probation') ||
+    roleLower.includes('collaborator') ||
+    roleLower.includes('intern') ||
+    noteLower.includes('thử việc') ||
+    noteLower.includes('vãng lai') ||
+    noteLower.includes('cộng tác viên');
 
-  // Tỷ lệ đóng Người lao động (8% BHXH, 1.5% BHYT, 1% BHTN)
-  const bhxhEmployeeD = baseForBhxhBhytD.times(0.08);
-  const bhytEmployeeD = baseForBhxhBhytD.times(0.015);
-  const bhtnEmployeeD = baseForBhtnD.times(0.01);
-  const totalInsuranceEmployeeD = bhxhEmployeeD.plus(bhytEmployeeD).plus(bhtnEmployeeD);
+  const contractType = raw.contractType || (
+    isProbationOrCollaborator
+      ? (/thực tập|intern/i.test(posLower + roleLower) ? 'COLLABORATOR' : 'PROBATION')
+      : 'OFFICIAL'
+  );
 
-  // Tỷ lệ đóng Người sử dụng lao động (17.5% BHXH, 3% BHYT, 1% BHTN, 0.5% BHTNLĐ-BNN = 22%)
-  const bhxhEmployerD = baseForBhxhBhytD.times(0.175);
-  const bhytEmployerD = baseForBhxhBhytD.times(0.03);
-  const bhtnEmployerD = baseForBhtnD.times(0.01);
-  const bhtnldEmployerD = baseForBhxhBhytD.times(0.005);
-  const totalInsuranceEmployerD = bhxhEmployerD
-    .plus(bhytEmployerD)
-    .plus(bhtnEmployerD)
-    .plus(bhtnldEmployerD);
+  // Kiểm tra quy định nghỉ không hưởng lương từ 14 ngày làm việc trở lên trong tháng (Khoản 3 Điều 85 Luật BHXH & QĐ 595/QĐ-BHXH)
+  const unpaidLeaveDays = Math.max(0, standardWorkDays - (actualWorkDays + paidLeaveDays));
+  const isInsuranceExemptDueToUnpaidLeave = !isProbationOrCollaborator && unpaidLeaveDays >= 14;
+
+  // 5. Bảo hiểm bắt buộc
+  let bhxhEmployeeD = new Decimal(0);
+  let bhytEmployeeD = new Decimal(0);
+  let bhtnEmployeeD = new Decimal(0);
+  let totalInsuranceEmployeeD = new Decimal(0);
+
+  let bhxhEmployerD = new Decimal(0);
+  let bhytEmployerD = new Decimal(0);
+  let bhtnEmployerD = new Decimal(0);
+  let bhtnldEmployerD = new Decimal(0);
+  let totalInsuranceEmployerD = new Decimal(0);
+
+  // Người thử việc/vãng lai HOẶC nghỉ không lương >= 14 ngày thì KHÔNG trích nộp BHXH trong tháng
+  if (!isProbationOrCollaborator && !isInsuranceExemptDueToUnpaidLeave && baseSalaryD.greaterThan(0)) {
+    // Mức trần đóng BHXH, BHYT (20 lần lương cơ sở)
+    const bhxhCapD = new Decimal(config.insuranceConfig.insuranceCap);
+    // Mức trần đóng BHTN (20 lần lương tối thiểu vùng)
+    const bhtnCapValue = config.insuranceConfig.bhtnCap[raw.region] || config.insuranceConfig.bhtnCap['I'];
+    const bhtnCapD = new Decimal(bhtnCapValue);
+
+    // Lương làm căn cứ đóng BH (lương cơ bản theo HĐLĐ + các khoản phụ cấp đóng BH theo luật)
+    const insuranceBaseD = baseSalaryD.plus(insuranceAllowanceD);
+    const baseForBhxhBhytD = Decimal.min(insuranceBaseD, bhxhCapD);
+    const baseForBhtnD = Decimal.min(insuranceBaseD, bhtnCapD);
+
+    // Tỷ lệ đóng Người lao động (8% BHXH, 1.5% BHYT, 1% BHTN)
+    bhxhEmployeeD = baseForBhxhBhytD.times(0.08);
+    bhytEmployeeD = baseForBhxhBhytD.times(0.015);
+    bhtnEmployeeD = baseForBhtnD.times(0.01);
+    totalInsuranceEmployeeD = bhxhEmployeeD.plus(bhytEmployeeD).plus(bhtnEmployeeD);
+
+    // Tỷ lệ đóng Người sử dụng lao động (17.5% BHXH, 3% BHYT, 1% BHTN, 0.5% BHTNLĐ-BNN = 22%)
+    bhxhEmployerD = baseForBhxhBhytD.times(0.175);
+    bhytEmployerD = baseForBhxhBhytD.times(0.03);
+    bhtnEmployerD = baseForBhtnD.times(0.01);
+    bhtnldEmployerD = baseForBhxhBhytD.times(0.005);
+    totalInsuranceEmployerD = bhxhEmployerD
+      .plus(bhytEmployerD)
+      .plus(bhtnEmployerD)
+      .plus(bhtnldEmployerD);
+  }
 
   // Tổng chi phí của doanh nghiệp cho nhân viên này = Gross + BH DN đóng
   const totalEmployerCostD = grossSalaryD.plus(totalInsuranceEmployerD);
 
-  // 5. Giảm trừ gia cảnh
-  const personalDeductionD = new Decimal(config.taxConfig.personalDeduction);
-  const dependentsCount = Math.max(0, Math.floor(raw.dependents || 0));
-  const dependentDeductionD = new Decimal(config.taxConfig.dependentDeduction).times(dependentsCount);
-  const totalDeductionsD = personalDeductionD.plus(dependentDeductionD);
-
-  // 6. Thuế TNCN
+  // 6. Giảm trừ gia cảnh & Thuế TNCN
   // Thu nhập chịu thuế = Gross - (Phụ cấp miễn thuế + OT miễn thuế)
   const totalExemptIncomeD = nonTaxableAllowancesD.plus(otExemptAmountD);
   const taxableIncomeD = Decimal.max(0, grossSalaryD.minus(totalExemptIncomeD));
 
-  // Thu nhập tính thuế = Thu nhập chịu thuế - Bảo hiểm NLĐ - Giảm trừ gia cảnh
-  const assessableIncomeD = Decimal.max(
-    0,
-    taxableIncomeD.minus(totalInsuranceEmployeeD).minus(totalDeductionsD)
-  );
-
-  // Tính thuế lũy tiến từng phần theo biểu thuế
+  let personalDeductionD = new Decimal(0);
+  let dependentDeductionD = new Decimal(0);
+  let totalDeductionsD = new Decimal(0);
+  let assessableIncomeD = new Decimal(0);
   let pitAmountD = new Decimal(0);
-  const assessableVal = assessableIncomeD.toNumber();
+  let taxCalculationMethod: 'PROGRESSIVE' | 'FLAT_10' = 'PROGRESSIVE';
+  const dependentsCount = Math.max(0, Math.floor(raw.dependents || 0));
 
-  if (assessableVal > 0) {
-    for (const bracket of config.taxConfig.brackets) {
-      if (assessableVal > bracket.min) {
-        const taxableInBracket = Math.min(assessableVal, bracket.max) - bracket.min;
-        pitAmountD = pitAmountD.plus(new Decimal(taxableInBracket).times(bracket.rate));
+  if (isProbationOrCollaborator) {
+    // KHẤU TRỪ 10% TẠI NGUỒN THEO ĐIỀU 25 THÔNG TƯ 111/2013/TT-BTC
+    // Đối với cá nhân không ký HĐLĐ hoặc ký HĐLĐ dưới 3 tháng (thử việc, vãng lai, cộng tác viên):
+    // - Không tính giảm trừ bản thân (11tr) và không tính giảm trừ người phụ thuộc.
+    // - Mức chi trả từ 2.000.000 đồng/lần trở lên phải khấu trừ thuế TNCN 10%.
+    taxCalculationMethod = 'FLAT_10';
+    personalDeductionD = new Decimal(0);
+    dependentDeductionD = new Decimal(0);
+    totalDeductionsD = new Decimal(0);
+    assessableIncomeD = taxableIncomeD;
+
+    if (taxableIncomeD.greaterThanOrEqualTo(2000000)) {
+      pitAmountD = taxableIncomeD.times(0.10).round();
+    } else {
+      pitAmountD = new Decimal(0);
+    }
+  } else {
+    // BIỂU THUẾ LŨY TIẾN TỪNG PHẦN 7 BẬC (HỢP ĐỒNG LAO ĐỘNG TỪ 3 THÁNG TRỞ LÊN)
+    taxCalculationMethod = 'PROGRESSIVE';
+    personalDeductionD = new Decimal(config.taxConfig.personalDeduction);
+    dependentDeductionD = new Decimal(config.taxConfig.dependentDeduction).times(dependentsCount);
+    totalDeductionsD = personalDeductionD.plus(dependentDeductionD);
+
+    // Thu nhập tính thuế = Thu nhập chịu thuế - Bảo hiểm NLĐ - Giảm trừ gia cảnh
+    assessableIncomeD = Decimal.max(
+      0,
+      taxableIncomeD.minus(totalInsuranceEmployeeD).minus(totalDeductionsD)
+    );
+
+    const assessableVal = assessableIncomeD.toNumber();
+    if (assessableVal > 0) {
+      for (const bracket of config.taxConfig.brackets) {
+        if (assessableVal > bracket.min) {
+          const taxableInBracket = Math.min(assessableVal, bracket.max) - bracket.min;
+          pitAmountD = pitAmountD.plus(new Decimal(taxableInBracket).times(bracket.rate));
+        }
       }
     }
+    pitAmountD = pitAmountD.round();
   }
 
-  // 7. Lương Net và Thực lĩnh
+  // 7. Lương Net và Thực lĩnh (Xử lý âm / Nợ lương kỳ sau - Clawback)
   // Lương Net trước tạm ứng = Gross - Bảo hiểm NLĐ - Thuế TNCN
-  const netSalaryD = Decimal.max(0, grossSalaryD.minus(totalInsuranceEmployeeD).minus(pitAmountD));
+  const netSalaryD = grossSalaryD.minus(totalInsuranceEmployeeD).minus(pitAmountD);
 
-  // Thực lĩnh = Net - Tạm ứng
-  const finalTakeHomeD = Decimal.max(0, netSalaryD.minus(advanceAmountD));
+  // Thực lĩnh = Net - Tạm ứng - Khấu trừ khác (Cho phép giá trị âm để kế toán xử lý thu hồi lương nợ)
+  const finalTakeHomeD = netSalaryD.minus(advanceAmountD).minus(otherDeductionsD);
+  const isNegativeTakeHome = finalTakeHomeD.lessThan(0);
+  const clawbackAmount = isNegativeTakeHome ? finalTakeHomeD.abs().toNumber() : 0;
 
   return {
     rowNumber: raw.rowNumber,
     employeeCode: raw.employeeCode || `NV${String(raw.rowNumber).padStart(3, '0')}`,
     fullName: raw.fullName || 'Chưa đặt tên',
     department: raw.department || 'Chung',
+    position: raw.position,
     region: raw.region || 'I',
+    contractType,
 
     // Ngày công & Giờ làm việc
     standardWorkDays,
     actualWorkDays,
     paidLeaveDays,
+    unpaidLeaveDays,
     standardWorkHours,
     actualWorkHours,
     totalWorkHours: Math.round(totalWorkHoursD.toNumber() * 10) / 10,
 
     baseSalary: Math.round(baseSalaryD.toNumber()),
+    actualBaseSalary: Math.round(actualBaseSalaryD.toNumber()),
     taxableAllowances: Math.round(taxableAllowancesD.toNumber()),
     nonTaxableAllowances: Math.round(nonTaxableAllowancesD.toNumber()),
     totalAllowances: Math.round(taxableAllowancesD.plus(nonTaxableAllowancesD).toNumber()),
+    bonusAmount: Math.round(bonusAmountD.toNumber()),
     allowanceBreakdown,
 
     hourlyRate: Math.round(hourlyRateD.toNumber()),
@@ -211,6 +306,7 @@ export function calculateEmployeePayroll(
     bhytEmployee: Math.round(bhytEmployeeD.toNumber()),
     bhtnEmployee: Math.round(bhtnEmployeeD.toNumber()),
     totalInsuranceEmployee: Math.round(totalInsuranceEmployeeD.toNumber()),
+    isInsuranceExemptDueToUnpaidLeave,
 
     bhxhEmployer: Math.round(bhxhEmployerD.toNumber()),
     bhytEmployer: Math.round(bhytEmployerD.toNumber()),
@@ -224,13 +320,20 @@ export function calculateEmployeePayroll(
     dependentDeduction: Math.round(dependentDeductionD.toNumber()),
     totalDeductions: Math.round(totalDeductionsD.toNumber()),
 
+    taxCalculationMethod,
     taxableIncome: Math.round(taxableIncomeD.toNumber()),
     assessableIncome: Math.round(assessableIncomeD.toNumber()),
     pitAmount: Math.round(pitAmountD.toNumber()),
 
     advanceAmount: Math.round(advanceAmountD.toNumber()),
+    otherDeductions: Math.round(otherDeductionsD.toNumber()),
     netSalary: Math.round(netSalaryD.toNumber()),
     finalTakeHome: Math.round(finalTakeHomeD.toNumber()),
+    isNegativeTakeHome,
+    clawbackAmount: Math.round(clawbackAmount),
+
+    bankAccountNumber: raw.bankAccountNumber,
+    bankName: raw.bankName,
     note: raw.note,
   };
 }
@@ -272,6 +375,10 @@ export async function calculatePayrollBatchAsync(
     totalEmployees: calculatedList.length,
     totalGross: 0,
     totalBaseSalary: 0,
+    totalActualBaseSalary: 0,
+    totalBonus: 0,
+    totalOtherDeductions: 0,
+    totalNegativeClawback: 0,
     totalAllowances: 0,
     totalTaxExemptAllowances: 0,
     totalTaxableAllowances: 0,
@@ -290,6 +397,12 @@ export async function calculatePayrollBatchAsync(
   for (const emp of calculatedList) {
     summary.totalGross += emp.grossSalary;
     summary.totalBaseSalary += emp.baseSalary;
+    summary.totalActualBaseSalary = (summary.totalActualBaseSalary || 0) + emp.actualBaseSalary;
+    summary.totalBonus += emp.bonusAmount || 0;
+    summary.totalOtherDeductions += emp.otherDeductions || 0;
+    if (emp.isNegativeTakeHome && emp.clawbackAmount) {
+      summary.totalNegativeClawback += emp.clawbackAmount;
+    }
     summary.totalAllowances += emp.totalAllowances;
     summary.totalTaxExemptAllowances += emp.nonTaxableAllowances;
     summary.totalTaxableAllowances += emp.taxableAllowances;

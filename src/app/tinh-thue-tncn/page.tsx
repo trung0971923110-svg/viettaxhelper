@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { useAuth } from "@/hooks/dung-xac-thuc";
 import Link from "next/link";
 import {
   Calculator,
@@ -16,6 +17,15 @@ import {
   TrendUp,
   Receipt,
   DownloadSimple,
+  Copy,
+  BookOpenText,
+  Coins,
+  ChartBar,
+  CalendarCheck,
+  Scales,
+  Gift,
+  Percent,
+  MapPin,
 } from "@phosphor-icons/react";
 import { Region } from "@/types/tien-luong";
 import { TAX_RULES } from "@/constants/quy-tac-thue";
@@ -34,6 +44,7 @@ import {
   Award,
   Briefcase,
   Baby,
+  FileSignature,
   Clock,
   RotateCcw,
 } from "lucide-react";
@@ -41,11 +52,162 @@ import Decimal from "decimal.js";
 import { calculateAllowances } from "@/lib/tinh-thue/tinh-phu-cap";
 
 export default function TaxCalculatorGrossNetPage() {
+  const { user, isAdmin, isSuperAdmin, isAccountant, isDeptHead } = useAuth();
+  const isElevated = Boolean(
+    isAdmin ||
+    isSuperAdmin ||
+    isAccountant ||
+    isDeptHead ||
+    user?.role === "ADMIN" ||
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "ACCOUNTANT" ||
+    user?.role === "MANAGER" ||
+    user?.role === "DEPARTMENT_HEAD" ||
+    user?.username === "admin"
+  );
   // Chế độ tính: "gross-to-net" (Gross ➔ Net) hoặc "net-to-gross" (Net ➔ Gross)
   const [direction, setDirection] = useState<"gross-to-net" | "net-to-gross">("gross-to-net");
   const [amount, setAmount] = useState<number>(30_000_000);
   const [dependents, setDependents] = useState<number>(1);
   const [isCopiedShare, setIsCopiedShare] = useState(false);
+  const [copiedNet, setCopiedNet] = useState(false);
+  const [copiedJournal, setCopiedJournal] = useState(false);
+  const [showSettlementGuide, setShowSettlementGuide] = useState(false);
+
+  // Tự động đề xuất mức lương thỏa thuận & công tháng hiện tại của nhân viên đang đăng nhập
+  const [suggestedEmployee, setSuggestedEmployee] = useState<{
+    code: string;
+    name: string;
+    contractSalary: number;
+    actualGrossMonth?: number;
+    dependents: number;
+    month: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    const currentUser = user;
+    let isMounted = true;
+
+    async function autoFillEmployeeSalary(currUser: typeof user) {
+      if (!currUser) return;
+      try {
+        const now = new Date();
+        const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+        // 1. Thử gọi API tạo bảng lương tự động từ chấm công tháng hiện tại
+        const res = await fetch("/api/bang-luong/tao-tu-cham-cong", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            month: currentMonthStr,
+            period: now.getMonth() + 1 <= 6 ? "H1_2026" : "H2_2026",
+          }),
+        }).catch(() => null);
+
+        if (res && res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.success && Array.isArray(data.rawEmployees) && data.rawEmployees.length > 0) {
+            const rawEmp = data.rawEmployees[0];
+            const calcEmp = data.calculatedList?.[0];
+
+            const targetContractSalary = rawEmp.baseSalary || calcEmp?.baseSalary || 0;
+            const targetGrossMonth = calcEmp?.grossSalary || 0;
+
+            if (targetContractSalary > 0 && isMounted) {
+              setAmount(targetContractSalary);
+
+              if (typeof rawEmp.dependents === "number") {
+                setDependents(rawEmp.dependents);
+              }
+              if (rawEmp.region && ["I", "II", "III", "IV"].includes(rawEmp.region)) {
+                setRegion(rawEmp.region as Region);
+              }
+
+              setSuggestedEmployee({
+                code: rawEmp.employeeCode || currUser.employee_code || "",
+                name: rawEmp.fullName || currUser.full_name || "",
+                contractSalary: targetContractSalary,
+                actualGrossMonth: targetGrossMonth,
+                dependents: rawEmp.dependents || 0,
+                month: currentMonthStr,
+              });
+              return;
+            }
+          }
+        }
+
+        // 2. Fallback: Lấy trực tiếp từ hồ sơ nhân sự /api/nhan-vien
+        const empRes = await fetch("/api/nhan-vien", { cache: "no-store" }).catch(() => null);
+        if (empRes && empRes.ok) {
+          const empData = await empRes.json().catch(() => null);
+          if (empData?.employees && Array.isArray(empData.employees)) {
+            const matched = empData.employees.find(
+              (e: { employee_code?: string; username?: string; full_name?: string }) =>
+                (currUser.employee_code && e.employee_code?.toLowerCase() === currUser.employee_code.toLowerCase()) ||
+                (currUser.username && e.username?.toLowerCase() === currUser.username.toLowerCase()) ||
+                (currUser.full_name && e.full_name?.toLowerCase() === currUser.full_name.toLowerCase())
+            );
+            if (matched && isMounted) {
+              const sal = matched.base_salary || matched.salary || 0;
+              if (sal > 0) {
+                setAmount(sal);
+                const deps = matched.dependentsCount ?? matched.dependents_count;
+                if (typeof deps === "number") setDependents(deps);
+                setSuggestedEmployee({
+                  code: matched.employee_code || currUser.employee_code || "",
+                  name: matched.full_name || currUser.full_name || "",
+                  contractSalary: sal,
+                  dependents: deps || 0,
+                  month: currentMonthStr,
+                });
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Auto-fill employee salary error:", err);
+      }
+    }
+
+    autoFillEmployeeSalary(currentUser);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
+  // Xử lý sao chép Bút toán định khoản kế toán (MISA / FAST / SAP) với tiểu khoản chi tiết
+  const handleCopyJournal = async () => {
+    try {
+      const bhxh3383 = result.insurance.bhxh + result.employerInsurance.bhxh + result.employerInsurance.bhtnld;
+      const bhyt3384 = result.insurance.bhyt + result.employerInsurance.bhyt;
+      const bhtn3386 = result.insurance.bhtn + result.employerInsurance.bhtn;
+
+      const journalText = [
+        `[BÚT TOÁN ĐỊNH KHOẢN KẾ TOÁN TIỀN LƯƠNG & NGHĨA VỤ THUẾ]`,
+        `(Theo chuẩn Thông tư 200/2014/TT-BTC & TT 133/2016/TT-BTC)`,
+        `1. Ghi nhận Chi phí lương & Bảo hiểm Doanh nghiệp gánh:`,
+        `   • Nợ TK 642 / 641 / 154 (Tổng lương Gross): ${formatVND(result.gross)}`,
+        `   • Nợ TK 642 / 641 / 154 (BH DN chi trả 21.5%): ${formatVND(result.employerInsurance.total)}`,
+        `2. Bóc tách nghĩa vụ Trích nộp 3 Quỹ Bảo hiểm (Tổng 32%):`,
+        `   • Có TK 3383 (BHXH 25.5% gồm 8% NLĐ + 17.5% DN): ${formatVND(bhxh3383)}`,
+        `   • Có TK 3384 (BHYT 4.5% gồm 1.5% NLĐ + 3.0% DN): ${formatVND(bhyt3384)}`,
+        `   • Có TK 3386 (BHTN 2.0% gồm 1.0% NLĐ + 1.0% DN): ${formatVND(bhtn3386)}`,
+        `3. Nghĩa vụ Thuế TNCN & Thanh toán tiền lương:`,
+        `   • Có TK 3335 (Thuế TNCN khấu trừ nộp NSNN): ${formatVND(result.taxAmount)}`,
+        `   • Có TK 334 / Có TK 1121 (Lương Net thực chi chuyển khoản): ${formatVND(result.netSalary)}`,
+      ].join("\n");
+
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(journalText);
+        setCopiedJournal(true);
+        setTimeout(() => setCopiedJournal(false), 2000);
+      }
+    } catch (err) {
+      console.error("Failed to copy journal", err);
+    }
+  };
   const [showAllBrackets, setShowAllBrackets] = useState(false);
   const [region, setRegion] = useState<Region>("I");
   const [insuranceMode, setInsuranceMode] = useState<"actual" | "custom">("actual");
@@ -164,12 +326,12 @@ export default function TaxCalculatorGrossNetPage() {
       const bhtnD = bhtnBaseD.times(0.01).round();
       const employeeInsuranceD = bhxhD.plus(bhytD).plus(bhtnD);
 
-      // Bảo hiểm DN (22%)
-      const empBhxhD = bhxhBaseD.times(0.175).round();
+      // Bảo hiểm DN (21.5% chuẩn Luật Việt Nam: BHXH 17% + BHTNLĐ 0.5% + BHYT 3% + BHTN 1%)
+      const empBhxhD = bhxhBaseD.times(0.17).round();
+      const empBhtnldD = bhxhBaseD.times(0.005).round();
       const empBhytD = bhxhBaseD.times(0.03).round();
       const empBhtnD = bhtnBaseD.times(0.01).round();
-      const empBhtnldD = bhxhBaseD.times(0.005).round();
-      const employerInsuranceD = empBhxhD.plus(empBhytD).plus(empBhtnD).plus(empBhtnldD);
+      const employerInsuranceD = empBhxhD.plus(empBhtnldD).plus(empBhytD).plus(empBhtnD);
 
       // 5. Thu nhập chịu thuế = Gross - (Phụ cấp miễn thuế + OT miễn thuế)
       const exemptIncomeD = exemptAllowancesD.plus(otExemptD);
@@ -319,24 +481,33 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
   };
 
   return (
-    <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
+    <div className="w-full max-w-7xl 2xl:max-w-[1700px] 3xl:max-w-[2100px] 4xl:max-w-[2400px] mx-auto px-3 sm:px-4 md:px-6 pt-4 pb-24 sm:py-6 md:py-8 font-sans min-h-[calc(100vh-140px)] flex flex-col">
       {/* 1. Header Trang & Thẻ Điều Hướng */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200/80 dark:border-emerald-800/80 mb-2">
             <Calculator size={14} weight="bold" />
-            <span>Công cụ tính thuế TNCN chuẩn Luật 2026 (Decimal.js)</span>
+            <span className="hidden sm:inline">Công cụ tính thuế TNCN chuẩn xác 100% từng đồng • Luật Thuế 2026</span>
+            <span className="sm:hidden">Luật Thuế TNCN 2026 • Chuẩn xác từng đồng</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Máy tính Thuế TNCN (Gross ⇄ Net & Lũy tiến)
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Quy đổi hai chiều chuẩn xác từng đồng theo Biểu thuế lũy tiến 7 bậc, Nghị quyết 954 và Nghị định 73/74/2024. Phục vụ nhân viên kiểm tra phiếu lương và HR đàm phán tuyển dụng.
-          </p>
         </div>
 
-        {/* Nút Hành động cấp trang: Chia sẻ kết quả & In / Xuất PDF */}
-        <div className="flex items-center gap-2.5 shrink-0 print:hidden">
+        {/* Nút Hành động cấp trang: Điều hướng nhanh & Chia sẻ & In / Xuất PDF (Phân quyền theo Role) */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap print:hidden">
+          {isElevated && (
+            <Link
+              href="/toi-uu-thue"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs md:text-sm font-semibold transition-all shadow-xs cursor-pointer"
+              title="So sánh phương án Tối ưu cơ cấu lương & thuế"
+            >
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <span>Tối ưu thuế</span>
+            </Link>
+          )}
+
           <button
             type="button"
             onClick={handleShareResult}
@@ -359,18 +530,30 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs md:text-sm font-bold transition-all shadow-md cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            title="Tải về máy hoặc in phiếu tính thuế"
           >
-            <Printer size={16} weight="bold" />
-            <span>In / Xuất PDF Phiếu tính</span>
+            <DownloadSimple size={16} weight="bold" className="sm:hidden" />
+            <Printer size={16} weight="bold" className="hidden sm:inline" />
+            <span className="sm:hidden">Tải PDF Phiếu tính</span>
+            <span className="hidden sm:inline">In / Xuất PDF Phiếu tính</span>
           </button>
         </div>
       </div>
 
-      {/* 2. KHUNG NỘI DUNG CHÍNH (GRID 12 CỘT) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 2xl:gap-8 items-start flex-1">
-        {/* CỘT TRÁI: FORM NHẬP LIỆU THÔNG SỐ (5 CỘT) */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 print:hidden">
+      {/* 2. KHỐI NHẬP LIỆU & CẤU HÌNH (HÀNG TRÊN: NHẬP LIỆU BÊN TRÁI, PHỤ CẤP BÊN PHẢI) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch mb-6 print:hidden">
+        {/* CỘT TRÁI: FORM THÔNG SỐ LƯƠNG & GIẢM TRỪ THỎA THUẬN (6 CỘT) */}
+        <div className="lg:col-span-6 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-3.5">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <FileText size={18} weight="bold" />
+              </span>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                1. Thông số lương &amp; Giảm trừ thỏa thuận
+              </h2>
+            </div>
           {/* Tabs chuyển đổi Gross ➔ Net / Net ➔ Gross */}
           <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
             <button
@@ -397,6 +580,44 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
             </button>
           </div>
 
+          {/* Đề xuất tự động theo lương thực tế & hồ sơ của nhân viên */}
+          {suggestedEmployee && (
+            <div className="p-2.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs animate-in fade-in duration-300">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <div>
+                  <span className="font-bold text-emerald-900 dark:text-emerald-200 block">
+                    Đề xuất theo lương tháng này của bạn ({suggestedEmployee.month}):
+                  </span>
+                  <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
+                    Lương HĐLĐ: <strong>{formatVND(suggestedEmployee.contractSalary)}</strong>
+                    {suggestedEmployee.code ? ` • [${suggestedEmployee.code}] ${suggestedEmployee.name}` : ""}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {typeof suggestedEmployee.actualGrossMonth === "number" && suggestedEmployee.actualGrossMonth > 0 && suggestedEmployee.actualGrossMonth !== suggestedEmployee.contractSalary ? (
+                  <button
+                    type="button"
+                    onClick={() => setAmount(suggestedEmployee.actualGrossMonth!)}
+                    className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 transition-all cursor-pointer shadow-2xs"
+                    title={`Điền theo công thực tế tháng này: ${formatVND(suggestedEmployee.actualGrossMonth)}`}
+                  >
+                    Công thực tế ({formatVND(suggestedEmployee.actualGrossMonth)})
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setAmount(suggestedEmployee.contractSalary)}
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-2xs"
+                  title="Khôi phục lại mức lương thỏa thuận hợp đồng"
+                >
+                  Lương HĐLĐ
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Trường 1: Thu nhập đầu vào */}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
@@ -420,12 +641,30 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
             </div>
             {/* Quick buttons */}
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {[15_000_000, 25_000_000, 35_000_000, 50_000_000, 80_000_000].map((val) => (
+              {typeof suggestedEmployee?.contractSalary === "number" && ![10_000_000, 15_000_000, 20_000_000, 25_000_000, 30_000_000, 50_000_000].includes(suggestedEmployee.contractSalary) ? (
+                <button
+                  type="button"
+                  onClick={() => setAmount(suggestedEmployee.contractSalary)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer ${
+                    amount === suggestedEmployee.contractSalary
+                      ? "bg-emerald-600 text-white font-bold shadow-2xs"
+                      : "bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 font-semibold"
+                  }`}
+                  title="Mức lương thỏa thuận hợp đồng lao động của bạn"
+                >
+                  {suggestedEmployee.contractSalary / 1_000_000}Tr (Lương HĐLĐ)
+                </button>
+              ) : null}
+              {[10_000_000, 15_000_000, 20_000_000, 25_000_000, 30_000_000, 50_000_000].map((val) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => setAmount(val)}
-                  className="px-2 py-1 rounded-md text-[11px] font-mono bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer ${
+                    amount === val
+                      ? "bg-emerald-600 text-white font-bold shadow-2xs"
+                      : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300"
+                  }`}
                 >
                   {val / 1_000_000}Tr
                 </button>
@@ -436,25 +675,71 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
           {/* Trường 2: Số người phụ thuộc & Vùng lương */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Số người phụ thuộc (NPT):
-              </label>
-              <div className="flex items-center">
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  value={dependents}
-                  onChange={(e) => setDependents(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  className="w-full h-10 px-3 text-center text-sm font-mono font-bold rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-2xs"
-                />
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
+                    Người phụ thuộc:
+                  </label>
+                  {suggestedEmployee?.dependents !== undefined && suggestedEmployee.dependents > 0 && (
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold shrink-0" title="Đã đăng ký theo hồ sơ thuế">
+                      (Hồ sơ: {suggestedEmployee.dependents})
+                    </span>
+                  )}
+                </div>
+                {dependents > 0 && (
+                  <span className="text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    -{formatVND(dependents * TAX_RULES.DEPENDENT_DEDUCTION)}
+                  </span>
+                )}
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Giảm 4.4Tr/người/tháng</p>
+              <div className="grid grid-cols-4 gap-1">
+                {[0, 1, 2].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setDependents(num)}
+                    className={`h-10 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer border ${
+                      dependents === num
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                        : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                    }`}
+                  >
+                    {num}
+                  </button>
+                ))}
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    value={dependents >= 3 ? dependents : ""}
+                    placeholder="3+..."
+                    onChange={(e) => setDependents(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className={`w-full h-10 px-1 text-center text-xs font-mono font-bold rounded-xl border transition-all ${
+                      dependents >= 3
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs placeholder-white/80"
+                        : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400"
+                    }`}
+                    title="Nhập 3 người phụ thuộc trở lên"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1">
+                <span>Giảm 4.4Tr/tháng</span>
+                {suggestedEmployee?.dependents !== undefined && suggestedEmployee.dependents > 0 && (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                    (Hồ sơ: {suggestedEmployee.dependents} NPT)
+                  </span>
+                )}
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Vùng lương (Trần BHTN):
+                <span className="inline-flex items-center gap-1">
+                  <MapPin size={13} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                  Vùng lương (Trần BHTN):
+                </span>
               </label>
               <RegionSelector value={region} onChange={setRegion} />
               <p className="text-[10px] text-slate-400 mt-1">Trần: {formatVND(TAX_RULES.REGIONAL_MIN_WAGE[region] * 20)}</p>
@@ -505,59 +790,76 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                 />
               </div>
             )}
-          </div>
 
-          {/* Trường 4: Cụm Cấu hình Phụ cấp & Làm thêm giờ (3 Nhóm theo Luật 2026) */}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 overflow-hidden shadow-2xs">
-              {/* Header Accordion */}
-              <div
-                onClick={() => setIsAllowanceOpen(!isAllowanceOpen)}
-                className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors select-none"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Sparkles size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Phụ cấp &amp; Làm thêm giờ (3 Nhóm)
-                      </span>
-                      {(result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                          +{formatVND(result.totalAllowances + result.otSummary.totalAmount)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      Bóc tách Miễn thuế, Chịu thuế &amp; Lương đóng BHXH theo Luật
-                    </p>
+            {/* Căn cứ pháp lý HĐLĐ chính thức & Biểu lũy tiến từng phần */}
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="p-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <ShieldCheck size={16} weight="bold" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                      HĐLĐ chính thức (Cá nhân cư trú)
+                    </span>
+                    <span className="size-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
                   </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                  {(result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleResetAllowances();
-                      }}
-                      title="Đặt lại phụ cấp mặc định"
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      <RotateCcw size={13} />
-                    </button>
-                  )}
-                  <span className="text-slate-400">
-                    {isAllowanceOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
+                    Giảm trừ gia cảnh &amp; nộp BHXH bắt buộc
                   </span>
                 </div>
               </div>
+              <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/60 shrink-0">
+                Biểu lũy tiến 7 bậc
+              </span>
+            </div>
+          </div>
 
-              {/* Nội dung khi mở rộng */}
-              {isAllowanceOpen && (
-                <div className="p-3 pt-0 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-                  {/* 3 Sub-tabs */}
-                  <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-lg text-[11px] font-semibold mt-2.5">
+          {/* Thẻ nhắc định mức giảm trừ gia cảnh & trần bảo hiểm */}
+          <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+            <Info size={16} weight="duotone" className="shrink-0 mt-0.5 text-emerald-600" />
+            <div className="text-[10.5px] leading-snug">
+              <strong>Định mức 2026:</strong> Bản thân {formatVND(TAX_RULES.PERSONAL_DEDUCTION)}/tháng • NPT {formatVND(TAX_RULES.DEPENDENT_DEDUCTION)}/tháng • Trần BHXH {formatVND(TAX_RULES.MAX_INSURANCE_BASE)}.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* CỘT PHẢI: BẢNG PHỤ CẤP, LÀM THÊM GIỜ & CĂN CỨ ĐỊNH MỨC (6 CỘT) */}
+      <div className="lg:col-span-6 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 flex flex-col justify-between h-full">
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                <Coins size={18} weight="bold" />
+              </span>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                2. Phụ cấp &amp; Làm thêm giờ (3 Nhóm)
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              {(result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  +{formatVND(result.totalAllowances + result.otSummary.totalAmount)}
+                </span>
+              )}
+              {(result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
+                <button
+                  type="button"
+                  onClick={handleResetAllowances}
+                  title="Đặt lại phụ cấp mặc định"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                >
+                  <RotateCcw size={12} />
+                  <span className="text-[10px]">Đặt lại</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 3 Sub-tabs Phụ cấp & OT trực tiếp */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 dark:bg-slate-800/80 rounded-lg text-[11px] font-semibold">
                     <button
                       type="button"
                       onClick={() => setActiveAllowanceTab("group1")}
@@ -1073,96 +1375,143 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                       )}
                     </div>
                   )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Thẻ nhắc pháp lý quy tắc tập trung */}
-          <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/60 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
-            <Info size={16} weight="duotone" className="shrink-0 mt-0.5 text-blue-600" />
-            <div className="text-[11px] leading-relaxed">
-              <strong>Định mức áp dụng:</strong> Giảm trừ bản thân {formatVND(TAX_RULES.PERSONAL_DEDUCTION)}/tháng. Giảm trừ người phụ thuộc {formatVND(TAX_RULES.DEPENDENT_DEDUCTION)}/tháng. Trần BHXH/BHYT {formatVND(TAX_RULES.MAX_INSURANCE_BASE)}.
-            </div>
           </div>
         </div>
 
-        {/* CỘT PHẢI: KẾT QUẢ BREAKDOWN TỪNG BẬC THUẾ & PHIẾU TÍNH (7 CỘT) */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Phiếu kết quả tổng quan (Card Summary) */}
-          <div className="p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl shadow-xl border border-slate-800">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-              <div>
-                <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-400 block mb-1">
-                  {direction === "gross-to-net" ? "Kết quả quy đổi Gross ➔ Net" : "Kết quả quy đổi Net ➔ Gross"}
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                    Lương Thực Nhận (NET): {formatVND(result.netSalary)}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs">
-                    <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Thuế suất thực tế:</span>
-                    <strong className="font-mono text-white text-sm">{result.effectiveTaxRate}%</strong>
-                  </span>
-                </div>
-              </div>
-              <div className="text-left sm:text-right flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Lương Gross</span>
-                <span className="text-lg font-mono font-bold text-slate-100">{formatVND(result.gross)}</span>
-                {(result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
-                  <span className="text-[10px] text-slate-400 block font-mono">
-                    (CB: {formatVND(result.baseSalary)}{result.totalAllowances > 0 ? ` + PC: ${formatVND(result.totalAllowances)}` : ""}{result.otSummary.totalAmount > 0 ? ` + OT: ${formatVND(result.otSummary.totalAmount)}` : ""})
-                  </span>
+        {/* Thẻ nhắc căn cứ pháp lý phụ cấp & làm thêm giờ */}
+        <div className="p-2.5 sm:p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/60 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2">
+          <ShieldCheck size={16} weight="duotone" className="shrink-0 mt-0.5 text-blue-600" />
+          <div className="text-[11px] leading-relaxed">
+            <strong>Căn cứ pháp lý:</strong> Tiền ăn trưa miễn tối đa 730k/tháng (TT 26/2016). Trang phục miễn 5Tr/năm. Phần tiền lương làm thêm giờ (OT) trả cao hơn so với ban ngày được miễn thuế theo Điều 9 TT 111/2013/TT-BTC.
+          </div>
+        </div>
+      </div>
+    </div>
+
+      {/* 3. KHỐI KẾT QUẢ TÍNH THUẾ & NGHĨA VỤ KHẤU TRỪ (CHUYỂN XUỐNG DƯỚI) */}
+    <div className="space-y-5 flex-1">
+      {/* Phiếu kết quả tổng quan (Card Summary - Full-width) */}
+      <div className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl shadow-xl border border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+          <div>
+            <span className="text-[11px] font-bold tracking-wider uppercase text-emerald-400 block mb-1">
+              {direction === "gross-to-net" ? "Kết quả quy đổi Gross ➔ Net" : "Kết quả quy đổi Net ➔ Gross"}
+            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white font-mono">
+                {direction === "gross-to-net"
+                  ? `Lương Thực Nhận (NET): ${formatVND(result.netSalary)}`
+                  : `Lương Gross Cần Thỏa Thuận: ${formatVND(result.gross)}`}
+              </h3>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs">
+                <Percent size={14} weight="bold" className="text-purple-400" />
+                <span>Thuế suất thực tế:</span>
+                <strong className="font-mono text-white text-sm">{result.effectiveTaxRate}%</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(result.netSalary.toString());
+                  setCopiedNet(true);
+                  setTimeout(() => setCopiedNet(false), 2000);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer active:scale-95 ${
+                  copiedNet
+                    ? "bg-emerald-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-slate-200"
+                }`}
+                title="Sao chép số tiền thực nhận để dán nhanh vào Internet Banking / Bảng lương"
+              >
+                {copiedNet ? (
+                  <>
+                    <CheckCircle size={13} weight="bold" />
+                    <span>Đã chép số tiền!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} weight="bold" />
+                    <span>Chép số tiền NET</span>
+                  </>
                 )}
-              </div>
-            </div>
-
-            {/* 4 Chỉ số cốt lõi */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-[10px] text-slate-400 block">Bảo hiểm NLĐ (10.5%)</span>
-                <span className="text-xs sm:text-sm font-mono font-bold text-amber-400 mt-0.5 block">
-                  {formatDeductionVND(result.insurance.total)}
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-[10px] text-slate-400 block">Thuế TNCN</span>
-                <span className="text-xs sm:text-sm font-mono font-bold text-rose-400 mt-0.5 block">
-                  {formatDeductionVND(result.taxAmount)}
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-[10px] text-slate-400 block">Giảm trừ gia cảnh</span>
-                <span className="text-xs sm:text-sm font-mono font-bold text-emerald-400 mt-0.5 block">
-                  {formatVND(result.totalDeduction)}
-                </span>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-[10px] text-slate-400 block">Doanh nghiệp trả</span>
-                <span className="text-xs sm:text-sm font-mono font-bold text-blue-400 mt-0.5 block">
-                  {formatVND(result.gross + result.employerInsurance.total)}
-                </span>
-              </div>
+              </button>
             </div>
           </div>
+          <div className="text-left sm:text-right flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800">
+            <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+              {direction === "gross-to-net" ? "Lương Gross" : "Lương Net Thực Nhận"}
+            </span>
+            <span className="text-lg font-mono font-bold text-slate-100">
+              {direction === "gross-to-net" ? formatVND(result.gross) : formatVND(result.netSalary)}
+            </span>
+            {direction === "gross-to-net" ? (
+              (result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
+                <span className="text-[10px] text-slate-400 block font-mono">
+                  (CB: {formatVND(result.baseSalary)}{result.totalAllowances > 0 ? ` + PC: ${formatVND(result.totalAllowances)}` : ""}{result.otSummary.totalAmount > 0 ? ` + OT: ${formatVND(result.otSummary.totalAmount)}` : ""})
+                </span>
+              )
+            ) : (
+              (result.totalAllowances > 0 || result.otSummary.totalAmount > 0) && (
+                <span className="text-[10px] text-slate-400 block font-mono">
+                  (CB: {formatVND(result.baseSalary)}{result.totalAllowances > 0 ? ` + PC: ${formatVND(result.totalAllowances)}` : ""})
+                </span>
+              )
+            )}
+          </div>
+        </div>
 
-          {/* BẢNG DIỄN GIẢI CHI TIẾT CÁC KHOẢN (PAYSLIP BREAKDOWN) */}
+        {/* 4 Chỉ số cốt lõi */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+            <span className="text-[10px] text-slate-400 block">Bảo hiểm NLĐ (10.5%)</span>
+            <span className="text-xs sm:text-sm font-mono font-bold text-amber-400 mt-0.5 block">
+              {formatDeductionVND(result.insurance.total)}
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+            <span className="text-[10px] text-slate-400 block">Thuế TNCN</span>
+            <span className={`text-xs sm:text-sm font-mono font-bold mt-0.5 block ${
+              result.taxAmount > 0 ? "text-rose-400" : "text-emerald-400"
+            }`}>
+              {result.taxAmount > 0 ? formatDeductionVND(result.taxAmount) : "0 đ (Miễn thuế)"}
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+            <span className="text-[10px] text-slate-400 block">Giảm trừ gia cảnh</span>
+            <span className="text-xs sm:text-sm font-mono font-bold text-emerald-400 mt-0.5 block">
+              {formatVND(result.totalDeduction)}
+            </span>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10" title="Tổng chi phí doanh nghiệp = Lương Gross + 21.5% Bảo hiểm NSDLĐ đóng">
+            <span className="text-[10px] text-slate-400 block">{isElevated ? "Doanh nghiệp trả" : "Tổng ngân sách đãi ngộ"}</span>
+            <span className="text-xs sm:text-sm font-mono font-bold text-blue-400 mt-0.5 block">
+              {formatVND(result.gross + result.employerInsurance.total)}
+            </span>
+            <span className="text-[9px] text-slate-400 font-mono block mt-0.5">
+              {isElevated ? "(Gross + 21.5% BH DN)" : "(Gross + An sinh công ty đóng)"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* DƯỚI THẺ ĐEN: GRID 2 CỘT CHI TIẾT (BẢNG 10 MỤC & THƯỚC ĐO 7 BẬC) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* CỘT TRÁI: BẢNG DIỄN GIẢI CHI TIẾT & BÚT TOÁN ĐỊNH KHOẢN (7 CỘT) */}
+        <div className="lg:col-span-7 space-y-4">
           <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
-            <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Receipt size={16} weight="duotone" className="text-emerald-600" />
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                  Chi tiết Khấu trừ & Nghĩa vụ Thuế
-                </h4>
-              </div>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60">
-                Thuế suất thực tế: <strong className="font-mono">{result.effectiveTaxRate}%</strong>
-              </span>
+          <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BookOpenText size={18} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                Chi tiết Khấu trừ &amp; Nghĩa vụ Thuế
+              </h4>
             </div>
+            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+              Biểu lũy tiến từng phần
+            </span>
+          </div>
 
             <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
               {/* 1. Lương cơ bản theo thỏa thuận */}
@@ -1172,12 +1521,16 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
               </div>
 
               {/* 2. Phụ cấp & Hỗ trợ (3 Nhóm theo Luật) */}
-              {result.totalAllowances > 0 && (
-                <div className="py-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
-                    <span>2. Phụ cấp &amp; Hỗ trợ (3 Nhóm theo Luật)</span>
+              <div className="py-2.5 space-y-1.5">
+                <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                  <span>2. Phụ cấp &amp; Hỗ trợ (3 Nhóm theo Luật)</span>
+                  {result.totalAllowances > 0 ? (
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">+{formatVND(result.totalAllowances)}</span>
-                  </div>
+                  ) : (
+                    <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                  )}
+                </div>
+                {result.totalAllowances > 0 && (
                   <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
                     {result.exemptAllowances > 0 && (
                       <div className="flex justify-between items-center">
@@ -1197,16 +1550,20 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                       </div>
                     )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* 3. Tiền làm thêm giờ OT (Nhóm 3) */}
-              {result.otSummary.totalAmount > 0 && (
-                <div className="py-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
-                    <span>3. Tiền làm thêm giờ (OT - {result.otSummary.totalHours}h)</span>
+              <div className="py-2.5 space-y-1.5">
+                <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                  <span>3. Tiền làm thêm giờ {result.otSummary.totalHours > 0 ? `(OT - ${result.otSummary.totalHours}h)` : "(OT - 0h)"}</span>
+                  {result.otSummary.totalAmount > 0 ? (
                     <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">+{formatVND(result.otSummary.totalAmount)}</span>
-                  </div>
+                  ) : (
+                    <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                  )}
+                </div>
+                {result.otSummary.totalAmount > 0 && (
                   <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
                     <div className="flex justify-between items-center">
                       <span>• Phần trả bằng giờ bình thường (chịu thuế):</span>
@@ -1217,19 +1574,59 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                       <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">+{formatVND(result.otSummary.exemptAmount)}</span>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* 4. Tổng thu nhập Gross */}
               <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
-                <span>4. Tổng thu nhập Gross</span>
+                <span>4. Tổng thu nhập Gross (1 + 2 + 3)</span>
                 <span className="font-mono text-sm">{formatVND(result.gross)}</span>
               </div>
 
-              {/* 5. Bảo hiểm bắt buộc phần Người lao động (10.5%) */}
+              {/* 5. Các khoản thu nhập được miễn thuế */}
+              <div className="py-2.5 space-y-1.5">
+                <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
+                  <span>5. Các khoản thu nhập được miễn thuế</span>
+                  {(result.exemptAllowances + result.otSummary.exemptAmount) > 0 ? (
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
+                      -{formatVND(result.exemptAllowances + result.otSummary.exemptAmount)}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-slate-400 dark:text-slate-500 font-medium">0 đ</span>
+                  )}
+                </div>
+                {(result.exemptAllowances + result.otSummary.exemptAmount) > 0 && (
+                  <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
+                    {result.exemptAllowances > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span>• Phụ cấp được miễn thuế (Ăn trưa, trang phục...):</span>
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                          -{formatVND(result.exemptAllowances)}
+                        </span>
+                      </div>
+                    )}
+                    {result.otSummary.exemptAmount > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span>• Tiền làm thêm giờ (OT) trả cao hơn quy định (TT 111):</span>
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                          -{formatVND(result.otSummary.exemptAmount)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 6. Thu nhập chịu thuế (TNCT) */}
+              <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
+                <span>6. Thu nhập chịu thuế (TNCT = Gross - Miễn thuế)</span>
+                <span className="font-mono text-sm text-slate-900 dark:text-white">{formatVND(result.totalTaxableIncome)}</span>
+              </div>
+
+              {/* 7. Bảo hiểm bắt buộc phần Người lao động (10.5%) */}
               <div className="py-2.5 space-y-1.5">
                 <div className="flex items-center justify-between text-slate-700 dark:text-slate-300 font-semibold">
-                  <span>5. Bảo hiểm bắt buộc phần Người lao động (10.5%)</span>
+                  <span>7. Bảo hiểm bắt buộc phần Người lao động (10.5%)</span>
                   <span className="font-mono text-amber-600 dark:text-amber-400">{formatDeductionVND(result.insurance.total)}</span>
                 </div>
                 <div className="pl-4 space-y-1 text-slate-500 text-[11px]">
@@ -1252,16 +1649,10 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                 </div>
               </div>
 
-              {/* 6. Thu nhập trước thuế */}
-              <div className="py-2 flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
-                <span>6. Thu nhập trước thuế (Gross - Bảo hiểm)</span>
-                <span className="font-mono">{formatVND(result.preTaxIncome)}</span>
-              </div>
-
-              {/* 7. Giảm trừ gia cảnh */}
+              {/* 8. Giảm trừ gia cảnh */}
               <div className="py-2.5 space-y-1 text-slate-600 dark:text-slate-400">
                 <div className="flex justify-between font-semibold text-slate-700 dark:text-slate-300">
-                  <span>7. Giảm trừ gia cảnh</span>
+                  <span>8. Giảm trừ gia cảnh</span>
                   <span className="font-mono text-emerald-600 dark:text-emerald-400">{formatDeductionVND(result.totalDeduction)}</span>
                 </div>
                 <div className="pl-4 space-y-1 text-[11px] text-slate-500">
@@ -1276,24 +1667,139 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                 </div>
               </div>
 
-              {/* 8. Thu nhập tính thuế (TNTT) */}
+              {/* 9. Thu nhập tính thuế (TNTT) */}
               <div className="py-2 flex items-center justify-between font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 px-2 rounded-lg my-1">
-                <span>8. Thu nhập tính thuế (TNTT)</span>
+                <span>9. Thu nhập tính thuế (TNTT = TNCT - BH - Giảm trừ)</span>
                 <span className="font-mono text-purple-600 dark:text-purple-400 text-sm">
                   {formatVND(result.taxableIncome)}
                 </span>
               </div>
 
-              {/* 9. Thuế thu nhập cá nhân (TNCN) */}
-              <div className="py-2.5 space-y-2.5">
-                <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                  <span>9. Thuế thu nhập cá nhân (TNCN)</span>
-                  <span className="font-mono text-rose-600 dark:text-rose-400 text-sm">
-                    {formatDeductionVND(result.taxAmount)}
+              {/* 10. Thuế thu nhập cá nhân (TNCN) */}
+              <div className="py-2.5 flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                <span>10. Thuế thu nhập cá nhân (TNCN)</span>
+                <span className="font-mono text-rose-600 dark:text-rose-400 text-sm">
+                  {formatDeductionVND(result.taxAmount)}
+                </span>
+              </div>
+
+              {/* Dòng Tổng kết thực lĩnh (Closing Ledger Balance) */}
+              <div className="py-2.5 px-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/80 flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white mt-2 shadow-2xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-emerald-800 dark:text-emerald-300">
+                    Lương Thực Nhận (NET = Gross - BH - Thuế):
                   </span>
                 </div>
+                <span className="font-mono text-base font-black text-emerald-700 dark:text-emerald-300">
+                  {formatVND(result.netSalary)}
+                </span>
+              </div>
+            </div>
+          </div>
+          {/* CARD 2 CỦA CỘT TRÁI: CHỈ HIỂN THỊ CHO QUẢN TRỊ / KẾ TOÁN (BÚT TOÁN ĐỊNH KHOẢN MISA / FAST / SAP) */}
+          {isElevated && (
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Receipt size={16} weight="bold" className="text-blue-600 dark:text-blue-400" />
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    Định khoản Kế toán (MISA / FAST / SAP)
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyJournal}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 transition-all cursor-pointer active:scale-95"
+                  title="Sao chép toàn bộ bút toán định khoản kế toán"
+                >
+                  {copiedJournal ? (
+                    <>
+                      <CheckCircle size={12} weight="bold" className="text-emerald-500" />
+                      <span className="text-emerald-600 dark:text-emerald-400">Đã chép bút toán!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={12} weight="bold" />
+                      <span>Sao chép bút toán</span>
+                    </>
+                  )}
+                </button>
+              </div>
 
-                {/* 6.1. THƯỚC ĐO TIẾN TRÌNH BẬC THUẾ LŨY TIẾN (7 SEGMENTS FINTECH PROGRESS GAUGE) */}
+              <div className="p-3.5 space-y-2 text-[11px] font-mono">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-sans mb-1">
+                    1. Ghi nhận Chi phí lương &amp; Bảo hiểm doanh nghiệp gánh:
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-blue-700 dark:text-blue-400 font-bold">• Nợ TK 642 / 641 / 154 (Gross):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{formatVND(result.gross)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-blue-700 dark:text-blue-400 font-bold">• Nợ TK 642 / 641 / 154 (BH DN 21.5%):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{formatVND(result.employerInsurance.total)}</span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-sans mb-1">
+                    2. Trích nộp 3 Quỹ bảo hiểm (32% gồm NLĐ 10.5% + DN 21.5%):
+                  </div>
+                  <div className="flex items-center justify-between pl-2 text-slate-600 dark:text-slate-400">
+                    <span>- Có TK 3383 (BHXH 25.5% gồm 8% NLĐ + 17.5% DN):</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                      {formatVND(result.insurance.bhxh + result.employerInsurance.bhxh + result.employerInsurance.bhtnld)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pl-2 text-slate-600 dark:text-slate-400">
+                    <span>- Có TK 3384 (BHYT 4.5% gồm 1.5% NLĐ + 3.0% DN):</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                      {formatVND(result.insurance.bhyt + result.employerInsurance.bhyt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pl-2 text-slate-600 dark:text-slate-400">
+                    <span>- Có TK 3386 (BHTN 2.0% gồm 1.0% NLĐ + 1.0% DN):</span>
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                      {formatVND(result.insurance.bhtn + result.employerInsurance.bhtn)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-sans mb-1">
+                    3. Nghĩa vụ Thuế TNCN &amp; Chi trả thực nhận:
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-rose-700 dark:text-rose-400 font-bold">• Có TK 3335 (Thuế TNCN nộp NSNN):</span>
+                    <span className="font-bold text-rose-700 dark:text-rose-300">{formatVND(result.taxAmount)}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+                    <span className="text-emerald-700 dark:text-emerald-400 font-bold">• Có TK 334 / 1121 (Lương Net thực chi):</span>
+                    <span className="font-black text-emerald-600 dark:text-emerald-400">{formatVND(result.netSalary)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* CỘT PHẢI: BẬC THUẾ & TIẾN TRÌNH LŨY TIẾN TỪNG PHẦN (5 CỘT) */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ChartBar size={18} weight="bold" className="text-purple-600 dark:text-purple-400" />
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                  Tiến trình bậc thuế lũy tiến
+                </h4>
+              </div>
+              <span className="text-[11px] text-purple-700 dark:text-purple-300 font-semibold hidden sm:inline">
+                Thuế suất thực tế: <strong className="font-mono">{result.effectiveTaxRate}%</strong>
+              </span>
+            </div>
+
+            <div className="p-4 space-y-4">
+{/* 6.1. THƯỚC ĐO TIẾN TRÌNH BẬC THUẾ LŨY TIẾN (7 SEGMENTS FINTECH PROGRESS GAUGE) */}
                 {(() => {
                   const activeBrackets = result.taxBrackets.filter((tb) => tb.taxableInBracket > 0);
                   const maxActiveBracket = activeBrackets.length > 0
@@ -1304,7 +1810,7 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                     <div className="p-3 bg-purple-50/70 dark:bg-purple-950/30 rounded-xl border border-purple-200/80 dark:border-purple-900/60 space-y-2.5">
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
-                          <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                          <Scales size={16} weight="bold" className="text-purple-600 dark:text-purple-400" />
                           <span>Tiến trình bậc thuế:</span>
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[11px] font-mono font-bold shadow-2xs">
                             {maxActiveBracket > 0
@@ -1376,7 +1882,7 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                     : 0;
 
                   return (
-                    <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
                       <table className="w-full text-left text-[11px] border-collapse bg-white dark:bg-slate-900">
                         <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold border-b border-slate-200 dark:border-slate-800">
                           <tr>
@@ -1495,19 +2001,221 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                     </div>
                   );
                 })()}
+            </div>
+          </div>
+
+          {/* CARD 2: PHÂN QUYỀN THEO ROLE (ADMIN: CHI PHÍ & ĐÒN BẨY DOANH NGHIỆP | NHÂN VIÊN: GÓI ĐÃI NGỘ & PHÚC LỢI AN SINH) */}
+          {isElevated ? (
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Building size={16} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    Chi phí thực tế Doanh nghiệp (Total Cost)
+                  </h4>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                  Gross + 21.5% BH DN
+                </span>
               </div>
 
+              <div className="p-3.5 space-y-3">
+                {/* Highlight tổng chi phí & đòn bẩy */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Tổng chi phí DN chi trả:</span>
+                    <span className="text-xs sm:text-sm font-mono font-black text-slate-900 dark:text-white">
+                      {formatVND(result.gross + result.employerInsurance.total)}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/60">
+                    <span className="text-[10px] text-blue-700 dark:text-blue-300 block">Đòn bẩy chi phí (Cost/Net):</span>
+                    <span className="text-xs sm:text-sm font-mono font-black text-blue-700 dark:text-blue-300">
+                      {result.netSalary > 0
+                        ? `${new Decimal(result.gross + result.employerInsurance.total).dividedBy(result.netSalary).toFixed(2)}x`
+                        : "1.00x"}
+                    </span>
+                    <span className="text-[9px] text-blue-600 dark:text-blue-400 block mt-0.5 truncate">
+                      (Chi {result.netSalary > 0 ? new Decimal(result.gross + result.employerInsurance.total).dividedBy(result.netSalary).toFixed(2) : "1.00"} đ cho 1 đ Net)
+                    </span>
+                  </div>
+                </div>
 
-              <div className="py-3 flex items-center justify-between font-black text-slate-900 dark:text-white bg-emerald-50/80 dark:bg-emerald-950/50 px-3 rounded-xl mt-2 border border-emerald-200 dark:border-emerald-800">
-                <span className="text-sm">LƯƠNG THỰC NHẬN (NET)</span>
-                <span className="font-mono text-lg text-emerald-700 dark:text-emerald-400">
-                  {formatVND(result.netSalary)}
+                {/* Bóc tách 4 quỹ bảo hiểm DN chịu */}
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider font-sans mb-1">
+                    <span>Bóc tách 4 quỹ BH bắt buộc DN (21.5%):</span>
+                    <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">{formatVND(result.employerInsurance.total)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Hưu trí - Tử tuất (BHXH 17.5%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhxh)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Khám chữa bệnh (BHYT 3.0%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhyt)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Trợ cấp Mất việc (BHTN 1.0%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhtn)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ TNLĐ - BNN (BHTNLĐ 0.5%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhtnld)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Gift size={16} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                    Gói Đãi Ngộ &amp; An Sinh Công Ty Đóng Cho Bạn
+                  </h4>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  Phúc lợi DN +21.5%
                 </span>
+              </div>
+
+              <div className="p-3.5 space-y-3">
+                {/* Highlight tổng gói đãi ngộ & an sinh */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Tổng đãi ngộ nhận về &amp; an sinh:</span>
+                    <span className="text-xs sm:text-sm font-mono font-black text-emerald-600 dark:text-emerald-400">
+                      {formatVND(result.gross + result.employerInsurance.total)}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/60">
+                    <span className="text-[10px] text-emerald-800 dark:text-emerald-300 block">Công ty đóng thêm an sinh:</span>
+                    <span className="text-xs sm:text-sm font-mono font-black text-emerald-700 dark:text-emerald-300">
+                      +21.5% lương BH
+                    </span>
+                    <span className="text-[9px] text-emerald-600 dark:text-emerald-400 block mt-0.5 truncate">
+                      (Đóng thay bạn {formatVND(result.employerInsurance.total)})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Bóc tách 4 quỹ bảo hiểm an sinh công ty đóng */}
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider font-sans mb-1">
+                    <span>Công ty chi trả 4 quỹ an sinh (21.5%):</span>
+                    <span className="font-mono text-emerald-700 dark:text-emerald-300 font-bold">{formatVND(result.employerInsurance.total)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Hưu trí - Thai sản (BHXH 17.5%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhxh)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Khám chữa bệnh (BHYT 3.0%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhyt)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Trợ cấp Thất nghiệp (BHTN 1.0%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhtn)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                    <span>• Quỹ Tai nạn lao động (BHTNLĐ 0.5%):</span>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{formatVND(result.employerInsurance.bhtnld)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* DƯỚI GRID 2 CỘT: BANNER FULL-WIDTH 12 CỘT MINH BẠCH QUYỀN LỢI & QUYẾT TOÁN THUẾ TNCN CHO NHÂN VIÊN */}
+      {!isElevated && (
+        <div className="mt-6 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden print:hidden">
+          <button
+            type="button"
+            onClick={() => setShowSettlementGuide(!showSettlementGuide)}
+            className="w-full px-4 py-3 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors text-left"
+          >
+            <div className="flex items-center gap-2">
+              <Scales size={18} weight="bold" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                Minh bạch Quyền lợi &amp; Quyết toán Thuế TNCN
+              </h4>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hidden sm:inline">
+                Mẫu 08/CK-TNCN &amp; Mẫu 02/ĐK-NPT
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold sm:hidden">
+                {showSettlementGuide ? "Thu gọn" : "Xem hướng dẫn"}
+              </span>
+              {showSettlementGuide ? (
+                <ChevronUp className="w-4 h-4 text-slate-500" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-500" />
+              )}
+            </div>
+          </button>
+
+          <div className={`p-4 grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs ${showSettlementGuide ? "block" : "hidden md:grid"}`}>
+            {/* Khối 1: Ủy quyền Quyết toán */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide mb-1">
+                  <FileSignature className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>1. Ủy quyền Quyết toán Thuế TNCN:</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
+                  Người lao động ký HĐLĐ từ 3 tháng trở lên và chỉ có duy nhất thu nhập tại công ty được làm giấy ủy quyền quyết toán thuế TNCN thay theo <strong className="text-slate-700 dark:text-slate-300">Mẫu 08/CK-TNCN</strong> (TT 80/2021/TT-BTC) vào kỳ tính thuế tháng 3 hàng năm.
+                </p>
+              </div>
+              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">
+                ✓ Được công ty quyết toán thay vào tháng 3
+              </div>
+            </div>
+
+            {/* Khối 2: Đăng ký Người phụ thuộc */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wide mb-1">
+                  <div className="flex items-center gap-1.5">
+                    <Users size={16} weight="bold" className="text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span>2. Đăng ký Người phụ thuộc:</span>
+                  </div>
+                  <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400">-{formatVND(result.dependentDeduction)}/th</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
+                  Đang tính giảm trừ cho <strong className="text-slate-700 dark:text-slate-300">{dependents} người phụ thuộc</strong> (4.400.000 đ/người/tháng). Hãy gửi hồ sơ chứng minh và tờ khai <strong className="text-slate-700 dark:text-slate-300">Mẫu 02/ĐK-NPT-TNCN</strong> cho phòng Kế toán/Nhân sự trước thời điểm quyết toán để hưởng đầy đủ quyền lợi giảm thuế.
+                </p>
+              </div>
+              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[10px] text-purple-700 dark:text-purple-300 font-semibold">
+                ✓ Giảm trừ hợp lệ: 4.400.000 đ/người/tháng
+              </div>
+            </div>
+
+            {/* Khối 3: Tra cứu Bảo hiểm VssID */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-1.5 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wide mb-1">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck size={16} weight="bold" className="text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>3. Tra cứu Sổ BHXH Điện tử (VssID):</span>
+                  </div>
+                  <span className="font-mono text-xs text-amber-600 dark:text-amber-400">10.5% ({formatVND(result.insurance.total)})</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
+                  Khoản trích 10.5% lương của bạn cùng 21.5% do công ty đóng được nộp liên thông đầy đủ vào cơ quan BHXH Việt Nam. Cài đặt app <strong className="text-slate-700 dark:text-slate-300">VssID</strong> trên điện thoại để theo dõi thời gian tham gia, bảo hiểm y tế và quyền lợi thai sản, hưu trí minh bạch.
+                </p>
+              </div>
+              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[10px] text-blue-700 dark:text-blue-300 font-semibold">
+                ✓ Tích lũy sổ BHXH điện tử liên thông Quốc gia
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
-  );
+    </div>
+);
 }

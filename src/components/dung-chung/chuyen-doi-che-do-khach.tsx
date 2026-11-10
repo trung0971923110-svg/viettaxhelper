@@ -240,24 +240,29 @@ export default function GuestModeToggle() {
                   Cài đặt tài khoản
                 </span>
                 {fetchingProfile && (
-                  <CircleNotch size={12} className="animate-spin text-blue-600 shrink-0" />
+                  <CircleNotch size={12} className={`animate-spin shrink-0 ${isSuperAdmin ? "text-purple-600" : "text-blue-600"}`} />
                 )}
               </div>
 
               {/* Mở toàn bộ cài đặt chung */}
               <div
                 onClick={() => openSettingsWithTab("general")}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-blue-50/70 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 cursor-pointer transition-colors select-none"
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors select-none ${
+                  isSuperAdmin
+                    ? "hover:bg-purple-50/70 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300"
+                    : "hover:bg-blue-50/70 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                }`}
               >
-                <div className="size-8 rounded-xl bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0">
+                <div className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  isSuperAdmin
+                    ? "bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400"
+                    : "bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400"
+                }`}>
                   <Gear size={16} weight="duotone" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[11px] font-bold">
                     Cài đặt chung &amp; Tùy chọn
-                  </p>
-                  <p className="text-[10px] opacity-80 truncate mt-0.5">
-                    Mở khung cài đặt hệ thống ở giữa màn hình
                   </p>
                 </div>
                 <CaretRight size={14} className="opacity-70 shrink-0" />

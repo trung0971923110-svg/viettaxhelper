@@ -27,7 +27,14 @@ export default function ChamCongPage() {
 function ChamCongContent() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
-  const tabParam = (searchParams.get("tab") as AttendanceTabType) || undefined;
+  const tabRaw = searchParams.get("tab");
+  const tabParam: AttendanceTabType | undefined =
+    tabRaw === "don-tu" || tabRaw === "cham-cong-vang"
+      ? "cham-cong-vang"
+      : tabRaw === "du-lieu-vao-ra" || tabRaw === "cham-cong"
+      ? "du-lieu-vao-ra"
+      : (tabRaw as AttendanceTabType) || undefined;
+  const empIdParam = searchParams.get("empId") || undefined;
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +77,15 @@ function ChamCongContent() {
 
   useEffect(() => {
     loadData();
+
+    // Lắng nghe cập nhật nhân sự từ module khác để tự động làm mới chấm công (Single Source of Truth)
+    const handleEmployeeUpdated = () => {
+      loadData();
+    };
+    window.addEventListener("employee_updated", handleEmployeeUpdated);
+    return () => {
+      window.removeEventListener("employee_updated", handleEmployeeUpdated);
+    };
   }, [loadData]);
 
   if (loading && employees.length === 0) {
@@ -90,6 +106,8 @@ function ChamCongContent() {
         attendanceRecords={attendanceRecords}
         onRefreshData={loadData}
         initialTab={tabParam}
+        initialEmployeeId={empIdParam}
+        viewScope="attendance"
       />
     </div>
   );

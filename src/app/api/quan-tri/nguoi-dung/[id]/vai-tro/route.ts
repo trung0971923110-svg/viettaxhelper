@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { authorizeRoles, normalizeRole } from "@/lib/xac-thuc";
-import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
+import { updateEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { UserRole } from "@/types/cham-cong";
 import path from "path";
 import fs from "fs";
 
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
 
-function getLocalData() {
+interface LocalStore {
+  employees: Array<Record<string, unknown>>;
+}
+
+function getLocalData(): LocalStore {
   try {
     if (fs.existsSync(DATA_FILE_PATH)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8"));
+      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8")) as LocalStore;
     }
   } catch (e) {
     console.warn("Lỗi đọc local store:", e);
@@ -32,7 +37,7 @@ function saveLocalData(data: unknown) {
 
 /**
  * PATCH /api/admin/users/:id/role
- * Cho phép Admin thay đổi role của một tài khoản con
+ * Cho phép Admin thay đổi role của một tài khoản trên SQL Server (bảng nhan_vien)
  * Yêu cầu: Quyền SUPER_ADMIN
  */
 export const PATCH = authorizeRoles("SUPER_ADMIN")(
@@ -50,7 +55,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         );
       }
 
-      const body = await request.json();
+      const body = (await request.json()) as Record<string, unknown>;
       const { role } = body;
 
       if (!role) {
@@ -60,7 +65,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         );
       }
 
-      const normalizedRole = normalizeRole(role);
+      const normalizedRole = normalizeRole(role as string);
       const validRoles: UserRole[] = ["SUPER_ADMIN", "ACCOUNTANT", "DEPARTMENT_HEAD", "EMPLOYEE"];
 
       if (!validRoles.includes(normalizedRole)) {
@@ -90,89 +95,69 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       let updatedTargetUser: Record<string, unknown> | null = null;
       let isFound = false;
 
-      // 1. Thử cập nhật trên Supabase (bảng company_employees)
-      if (isSupabaseConfigured) {
-        try {
-          const { data: empData, error: empErr } = await supabase
-            .from("company_employees")
-            .update({
-              role: normalizedRole,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", id)
-            .select("id, username, full_name, email, role, department, position")
-            .maybeSingle();
+      // 1. Cập nhật trên SQL Server (bảng nhan_vien)
+      try {
+        const pool = await getSqlPool();
+        const req = pool.request();
+        req.input("id", sql.NVarChar, id);
+        req.input("role", sql.NVarChar, normalizedRole);
 
-          if (!empErr && empData) {
-            isFound = true;
-            updatedTargetUser = {
-              id: empData.id,
-              name: empData.full_name,
-              full_name: empData.full_name,
-              username: empData.username,
-              email: empData.email,
-              role: empData.role,
-              department: empData.department,
-              position: empData.position,
-            };
+        const checkRes = await pool.request()
+          .input("chkId", sql.NVarChar, id)
+          .query(`SELECT TOP 1 id, position, department FROM nhan_vien WHERE id = @chkId OR username = @chkId`);
+        
+        let autoPosition: string | undefined = undefined;
+        if (checkRes.recordset[0]) {
+          const currentPos = String(checkRes.recordset[0].position || "").trim();
+          if (normalizedRole === "DEPARTMENT_HEAD" && (!currentPos || currentPos === "Nhân viên")) {
+            autoPosition = "Trưởng phòng";
           }
-        } catch (e: unknown) {
-          console.warn("Lỗi update role trên bảng company_employees:", (e instanceof Error ? e.message : String(e)));
         }
 
-        // 2. Thử cập nhật trên Supabase (bảng users) nếu chưa tìm thấy hoặc cần đồng bộ
-        try {
-          const { data: uData, error: uErr } = await supabase
-            .from("users")
-            .update({
-              role: normalizedRole,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", id)
-            .select("id, username, full_name, email, role, department, position")
-            .maybeSingle();
-
-          if (!uErr && uData) {
-            isFound = true;
-            if (!updatedTargetUser) {
-              updatedTargetUser = {
-                id: uData.id,
-                name: uData.full_name,
-                full_name: uData.full_name,
-                username: uData.username,
-                email: uData.email,
-                role: uData.role,
-                department: uData.department,
-                position: uData.position,
-              };
-            }
-          }
-        } catch (e: unknown) {
-          console.warn("Lỗi update role trên bảng users:", (e instanceof Error ? e.message : String(e)));
+        let updateSql = "UPDATE nhan_vien SET role = @role, updated_at = GETDATE()";
+        if (autoPosition) {
+          req.input("pos", sql.NVarChar, autoPosition);
+          updateSql = "UPDATE nhan_vien SET role = @role, position = @pos, updated_at = GETDATE()";
         }
-      }
+        updateSql += `
+          WHERE id = @id OR username = @id;
 
-      // 3. Cập nhật local file store
-      const store = getLocalData();
-      const empIndex = store.employees?.findIndex((e: { id?: string; username?: string }) => e.id === id || e.username === id);
-      if (empIndex !== undefined && empIndex !== -1) {
-        store.employees[empIndex].role = normalizedRole;
-        store.employees[empIndex].updated_at = new Date().toISOString();
-        saveLocalData(store);
-        isFound = true;
-        if (!updatedTargetUser) {
-          const emp = store.employees[empIndex];
+          SELECT TOP 1 id, username, full_name, email, role, department, position
+          FROM nhan_vien 
+          WHERE id = @id OR username = @id;
+        `;
+
+        const sqlRes = await req.query(updateSql);
+
+        if (sqlRes.recordset[0]) {
+          isFound = true;
+          const empData = sqlRes.recordset[0] as Record<string, unknown>;
           updatedTargetUser = {
-            id: emp.id,
-            name: emp.full_name,
-            full_name: emp.full_name,
-            username: emp.username,
-            email: emp.email,
-            role: emp.role,
-            department: emp.department,
-            position: emp.position,
+            id: empData.id,
+            name: empData.full_name,
+            full_name: empData.full_name,
+            username: empData.username,
+            email: empData.email,
+            role: empData.role,
+            department: empData.department,
+            position: empData.position,
           };
         }
+      } catch (e: unknown) {
+        console.warn("Lỗi update role trên SQL Server:", e);
+      }
+
+      // 2. Cascade cập nhật vào hệ sinh thái trung tâm (Single Source of Truth)
+      const empIdForUpdate = String(updatedTargetUser?.id || id);
+      const updatePayload: Record<string, unknown> = { role: normalizedRole };
+      if (updatedTargetUser?.position) {
+        updatePayload.position = updatedTargetUser.position;
+      }
+      try {
+        await updateEmployee(empIdForUpdate, updatePayload);
+        isFound = true;
+      } catch (svcErr) {
+        console.warn("Lỗi cascade updateEmployee:", svcErr);
       }
 
       if (!isFound) {

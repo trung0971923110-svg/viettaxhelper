@@ -16,6 +16,8 @@ export interface EWAResult {
   remainingAfterAdvance: number;
   percentEarned: number;     // % of month completed
   safetyScore: number;       // 0-100 gauge
+  advanceRatio?: number;     // % advance vs earned wage
+  riskLevel?: "SAFE" | "WARNING" | "CRITICAL_OVERLIMIT"; // enterprise liquidity risk
   warning?: string;
   reconciliation: EWAReconciliation;
 }

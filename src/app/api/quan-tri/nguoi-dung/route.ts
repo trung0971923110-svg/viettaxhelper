@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 import { authorizeRoles, normalizeRole } from "@/lib/xac-thuc";
-import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import { UserRole } from "@/types/cham-cong";
 import path from "path";
 import fs from "fs";
 
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
 
-function getLocalData() {
+interface LocalStore {
+  employees: Array<Record<string, unknown>>;
+}
+
+function getLocalData(): LocalStore {
   try {
     if (fs.existsSync(DATA_FILE_PATH)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8"));
+      return JSON.parse(fs.readFileSync(DATA_FILE_PATH, "utf-8")) as LocalStore;
     }
   } catch (e) {
     console.warn("Lỗi đọc local store:", e);
@@ -30,109 +34,123 @@ function saveLocalData(data: unknown) {
   }
 }
 
+interface AccountItem {
+  id: string;
+  name: string;
+  full_name: string;
+  username: string | null;
+  email: string;
+  role: UserRole;
+  department: string;
+  position: string;
+  status: string;
+  created_at: string;
+  source: string;
+}
+
 /**
  * GET /api/admin/users
- * Lấy danh sách tất cả tài khoản trong hệ thống (id, tên, email, role, phòng ban)
+ * Lấy danh sách tất cả tài khoản trong hệ thống từ SQL Server
  * Yêu cầu: Quyền SUPER_ADMIN
  */
 export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, adminUser) => {
   try {
-    const accountsMap = new Map<string, any>();
+    const accountsMap = new Map<string, AccountItem>();
 
-    // 1. Đọc từ bảng public.users trên Supabase (các tài khoản liên kết Auth)
-    if (isSupabaseConfigured) {
-      try {
-        const { data: usersData, error: uErr } = await supabase
-          .from("users")
-          .select("id, email, username, full_name, role, department, position, status, created_at")
-          .order("created_at", { ascending: false });
+    // 1. Đọc từ SQL Server bảng nguoi_dung và nhan_vien
+    try {
+      const pool = await getSqlPool();
 
-        if (!uErr && usersData) {
-          for (const u of usersData) {
-            const role = normalizeRole(u.role);
-            const key = u.email ? `email:${u.email.toLowerCase()}` : `id:${u.id}`;
-            accountsMap.set(key, {
-              id: u.id,
-              name: u.full_name || u.username || u.email || "Người dùng",
-              full_name: u.full_name || u.username || u.email || "Người dùng",
-              username: u.username || (u.email ? u.email.split("@")[0] : null),
-              email: u.email || "",
-              role,
-              department: u.department || "Ban Giám Đốc",
-              position: u.position || "Thành viên",
-              status: u.status || "active",
-              created_at: u.created_at || new Date().toISOString(),
-              source: "supabase_users",
-            });
-          }
-        }
-      } catch (err) {
-        console.warn("Lỗi lấy dữ liệu từ bảng users:", err);
+      // Bảng nguoi_dung
+      const usersRes = await pool.request().query(`
+        SELECT id, email, username, full_name, role, department, position, status, created_at 
+        FROM nguoi_dung 
+        ORDER BY created_at DESC
+      `);
+
+      for (const u of usersRes.recordset as Array<Record<string, unknown>>) {
+        const role = normalizeRole(u.role as string);
+        const email = (u.email as string) || "";
+        const id = (u.id as string) || "";
+        const key = email ? `email:${email.toLowerCase()}` : `id:${id}`;
+        accountsMap.set(key, {
+          id,
+          name: (u.full_name as string) || (u.username as string) || email || "Người dùng",
+          full_name: (u.full_name as string) || (u.username as string) || email || "Người dùng",
+          username: (u.username as string) || (email ? email.split("@")[0] : null),
+          email,
+          role,
+          department: (u.department as string) || "Ban Giám Đốc",
+          position: (u.position as string) || "Thành viên",
+          status: (u.status as string) || "active",
+          created_at: u.created_at ? new Date(u.created_at as string).toISOString() : new Date().toISOString(),
+          source: "sql_nguoi_dung",
+        });
       }
 
-      // 2. Đọc từ bảng public.company_employees trên Supabase (nhân sự nội bộ công ty)
-      try {
-        const { data: empData, error: eErr } = await supabase
-          .from("company_employees")
-          .select("id, username, full_name, email, role, department, position, status, created_at")
-          .order("created_at", { ascending: false });
+      // Bảng nhan_vien
+      const empRes = await pool.request().query(`
+        SELECT id, username, full_name, email, role, department, position, status, created_at 
+        FROM nhan_vien 
+        ORDER BY created_at DESC
+      `);
 
-        if (!eErr && empData) {
-          for (const e of empData) {
-            const role = normalizeRole(e.role);
-            const emailKey = e.email ? `email:${e.email.toLowerCase()}` : null;
-            const userKey = `user:${e.username.toLowerCase()}`;
+      for (const e of empRes.recordset as Array<Record<string, unknown>>) {
+        const role = normalizeRole(e.role as string);
+        const email = (e.email as string) || "";
+        const username = (e.username as string) || "";
+        const emailKey = email ? `email:${email.toLowerCase()}` : null;
+        const userKey = `user:${username.toLowerCase()}`;
 
-            // Nếu đã tồn tại tài khoản có email này trong map thì cập nhật thêm thông tin
-            const existingKey = (emailKey && accountsMap.has(emailKey)) ? emailKey : null;
+        const existingKey = emailKey && accountsMap.has(emailKey) ? emailKey : null;
 
-            if (existingKey) {
-              const existing = accountsMap.get(existingKey);
-              accountsMap.set(existingKey, {
-                ...existing,
-                username: e.username,
-                department: e.department || existing.department,
-                position: e.position || existing.position,
-                status: e.status || existing.status,
-              });
-            } else {
-              accountsMap.set(userKey, {
-                id: e.id,
-                name: e.full_name,
-                full_name: e.full_name,
-                username: e.username,
-                email: e.email || `${e.username}@company.local`,
-                role,
-                department: e.department || "Chưa phân bổ",
-                position: e.position || "Nhân viên",
-                status: e.status || "active",
-                created_at: e.created_at || new Date().toISOString(),
-                source: "company_employees",
-              });
-            }
-          }
+        if (existingKey) {
+          const existing = accountsMap.get(existingKey)!;
+          accountsMap.set(existingKey, {
+            ...existing,
+            username,
+            department: (e.department as string) || existing.department,
+            position: (e.position as string) || existing.position,
+            status: (e.status as string) || existing.status,
+          });
+        } else {
+          accountsMap.set(userKey, {
+            id: (e.id as string) || "",
+            name: (e.full_name as string) || "",
+            full_name: (e.full_name as string) || "",
+            username,
+            email: email || `${username}@company.local`,
+            role,
+            department: (e.department as string) || "Chưa phân bổ",
+            position: (e.position as string) || "Nhân viên",
+            status: (e.status as string) || "active",
+            created_at: e.created_at ? new Date(e.created_at as string).toISOString() : new Date().toISOString(),
+            source: "sql_nhan_vien",
+          });
         }
-      } catch (err) {
-        console.warn("Lỗi lấy dữ liệu từ bảng company_employees:", err);
       }
+    } catch (err) {
+      console.warn("Lỗi đọc tài khoản từ SQL Server:", err);
     }
 
-    // 3. Fallback từ local JSON nếu map vẫn trống
+    // 2. Fallback từ local JSON nếu map vẫn trống
     if (accountsMap.size === 0) {
       const store = getLocalData();
       for (const e of store.employees || []) {
-        const role = normalizeRole(e.role);
-        accountsMap.set(`local:${e.id}`, {
-          id: e.id,
-          name: e.full_name,
-          full_name: e.full_name,
-          username: e.username,
-          email: e.email || `${e.username}@company.local`,
+        const role = normalizeRole(e.role as string);
+        const id = (e.id as string) || "";
+        const username = (e.username as string) || "";
+        accountsMap.set(`local:${id}`, {
+          id,
+          name: (e.full_name as string) || "",
+          full_name: (e.full_name as string) || "",
+          username,
+          email: (e.email as string) || `${username}@company.local`,
           role,
-          department: e.department || "Phòng Kỹ Thuật",
-          position: e.position || "Nhân viên",
-          status: e.status || "active",
-          created_at: e.created_at || new Date().toISOString(),
+          department: (e.department as string) || "Phòng Kỹ Thuật",
+          position: (e.position as string) || "Nhân viên",
+          status: (e.status as string) || "active",
+          created_at: e.created_at ? new Date(e.created_at as string).toISOString() : new Date().toISOString(),
           source: "local_store",
         });
       }
@@ -162,12 +180,12 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
 
 /**
  * POST /api/admin/users
- * Tạo mới tài khoản và gán role ban đầu
+ * Tạo mới tài khoản và lưu vào SQL Server table nhan_vien
  * Yêu cầu: Quyền SUPER_ADMIN
  */
-export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, adminUser) => {
+export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context) => {
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
     const {
       username,
       password = "123456",
@@ -182,7 +200,7 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
       employee_code,
     } = body;
 
-    const effectiveName = (full_name || name || "").trim();
+    const effectiveName = String(full_name || name || "").trim();
     if (!effectiveName) {
       return NextResponse.json(
         { success: false, message: "Họ và tên nhân viên là bắt buộc." },
@@ -190,7 +208,7 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
       );
     }
 
-    const trimmedUsername = (username || email?.split("@")[0] || "").trim().toLowerCase();
+    const trimmedUsername = String(username || (typeof email === "string" ? email.split("@")[0] : "") || "").trim().toLowerCase();
     if (!trimmedUsername) {
       return NextResponse.json(
         { success: false, message: "Tên đăng nhập là bắt buộc." },
@@ -198,7 +216,7 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
       );
     }
 
-    const normalizedRole = normalizeRole(role);
+    const normalizedRole = normalizeRole(role as string);
     const validRoles: UserRole[] = ["SUPER_ADMIN", "ACCOUNTANT", "DEPARTMENT_HEAD", "EMPLOYEE"];
     if (!validRoles.includes(normalizedRole)) {
       return NextResponse.json(
@@ -210,10 +228,9 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
       );
     }
 
-    const effectiveEmail = (email || `${trimmedUsername}@company.local`).trim().toLowerCase();
-    const effectiveCode = employee_code?.trim() || `NV${String(Date.now()).slice(-4)}`;
+    const effectiveEmail = String(email || `${trimmedUsername}@company.local`).trim().toLowerCase();
+    const effectiveCode = typeof employee_code === "string" && employee_code.trim() ? employee_code.trim() : `NV${String(Date.now()).slice(-4)}`;
 
-    // Phân quyền chi tiết theo vai trò
     const permissions =
       normalizedRole === "SUPER_ADMIN"
         ? ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat", "duyet_tam_ung"]
@@ -223,77 +240,109 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context, admi
         ? ["cham_cong", "xem_luong", "quan_ly_cham_cong"]
         : ["cham_cong", "xem_luong"];
 
-    // 1. Kiểm tra tài khoản đã tồn tại chưa
-    if (isSupabaseConfigured) {
-      const { data: existingEmp } = await supabase
-        .from("company_employees")
-        .select("id, username")
-        .ilike("username", trimmedUsername)
-        .maybeSingle();
+    // 1. Kiểm tra tài khoản đã tồn tại chưa trên SQL Server
+    try {
+      const pool = await getSqlPool();
+      const dupReq = pool.request();
+      dupReq.input("uname", sql.NVarChar, trimmedUsername);
+      dupReq.input("email", sql.NVarChar, effectiveEmail);
 
-      if (existingEmp) {
+      const dupCheck = await dupReq.query(`
+        SELECT TOP 1 id, username FROM nhan_vien WHERE username = @uname OR email = @email
+      `);
+
+      if (dupCheck.recordset.length > 0) {
         return NextResponse.json(
-          { success: false, message: `Tên đăng nhập "${trimmedUsername}" đã tồn tại.` },
+          { success: false, message: `Tên đăng nhập "${trimmedUsername}" hoặc email đã tồn tại.` },
           { status: 409 }
         );
       }
-    }
 
-    const newEmpId = `emp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const newRecord = {
-      id: newEmpId,
-      username: trimmedUsername,
-      password: String(password).trim() || "123456",
-      full_name: effectiveName,
-      employee_code: effectiveCode,
-      email: effectiveEmail,
-      phone: phone?.trim() || "",
-      role: normalizedRole,
-      department: department.trim(),
-      position: position.trim(),
-      base_salary: Number(base_salary) || 12000000,
-      permissions,
-      status: "active",
-      created_at: new Date().toISOString(),
-    };
+      // 2. Chèn vào SQL Server bảng nhan_vien
+      const newEmpId = `emp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      const insReq = pool.request();
+      insReq.input("id", sql.NVarChar, newEmpId);
+      insReq.input("username", sql.NVarChar, trimmedUsername);
+      insReq.input("password", sql.NVarChar, String(password).trim() || "123456");
+      insReq.input("full_name", sql.NVarChar, effectiveName);
+      insReq.input("employee_code", sql.NVarChar, effectiveCode);
+      insReq.input("email", sql.NVarChar, effectiveEmail);
+      insReq.input("phone", sql.NVarChar, String(phone || "").trim());
+      insReq.input("role", sql.NVarChar, normalizedRole);
+      insReq.input("department", sql.NVarChar, String(department || "").trim());
+      insReq.input("position", sql.NVarChar, String(position || "").trim());
+      insReq.input("base_salary", sql.Decimal(18, 2), Number(base_salary) || 12000000);
+      insReq.input("permissions", sql.NVarChar, JSON.stringify(permissions));
+      insReq.input("status", sql.NVarChar, "active");
 
-    // 2. Lưu vào Supabase bảng company_employees
-    if (isSupabaseConfigured) {
-      try {
-        const { error: sbErr } = await supabase.from("company_employees").insert([newRecord]);
-        if (sbErr) {
-          console.warn("Lỗi insert company_employees trên Supabase:", sbErr.message);
-        }
-      } catch (err: unknown) {
-        console.warn("Ngoại lệ khi insert Supabase:", (err instanceof Error ? err.message : String(err)));
+      await insReq.query(`
+        INSERT INTO nhan_vien (
+          id, username, password, full_name, employee_code, email, phone, 
+          role, department, position, base_salary, permissions, status, created_at, updated_at
+        ) VALUES (
+          @id, @username, @password, @full_name, @employee_code, @email, @phone, 
+          @role, @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE()
+        );
+      `);
+
+      // 3. Đồng bộ vào local store company-data.json
+      const store = getLocalData();
+      if (!store.employees) store.employees = [];
+      const newEmpObj: Record<string, unknown> = {
+        id: newEmpId,
+        username: trimmedUsername,
+        password: String(password).trim() || "123456",
+        full_name: effectiveName,
+        employee_code: effectiveCode,
+        email: effectiveEmail,
+        phone: String(phone || "").trim(),
+        role: normalizedRole,
+        department: String(department || "").trim(),
+        position: String(position || "").trim(),
+        base_salary: Number(base_salary) || 12000000,
+        salary: Number(base_salary) || 12000000,
+        permissions,
+        status: "active",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const existIdx = store.employees.findIndex((e) => e.id === newEmpId || e.username === trimmedUsername);
+      if (existIdx >= 0) {
+        store.employees[existIdx] = newEmpObj;
+      } else {
+        store.employees.unshift(newEmpObj);
       }
-    }
+      saveLocalData(store);
 
-    // 3. Lưu vào local JSON store
-    const store = getLocalData();
-    store.employees = store.employees || [];
-    store.employees.unshift(newRecord);
-    saveLocalData(store);
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: `Đã tạo tài khoản thành công cho ${effectiveName} với vai trò ${normalizedRole}.`,
-        user: {
-          id: newRecord.id,
-          name: newRecord.full_name,
-          full_name: newRecord.full_name,
-          username: newRecord.username,
-          email: newRecord.email,
-          role: newRecord.role,
-          department: newRecord.department,
-          position: newRecord.position,
-          status: newRecord.status,
-          created_at: newRecord.created_at,
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Đã tạo tài khoản thành công cho ${effectiveName} với vai trò ${normalizedRole}.`,
+          user: {
+            id: newEmpId,
+            name: effectiveName,
+            full_name: effectiveName,
+            username: trimmedUsername,
+            email: effectiveEmail,
+            role: normalizedRole,
+            department: String(department),
+            position: String(position),
+            status: "active",
+            created_at: new Date().toISOString(),
+          },
         },
-      },
-      { status: 201 }
-    );
+        { status: 201 }
+      );
+    } catch (dbErr: unknown) {
+      console.warn("Lỗi ghi SQL Server:", dbErr);
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Lỗi kết nối cơ sở dữ liệu: " + (dbErr instanceof Error ? dbErr.message : String(dbErr)),
+        },
+        { status: 500 }
+      );
+    }
   } catch (error: unknown) {
     return NextResponse.json(
       {

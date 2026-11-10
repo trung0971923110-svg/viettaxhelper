@@ -85,27 +85,23 @@ export default function AIChatBox() {
 
   return (
     <>
-      {/* 1. NÚT NỔI TRIGGER (Khi box chat đang đóng) */}
+      {/* 1. NÚT NỔI TRIGGER (Khi box chat đang đóng) - Thiết kế gọn gàng, không che khuất bảng biểu kế toán */}
       {!isOpen && (
-        <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 animate-in fade-in zoom-in duration-200">
+        <div className="ai-chat-fab print:hidden fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-40 animate-in fade-in zoom-in duration-200 opacity-95 hover:opacity-100 transition-opacity">
           <button
             onClick={openChat}
-            className="group flex items-center gap-2.5 px-4 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white rounded-full shadow-lg shadow-emerald-600/30 hover:shadow-xl hover:shadow-emerald-500/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-emerald-400/30"
+            className="group flex items-center justify-center sm:gap-2 w-11 h-11 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white rounded-full shadow-lg shadow-emerald-600/30 hover:shadow-emerald-500/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-emerald-400/40 select-none cursor-pointer"
             title="Mở Trợ lý Pháp lý & Thuế AI VietTax"
+            aria-label="Mở Trợ lý Pháp lý & Thuế AI VietTax"
           >
-            <div className="relative">
-              <Sparkles size={20} className="animate-pulse text-amber-300" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-emerald-600"></span>
+            <div className="relative flex items-center justify-center">
+              <Sparkles size={18} className="animate-pulse text-amber-300 sm:w-4 sm:h-4" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-emerald-700 sm:w-2 sm:h-2 sm:border"></span>
             </div>
-            <div className="flex flex-col text-left">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-bold tracking-wide">Trợ lý AI</span>
-                <span className="px-1.5 py-0.2 text-[9px] font-extrabold bg-white/20 text-white rounded-full">
-                  Gemini
-                </span>
-              </div>
-              <span className="text-[10px] text-emerald-100 hidden sm:block -mt-0.5">
-                Tư duy sâu & Quyết toán 2026
+            <div className="hidden sm:flex items-center gap-1.5 text-left">
+              <span className="text-xs font-bold tracking-wide">Trợ lý AI</span>
+              <span className="px-1.5 py-0.2 text-[8px] font-extrabold bg-white/20 text-white rounded-full">
+                Gemini
               </span>
             </div>
           </button>
@@ -115,10 +111,10 @@ export default function AIChatBox() {
       {/* 2. CHAT BOX KHI ĐANG MỞ */}
       {isOpen && (
         <div
-          className={`fixed right-3 sm:right-6 bottom-3 sm:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[440px] transition-all duration-200 ease-out ${
+          className={`print:hidden fixed right-3 sm:right-6 bottom-16 md:bottom-6 z-50 w-[calc(100vw-1.5rem)] sm:w-[440px] transition-all duration-200 ease-out ${
             isMinimized
               ? "h-14 overflow-hidden rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
-              : "h-[620px] max-h-[calc(100vh-4.5rem)] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+              : "h-[620px] max-h-[calc(100vh-5.5rem)] md:max-h-[calc(100vh-4.5rem)] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
           }`}
         >
           {/* HEADER CHAT BOX */}

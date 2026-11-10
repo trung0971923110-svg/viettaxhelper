@@ -100,6 +100,31 @@ export async function POST(request: Request) {
         );
       }
 
+      const reqAmount = Number(body.advance_amount);
+      const maxLimit = Number(body.max_advance_limit) || 0;
+      const accruedDays = Number(body.accrued_days) || 0;
+
+      // Chặn tạo đơn tạm ứng khi nhân viên chưa có ngày công tích lũy (0 công)
+      if (accruedDays <= 0 && !isElevated) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Bạn chưa có ngày công thực tế tích lũy trong tháng (0 công). Chính sách EWA chỉ cho phép tạm ứng khi đã có ngày làm việc thực tế.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (maxLimit > 0 && reqAmount > maxLimit && !isElevated) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Số tiền tạm ứng (${reqAmount.toLocaleString("vi-VN")} đ) vượt quá trần an toàn EWA (${maxLimit.toLocaleString("vi-VN")} đ - tối đa 70% lương công tích lũy). Vui lòng điều chỉnh lại số tiền để bảo đảm an toàn quỹ lương.`,
+          },
+          { status: 400 }
+        );
+      }
+
       const res = await createSalaryAdvance({
         employee_id: targetEmpId,
         employee_name: targetEmpName,
@@ -167,6 +192,44 @@ export async function POST(request: Request) {
       }
 
       const finalAmount = body.advance_amount !== undefined ? Number(body.advance_amount) : (body.amount !== undefined ? Number(body.amount) : undefined);
+      const approvedAmt = isElevated && body.approved_amount !== undefined ? Number(body.approved_amount) : finalAmount;
+      const targetLimit = Number(existing.max_advance_limit) || 0;
+      const accruedDays = Number(existing.accrued_days || 0);
+
+      // Chặn duyệt đơn khi nhân sự chưa có ngày công thực tế (0 công) để loại bỏ rủi ro âm lương
+      if (
+        isElevated &&
+        (body.status === "approved" || body.status === "disbursed") &&
+        (accruedDays <= 0 || targetLimit <= 0) &&
+        !body.allow_overlimit_override
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Không thể phê duyệt tạm ứng EWA cho nhân sự chưa có ngày công tích lũy trong kỳ (0 công). Rủi ro âm lương và nợ khó đòi!",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Chặn duyệt vượt trần an toàn EWA (70% lương công tích lũy) để ngăn ngừa nợ khó đòi
+      if (
+        isElevated &&
+        (body.status === "approved" || body.status === "disbursed") &&
+        targetLimit > 0 &&
+        approvedAmt !== undefined &&
+        approvedAmt > targetLimit &&
+        !body.allow_overlimit_override
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Số tiền duyệt (${approvedAmt.toLocaleString("vi-VN")} đ) vượt quá trần an toàn EWA (${targetLimit.toLocaleString("vi-VN")} đ - tối đa 70% công tích lũy). Rủi ro nợ khó đòi và thâm hụt quỹ lương nếu nhân viên nghỉ việc đột xuất!`,
+          },
+          { status: 400 }
+        );
+      }
+
       const reviewerName = isElevated ? (body.reviewer || user.full_name || user.username || "Quản trị viên") : (user.full_name || user.username || "Nhân viên");
       const reviewerRole = roleUpper || "EMPLOYEE";
 

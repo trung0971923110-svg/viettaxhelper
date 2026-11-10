@@ -40,5 +40,13 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local agent skills
-antigravity skills/
+# backups and archives
+.antigravity/backups/
+*.zip
+*.exe
+
+scratch/
+.antigravity/
+
+.agents/
+

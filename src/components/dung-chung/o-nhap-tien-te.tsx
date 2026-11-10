@@ -10,6 +10,7 @@ export default function CurrencyInput({
   id,
   disabled = false,
   suffix = "VNĐ",
+  compact = false,
 }: {
   value: number;
   onChange: (val: number) => void;
@@ -18,6 +19,7 @@ export default function CurrencyInput({
   id?: string;
   disabled?: boolean;
   suffix?: string;
+  compact?: boolean;
 }) {
   const [displayValue, setDisplayValue] = useState(() =>
     value > 0 ? new Intl.NumberFormat("vi-VN").format(value) : ""
@@ -52,11 +54,22 @@ export default function CurrencyInput({
   };
 
   const hasCustomHeight = className.includes("h-") || className.includes("py-");
+  const hasCustomPadding = className.includes("pl-") || className.includes("pr-") || className.includes("px-") || className.includes("p-");
   const hasCustomTextSize = className.includes("text-");
   const hasCustomFontWeight = className.includes("font-");
   const hasCustomBg = className.includes("bg-");
   const hasCustomBorder = className.includes("border-");
   const hasCustomFocus = className.includes("focus:border-") || className.includes("focus:ring-");
+  const hasCustomRounded = className.includes("rounded-");
+
+  const defaultPadding = hasCustomPadding
+    ? ""
+    : compact
+    ? "pl-2 pr-6"
+    : "pl-4 pr-11";
+  const defaultHeight = hasCustomHeight ? "" : compact ? "py-1 h-8" : "py-2.5";
+  const defaultTextSize = hasCustomTextSize ? "" : compact ? "text-xs" : "text-sm";
+  const defaultRounded = hasCustomRounded ? "" : compact ? "rounded-lg" : "rounded-xl";
 
   return (
     <div className="relative w-full">
@@ -69,21 +82,17 @@ export default function CurrencyInput({
         onChange={handleChange}
         onBlur={handleBlur}
         placeholder={placeholder}
-        className={`w-full pl-4 pr-11 ${
-          hasCustomHeight ? "" : "py-2.5"
-        } ${
+        className={`w-full ${defaultPadding} ${defaultHeight} ${
           hasCustomBg ? "" : "bg-white dark:bg-slate-800"
         } text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border ${
           hasCustomBorder ? "" : "border-slate-300 dark:border-slate-600"
-        } rounded-xl font-mono tabular-nums ${
-          hasCustomTextSize ? "" : "text-sm"
-        } ${
+        } ${defaultRounded} font-mono tabular-nums ${defaultTextSize} ${
           hasCustomFontWeight ? "" : "font-semibold"
         } transition-all focus:outline-none ${
           hasCustomFocus ? "" : "focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
         } disabled:opacity-50 disabled:bg-slate-100 dark:disabled:bg-slate-900 ${className}`}
       />
-      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500 pointer-events-none select-none tracking-wider">
+      <span className={`absolute ${compact ? "right-2 text-[10px]" : "right-4 text-xs"} top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 pointer-events-none select-none tracking-wider`}>
         {suffix}
       </span>
     </div>

@@ -7,6 +7,7 @@ import {
   AttendanceRecord,
 } from "@/types/cham-cong";
 import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
 
 // Helper chuyển đổi HH:mm:ss sang phút
@@ -53,6 +54,76 @@ export async function getRawPunchLogs(filter?: {
     saveDataFile(store);
   }
 
+  // 1.5. ĐỒNG BỘ TRỰC TIẾP TỪ SQL SERVER 2019 LOCAL (bảng nhat_ky_quet_the)
+  try {
+    const pool = await getSqlPool();
+    let query = `
+      SELECT 
+        p.*,
+        e.full_name AS e_full_name,
+        e.employee_code AS e_code,
+        e.department AS e_department
+      FROM nhat_ky_quet_the p
+      LEFT JOIN nhan_vien e ON (p.employee_id = e.id OR p.employee_code = e.employee_code)
+      WHERE 1=1
+    `;
+    const req = pool.request();
+    if (filter?.employeeId) {
+      req.input("sqlEmpId", sql.NVarChar(100), filter.employeeId);
+      query += " AND (p.employee_id = @sqlEmpId OR p.employee_code = @sqlEmpId)";
+    }
+    if (filter?.fromDate) {
+      req.input("sqlFromDate", sql.NVarChar(50), filter.fromDate);
+      query += " AND p.date >= @sqlFromDate";
+    }
+    if (filter?.toDate) {
+      req.input("sqlToDate", sql.NVarChar(50), filter.toDate);
+      query += " AND p.date <= @sqlToDate";
+    }
+    if (filter?.month) {
+      req.input("sqlMonth", sql.NVarChar(50), `${filter.month}%`);
+      query += " AND p.date LIKE @sqlMonth";
+    }
+    if (filter?.department) {
+      req.input("sqlDept", sql.NVarChar(100), filter.department);
+      query += " AND (p.department = @sqlDept OR e.department = @sqlDept)";
+    }
+    query += " ORDER BY p.date DESC, p.time DESC";
+    const res = await req.query(query);
+    if (res.recordset && res.recordset.length > 0) {
+      const localIds = new Set((store.raw_punch_logs || []).map((l) => l.id));
+      let hasNew = false;
+      for (const r of res.recordset) {
+        const sqlLog: RawPunchLog = {
+          id: String(r.id),
+          employee_id: String(r.employee_id || ""),
+          employee_code: String(r.e_code || r.employee_code || "NV"),
+          employee_name: String(r.e_full_name || r.employee_name || "Nhân viên"),
+          department: String(r.e_department || r.department || "Văn phòng"),
+          date: String(r.date),
+          time: String(r.time),
+          device: (r.device && r.device !== "Kiosk QR Lễ Tân" && r.device !== "Camera Quét QR") ? String(r.device) : "QR Chấm Công",
+          machine_status: (r.machine_status as RawPunchLog["machine_status"]) || "Vào",
+          verify_type: String(r.verify_type || "Mã QR Động"),
+          source: (r.source === "manual" || r.source === "web" ? r.source : "machine") as "machine" | "manual" | "web",
+          note: r.note ? String(r.note) : undefined,
+          timestamp: r.timestamp ? String(r.timestamp) : undefined,
+          created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+        };
+        if (!localIds.has(sqlLog.id)) {
+          store.raw_punch_logs.push(sqlLog);
+          localIds.add(sqlLog.id);
+          hasNew = true;
+        }
+      }
+      if (hasNew) {
+        saveDataFile(store);
+      }
+    }
+  } catch (err) {
+    console.warn("Lỗi đồng bộ nhat_ky_quet_the từ SQL Server:", err);
+  }
+
   // 2. Đồng bộ nền từ Supabase để bổ sung dữ liệu chưa có trong local (nếu có kết nối)
   if (isSupabaseConfigured) {
     try {
@@ -83,7 +154,7 @@ export async function getRawPunchLogs(filter?: {
         // Merge: thêm các bản ghi từ Supabase mà local chưa có
         const localIds = new Set((store.raw_punch_logs || []).map((l) => l.id));
         let hasNew = false;
-        for (const sbLog of data as RawPunchLog[]) {
+        for (const sbLog of (data as unknown as RawPunchLog[])) {
           if (!localIds.has(sbLog.id)) {
             store.raw_punch_logs.push(sbLog);
             hasNew = true;
@@ -261,6 +332,11 @@ export async function saveRawPunchLog(
 
       saveDataFile(store);
 
+      // Tự động đồng bộ sang Microsoft SQL Server 2019
+      import("./dich-vu-dong-bo-sqlserver")
+        .then((m) => m.syncSinglePunchLogToSql(updatedLog))
+        .catch((err) => console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err));
+
       if (isSupabaseConfigured) {
         Promise.resolve(supabase.from("raw_punch_logs").upsert(updatedLog)).catch(() => {});
       }
@@ -302,6 +378,12 @@ export async function saveRawPunchLog(
       if (punch.note) existingOut.note = punch.note;
 
       saveDataFile(store);
+
+      // Tự động đồng bộ sang Microsoft SQL Server 2019
+      import("./dich-vu-dong-bo-sqlserver")
+        .then((m) => m.syncSinglePunchLogToSql(existingOut))
+        .catch((err) => console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err));
+
       if (isSupabaseConfigured) {
         Promise.resolve(supabase.from("raw_punch_logs").upsert(existingOut)).catch(() => {});
       }
@@ -321,6 +403,11 @@ export async function saveRawPunchLog(
 
   store.raw_punch_logs.unshift(newLog);
   saveDataFile(store);
+
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSinglePunchLogToSql(newLog))
+    .catch((err) => console.warn("Lỗi sync quẹt thẻ mới sang SQL Server:", err));
 
   if (isSupabaseConfigured) {
     Promise.resolve(
@@ -353,6 +440,11 @@ export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?:
       console.log(
         `[Audit Trail] Đã xóa lượt quẹt thẻ ID=${id} (${targetLog?.employee_name || "NV"} - ${targetLog?.date} ${targetLog?.time}) bởi ${deletedBy || "Admin"}. Lý do: ${reason || "Không nêu lý do"}`
       );
+
+      // Tự động xóa khỏi Microsoft SQL Server 2019
+      import("./dich-vu-dong-bo-sqlserver")
+        .then((m) => m.deletePunchLogFromSql(id))
+        .catch((err) => console.warn("Lỗi sync xóa quẹt thẻ khỏi SQL Server:", err));
     }
   }
 
@@ -500,6 +592,14 @@ export async function adjustDayPunches(
 
   saveDataFile(store);
 
+  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019 (Bảng nhat_ky_quet_the)
+  import("./dich-vu-dong-bo-sqlserver")
+    .then(async (m) => {
+      if (inLog) await m.syncSinglePunchLogToSql(inLog);
+      if (outLog) await m.syncSinglePunchLogToSql(outLog);
+    })
+    .catch((err) => console.warn("Lỗi sync quẹt thẻ hiệu chỉnh sang SQL Server:", err));
+
   // Đồng bộ lên Supabase nếu có cấu hình
   if (isSupabaseConfigured) {
     if (inLog) {
@@ -564,7 +664,7 @@ export async function getLeaveRecords(filter?: {
       if (!error && data && data.length > 0) {
         const localMap = new Map((store.leave_records || []).map((l, idx) => [l.id, idx]));
         let hasChanges = false;
-        for (const sbLeave of data as LeaveRecord[]) {
+        for (const sbLeave of (data as unknown as LeaveRecord[])) {
           if (!localMap.has(sbLeave.id)) {
             store.leave_records.push(sbLeave);
             localMap.set(sbLeave.id, store.leave_records.length - 1);
@@ -653,6 +753,11 @@ export async function saveLeaveRecord(
   }
   saveDataFile(store);
 
+  // Tự động đồng bộ sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleLeaveToSql(newLeave))
+    .catch((err) => console.warn("Lỗi sync nghỉ phép sang SQL Server:", err));
+
   // 2. ĐỒNG BỘ LÊN SUPABASE SAU (async, không chặn)
   if (isSupabaseConfigured) {
     Promise.resolve(
@@ -685,7 +790,7 @@ export async function updateLeaveRecordStatus(
     try {
       const { data } = await supabase.from("leave_records").select("*").eq("id", id).maybeSingle();
       if (data) {
-        store.leave_records.unshift(data as LeaveRecord);
+        store.leave_records.unshift(data as unknown as LeaveRecord);
         idx = 0;
       }
     } catch (e) {
@@ -702,13 +807,19 @@ export async function updateLeaveRecordStatus(
     }
   }
 
-  if (idx === -1) return null;
+  if (idx === -1 || !store.leave_records || !store.leave_records[idx]) return null;
 
-  store.leave_records[idx].status = status;
+  const updatedLeave = store.leave_records[idx];
+  updatedLeave.status = status;
   if (approvedBy) {
-    store.leave_records[idx].approved_by = approvedBy;
+    updatedLeave.approved_by = approvedBy;
   }
   saveDataFile(store);
+
+  // Tự động đồng bộ sang Microsoft SQL Server 2019
+  import("./dich-vu-dong-bo-sqlserver")
+    .then((m) => m.syncSingleLeaveToSql(updatedLeave))
+    .catch((err) => console.warn("Lỗi sync update nghỉ phép sang SQL Server:", err));
 
   // 2. ĐỒNG BỘ LÊN SUPABASE
   if (isSupabaseConfigured) {
@@ -746,6 +857,11 @@ export async function deleteLeaveRecord(id: string): Promise<boolean> {
       store.leave_records.splice(idx, 1);
       saveDataFile(store);
       deleted = true;
+
+      // Tự động xóa khỏi Microsoft SQL Server 2019
+      import("./dich-vu-dong-bo-sqlserver")
+        .then((m) => m.deleteLeaveFromSql(targetId))
+        .catch((err) => console.warn("Lỗi sync xóa nghỉ phép khỏi SQL Server:", err));
     }
   }
 
@@ -904,6 +1020,9 @@ export async function calculateMonthlyAttendance(
         dateObj,
         timeIn,
         timeOut,
+        shifts: store.shifts,
+        schedules: store.schedules,
+        assignments: store.assignments,
       });
 
       let shiftCode = resolvedShiftCode;
@@ -977,7 +1096,7 @@ export async function calculateMonthlyAttendance(
           if (elapsed >= (targetHours * 60) * 0.85) {
             workDay = 1.0 * (shiftObj.workCoefficient || 1.0);
           } else if (elapsed >= (targetHours * 60) * 0.4) {
-            workDay = 0.5;
+            workDay = 0.5 * (shiftObj.workCoefficient || 1.0);
           } else {
             workDay = 0;
           }
@@ -1118,6 +1237,17 @@ export async function calculateMonthlyAttendance(
   );
   store.attendance = [...newAttendanceRecords, ...otherMonthAttendance];
   saveDataFile(store);
+
+  // Đồng bộ sang Microsoft SQL Server 2019
+  if (newAttendanceRecords.length > 0) {
+    import("./dich-vu-dong-bo-sqlserver")
+      .then(async (m) => {
+        for (const rec of newAttendanceRecords) {
+          await m.syncSingleAttendanceToSql(rec);
+        }
+      })
+      .catch((sqlErr) => console.warn("Lỗi sync attendance sang SQL Server:", sqlErr));
+  }
 
   // Đồng bộ Supabase nếu đã kết nối
   if (isSupabaseConfigured && newAttendanceRecords.length > 0) {

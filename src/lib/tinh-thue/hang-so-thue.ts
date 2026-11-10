@@ -65,10 +65,10 @@ export function getCurrentPeriod(): Period {
   return 'H1_2026';
 }
 
-export function getConfig(period: Period = getCurrentPeriod()) {
-  const isProposed = period === 'H2_2026';
+export function getConfig(period: Period = getCurrentPeriod(), forceProposedTax: boolean = false) {
+  const isH2 = period === 'H2_2026';
   
-  const baseSalary = isProposed ? BASE_SALARY_H2_2026 : BASE_SALARY_H1_2026;
+  const baseSalary = isH2 ? BASE_SALARY_H2_2026 : BASE_SALARY_H1_2026;
   
   const bhtnCap: Record<string, number> = {
     'I': REGIONAL_MIN_WAGES['I'] * 20,
@@ -77,10 +77,12 @@ export function getConfig(period: Period = getCurrentPeriod()) {
     'IV': REGIONAL_MIN_WAGES['IV'] * 20,
   };
   
+  // Chuẩn luật Thuế TNCN hiện hành (NQ 954/2020: 11tr bản thân, 4.4tr người phụ thuộc, 7 bậc).
+  // Chỉ khi cố tình bật cờ mô phỏng dự thảo (forceProposedTax = true) mới áp dụng 15.5tr/6.2tr (Biểu 5 bậc).
   const taxConfig: TaxConfig = {
-    brackets: isProposed ? TAX_BRACKETS_5 : TAX_BRACKETS_7,
-    personalDeduction: isProposed ? PERSONAL_DEDUCTION_PROPOSED : PERSONAL_DEDUCTION_CURRENT,
-    dependentDeduction: isProposed ? DEPENDENT_DEDUCTION_PROPOSED : DEPENDENT_DEDUCTION_CURRENT,
+    brackets: forceProposedTax ? TAX_BRACKETS_5 : TAX_BRACKETS_7,
+    personalDeduction: forceProposedTax ? PERSONAL_DEDUCTION_PROPOSED : PERSONAL_DEDUCTION_CURRENT,
+    dependentDeduction: forceProposedTax ? DEPENDENT_DEDUCTION_PROPOSED : DEPENDENT_DEDUCTION_CURRENT,
   };
   
   const insuranceConfig: InsuranceConfig = {
