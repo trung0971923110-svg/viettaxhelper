@@ -1,4 +1,6 @@
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
+import { CompanyAnnouncement } from "@/lib/dich-vu/dich-vu-thong-bao";
+import { DependentItem } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { ensureDataFile, saveDataFile } from "./dich-vu-nhan-vien";
 import {
   AttendanceRecord,
@@ -21,6 +23,8 @@ export interface SyncBiDirectionalResult {
     phong_ban: { inSql: number; inLocal: number; syncedToSql: number; syncedToLocal: number };
     tam_ung_luong: { inSql: number; inLocal: number; syncedToSql: number; syncedToLocal: number };
     bang_luong: { inSql: number; inLocal: number; syncedToSql: number; syncedToLocal: number };
+    thong_bao: { inSql: number; inLocal: number; syncedToSql: number; syncedToLocal: number };
+    nguoi_phu_thuoc: { inSql: number; inLocal: number; syncedToSql: number; syncedToLocal: number };
   };
 }
 
@@ -51,7 +55,7 @@ export async function syncSingleAttendanceToSql(rec: AttendanceRecord): Promise<
     req.input("note", sql.NVarChar(sql.MAX), rec.note || null);
 
     await req.query(`
-      MERGE INTO cham_cong AS target
+      MERGE INTO cham_cong WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -116,7 +120,7 @@ export async function syncSinglePunchLogToSql(log: RawPunchLog): Promise<boolean
     req.input("timestamp", sql.NVarChar(100), log.timestamp || new Date().toISOString());
 
     await req.query(`
-      MERGE INTO nhat_ky_quet_the AS target
+      MERGE INTO nhat_ky_quet_the WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -215,43 +219,81 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
     req.input("bank_account_name", sql.NVarChar(255), emp.bank_account_name || (empRecord.bankAccountName as string) || null);
     req.input("email_notifications", sql.Bit, emp.email_notifications !== false ? 1 : 0);
     req.input("sms_notifications", sql.Bit, emp.sms_notifications ? 1 : 0);
+    req.input("birth_date", sql.NVarChar(50), emp.birth_date || emp.birthDate || (empRecord.birthDate as string) || null);
+    req.input("gender", sql.NVarChar(20), emp.gender || (empRecord.gender as string) || null);
+    req.input("id_card", sql.NVarChar(50), emp.id_card || emp.idCard || (empRecord.idCard as string) || (empRecord.idCardNumber as string) || null);
+    req.input("id_card_date", sql.NVarChar(50), emp.id_card_date || emp.idCardDate || (empRecord.idCardDate as string) || null);
+    req.input("id_card_place", sql.NVarChar(255), emp.id_card_place || emp.idCardPlace || (empRecord.idCardPlace as string) || null);
+    req.input("address", sql.NVarChar(500), emp.address || (empRecord.address as string) || null);
+    req.input("hometown", sql.NVarChar(255), emp.hometown || (empRecord.hometown as string) || null);
+    req.input("join_date", sql.NVarChar(50), emp.join_date || emp.joinDate || (empRecord.joinDate as string) || null);
+    req.input("leave_date", sql.NVarChar(50), emp.leave_date || emp.leaveDate || (empRecord.leaveDate as string) || null);
+    req.input("attendance_code", sql.NVarChar(50), emp.attendance_code || emp.attendanceCode || (empRecord.attendanceCode as string) || (empRecord.biometricId as string) || null);
+    req.input("tax_code", sql.NVarChar(50), emp.tax_code || emp.taxCode || (empRecord.taxCode as string) || null);
+    req.input("dependents_count", sql.Int, emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : (empRecord.dependentsCount !== undefined ? Number(empRecord.dependentsCount) : 0)));
+    req.input("contract_type", sql.NVarChar(100), emp.contract_type || emp.contractType || (empRecord.contractType as string) || null);
+    req.input("is_overtime_eligible", sql.Bit, emp.is_overtime_eligible !== false && emp.isOvertimeEligible !== false ? 1 : 0);
+    req.input("avatar_url", sql.NVarChar(500), emp.avatar_url || emp.avatarUrl || (empRecord.avatarUrl as string) || null);
 
     await req.query(`
-      MERGE INTO nhan_vien AS target
-      USING (SELECT @id AS id) AS source
-      ON target.id = source.id
+      MERGE INTO nhan_vien WITH (HOLDLOCK) AS target
+      USING (SELECT @id AS id, @username AS username, @employee_code AS employee_code) AS source
+      ON target.id = source.id 
+         OR (source.username IS NOT NULL AND target.username = source.username)
+         OR (source.employee_code IS NOT NULL AND target.employee_code = source.employee_code)
       WHEN MATCHED THEN
         UPDATE SET 
           username = COALESCE(@username, target.username),
           password = COALESCE(@password, target.password),
-          full_name = @full_name,
-          employee_code = @employee_code,
-          email = @email,
-          phone = @phone,
-          role = @role,
-          department = @department,
-          position = @position,
-          base_salary = @base_salary,
-          permissions = @permissions,
-          status = @status,
-          phone_number = @phone_number,
-          bank_name = @bank_name,
-          bank_account_number = @bank_account_number,
-          bank_account_name = @bank_account_name,
-          email_notifications = @email_notifications,
-          sms_notifications = @sms_notifications,
+          full_name = COALESCE(@full_name, target.full_name),
+          employee_code = COALESCE(@employee_code, target.employee_code),
+          email = COALESCE(@email, target.email),
+          phone = COALESCE(@phone, target.phone),
+          role = COALESCE(@role, target.role),
+          department = COALESCE(@department, target.department),
+          position = COALESCE(@position, target.position),
+          base_salary = COALESCE(@base_salary, target.base_salary),
+          permissions = COALESCE(@permissions, target.permissions),
+          status = COALESCE(@status, target.status),
+          phone_number = COALESCE(@phone_number, target.phone_number),
+          bank_name = COALESCE(@bank_name, target.bank_name),
+          bank_account_number = COALESCE(@bank_account_number, target.bank_account_number),
+          bank_account_name = COALESCE(@bank_account_name, target.bank_account_name),
+          email_notifications = COALESCE(@email_notifications, target.email_notifications),
+          sms_notifications = COALESCE(@sms_notifications, target.sms_notifications),
+          birth_date = COALESCE(@birth_date, target.birth_date),
+          gender = COALESCE(@gender, target.gender),
+          id_card = COALESCE(@id_card, target.id_card),
+          id_card_date = COALESCE(@id_card_date, target.id_card_date),
+          id_card_place = COALESCE(@id_card_place, target.id_card_place),
+          address = COALESCE(@address, target.address),
+          hometown = COALESCE(@hometown, target.hometown),
+          join_date = COALESCE(@join_date, target.join_date),
+          leave_date = COALESCE(@leave_date, target.leave_date),
+          attendance_code = COALESCE(@attendance_code, target.attendance_code),
+          tax_code = COALESCE(@tax_code, target.tax_code),
+          dependents_count = COALESCE(@dependents_count, target.dependents_count),
+          contract_type = COALESCE(@contract_type, target.contract_type),
+          is_overtime_eligible = COALESCE(@is_overtime_eligible, target.is_overtime_eligible),
+          avatar_url = COALESCE(@avatar_url, target.avatar_url),
           updated_at = GETDATE()
       WHEN NOT MATCHED THEN
         INSERT (
           id, username, password, full_name, employee_code, email, phone, role,
           department, position, base_salary, permissions, status, created_at, updated_at,
           phone_number, bank_name, bank_account_number, bank_account_name,
-          email_notifications, sms_notifications
+          email_notifications, sms_notifications,
+          birth_date, gender, id_card, id_card_date, id_card_place, address,
+          hometown, join_date, leave_date, attendance_code, tax_code,
+          dependents_count, contract_type, is_overtime_eligible, avatar_url
         ) VALUES (
           @id, @username, @password, @full_name, @employee_code, @email, @phone, @role,
           @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
           @phone_number, @bank_name, @bank_account_number, @bank_account_name,
-          @email_notifications, @sms_notifications
+          @email_notifications, @sms_notifications,
+          @birth_date, @gender, @id_card, @id_card_date, @id_card_place, @address,
+          @hometown, @join_date, @leave_date, @attendance_code, @tax_code,
+          @dependents_count, @contract_type, @is_overtime_eligible, @avatar_url
         );
 
       -- Đồng bộ cascade sang bảng cham_cong trong SQL Server (Single Source of Truth)
@@ -304,7 +346,7 @@ export async function syncSingleDepartmentToSql(dept: CompanyDepartment): Promis
     req.input("total_salary", sql.Decimal(18, 2), dept.total_salary || 0);
 
     await req.query(`
-      MERGE INTO phong_ban AS target
+      MERGE INTO phong_ban WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -370,7 +412,7 @@ export async function syncSingleLeaveToSql(leave: LeaveRecord): Promise<boolean>
     req.input("approved_by", sql.NVarChar(255), leave.approved_by || null);
 
     await req.query(`
-      MERGE INTO nghi_phep AS target
+      MERGE INTO nghi_phep WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -450,9 +492,17 @@ export async function syncSingleAdvanceToSql(adv: SalaryAdvanceRequest): Promise
     req.input("bank_account_name", adv.bank_account_name || null);
     req.input("payout_method", adv.payout_method || "bank_transfer");
     req.input("recovery_period", adv.recovery_period || "current_month");
+    req.input("net_disbursed_amount", adv.net_disbursed_amount !== undefined ? adv.net_disbursed_amount : null);
+    req.input("audit_logs", adv.audit_logs ? JSON.stringify(adv.audit_logs) : null);
+    req.input("approved_by", adv.approved_by || null);
+    req.input("reviewed_at", adv.reviewed_at || null);
+    req.input("transaction_code", adv.transaction_code || null);
+    req.input("notes", adv.notes || null);
+    req.input("position", adv.position || null);
+    req.input("role", adv.role || null);
 
     await req.query(`
-      MERGE INTO tam_ung_luong AS target
+      MERGE INTO tam_ung_luong WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -476,18 +526,30 @@ export async function syncSingleAdvanceToSql(adv: SalaryAdvanceRequest): Promise
           bank_account_name = @bank_account_name,
           payout_method = @payout_method,
           recovery_period = @recovery_period,
+          net_disbursed_amount = @net_disbursed_amount,
+          audit_logs = @audit_logs,
+          approved_by = @approved_by,
+          reviewed_at = @reviewed_at,
+          transaction_code = @transaction_code,
+          notes = @notes,
+          position = @position,
+          role = @role,
           updated_at = GETDATE()
       WHEN NOT MATCHED THEN
         INSERT (
           id, employee_id, employee_code, employee_name, department, month,
           accrued_days, accrued_salary, max_advance_limit, advance_amount, approved_amount,
           fee_amount, fee_payer, reason, status, bank_name, bank_account_number,
-          bank_account_name, payout_method, recovery_period, created_at, updated_at
+          bank_account_name, payout_method, recovery_period, net_disbursed_amount,
+          audit_logs, approved_by, reviewed_at, transaction_code, notes, position, role,
+          created_at, updated_at
         ) VALUES (
           @id, @employee_id, @employee_code, @employee_name, @department, @month,
           @accrued_days, @accrued_salary, @max_advance_limit, @advance_amount, @approved_amount,
           @fee_amount, @fee_payer, @reason, @status, @bank_name, @bank_account_number,
-          @bank_account_name, @payout_method, @recovery_period, GETDATE(), GETDATE()
+          @bank_account_name, @payout_method, @recovery_period, @net_disbursed_amount,
+          @audit_logs, @approved_by, @reviewed_at, @transaction_code, @notes, @position, @role,
+          GETDATE(), GETDATE()
         );
     `);
     return true;
@@ -601,7 +663,7 @@ export async function syncSinglePayrollToSql(payroll: EnterprisePayrollSyncPaylo
     req.input("note", payroll.note || null);
 
     await req.query(`
-      MERGE INTO bang_luong AS target
+      MERGE INTO bang_luong WITH (HOLDLOCK) AS target
       USING (SELECT @id AS id) AS source
       ON target.id = source.id
       WHEN MATCHED THEN
@@ -785,6 +847,8 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     phong_ban: { inSql: 0, inLocal: 0, syncedToSql: 0, syncedToLocal: 0 },
     tam_ung_luong: { inSql: 0, inLocal: 0, syncedToSql: 0, syncedToLocal: 0 },
     bang_luong: { inSql: 0, inLocal: 0, syncedToSql: 0, syncedToLocal: 0 },
+    thong_bao: { inSql: 0, inLocal: 0, syncedToSql: 0, syncedToLocal: 0 },
+    nguoi_phu_thuoc: { inSql: 0, inLocal: 0, syncedToSql: 0, syncedToLocal: 0 },
   };
 
   // -------------------------------------------------------------
@@ -1174,6 +1238,101 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.bang_luong.inLocal = stats.bang_luong.inSql;
   } catch (err) {
     console.warn("Lỗi kiểm tra bang_luong:", err);
+  }
+
+  // -------------------------------------------------------------
+  // H. BẢNG THÔNG BÁO (thong_bao)
+  // -------------------------------------------------------------
+  try {
+    const sqlAnnRes = await pool.request().query("SELECT * FROM thong_bao");
+    const sqlAnns = (sqlAnnRes.recordset || []) as Record<string, unknown>[];
+    const announcements = (store.announcements || []) as CompanyAnnouncement[];
+    stats.thong_bao.inSql = sqlAnns.length;
+    stats.thong_bao.inLocal = announcements.length;
+
+    const sqlAnnMap = new Map(sqlAnns.map((a) => [String(a.id), a]));
+
+    for (const a of announcements) {
+      if (!sqlAnnMap.has(a.id)) {
+        const req = pool.request();
+        req.input("id", sql.NVarChar(100), a.id);
+        req.input("title", sql.NVarChar(255), a.title);
+        req.input("category", sql.NVarChar(50), a.category);
+        req.input("content", sql.NVarChar(sql.MAX), a.content);
+        req.input("priority", sql.NVarChar(50), a.priority);
+        req.input("author", sql.NVarChar(255), a.author);
+        req.input("author_role", sql.NVarChar(100), a.author_role || null);
+        req.input("target_department", sql.NVarChar(100), a.target_department || "ALL");
+        req.input("document_number", sql.NVarChar(100), a.document_number || null);
+        req.input("attachment_url", sql.NVarChar(500), a.attachment_url || null);
+        req.input("is_pinned", sql.Bit, a.is_pinned ? 1 : 0);
+
+        await req.query(`
+          INSERT INTO thong_bao (
+            id, title, category, content, priority, author, author_role,
+            target_department, document_number, attachment_url, is_pinned, created_at, updated_at
+          ) VALUES (
+            @id, @title, @category, @content, @priority, @author, @author_role,
+            @target_department, @document_number, @attachment_url, @is_pinned, SYSDATETIME(), SYSDATETIME()
+          );
+        `);
+        stats.thong_bao.syncedToSql++;
+      }
+    }
+  } catch (err) {
+    console.warn("Lỗi đồng bộ thong_bao:", err);
+  }
+
+  // -------------------------------------------------------------
+  // I. BẢNG NGƯỜI PHỤ THUỘC (nguoi_phu_thuoc)
+  // -------------------------------------------------------------
+  try {
+    const sqlDepRes = await pool.request().query("SELECT * FROM nguoi_phu_thuoc");
+    const sqlDeps = (sqlDepRes.recordset || []) as Record<string, unknown>[];
+    const dependents = (store.dependents || []) as DependentItem[];
+    stats.nguoi_phu_thuoc.inSql = sqlDeps.length;
+    stats.nguoi_phu_thuoc.inLocal = dependents.length;
+
+    const sqlDepMap = new Map(sqlDeps.map((d) => [String(d.id), d]));
+
+    for (const d of dependents) {
+      if (!sqlDepMap.has(d.id)) {
+        const req = pool.request();
+        req.input("id", sql.NVarChar(100), d.id);
+        req.input("employee_id", sql.NVarChar(100), d.employeeCode || "");
+        req.input("employee_code", sql.NVarChar(50), d.employeeCode || "");
+        req.input("employee_name", sql.NVarChar(255), d.employeeName || "");
+        req.input("department", sql.NVarChar(255), d.department || "");
+        req.input("dependent_name", sql.NVarChar(255), d.dependentName || "");
+        req.input("relationship", sql.NVarChar(100), d.relationship || "");
+        req.input("date_of_birth", sql.NVarChar(50), d.birthDate || "");
+        req.input("tax_id", sql.NVarChar(50), d.taxCode || null);
+        req.input("id_card_number", sql.NVarChar(50), d.idNumber || null);
+        req.input("start_date", sql.NVarChar(50), d.startDate || "2026-01-01");
+        req.input("status", sql.NVarChar(50), d.status || "ACTIVE");
+        req.input("documents_status", sql.NVarChar(50), d.documentsStatus || "VERIFIED");
+        req.input("notes", sql.NVarChar(sql.MAX), d.notes || null);
+        req.input("attached_file_name", sql.NVarChar(255), d.attachedFileName || null);
+        req.input("attached_file_size", sql.NVarChar(50), d.attachedFileSize || null);
+
+        await req.query(`
+          INSERT INTO nguoi_phu_thuoc (
+            id, employee_id, employee_code, employee_name, department,
+            dependent_name, relationship, date_of_birth, tax_id, id_card_number,
+            start_date, status, documents_status, notes, attached_file_name,
+            attached_file_size, created_at, updated_at
+          ) VALUES (
+            @id, @employee_id, @employee_code, @employee_name, @department,
+            @dependent_name, @relationship, @date_of_birth, @tax_id, @id_card_number,
+            @start_date, @status, @documents_status, @notes, @attached_file_name,
+            @attached_file_size, SYSDATETIME(), SYSDATETIME()
+          );
+        `);
+        stats.nguoi_phu_thuoc.syncedToSql++;
+      }
+    }
+  } catch (err) {
+    console.warn("Lỗi đồng bộ nguoi_phu_thuoc:", err);
   }
 
   // Lưu file dữ liệu cục bộ đã được cập nhật

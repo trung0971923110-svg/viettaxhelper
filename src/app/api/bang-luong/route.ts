@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     `;
 
     if (userId) {
-      req.input("userId", sql.NVarChar, userId);
+      req.input("userId", sql.NVarChar(100), userId);
       query += ` WHERE user_id = @userId`;
     }
 
@@ -47,17 +47,17 @@ export async function POST(request: Request) {
     const req = pool.request();
 
     const id = body.id || (typeof crypto !== "undefined" ? crypto.randomUUID() : Date.now().toString());
-    req.input("id", sql.NVarChar, id);
+    req.input("id", sql.NVarChar(100), id);
     req.input("user_id", sql.NVarChar, body.user_id || null);
-    req.input("calculation_direction", sql.NVarChar, body.calculation_direction || "gross-to-net");
+    req.input("calculation_direction", sql.NVarChar(100), body.calculation_direction || "gross-to-net");
     req.input("gross_salary", sql.Decimal(18, 2), body.gross_salary || 0);
     req.input("net_salary", sql.Decimal(18, 2), body.net_salary || 0);
     req.input("insurance_amount", sql.Decimal(18, 2), body.insurance_amount || 0);
     req.input("tax_amount", sql.Decimal(18, 2), body.tax_amount || 0);
     req.input("dependents", sql.Int, body.dependents || 0);
-    req.input("region", sql.NVarChar, body.region || "I");
-    req.input("period", sql.NVarChar, body.period || "H1_2026");
-    req.input("note", sql.NVarChar, body.note || null);
+    req.input("region", sql.NVarChar(100), body.region || "I");
+    req.input("period", sql.NVarChar(100), body.period || "H1_2026");
+    req.input("note", sql.NVarChar(sql.MAX), body.note || null);
 
     const query = `
       INSERT INTO bang_luong (
@@ -97,7 +97,7 @@ export async function DELETE(request: Request) {
 
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("id", sql.NVarChar, id);
+    req.input("id", sql.NVarChar(100), id);
 
     await req.query("DELETE FROM bang_luong WHERE id = @id");
 

@@ -99,11 +99,11 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       try {
         const pool = await getSqlPool();
         const req = pool.request();
-        req.input("id", sql.NVarChar, id);
-        req.input("role", sql.NVarChar, normalizedRole);
+        req.input("id", sql.NVarChar(100), id);
+        req.input("role", sql.NVarChar(100), normalizedRole);
 
         const checkRes = await pool.request()
-          .input("chkId", sql.NVarChar, id)
+          .input("chkId", sql.NVarChar(100), id)
           .query(`SELECT TOP 1 id, position, department FROM nhan_vien WHERE id = @chkId OR username = @chkId`);
         
         let autoPosition: string | undefined = undefined;
@@ -116,7 +116,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
 
         let updateSql = "UPDATE nhan_vien SET role = @role, updated_at = GETDATE()";
         if (autoPosition) {
-          req.input("pos", sql.NVarChar, autoPosition);
+          req.input("pos", sql.NVarChar(255), autoPosition);
           updateSql = "UPDATE nhan_vien SET role = @role, position = @pos, updated_at = GETDATE()";
         }
         updateSql += `

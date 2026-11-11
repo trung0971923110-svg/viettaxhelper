@@ -39,6 +39,11 @@ export async function GET(request: Request) {
           department: authUser.department || "",
           position: authUser.position || "",
           phoneNumber: authUser.phone || null,
+          idCard: null,
+          id_card: null,
+          birthDate: null,
+          birth_date: null,
+          address: null,
           bankName: null,
           bankAccountNumber: null,
           bankAccountName: null,
@@ -134,6 +139,12 @@ export async function PUT(request: Request) {
       password: body.password !== undefined ? body.password : undefined,
       fullName: body.fullName !== undefined ? body.fullName : body.full_name,
       full_name: body.full_name !== undefined ? body.full_name : body.fullName,
+      email: body.email !== undefined ? body.email : undefined,
+      birthDate: body.birthDate !== undefined ? body.birthDate : body.birth_date,
+      birth_date: body.birth_date !== undefined ? body.birth_date : body.birthDate,
+      address: body.address !== undefined ? body.address : undefined,
+      idCard: body.idCard !== undefined ? body.idCard : body.id_card,
+      id_card: body.id_card !== undefined ? body.id_card : body.idCard,
     });
 
     if (result.error || !result.data) {
@@ -163,6 +174,8 @@ export async function PUT(request: Request) {
             ...sessionObj,
             phone: result.data.phoneNumber || sessionObj.phone,
             phoneNumber: result.data.phoneNumber || sessionObj.phoneNumber,
+            email: result.data.email || sessionObj.email,
+            full_name: result.data.full_name || sessionObj.full_name,
           };
           const encoded = encodeSessionCookie(updatedSession);
           response.cookies.set("company_session", encoded, {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyAuthorization } from "@/lib/xac-thuc/phan-quyen";
 import {
   getCompanyShifts,
   saveCompanyShifts,
@@ -80,6 +81,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await verifyAuthorization(request, "SUPER_ADMIN", "ADMIN");
+    if (!auth.authorized) {
+      return auth.response!;
+    }
+
     const body = (await request.json().catch(() => ({}))) as {
       shifts?: ErpShift[];
       schedules?: ErpSchedule[];

@@ -120,8 +120,8 @@ export async function extractUserFromRequest(
           const req = pool.request();
           const empId = user.id || "";
           const empUsername = user.username || "";
-          req.input("id", sql.NVarChar, empId);
-          req.input("username", sql.NVarChar, empUsername);
+          req.input("id", sql.NVarChar(100), empId);
+          req.input("username", sql.NVarChar(100), empUsername);
 
           const result = await req.query(`
             SELECT TOP 1 role, status FROM nhan_vien WHERE id = @id OR username = @username

@@ -24,6 +24,8 @@ import {
   ArrowsClockwise,
   Globe,
   CalendarBlank,
+  IdentificationCard,
+  MapPin,
   DeviceMobile,
   Desktop,
   Database,
@@ -140,6 +142,12 @@ export default function SettingsCenterModal({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
   const [savingPhone, setSavingPhone] = useState(false);
+
+  // Form states - Thông tin nhân sự mở rộng (Email, Ngày sinh, CCCD, Nơi ở)
+  const [emailInput, setEmailInput] = useState("");
+  const [birthDateInput, setBirthDateInput] = useState("");
+  const [idCardInput, setIdCardInput] = useState("");
+  const [addressInput, setAddressInput] = useState("");
 
   // Form states - Mật khẩu & Bảo mật
   const [oldPassword, setOldPassword] = useState("");
@@ -363,6 +371,14 @@ export default function SettingsCenterModal({
           "";
         setPhoneNumber(pPhone);
         setPhoneInput(pPhone);
+        const pEmail = p.email || user?.email || "";
+        setEmailInput(pEmail);
+        const pDob = p.birthDate || p.birth_date || "";
+        setBirthDateInput(pDob ? String(pDob).slice(0, 10) : "");
+        const pIdCard = p.idCard || p.id_card || "";
+        setIdCardInput(pIdCard);
+        const pAddress = p.address || "";
+        setAddressInput(pAddress);
         setEmailNotifications(
           p.emailNotifications !== undefined ? p.emailNotifications : true
         );
@@ -370,6 +386,10 @@ export default function SettingsCenterModal({
         setPhoneNumber(user.phone || "");
         setPhoneInput(user.phone || "");
         setFullNameInput(user.full_name || "");
+        setEmailInput(user.email || "");
+        setBirthDateInput("");
+        setIdCardInput("");
+        setAddressInput("");
       }
     } catch (err) {
       console.error("[SettingsCenterModal] Lỗi load profile:", err);
@@ -430,7 +450,7 @@ export default function SettingsCenterModal({
     };
   }, [isOpen, onClose]);
 
-  // Save Profile (Hợp nhất Họ tên + Số điện thoại trong 1 lần lưu duy nhất)
+  // Save Profile (Hợp nhất Họ tên + SĐT + Email + Ngày sinh + Nơi ở + CCCD trong 1 lần lưu duy nhất)
   const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!fullNameInput.trim()) {
@@ -447,6 +467,21 @@ export default function SettingsCenterModal({
       }
     }
 
+    const cleanEmail = emailInput.trim();
+    if (cleanEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(cleanEmail)) {
+        addToast("error", "Email không hợp lệ", "Vui lòng nhập địa chỉ email đúng định dạng.");
+        return;
+      }
+    }
+
+    const cleanIdCard = idCardInput.trim().replace(/\s+/g, "");
+    if (cleanIdCard && !/^[0-9]{9,12}$/.test(cleanIdCard)) {
+      addToast("error", "Số CCCD không hợp lệ", "Số CCCD/CMND phải gồm 9 đến 12 chữ số hợp lệ.");
+      return;
+    }
+
     try {
       setSavingProfileName(true);
       const res = await fetch("/api/nguoi-dung/ho-so", {
@@ -455,13 +490,29 @@ export default function SettingsCenterModal({
         body: JSON.stringify({
           fullName: fullNameInput.trim(),
           phoneNumber: cleanPhone,
+          email: cleanEmail,
+          birthDate: birthDateInput || null,
+          birth_date: birthDateInput || null,
+          idCard: cleanIdCard || null,
+          id_card: cleanIdCard || null,
+          address: addressInput.trim() || null,
         }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         addToast("success", "Thành công!", "Đã cập nhật thông tin hồ sơ thành công.");
         setPhoneNumber(cleanPhone);
-        if (data.profile) setProfile(data.profile);
+        if (data.profile) {
+          const p = data.profile as UserProfile;
+          setProfile(p);
+          if (p.email) setEmailInput(p.email);
+          const pDob = p.birthDate || p.birth_date || "";
+          if (pDob) setBirthDateInput(String(pDob).slice(0, 10));
+          const pId = p.idCard || p.id_card || "";
+          if (pId) setIdCardInput(pId);
+          const pAddr = p.address || "";
+          if (pAddr) setAddressInput(pAddr);
+        }
       } else {
         addToast("error", "Lỗi cập nhật", data.message || "Không thể cập nhật hồ sơ.");
       }
@@ -1410,6 +1461,85 @@ export default function SettingsCenterModal({
                         10 chữ số (bắt đầu bằng 0 hoặc +84) nhận OTP/khẩn cấp
                       </p>
                     </div>
+
+                    {/* CỘT 3: SỐ CCCD / CMND */}
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <IdentificationCard size={14} className={isSuperAdmin ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"} />
+                        <span>Số CCCD / CMND</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={idCardInput}
+                        onChange={(e) => setIdCardInput(e.target.value.replace(/[^0-9]/g, "").slice(0, 12))}
+                        placeholder="12 chữ số trên CCCD gắn chip"
+                        className={`w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                          isSuperAdmin ? "focus:ring-purple-500/20 focus:border-purple-500" : "focus:ring-blue-500/20 focus:border-blue-500"
+                        }`}
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        Dùng đối soát hồ sơ thuế TNCN và đóng bảo hiểm
+                      </p>
+                    </div>
+
+                    {/* CỘT 4: NGÀY SINH */}
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <CalendarBlank size={14} className={isSuperAdmin ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"} />
+                        <span>Ngày sinh</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={birthDateInput}
+                        onChange={(e) => setBirthDateInput(e.target.value)}
+                        className={`w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                          isSuperAdmin ? "focus:ring-purple-500/20 focus:border-purple-500" : "focus:ring-blue-500/20 focus:border-blue-500"
+                        }`}
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        Ngày / tháng / năm sinh theo giấy tờ tùy thân
+                      </p>
+                    </div>
+
+                    {/* CỘT 5: EMAIL LIÊN LẠC & NHẬN PHIẾU LƯƠNG */}
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <EnvelopeSimple size={14} className={isSuperAdmin ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"} />
+                        <span>Email nhận phiếu lương & thông báo</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={emailInput}
+                        onChange={(e) => setEmailInput(e.target.value)}
+                        placeholder="Ví dụ: nv004@company.local"
+                        className={`w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                          isSuperAdmin ? "focus:ring-purple-500/20 focus:border-purple-500" : "focus:ring-blue-500/20 focus:border-blue-500"
+                        }`}
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        Email nhận phiếu lương hàng tháng và thông báo nội bộ
+                      </p>
+                    </div>
+
+                    {/* CỘT 6: NƠI Ở / ĐỊA CHỈ HIỆN TẠI */}
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <MapPin size={14} className={isSuperAdmin ? "text-purple-600 dark:text-purple-400" : "text-blue-600 dark:text-blue-400"} />
+                        <span>Nơi ở / Địa chỉ hiện tại</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={addressInput}
+                        onChange={(e) => setAddressInput(e.target.value)}
+                        placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP"
+                        className={`w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                          isSuperAdmin ? "focus:ring-purple-500/20 focus:border-purple-500" : "focus:ring-blue-500/20 focus:border-blue-500"
+                        }`}
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        Địa chỉ thường trú hoặc tạm trú hiện tại
+                      </p>
+                    </div>
                   </div>
 
                   {/* NÚT LƯU HỒ SƠ CHÍNH THỨC (PRIMARY CTA) */}
@@ -1448,7 +1578,7 @@ export default function SettingsCenterModal({
                               : "Email nhận Phiếu lương điện tử & Thông báo cá nhân:"}
                           </span>
                           <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 truncate block">
-                            {user?.email || profile?.email || "admin@viettaxhelper.website"}
+                            {emailInput || profile?.email || user?.email || "admin@viettaxhelper.website"}
                           </span>
                         </div>
                       </div>

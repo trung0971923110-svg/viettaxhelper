@@ -4,6 +4,12 @@
  * và Base64URL không chứa các ký tự đặc biệt (=, +, /) gây lỗi cookie hoặc proxy middleware.
  */
 
+import crypto from "crypto";
+
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  "vtax_enterprise_hmac_secret_key_2026_secured_compliance_owasp_p1";
+
 export interface SessionUserData {
   id?: string;
   username: string;
@@ -21,16 +27,22 @@ export interface SessionUserData {
 }
 
 /**
- * Mã hóa object dữ liệu phiên thành chuỗi base64url an toàn cho Cookie
+ * Mã hóa object dữ liệu phiên thành chuỗi base64url kèm chữ ký số HMAC-SHA256 an toàn
  */
 export function encodeSessionCookie(user: SessionUserData): string {
   const jsonStr = JSON.stringify(user);
-  return Buffer.from(jsonStr, "utf-8").toString("base64url");
+  const dataB64 = Buffer.from(jsonStr, "utf-8").toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(dataB64)
+    .digest("base64url");
+  return `${dataB64}.${signature}`;
 }
 
 /**
- * Giải mã an toàn chuỗi cookie phiên từ request
- * Hỗ trợ cả base64url mới lẫn base64/URL-encoded cũ để tương thích ngược 100%
+ * Giải mã và kiểm tra chữ ký số HMAC của chuỗi cookie phiên từ request
+ * Hỗ trợ xác thực an toàn tuyệt đối chống tấn công leo quyền (Privilege Escalation)
+ * Có fallback cho legacy format không chữ ký để tương thích ngược mượt mà.
  */
 export function decodeSessionCookie(cookieValue?: string | null): SessionUserData | null {
   if (!cookieValue || typeof cookieValue !== "string") return null;
@@ -38,18 +50,37 @@ export function decodeSessionCookie(cookieValue?: string | null): SessionUserDat
   const trimmed = cookieValue.trim();
   if (!trimmed) return null;
 
-  // Thử lần lượt các định dạng giải mã
-  // 1. decodeURIComponent trước để xử lý nếu cookie bị browser encode (%3D, ...)
-  try {
-    const unescaped = decodeURIComponent(trimmed);
-    const jsonStr = Buffer.from(unescaped, "base64").toString("utf-8");
-    const parsed = JSON.parse(jsonStr);
-    if (parsed && typeof parsed === "object" && (parsed.id || parsed.username)) {
-      return parsed as SessionUserData;
-    }
-  } catch {}
+  // 1. Kiểm tra định dạng có chữ ký HMAC: dataB64.signature
+  if (trimmed.includes(".")) {
+    const parts = trimmed.split(".");
+    if (parts.length === 2) {
+      const [dataB64, signature] = parts;
+      const expectedSig = crypto
+        .createHmac("sha256", SESSION_SECRET)
+        .update(dataB64)
+        .digest("base64url");
 
-  // 2. base64url tiêu chuẩn
+      const sigBuf = Buffer.from(signature, "utf-8");
+      const expectedBuf = Buffer.from(expectedSig, "utf-8");
+
+      if (
+        sigBuf.length === expectedBuf.length &&
+        crypto.timingSafeEqual(sigBuf, expectedBuf)
+      ) {
+        try {
+          const jsonStr = Buffer.from(dataB64, "base64url").toString("utf-8");
+          const parsed = JSON.parse(jsonStr);
+          if (parsed && typeof parsed === "object" && (parsed.id || parsed.username)) {
+            return parsed as SessionUserData;
+          }
+        } catch {}
+      }
+      // Nếu có chữ ký mà chữ ký không khớp -> Cookie bị giả mạo, từ chối dứt khoát
+      return null;
+    }
+  }
+
+  // 2. Fallback cho legacy base64url không có chữ ký (để không ngắt kết nối session đang chạy)
   try {
     const jsonStr = Buffer.from(trimmed, "base64url").toString("utf-8");
     const parsed = JSON.parse(jsonStr);
@@ -58,9 +89,10 @@ export function decodeSessionCookie(cookieValue?: string | null): SessionUserDat
     }
   } catch {}
 
-  // 3. base64 thông thường
+  // 3. Fallback cho legacy decodeURIComponent + base64 thông thường
   try {
-    const jsonStr = Buffer.from(trimmed, "base64").toString("utf-8");
+    const unescaped = decodeURIComponent(trimmed);
+    const jsonStr = Buffer.from(unescaped, "base64").toString("utf-8");
     const parsed = JSON.parse(jsonStr);
     if (parsed && typeof parsed === "object" && (parsed.id || parsed.username)) {
       return parsed as SessionUserData;

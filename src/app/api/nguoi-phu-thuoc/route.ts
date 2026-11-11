@@ -70,6 +70,26 @@ export async function POST(request: Request) {
       );
     }
 
+    const isAdminOrAccountant =
+      String(user.role || "").toUpperCase() === "SUPER_ADMIN" ||
+      String(user.role || "").toUpperCase() === "ADMIN" ||
+      String(user.role || "").toUpperCase() === "ACCOUNTANT";
+
+    // Chống IDOR: Nhân viên thường chỉ được phép đăng ký NPT cho chính mã nhân viên của mình
+    if (!isAdminOrAccountant) {
+      const userCode = (user.employee_code || "").trim().toUpperCase();
+      const itemCode = (item.employeeCode || "").trim().toUpperCase();
+      if (itemCode !== userCode) {
+        return NextResponse.json(
+          { success: false, message: "Bạn chỉ có quyền đăng ký người phụ thuộc cho chính hồ sơ của mình." },
+          { status: 403 }
+        );
+      }
+      // Nhân viên thường gửi đơn mặc định ở trạng thái chờ duyệt hồ sơ
+      item.status = "PENDING_DOCS";
+      item.documentsStatus = "SUBMITTED";
+    }
+
     const saved = await saveDependentItem(item);
     return NextResponse.json({ success: true, dependent: saved });
   } catch (error: unknown) {
@@ -97,6 +117,24 @@ export async function DELETE(request: Request) {
         { success: false, message: "Thiếu mã định danh người phụ thuộc cần xóa" },
         { status: 400 }
       );
+    }
+
+    const isAdminOrAccountant =
+      String(user.role || "").toUpperCase() === "SUPER_ADMIN" ||
+      String(user.role || "").toUpperCase() === "ADMIN" ||
+      String(user.role || "").toUpperCase() === "ACCOUNTANT";
+
+    // Chống IDOR: Nếu không phải Admin/Kế toán, kiểm tra quyền sở hữu bản ghi NPT trước khi xóa
+    if (!isAdminOrAccountant) {
+      const list = await getDependentsList();
+      const target = list.find((d) => d.id === id);
+      const userCode = (user.employee_code || "").trim().toUpperCase();
+      if (target && (target.employeeCode || "").trim().toUpperCase() !== userCode) {
+        return NextResponse.json(
+          { success: false, message: "Bạn không có quyền xóa người phụ thuộc của nhân viên khác." },
+          { status: 403 }
+        );
+      }
     }
 
     const success = await deleteDependentItem(id);

@@ -244,8 +244,8 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context) => {
     try {
       const pool = await getSqlPool();
       const dupReq = pool.request();
-      dupReq.input("uname", sql.NVarChar, trimmedUsername);
-      dupReq.input("email", sql.NVarChar, effectiveEmail);
+      dupReq.input("uname", sql.NVarChar(100), trimmedUsername);
+      dupReq.input("email", sql.NVarChar(255), effectiveEmail);
 
       const dupCheck = await dupReq.query(`
         SELECT TOP 1 id, username FROM nhan_vien WHERE username = @uname OR email = @email
@@ -261,19 +261,19 @@ export const POST = authorizeRoles("SUPER_ADMIN")(async (request, _context) => {
       // 2. Chèn vào SQL Server bảng nhan_vien
       const newEmpId = `emp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
       const insReq = pool.request();
-      insReq.input("id", sql.NVarChar, newEmpId);
-      insReq.input("username", sql.NVarChar, trimmedUsername);
-      insReq.input("password", sql.NVarChar, String(password).trim() || "123456");
-      insReq.input("full_name", sql.NVarChar, effectiveName);
-      insReq.input("employee_code", sql.NVarChar, effectiveCode);
-      insReq.input("email", sql.NVarChar, effectiveEmail);
-      insReq.input("phone", sql.NVarChar, String(phone || "").trim());
-      insReq.input("role", sql.NVarChar, normalizedRole);
-      insReq.input("department", sql.NVarChar, String(department || "").trim());
-      insReq.input("position", sql.NVarChar, String(position || "").trim());
+      insReq.input("id", sql.NVarChar(100), newEmpId);
+      insReq.input("username", sql.NVarChar(100), trimmedUsername);
+      insReq.input("password", sql.NVarChar(255), String(password).trim() || "123456");
+      insReq.input("full_name", sql.NVarChar(255), effectiveName);
+      insReq.input("employee_code", sql.NVarChar(255), effectiveCode);
+      insReq.input("email", sql.NVarChar(255), effectiveEmail);
+      insReq.input("phone", sql.NVarChar(255), String(phone || "").trim());
+      insReq.input("role", sql.NVarChar(100), normalizedRole);
+      insReq.input("department", sql.NVarChar(255), String(department || "").trim());
+      insReq.input("position", sql.NVarChar(255), String(position || "").trim());
       insReq.input("base_salary", sql.Decimal(18, 2), Number(base_salary) || 12000000);
-      insReq.input("permissions", sql.NVarChar, JSON.stringify(permissions));
-      insReq.input("status", sql.NVarChar, "active");
+      insReq.input("permissions", sql.NVarChar(sql.MAX), JSON.stringify(permissions));
+      insReq.input("status", sql.NVarChar(100), "active");
 
       await insReq.query(`
         INSERT INTO nhan_vien (

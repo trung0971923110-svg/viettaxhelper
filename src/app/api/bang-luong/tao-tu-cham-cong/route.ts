@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import Decimal from "decimal.js";
 import { getEmployees, getSalaryAdvances, getActiveDependentsCountForEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { calculateMonthlyAttendance } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import {
@@ -162,7 +163,10 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
             ? Number(adv.approved_amount)
             : Number(adv.advance_amount || 0);
         // Nếu chọn trừ trong 2 kỳ, mỗi tháng trừ 50%
-        const finalAmt = adv.recovery_period === "two_months" ? Math.round(amt / 2) : amt;
+        const finalAmt =
+          adv.recovery_period === "two_months"
+            ? new Decimal(amt).dividedBy(2).round().toNumber()
+            : amt;
 
         if (adv.employee_id) {
           advancesMap.set(adv.employee_id, (advancesMap.get(adv.employee_id) || 0) + finalAmt);
@@ -217,9 +221,10 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       // Nếu nhân viên vắng trọn tháng (totalPaidDays = 0): Cắt 100% phụ cấp đi làm!
       if (totalPaidDays > 0) {
         // Tiền ăn trưa: tính theo số ngày đi làm thực tế (tối đa 730k/tháng theo TT 26/2015)
-        const mealAmount = actualWorkDays >= standardWorkDays
-          ? 730000
-          : Math.round((730000 / standardWorkDays) * actualWorkDays);
+        const mealAmount =
+          actualWorkDays >= standardWorkDays
+            ? 730000
+            : new Decimal(730000).dividedBy(standardWorkDays).times(actualWorkDays).round().toNumber();
         if (mealAmount > 0) {
           allowanceItems.push({ code: "MEAL", amount: mealAmount });
         }
@@ -238,9 +243,10 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         const hasUnexcusedAbsence = (att?.absentDays || 0) > 0;
 
         if (isManagerOrAbove) {
-          const respAmount = totalPaidDays >= 14
-            ? 2000000
-            : Math.round((2000000 / standardWorkDays) * totalPaidDays);
+          const respAmount =
+            totalPaidDays >= 14
+              ? 2000000
+              : new Decimal(2000000).dividedBy(standardWorkDays).times(totalPaidDays).round().toNumber();
           if (respAmount > 0) {
             allowanceItems.push({ code: "RESPONSIBILITY", amount: respAmount });
           }

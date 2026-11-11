@@ -18,6 +18,7 @@ import {
   generateTransactionCode,
   EmailSendResult,
 } from "@/lib/dich-vu/dich-vu-email";
+import { CompanyAnnouncement } from "@/lib/dich-vu/dich-vu-thong-bao";
 import fs from "fs";
 import path from "path";
 import { Decimal } from "decimal.js";
@@ -372,6 +373,7 @@ export interface CompanyDataStore {
   shifts?: ErpShift[];
   schedules?: ErpSchedule[];
   assignments?: ErpScheduleAssignment[];
+  announcements?: CompanyAnnouncement[];
 }
 
 
@@ -700,6 +702,9 @@ function sanitizeEmployeeForSupabase(emp: Partial<CompanyEmployee>) {
     "bank_account_name",
     "email_notifications",
     "sms_notifications",
+    "id_card",
+    "birth_date",
+    "address",
   ];
   const empRec = emp as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
@@ -714,6 +719,8 @@ function sanitizeEmployeeForSupabase(emp: Partial<CompanyEmployee>) {
     out.phone = empRec.phoneNumber as string;
     out.phone_number = empRec.phoneNumber as string;
   }
+  if (emp.idCard && !out.id_card) out.id_card = emp.idCard;
+  if (emp.birthDate && !out.birth_date) out.birth_date = emp.birthDate;
   return out;
 }
 
@@ -775,60 +782,13 @@ export async function syncAttendanceToSqlDirect(rec: AttendanceRecord) {
   }
 }
 
-export async function syncEmployeeToSqlDirect(emp: CompanyEmployee) {
+export async function syncEmployeeToSqlDirect(emp: CompanyEmployee): Promise<boolean> {
   try {
-    const pool = await getSqlPool();
-    const req = pool.request();
-    req.input("id", sql.NVarChar(100), emp.id);
-    req.input("username", sql.NVarChar(100), emp.username || null);
-    req.input("password", sql.NVarChar(255), emp.password || "123456");
-    req.input("full_name", sql.NVarChar(255), emp.full_name || null);
-    req.input("employee_code", sql.NVarChar(50), emp.employee_code || null);
-    req.input("email", sql.NVarChar(255), emp.email || null);
-    req.input("phone", sql.NVarChar(50), emp.phone || emp.phone_number || null);
-    req.input("role", sql.NVarChar(50), emp.role || "EMPLOYEE");
-    req.input("department", sql.NVarChar(100), emp.department || null);
-    req.input("position", sql.NVarChar(100), emp.position || null);
-    req.input("base_salary", sql.Decimal(18, 2), emp.base_salary || 0);
-    req.input("permissions", sql.NVarChar(sql.MAX), JSON.stringify(emp.permissions || ["cham_cong", "xem_luong"]));
-    req.input("status", sql.NVarChar(50), emp.status || "active");
-    req.input("phone_number", sql.NVarChar(50), emp.phone_number || emp.phone || null);
-    req.input("bank_name", sql.NVarChar(100), emp.bank_name || null);
-    req.input("bank_account_number", sql.NVarChar(100), emp.bank_account_number || null);
-    req.input("bank_account_name", sql.NVarChar(255), emp.bank_account_name || null);
-
-    await req.query(`
-      IF EXISTS (SELECT 1 FROM nhan_vien WHERE id = @id OR username = @username OR employee_code = @employee_code)
-        UPDATE nhan_vien SET 
-          full_name = @full_name,
-          employee_code = @employee_code,
-          email = @email,
-          phone = @phone,
-          role = @role,
-          department = @department,
-          position = @position,
-          base_salary = @base_salary,
-          permissions = @permissions,
-          status = @status,
-          phone_number = @phone_number,
-          bank_name = @bank_name,
-          bank_account_number = @bank_account_number,
-          bank_account_name = @bank_account_name,
-          updated_at = GETDATE()
-        WHERE id = @id OR username = @username OR employee_code = @employee_code;
-      ELSE
-        INSERT INTO nhan_vien (
-          id, username, password, full_name, employee_code, email, phone, role,
-          department, position, base_salary, permissions, status, created_at, updated_at,
-          phone_number, bank_name, bank_account_number, bank_account_name
-        ) VALUES (
-          @id, @username, @password, @full_name, @employee_code, @email, @phone, @role,
-          @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
-          @phone_number, @bank_name, @bank_account_number, @bank_account_name
-        );
-    `);
+    const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
+    return await syncSingleEmployeeToSql(emp);
   } catch (sqlErr) {
     console.warn("Lỗi đồng bộ nhan_vien sang SQL Server:", sqlErr);
+    return false;
   }
 }
 
@@ -855,6 +815,33 @@ export async function getEmployees(options?: { includeSuperAdmin?: boolean }): P
           ...row,
           permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
           base_salary: Number(row.base_salary) || 0,
+          birthDate: (row.birth_date as string) || (row.birthDate as string) || null,
+          birth_date: (row.birth_date as string) || (row.birthDate as string) || null,
+          gender: (row.gender as string) || null,
+          idCard: (row.id_card as string) || (row.idCard as string) || null,
+          id_card: (row.id_card as string) || (row.idCard as string) || null,
+          idCardDate: (row.id_card_date as string) || (row.idCardDate as string) || null,
+          id_card_date: (row.id_card_date as string) || (row.idCardDate as string) || null,
+          idCardPlace: (row.id_card_place as string) || (row.idCardPlace as string) || null,
+          id_card_place: (row.id_card_place as string) || (row.idCardPlace as string) || null,
+          address: (row.address as string) || null,
+          hometown: (row.hometown as string) || null,
+          joinDate: (row.join_date as string) || (row.joinDate as string) || null,
+          join_date: (row.join_date as string) || (row.joinDate as string) || null,
+          leaveDate: (row.leave_date as string) || (row.leaveDate as string) || null,
+          leave_date: (row.leave_date as string) || (row.leaveDate as string) || null,
+          attendanceCode: (row.attendance_code as string) || (row.attendanceCode as string) || null,
+          attendance_code: (row.attendance_code as string) || (row.attendanceCode as string) || null,
+          taxCode: (row.tax_code as string) || (row.taxCode as string) || null,
+          tax_code: (row.tax_code as string) || (row.taxCode as string) || null,
+          dependentsCount: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : (row.dependentsCount !== undefined ? Number(row.dependentsCount) : 0),
+          dependents_count: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : (row.dependentsCount !== undefined ? Number(row.dependentsCount) : 0),
+          contractType: (row.contract_type as string) || (row.contractType as string) || null,
+          contract_type: (row.contract_type as string) || (row.contractType as string) || null,
+          isOvertimeEligible: row.is_overtime_eligible !== false && row.isOvertimeEligible !== false,
+          is_overtime_eligible: row.is_overtime_eligible !== false && row.isOvertimeEligible !== false,
+          avatarUrl: (row.avatar_url as string) || (row.avatarUrl as string) || null,
+          avatar_url: (row.avatar_url as string) || (row.avatarUrl as string) || null,
         };
       }) as CompanyEmployee[];
 
@@ -891,10 +878,10 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
   try {
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("id", sql.NVarChar, normalized);
+    req.input("id", sql.NVarChar(100), normalized);
     const res = await req.query(`
       SELECT TOP 1 * FROM nhan_vien 
-      WHERE username = @id OR employee_code = @id OR email = @id
+      WHERE LOWER(id) = @id OR LOWER(username) = @id OR LOWER(employee_code) = @id OR LOWER(email) = @id
     `);
     if (res.recordset[0]) {
       const row = res.recordset[0] as Record<string, unknown>;
@@ -906,6 +893,41 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
         ...row,
         permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
         base_salary: Number(row.base_salary) || 0,
+        birthDate: (row.birth_date as string) || (row.birthDate as string) || null,
+        birth_date: (row.birth_date as string) || (row.birthDate as string) || null,
+        gender: (row.gender as string) || null,
+        idCard: (row.id_card as string) || (row.idCard as string) || null,
+        id_card: (row.id_card as string) || (row.idCard as string) || null,
+        idCardDate: (row.id_card_date as string) || (row.idCardDate as string) || null,
+        id_card_date: (row.id_card_date as string) || (row.idCardDate as string) || null,
+        idCardPlace: (row.id_card_place as string) || (row.idCardPlace as string) || null,
+        id_card_place: (row.id_card_place as string) || (row.idCardPlace as string) || null,
+        address: (row.address as string) || null,
+        hometown: (row.hometown as string) || null,
+        joinDate: (row.join_date as string) || (row.joinDate as string) || null,
+        join_date: (row.join_date as string) || (row.joinDate as string) || null,
+        leaveDate: (row.leave_date as string) || (row.leaveDate as string) || null,
+        leave_date: (row.leave_date as string) || (row.leaveDate as string) || null,
+        attendanceCode: (row.attendance_code as string) || (row.attendanceCode as string) || null,
+        attendance_code: (row.attendance_code as string) || (row.attendanceCode as string) || null,
+        taxCode: (row.tax_code as string) || (row.taxCode as string) || null,
+        tax_code: (row.tax_code as string) || (row.taxCode as string) || null,
+        dependentsCount: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : 0,
+        dependents_count: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : 0,
+        contractType: (row.contract_type as string) || null,
+        contract_type: (row.contract_type as string) || null,
+        isOvertimeEligible: row.is_overtime_eligible !== false,
+        is_overtime_eligible: row.is_overtime_eligible !== false,
+        avatarUrl: (row.avatar_url as string) || null,
+        avatar_url: (row.avatar_url as string) || null,
+        phoneNumber: (row.phone_number as string) || (row.phone as string) || null,
+        phone_number: (row.phone_number as string) || (row.phone as string) || null,
+        bankName: (row.bank_name as string) || null,
+        bank_name: (row.bank_name as string) || null,
+        bankAccountNumber: (row.bank_account_number as string) || null,
+        bank_account_number: (row.bank_account_number as string) || null,
+        bankAccountName: (row.bank_account_name as string) || null,
+        bank_account_name: (row.bank_account_name as string) || null,
       } as CompanyEmployee;
     }
   } catch (err) {
@@ -2699,7 +2721,66 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
   const identifier = (userIdOrUsername || "").trim();
   if (!identifier) return null;
 
-  // 1. Thử lấy từ Supabase nếu có cấu hình
+  // 1. NGUỒN SỰ THẬT TỐI CAO: Tra cứu trực tiếp từ bảng nhan_vien trong SQL Server
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), identifier);
+    req.input("lower", sql.NVarChar(100), identifier.toLowerCase());
+    const res = await req.query(`
+      SELECT TOP 1 * FROM nhan_vien 
+      WHERE id = @id 
+         OR LOWER(username) = @lower 
+         OR LOWER(employee_code) = @lower 
+         OR LOWER(email) = @lower
+    `);
+    if (res.recordset && res.recordset.length > 0) {
+      const row = res.recordset[0] as Record<string, unknown>;
+      const birthDateVal = (row.birth_date as string) || (row.birthDate as string) || null;
+      const idCardVal = (row.id_card as string) || (row.idCard as string) || null;
+      const phoneVal = (row.phone_number as string) || (row.phone as string) || null;
+      const addressVal = (row.address as string) || null;
+      const emailVal = (row.email as string) || "";
+      const fullNameVal = (row.full_name as string) || (row.username as string) || identifier;
+      const bankNameVal = (row.bank_name as string) || null;
+      const bankAccNumVal = (row.bank_account_number as string) || null;
+      const bankAccNameVal = (row.bank_account_name as string) || null;
+
+      return {
+        id: String(row.id || identifier),
+        username: String(row.username || identifier),
+        email: emailVal,
+        full_name: fullNameVal,
+        employee_code: String(row.employee_code || ""),
+        role: String(row.role || "EMPLOYEE"),
+        department: String(row.department || ""),
+        position: String(row.position || ""),
+        phoneNumber: phoneVal,
+        phone_number: phoneVal,
+        idCard: idCardVal,
+        id_card: idCardVal,
+        birthDate: birthDateVal,
+        birth_date: birthDateVal,
+        address: addressVal,
+        bankName: bankNameVal,
+        bank_name: bankNameVal,
+        bankAccountNumber: bankAccNumVal,
+        bank_account_number: bankAccNumVal,
+        bankAccountName: bankAccNameVal,
+        bank_account_name: bankAccNameVal,
+        emailNotifications: row.email_notifications !== false,
+        email_notifications: row.email_notifications !== false,
+        smsNotifications: Boolean(row.sms_notifications),
+        sms_notifications: Boolean(row.sms_notifications),
+        created_at: row.created_at ? new Date(row.created_at as string | number | Date).toISOString() : new Date().toISOString(),
+        updated_at: row.updated_at ? new Date(row.updated_at as string | number | Date).toISOString() : undefined,
+      };
+    }
+  } catch (sqlErr) {
+    console.warn("[Profile] Lỗi đọc profile từ SQL Server:", sqlErr);
+  }
+
+  // 2. Thử lấy từ Supabase nếu có cấu hình
   if (isSupabaseConfigured) {
     try {
       // Tra cứu bảng public.users trước
@@ -2720,6 +2801,11 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           department: u.department || "",
           position: u.position || "",
           phoneNumber: u.phone_number ?? u.phone ?? null,
+          idCard: typeof (u as Record<string, unknown>).id_card === "string" ? ((u as Record<string, unknown>).id_card as string) : (typeof (u as Record<string, unknown>).idCard === "string" ? ((u as Record<string, unknown>).idCard as string) : null),
+          id_card: typeof (u as Record<string, unknown>).id_card === "string" ? ((u as Record<string, unknown>).id_card as string) : (typeof (u as Record<string, unknown>).idCard === "string" ? ((u as Record<string, unknown>).idCard as string) : null),
+          birthDate: typeof (u as Record<string, unknown>).birth_date === "string" ? ((u as Record<string, unknown>).birth_date as string) : (typeof (u as Record<string, unknown>).birthDate === "string" ? ((u as Record<string, unknown>).birthDate as string) : null),
+          birth_date: typeof (u as Record<string, unknown>).birth_date === "string" ? ((u as Record<string, unknown>).birth_date as string) : (typeof (u as Record<string, unknown>).birthDate === "string" ? ((u as Record<string, unknown>).birthDate as string) : null),
+          address: typeof (u as Record<string, unknown>).address === "string" ? ((u as Record<string, unknown>).address as string) : null,
           bankName: u.bank_name ?? null,
           bankAccountNumber: u.bank_account_number ?? null,
           bankAccountName: u.bank_account_name ?? null,
@@ -2753,6 +2839,11 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           department: emp.department || "",
           position: emp.position || "",
           phoneNumber: emp.phone_number ?? emp.phone ?? null,
+          idCard: typeof (emp as Record<string, unknown>).id_card === "string" ? ((emp as Record<string, unknown>).id_card as string) : (typeof (emp as Record<string, unknown>).idCard === "string" ? ((emp as Record<string, unknown>).idCard as string) : null),
+          id_card: typeof (emp as Record<string, unknown>).id_card === "string" ? ((emp as Record<string, unknown>).id_card as string) : (typeof (emp as Record<string, unknown>).idCard === "string" ? ((emp as Record<string, unknown>).idCard as string) : null),
+          birthDate: typeof (emp as Record<string, unknown>).birth_date === "string" ? ((emp as Record<string, unknown>).birth_date as string) : (typeof (emp as Record<string, unknown>).birthDate === "string" ? ((emp as Record<string, unknown>).birthDate as string) : null),
+          birth_date: typeof (emp as Record<string, unknown>).birth_date === "string" ? ((emp as Record<string, unknown>).birth_date as string) : (typeof (emp as Record<string, unknown>).birthDate === "string" ? ((emp as Record<string, unknown>).birthDate as string) : null),
+          address: typeof (emp as Record<string, unknown>).address === "string" ? ((emp as Record<string, unknown>).address as string) : null,
           bankName: emp.bank_name ?? null,
           bankAccountNumber: emp.bank_account_number ?? null,
           bankAccountName: emp.bank_account_name ?? null,
@@ -2796,6 +2887,11 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
     department: localEmp.department || "",
     position: localEmp.position || "",
     phoneNumber: localEmp.phone_number ?? localEmp.phoneNumber ?? localEmp.phone ?? null,
+    idCard: localEmp.id_card ?? localEmp.idCard ?? null,
+    id_card: localEmp.id_card ?? localEmp.idCard ?? null,
+    birthDate: localEmp.birth_date ?? localEmp.birthDate ?? null,
+    birth_date: localEmp.birth_date ?? localEmp.birthDate ?? null,
+    address: localEmp.address ?? null,
     bankName: localEmp.bank_name ?? localEmp.bankName ?? null,
     bankAccountNumber: localEmp.bank_account_number ?? localEmp.bankAccountNumber ?? null,
     bankAccountName: localEmp.bank_account_name ?? localEmp.bankAccountName ?? null,
@@ -2835,6 +2931,12 @@ export async function updateUserProfile(
     password?: string | null;
     fullName?: string | null;
     full_name?: string | null;
+    email?: string | null;
+    birthDate?: string | null;
+    birth_date?: string | null;
+    address?: string | null;
+    idCard?: string | null;
+    id_card?: string | null;
   }
 ): Promise<{ data: UserProfile | null; error: string | null }> {
   const identifier = (userIdOrUsername || "").trim();
@@ -2894,6 +2996,26 @@ export async function updateUserProfile(
     ? (payload.fullName ? String(payload.fullName).trim() : null)
     : payload.full_name !== undefined
     ? (payload.full_name ? String(payload.full_name).trim() : null)
+    : undefined;
+
+  const emailVal = payload.email !== undefined
+    ? (payload.email ? String(payload.email).trim() : null)
+    : undefined;
+
+  const birthDateVal = payload.birthDate !== undefined
+    ? (payload.birthDate ? String(payload.birthDate).trim() : null)
+    : payload.birth_date !== undefined
+    ? (payload.birth_date ? String(payload.birth_date).trim() : null)
+    : undefined;
+
+  const addressVal = payload.address !== undefined
+    ? (payload.address ? String(payload.address).trim() : null)
+    : undefined;
+
+  const idCardVal = payload.idCard !== undefined
+    ? (payload.idCard ? String(payload.idCard).trim().replace(/\s+/g, "") : null)
+    : payload.id_card !== undefined
+    ? (payload.id_card ? String(payload.id_card).trim().replace(/\s+/g, "") : null)
     : undefined;
 
   const nowIso = new Date().toISOString();
@@ -2987,6 +3109,12 @@ export async function updateUserProfile(
       smsNotifications: smsNotifVal !== undefined ? smsNotifVal : existing.smsNotifications,
       sms_notifications: smsNotifVal !== undefined ? smsNotifVal : existing.sms_notifications,
       full_name: fullNameVal !== undefined ? (fullNameVal || existing.full_name) : existing.full_name,
+      email: emailVal !== undefined ? (emailVal || existing.email) : existing.email,
+      birthDate: birthDateVal !== undefined ? birthDateVal : existing.birthDate,
+      birth_date: birthDateVal !== undefined ? birthDateVal : existing.birth_date,
+      address: addressVal !== undefined ? addressVal : existing.address,
+      idCard: idCardVal !== undefined ? idCardVal : existing.idCard,
+      id_card: idCardVal !== undefined ? idCardVal : existing.id_card,
       password: passwordVal !== undefined ? (passwordVal || existing.password) : existing.password,
       updated_at: nowIso,
     };
@@ -3007,6 +3135,14 @@ export async function updateUserProfile(
     }
 
     saveDataFile(store);
+
+    // Đồng bộ ngay lập tức sang bảng nhan_vien của SQL Server (Single Source of Truth)
+    try {
+      const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
+      await syncSingleEmployeeToSql(updatedEmp);
+    } catch (sqlErr) {
+      console.warn("[Profile] Lỗi đồng bộ profile sang SQL Server:", sqlErr);
+    }
   }
 
   // 2. Cập nhật Supabase nếu có kết nối
@@ -3024,6 +3160,10 @@ export async function updateUserProfile(
       if (smsNotifVal !== undefined) updateData.sms_notifications = smsNotifVal;
       if (fullNameVal !== undefined) updateData.full_name = fullNameVal;
       if (passwordVal !== undefined) updateData.password = passwordVal;
+      if (emailVal !== undefined && emailVal) updateData.email = emailVal;
+      if (birthDateVal !== undefined) updateData.birth_date = birthDateVal;
+      if (addressVal !== undefined) updateData.address = addressVal;
+      if (idCardVal !== undefined) updateData.id_card = idCardVal;
 
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 
@@ -3058,13 +3198,38 @@ export async function updateUserProfile(
 // 12. NHÓM HÀM QUẢN LÝ NGƯỜI PHỤ THUỘC (DEPENDENTS & NPT)
 // ============================================================================
 export async function getDependentsList(): Promise<DependentItem[]> {
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM nguoi_phu_thuoc ORDER BY created_at DESC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((row: Record<string, unknown>) => ({
+        id: String(row.id),
+        employeeCode: (row.employee_code as string) || (row.employeeCode as string) || "",
+        employeeName: (row.employee_name as string) || (row.employeeName as string) || (row.full_name as string) || "",
+        department: (row.department as string) || "",
+        dependentName: (row.dependent_name as string) || (row.full_name as string) || "",
+        relationship: (row.relationship as DependentItem["relationship"]) || "Khác",
+        idNumber: (row.id_card_number as string) || (row.idNumber as string) || "",
+        taxCode: (row.tax_code as string) || (row.taxCode as string) || undefined,
+        birthDate: (row.birth_date as string) || (row.date_of_birth as string) || (row.birthDate as string) || "2015-01-01",
+        startDate: (row.start_date as string) || (row.startDate as string) || "2026-01-01",
+        status: (row.status as DependentItem["status"]) || "ACTIVE",
+        documentsStatus: (row.documents_status as DependentItem["documentsStatus"]) || "VERIFIED",
+        notes: (row.notes as string) || undefined,
+        attachedFileName: (row.attached_file_name as string) || undefined,
+        attachedFileSize: (row.attached_file_size as string) || undefined,
+      }));
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc nguoi_phu_thuoc từ SQL Server:", err);
+  }
+
   const store = ensureDataFile();
   return store.dependents || DEFAULT_DEPENDENTS;
 }
 
 export async function getActiveDependentsCountForEmployee(employeeCode: string): Promise<number> {
-  const store = ensureDataFile();
-  const list = store.dependents || DEFAULT_DEPENDENTS;
+  const list = await getDependentsList();
   const code = (employeeCode || "").trim().toUpperCase();
   return list.filter(
     (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
@@ -3093,6 +3258,68 @@ export async function saveDependentItem(item: DependentItem): Promise<DependentI
   });
 
   saveDataFile(store);
+
+  // Đồng bộ sang bảng nguoi_phu_thuoc trong SQL Server
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), item.id);
+    req.input("employee_code", sql.NVarChar(50), item.employeeCode || null);
+    req.input("employee_name", sql.NVarChar(255), item.employeeName || null);
+    req.input("department", sql.NVarChar(100), item.department || null);
+    req.input("dependent_name", sql.NVarChar(255), item.dependentName || null);
+    req.input("relationship", sql.NVarChar(100), item.relationship || null);
+    req.input("id_card_number", sql.NVarChar(100), item.idNumber || null);
+    req.input("tax_code", sql.NVarChar(100), item.taxCode || null);
+    req.input("birth_date", sql.NVarChar(50), item.birthDate || null);
+    req.input("start_date", sql.NVarChar(50), item.startDate || null);
+    req.input("status", sql.NVarChar(50), item.status || "ACTIVE");
+    req.input("documents_status", sql.NVarChar(50), item.documentsStatus || "VERIFIED");
+    req.input("notes", sql.NVarChar(sql.MAX), item.notes || null);
+    req.input("attached_file_name", sql.NVarChar(255), item.attachedFileName || null);
+    req.input("attached_file_size", sql.NVarChar(50), item.attachedFileSize || null);
+    req.input("deduction_amount", sql.Decimal(18, 2), 4400000);
+
+    await req.query(`
+      MERGE INTO nguoi_phu_thuoc WITH (HOLDLOCK) AS target
+      USING (SELECT @id AS id) AS source
+      ON target.id = source.id
+      WHEN MATCHED THEN
+        UPDATE SET
+          employee_code = @employee_code,
+          employee_name = @employee_name,
+          department = @department,
+          dependent_name = @dependent_name,
+          full_name = @dependent_name,
+          relationship = @relationship,
+          id_card_number = @id_card_number,
+          tax_code = @tax_code,
+          birth_date = @birth_date,
+          start_date = @start_date,
+          status = @status,
+          documents_status = @documents_status,
+          notes = @notes,
+          attached_file_name = @attached_file_name,
+          attached_file_size = @attached_file_size,
+          deduction_amount = @deduction_amount,
+          updated_at = GETDATE()
+      WHEN NOT MATCHED THEN
+        INSERT (
+          id, employee_code, employee_name, department, dependent_name, full_name,
+          relationship, id_card_number, tax_code, birth_date, start_date,
+          status, documents_status, notes, attached_file_name, attached_file_size,
+          deduction_amount, created_at, updated_at
+        ) VALUES (
+          @id, @employee_code, @employee_name, @department, @dependent_name, @dependent_name,
+          @relationship, @id_card_number, @tax_code, @birth_date, @start_date,
+          @status, @documents_status, @notes, @attached_file_name, @attached_file_size,
+          @deduction_amount, GETDATE(), GETDATE()
+        );
+    `);
+  } catch (err) {
+    console.warn("Lỗi lưu nguoi_phu_thuoc sang SQL Server:", err);
+  }
+
   return item;
 }
 
@@ -3114,6 +3341,17 @@ export async function deleteDependentItem(id: string): Promise<boolean> {
     });
   }
   saveDataFile(store);
+
+  // Xóa khỏi SQL Server
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    await req.query("DELETE FROM nguoi_phu_thuoc WHERE id = @id");
+  } catch (err) {
+    console.warn("Lỗi xóa nguoi_phu_thuoc khỏi SQL Server:", err);
+  }
+
   return true;
 }
 
@@ -3124,6 +3362,48 @@ export async function deleteDependentItem(id: string): Promise<boolean> {
 // NGHIỆP VỤ CA LÀM VIỆC & LỊCH TRÌNH DOANH NGHIỆP (SHIFTS & SCHEDULES)
 // ============================================================================
 export async function getCompanyShifts(): Promise<ErpShift[]> {
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM ca_lam_viec ORDER BY code ASC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((r) => ({
+        id: r.id || r.code,
+        code: r.code,
+        name: r.name || "",
+        category: (r.category as "WORK" | "LEAVE") || "WORK",
+        shiftType: r.shift_type || "Sáng - Chiều",
+        inOutStatus: r.in_out_status || "Vào - Ra",
+        workType: r.work_type || "Ngày làm việc",
+        pairingMode: r.pairing_mode || "Tự động nhận diện",
+        leaveTypeRef: r.leave_type_ref || undefined,
+        firstHalfStart: r.first_half_start || "07:30",
+        firstHalfEnd: r.first_half_end || "11:30",
+        firstHalfMinutes: r.first_half_minutes ?? 240,
+        secondHalfStart: r.second_half_start || "13:00",
+        secondHalfEnd: r.second_half_end || "17:00",
+        secondHalfMinutes: r.second_half_minutes ?? 240,
+        otStartTimeAfterShift: r.ot_start_time_after_shift || "17:30",
+        detectStart: r.detect_start || "06:00",
+        detectEnd: r.detect_end || "19:00",
+        allowLateMinutes: r.allow_late_minutes ?? 15,
+        allowEarlyMinutes: r.allow_early_minutes ?? 15,
+        attendanceUnitMinutes: r.attendance_unit_minutes ?? 30,
+        otUnitMinutes: r.ot_unit_minutes ?? 30,
+        breakTotalMinutes: r.break_total_minutes ?? 90,
+        minOtBeforeShift: r.min_ot_before_shift ?? 0,
+        minOtAfterShift: r.min_ot_after_shift ?? 30,
+        addBreakToWorkTime: false,
+        singlePunchCounted: false,
+        compensateOtToWorkTime: false,
+        allowOutNoDeduction: false,
+        isActive: r.is_active !== false,
+        workHours: r.work_hours ?? 8,
+        workCoefficient: r.work_coefficient ? Number(r.work_coefficient) : 1,
+      }));
+    }
+  } catch (err) {
+    console.warn("SQL getCompanyShifts fallback to JSON:", err);
+  }
   const store = ensureDataFile();
   return store.shifts || DEFAULT_ERP_SHIFTS;
 }
@@ -3132,10 +3412,129 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
   const store = ensureDataFile();
   store.shifts = shifts;
   saveDataFile(store);
+
+  try {
+    const pool = await getSqlPool();
+    for (const s of shifts) {
+      const req = pool.request();
+      req.input("id", sql.NVarChar(100), s.id || s.code);
+      req.input("code", sql.NVarChar(50), s.code);
+      req.input("name", sql.NVarChar(255), s.name || "");
+      req.input("category", sql.NVarChar(50), s.category || "WORK");
+      req.input("shift_type", sql.NVarChar(100), s.shiftType || "Sáng - Chiều");
+      req.input("in_out_status", sql.NVarChar(100), s.inOutStatus || "Vào - Ra");
+      req.input("work_type", sql.NVarChar(100), s.workType || "Ngày làm việc");
+      req.input("pairing_mode", sql.NVarChar(100), s.pairingMode || "Tự động nhận diện");
+      req.input("first_half_start", sql.NVarChar(20), s.firstHalfStart || "07:30");
+      req.input("first_half_end", sql.NVarChar(20), s.firstHalfEnd || "11:30");
+      req.input("first_half_minutes", sql.Int, s.firstHalfMinutes ?? 240);
+      req.input("second_half_start", sql.NVarChar(20), s.secondHalfStart || "13:00");
+      req.input("second_half_end", sql.NVarChar(20), s.secondHalfEnd || "17:00");
+      req.input("second_half_minutes", sql.Int, s.secondHalfMinutes ?? 240);
+      req.input("total_work_minutes", sql.Int, (s.firstHalfMinutes || 0) + (s.secondHalfMinutes || 0));
+      req.input("ot_start_time_after_shift", sql.NVarChar(20), s.otStartTimeAfterShift || "17:30");
+      req.input("detect_start", sql.NVarChar(20), s.detectStart || "06:00");
+      req.input("detect_end", sql.NVarChar(20), s.detectEnd || "19:00");
+      req.input("allow_late_minutes", sql.Int, s.allowLateMinutes ?? 15);
+      req.input("allow_early_minutes", sql.Int, s.allowEarlyMinutes ?? 15);
+      req.input("attendance_unit_minutes", sql.Int, s.attendanceUnitMinutes ?? 30);
+      req.input("ot_unit_minutes", sql.Int, s.otUnitMinutes ?? 30);
+      req.input("break_total_minutes", sql.Int, s.breakTotalMinutes ?? 90);
+      req.input("min_ot_before_shift", sql.Int, s.minOtBeforeShift ?? 0);
+      req.input("min_ot_after_shift", sql.Int, s.minOtAfterShift ?? 30);
+      req.input("is_active", sql.Bit, s.isActive !== false ? 1 : 0);
+      req.input("work_hours", sql.Decimal(5, 2), s.workHours ?? 8);
+
+      await req.query(`
+        MERGE ca_lam_viec WITH (HOLDLOCK) AS target
+        USING (SELECT @id AS id) AS src
+        ON (target.id = src.id OR target.code = @code)
+        WHEN MATCHED THEN
+          UPDATE SET
+            name = @name,
+            category = @category,
+            shift_type = @shift_type,
+            in_out_status = @in_out_status,
+            work_type = @work_type,
+            pairing_mode = @pairing_mode,
+            first_half_start = @first_half_start,
+            first_half_end = @first_half_end,
+            first_half_minutes = @first_half_minutes,
+            second_half_start = @second_half_start,
+            second_half_end = @second_half_end,
+            second_half_minutes = @second_half_minutes,
+            total_work_minutes = @total_work_minutes,
+            ot_start_time_after_shift = @ot_start_time_after_shift,
+            detect_start = @detect_start,
+            detect_end = @detect_end,
+            allow_late_minutes = @allow_late_minutes,
+            allow_early_minutes = @allow_early_minutes,
+            attendance_unit_minutes = @attendance_unit_minutes,
+            ot_unit_minutes = @ot_unit_minutes,
+            break_total_minutes = @break_total_minutes,
+            min_ot_before_shift = @min_ot_before_shift,
+            min_ot_after_shift = @min_ot_after_shift,
+            is_active = @is_active,
+            work_hours = @work_hours,
+            updated_at = SYSDATETIME()
+        WHEN NOT MATCHED THEN
+          INSERT (
+            id, code, name, category, shift_type, in_out_status, work_type, pairing_mode,
+            first_half_start, first_half_end, first_half_minutes, second_half_start, second_half_end,
+            second_half_minutes, total_work_minutes, ot_start_time_after_shift, detect_start,
+            detect_end, allow_late_minutes, allow_early_minutes, attendance_unit_minutes,
+            ot_unit_minutes, break_total_minutes, min_ot_before_shift, min_ot_after_shift,
+            is_active, work_hours, created_at, updated_at
+          )
+          VALUES (
+            @id, @code, @name, @category, @shift_type, @in_out_status, @work_type, @pairing_mode,
+            @first_half_start, @first_half_end, @first_half_minutes, @second_half_start, @second_half_end,
+            @second_half_minutes, @total_work_minutes, @ot_start_time_after_shift, @detect_start,
+            @detect_end, @allow_late_minutes, @allow_early_minutes, @attendance_unit_minutes,
+            @ot_unit_minutes, @break_total_minutes, @min_ot_before_shift, @min_ot_after_shift,
+            @is_active, @work_hours, SYSDATETIME(), SYSDATETIME()
+          );
+      `);
+    }
+  } catch (err) {
+    console.warn("Lỗi lưu ca_lam_viec vào SQL Server:", err);
+  }
+
   return shifts;
 }
 
 export async function getCompanySchedules(): Promise<ErpSchedule[]> {
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM lich_trinh ORDER BY code ASC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((r) => {
+        let parsed: Partial<ErpSchedule> = {};
+        try {
+          if (r.weekly_config && r.weekly_config !== "{}") {
+            parsed = JSON.parse(r.weekly_config);
+          }
+        } catch {}
+        return {
+          id: r.id || r.code,
+          code: r.code,
+          name: r.name || "",
+          inOutMode: r.mode || parsed.inOutMode || "Theo ca cố định",
+          allDays: parsed.allDays ?? true,
+          shifts: parsed.shifts || [],
+          mondayShift: parsed.mondayShift || "HC",
+          tuesdayShift: parsed.tuesdayShift || "HC",
+          wednesdayShift: parsed.wednesdayShift || "HC",
+          thursdayShift: parsed.thursdayShift || "HC",
+          fridayShift: parsed.fridayShift || "HC",
+          saturdayShift: parsed.saturdayShift || "OFF",
+          sundayShift: parsed.sundayShift || "OFF",
+        };
+      });
+    }
+  } catch (err) {
+    console.warn("SQL getCompanySchedules fallback to JSON:", err);
+  }
   const store = ensureDataFile();
   return store.schedules || DEFAULT_ERP_SCHEDULES;
 }
@@ -3144,11 +3543,58 @@ export async function saveCompanySchedules(schedules: ErpSchedule[]): Promise<Er
   const store = ensureDataFile();
   store.schedules = schedules;
   saveDataFile(store);
+
+  try {
+    const pool = await getSqlPool();
+    for (const s of schedules) {
+      const req = pool.request();
+      req.input("id", sql.NVarChar(100), s.id || s.code);
+      req.input("code", sql.NVarChar(50), s.code);
+      req.input("name", sql.NVarChar(255), s.name || "");
+      req.input("mode", sql.NVarChar(100), s.inOutMode || "fixed");
+      req.input("weekly_config", sql.NVarChar(sql.MAX), JSON.stringify(s));
+
+      await req.query(`
+        MERGE lich_trinh WITH (HOLDLOCK) AS target
+        USING (SELECT @id AS id) AS src
+        ON (target.id = src.id)
+        WHEN MATCHED THEN
+          UPDATE SET 
+            code = @code,
+            name = @name,
+            mode = @mode,
+            weekly_config = @weekly_config,
+            updated_at = SYSDATETIME()
+        WHEN NOT MATCHED THEN
+          INSERT (id, code, name, mode, weekly_config, created_at, updated_at)
+          VALUES (@id, @code, @name, @mode, @weekly_config, SYSDATETIME(), SYSDATETIME());
+      `);
+    }
+  } catch (err) {
+    console.warn("Lỗi lưu lich_trinh vào SQL Server:", err);
+  }
+
   return schedules;
 }
 
-
 export async function getCompanyAssignments(): Promise<ErpScheduleAssignment[]> {
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM phan_cong_lich_trinh ORDER BY employee_code ASC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((r) => ({
+        employeeId: r.employee_id,
+        employeeCode: r.employee_code,
+        employeeName: r.employee_name,
+        department: r.department,
+        scheduleId: r.schedule_id,
+        scheduleName: r.schedule_name,
+        effectiveDate: r.applied_date || "2026-10-01",
+      }));
+    }
+  } catch (err) {
+    console.warn("SQL getCompanyAssignments fallback to JSON:", err);
+  }
   const store = ensureDataFile();
   return store.assignments || [];
 }
@@ -3157,5 +3603,44 @@ export async function saveCompanyAssignments(assignments: ErpScheduleAssignment[
   const store = ensureDataFile();
   store.assignments = assignments;
   saveDataFile(store);
+
+  try {
+    const pool = await getSqlPool();
+    for (const a of assignments) {
+      const req = pool.request();
+      const assignmentId = `${a.employeeCode}_${a.scheduleId}`;
+      req.input("id", sql.NVarChar(100), assignmentId);
+      req.input("employee_id", sql.NVarChar(100), a.employeeId || "");
+      req.input("employee_code", sql.NVarChar(50), a.employeeCode);
+      req.input("employee_name", sql.NVarChar(255), a.employeeName || "");
+      req.input("department", sql.NVarChar(255), a.department || "");
+      req.input("schedule_id", sql.NVarChar(100), a.scheduleId || "");
+      req.input("schedule_code", sql.NVarChar(50), (a.scheduleId || "").replace("sched-", "").toUpperCase());
+      req.input("schedule_name", sql.NVarChar(255), a.scheduleName || "");
+      req.input("applied_date", sql.NVarChar(50), a.effectiveDate || "2026-10-01");
+
+      await req.query(`
+        MERGE phan_cong_lich_trinh WITH (HOLDLOCK) AS target
+        USING (SELECT @employee_code AS employee_code) AS src
+        ON (target.employee_code = src.employee_code)
+        WHEN MATCHED THEN
+          UPDATE SET
+            employee_id = @employee_id,
+            employee_name = @employee_name,
+            department = @department,
+            schedule_id = @schedule_id,
+            schedule_code = @schedule_code,
+            schedule_name = @schedule_name,
+            applied_date = @applied_date,
+            updated_at = SYSDATETIME()
+        WHEN NOT MATCHED THEN
+          INSERT (id, employee_id, employee_code, employee_name, department, schedule_id, schedule_code, schedule_name, applied_date, created_at, updated_at)
+          VALUES (@id, @employee_id, @employee_code, @employee_name, @department, @schedule_id, @schedule_code, @schedule_name, @applied_date, SYSDATETIME(), SYSDATETIME());
+      `);
+    }
+  } catch (err) {
+    console.warn("Lỗi lưu phan_cong_lich_trinh vào SQL Server:", err);
+  }
+
   return assignments;
 }

@@ -104,31 +104,31 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       try {
         const pool = await getSqlPool();
         const req = pool.request();
-        req.input("id", sql.NVarChar, id);
+        req.input("id", sql.NVarChar(100), id);
 
         const setClauses: string[] = ["updated_at = GETDATE()"];
         if (updates.department !== undefined) {
-          req.input("department", sql.NVarChar, String(updates.department));
+          req.input("department", sql.NVarChar(255), String(updates.department));
           setClauses.push("department = @department");
         }
         if (updates.status !== undefined) {
-          req.input("status", sql.NVarChar, String(updates.status));
+          req.input("status", sql.NVarChar(100), String(updates.status));
           setClauses.push("status = @status");
         }
         if (updates.full_name !== undefined) {
-          req.input("full_name", sql.NVarChar, String(updates.full_name));
+          req.input("full_name", sql.NVarChar(255), String(updates.full_name));
           setClauses.push("full_name = @full_name");
         }
         if (updates.position !== undefined) {
-          req.input("position", sql.NVarChar, String(updates.position));
+          req.input("position", sql.NVarChar(255), String(updates.position));
           setClauses.push("position = @position");
         }
         if (updates.phone !== undefined) {
-          req.input("phone", sql.NVarChar, String(updates.phone));
+          req.input("phone", sql.NVarChar(255), String(updates.phone));
           setClauses.push("phone = @phone, phone_number = @phone");
         }
         if (updates.role !== undefined) {
-          req.input("role", sql.NVarChar, String(updates.role));
+          req.input("role", sql.NVarChar(100), String(updates.role));
           setClauses.push("role = @role");
         }
 
@@ -207,7 +207,7 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
       try {
         const pool = await getSqlPool();
         const req = pool.request();
-        req.input("id", sql.NVarChar, id);
+        req.input("id", sql.NVarChar(100), id);
         await req.query(`DELETE FROM nhan_vien WHERE id = @id OR username = @id`);
       } catch (e: unknown) {
         console.warn("Lỗi xóa user trên SQL Server:", e);

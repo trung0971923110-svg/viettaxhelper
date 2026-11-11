@@ -133,17 +133,17 @@ export async function saveSalaryRecord(record: SalaryRecordPayload) {
     const pool = await getSqlPool();
     const id = typeof crypto !== "undefined" ? crypto.randomUUID() : `sal_${Date.now()}`;
     const req = pool.request();
-    req.input("id", sql.NVarChar, id);
+    req.input("id", sql.NVarChar(100), id);
     req.input("user_id", sql.NVarChar, record.user_id || null);
-    req.input("calc_dir", sql.NVarChar, record.calculation_direction || "gross-to-net");
+    req.input("calc_dir", sql.NVarChar(100), record.calculation_direction || "gross-to-net");
     req.input("gross", sql.Decimal(18, 2), record.gross_salary);
     req.input("net", sql.Decimal(18, 2), record.net_salary);
     req.input("ins", sql.Decimal(18, 2), record.insurance_amount);
     req.input("tax", sql.Decimal(18, 2), record.tax_amount);
     req.input("dep", sql.Int, record.dependents || 0);
-    req.input("reg", sql.NVarChar, record.region || "I");
-    req.input("period", sql.NVarChar, record.period || "H1_2026");
-    req.input("note", sql.NVarChar, record.note || null);
+    req.input("reg", sql.NVarChar(100), record.region || "I");
+    req.input("period", sql.NVarChar(100), record.period || "H1_2026");
+    req.input("note", sql.NVarChar(sql.MAX), record.note || null);
 
     const result = await req.query(`
       INSERT INTO bang_luong (
@@ -185,7 +185,7 @@ export async function getSalaryHistory(options?: {
     `;
 
     if (options?.userId) {
-      req.input("userId", sql.NVarChar, options.userId);
+      req.input("userId", sql.NVarChar(100), options.userId);
       query += ` WHERE user_id = @userId`;
     }
 
@@ -206,7 +206,7 @@ export async function deleteSalaryRecord(id: string) {
   try {
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("id", sql.NVarChar, id);
+    req.input("id", sql.NVarChar(100), id);
     await req.query("DELETE FROM bang_luong WHERE id = @id;");
     return { success: true, error: null };
   } catch (err: unknown) {

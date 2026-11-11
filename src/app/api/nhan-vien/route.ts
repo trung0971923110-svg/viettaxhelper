@@ -112,6 +112,7 @@ export async function PUT(request: Request) {
     }
 
     // Nếu không phải Admin, CHỈ được phép cập nhật thông tin cá nhân của chính mình
+    let payload = body;
     if (!isAdmin) {
       const isSelf = id === user.id || (user.employee_code && id === user.employee_code);
       if (!isSelf) {
@@ -120,15 +121,32 @@ export async function PUT(request: Request) {
           { status: 403 }
         );
       }
-      // Không cho phép tài khoản dưới Admin tự ý thay đổi chức vụ, phân quyền hoặc mức lương
-      delete body.role;
-      delete body.rolePermission;
-      delete body.salaryGross;
-      delete body.salary_gross;
-      delete body.salaryNet;
+      // Áp dụng cơ chế Allow-list an toàn: Chỉ cho phép tự sửa thông tin cá nhân
+      const allowedKeys = [
+        "phone", "phoneNumber", "phone_number",
+        "birthDate", "birth_date",
+        "gender",
+        "idCard", "id_card", "idNumber", "id_card_number",
+        "idCardDate", "id_card_date",
+        "idCardPlace", "id_card_place",
+        "address", "hometown", "place_of_origin",
+        "bankName", "bank_name",
+        "bankAccountNumber", "bank_account_number",
+        "bankAccountName", "bank_account_name",
+        "avatarUrl", "avatar_url",
+        "emailNotifications", "email_notifications",
+        "smsNotifications", "sms_notifications",
+      ];
+      const sanitized: Record<string, unknown> = { id };
+      for (const key of allowedKeys) {
+        if (key in body) {
+          sanitized[key] = body[key];
+        }
+      }
+      payload = sanitized;
     }
 
-    const result = await updateEmployee(id, body);
+    const result = await updateEmployee(id, payload);
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

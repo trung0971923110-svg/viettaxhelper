@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 
 export interface CompanyAnnouncement {
   id: string;
@@ -91,8 +92,32 @@ const DEFAULT_ANNOUNCEMENTS: CompanyAnnouncement[] = [
   },
 ];
 
-// Lấy danh sách thông báo
-export function getAnnouncements(): CompanyAnnouncement[] {
+// Lấy danh sách thông báo (Ưu tiên SQL Server, fallback sang local file)
+export async function getAnnouncements(): Promise<CompanyAnnouncement[]> {
+  try {
+    const pool = await getSqlPool();
+    const res = await pool.request().query("SELECT * FROM thong_bao ORDER BY is_pinned DESC, created_at DESC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((row: Record<string, unknown>) => ({
+        id: String(row.id),
+        title: String(row.title),
+        category: (row.category as CompanyAnnouncement["category"]) || "GENERAL",
+        content: String(row.content),
+        priority: (row.priority as CompanyAnnouncement["priority"]) || "NORMAL",
+        author: String(row.author || "Ban Quản Trị"),
+        author_role: String(row.author_role || "SUPER_ADMIN"),
+        target_department: row.target_department ? String(row.target_department) : undefined,
+        document_number: row.document_number ? String(row.document_number) : undefined,
+        attachment_url: row.attachment_url ? String(row.attachment_url) : undefined,
+        is_pinned: Boolean(row.is_pinned),
+        created_at: row.created_at ? new Date(row.created_at as string | number | Date).toISOString() : new Date().toISOString(),
+        updated_at: row.updated_at ? new Date(row.updated_at as string | number | Date).toISOString() : new Date().toISOString(),
+      }));
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc thong_bao từ SQL Server:", err);
+  }
+
   const data = readCompanyData();
   if (!Array.isArray(data.announcements) || data.announcements.length === 0) {
     // Khởi tạo mặc định nếu chưa có
@@ -109,7 +134,7 @@ export function getAnnouncements(): CompanyAnnouncement[] {
 }
 
 // Tạo thông báo mới (Admin)
-export function createAnnouncement(payload: {
+export async function createAnnouncement(payload: {
   title: string;
   category: "EVENT" | "IMPORTANT" | "POLICY" | "GENERAL";
   content: string;
@@ -120,7 +145,7 @@ export function createAnnouncement(payload: {
   document_number?: string;
   attachment_url?: string;
   is_pinned?: boolean;
-}): CompanyAnnouncement {
+}): Promise<CompanyAnnouncement> {
   const data = readCompanyData();
   if (!Array.isArray(data.announcements)) {
     data.announcements = [];
@@ -144,35 +169,114 @@ export function createAnnouncement(payload: {
 
   data.announcements.unshift(newAnn);
   writeCompanyData(data);
+
+  // Đồng bộ sang SQL Server bảng thong_bao
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), newAnn.id);
+    req.input("title", sql.NVarChar(500), newAnn.title);
+    req.input("category", sql.NVarChar(50), newAnn.category);
+    req.input("content", sql.NVarChar(sql.MAX), newAnn.content);
+    req.input("priority", sql.NVarChar(50), newAnn.priority);
+    req.input("author", sql.NVarChar(255), newAnn.author);
+    req.input("author_role", sql.NVarChar(100), newAnn.author_role);
+    req.input("target_department", sql.NVarChar(100), newAnn.target_department || "ALL");
+    req.input("document_number", sql.NVarChar(100), newAnn.document_number || null);
+    req.input("attachment_url", sql.NVarChar(500), newAnn.attachment_url || null);
+    req.input("is_pinned", sql.Bit, newAnn.is_pinned ? 1 : 0);
+    req.input("created_at", sql.NVarChar(100), newAnn.created_at);
+    req.input("updated_at", sql.NVarChar(100), newAnn.updated_at);
+
+    await req.query(`
+      INSERT INTO thong_bao (
+        id, title, category, content, priority, author, author_role,
+        target_department, document_number, attachment_url, is_pinned,
+        created_at, updated_at
+      ) VALUES (
+        @id, @title, @category, @content, @priority, @author, @author_role,
+        @target_department, @document_number, @attachment_url, @is_pinned,
+        @created_at, @updated_at
+      );
+    `);
+  } catch (err) {
+    console.warn("Lỗi lưu thong_bao sang SQL Server:", err);
+  }
+
   return newAnn;
 }
 
 // Xóa thông báo (Admin)
-export function deleteAnnouncement(id: string): boolean {
+export async function deleteAnnouncement(id: string): Promise<boolean> {
   const data = readCompanyData();
-  if (!Array.isArray(data.announcements)) return false;
-  const initialLen = data.announcements.length;
-  data.announcements = data.announcements.filter((a: CompanyAnnouncement) => a.id !== id);
-  if (data.announcements.length !== initialLen) {
+  if (Array.isArray(data.announcements)) {
+    data.announcements = data.announcements.filter((a: CompanyAnnouncement) => a.id !== id);
     writeCompanyData(data);
-    return true;
   }
-  return false;
+
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    await req.query("DELETE FROM thong_bao WHERE id = @id");
+  } catch (err) {
+    console.warn("Lỗi xóa thong_bao khỏi SQL Server:", err);
+  }
+
+  return true;
 }
 
 // Cập nhật thông báo (Admin)
-export function updateAnnouncement(id: string, updates: Partial<CompanyAnnouncement>): CompanyAnnouncement | null {
+export async function updateAnnouncement(id: string, updates: Partial<CompanyAnnouncement>): Promise<CompanyAnnouncement | null> {
   const data = readCompanyData();
   if (!Array.isArray(data.announcements)) return null;
   const idx = data.announcements.findIndex((a: CompanyAnnouncement) => a.id === id);
   if (idx === -1) return null;
 
+  const nowIso = new Date().toISOString();
   data.announcements[idx] = {
     ...data.announcements[idx],
     ...updates,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 
   writeCompanyData(data);
-  return data.announcements[idx];
+  const updatedItem = data.announcements[idx];
+
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    req.input("title", sql.NVarChar(500), updatedItem.title);
+    req.input("category", sql.NVarChar(50), updatedItem.category);
+    req.input("content", sql.NVarChar(sql.MAX), updatedItem.content);
+    req.input("priority", sql.NVarChar(50), updatedItem.priority);
+    req.input("author", sql.NVarChar(255), updatedItem.author);
+    req.input("author_role", sql.NVarChar(100), updatedItem.author_role);
+    req.input("target_department", sql.NVarChar(100), updatedItem.target_department || "ALL");
+    req.input("document_number", sql.NVarChar(100), updatedItem.document_number || null);
+    req.input("attachment_url", sql.NVarChar(500), updatedItem.attachment_url || null);
+    req.input("is_pinned", sql.Bit, updatedItem.is_pinned ? 1 : 0);
+    req.input("updated_at", sql.NVarChar(100), nowIso);
+
+    await req.query(`
+      UPDATE thong_bao SET
+        title = @title,
+        category = @category,
+        content = @content,
+        priority = @priority,
+        author = @author,
+        author_role = @author_role,
+        target_department = @target_department,
+        document_number = @document_number,
+        attachment_url = @attachment_url,
+        is_pinned = @is_pinned,
+        updated_at = @updated_at
+      WHERE id = @id;
+    `);
+  } catch (err) {
+    console.warn("Lỗi cập nhật thong_bao sang SQL Server:", err);
+  }
+
+  return updatedItem;
 }

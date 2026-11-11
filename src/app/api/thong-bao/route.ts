@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { verifyAuthorization } from "@/lib/xac-thuc/phan-quyen";
 import {
   getAnnouncements,
   createAnnouncement,
@@ -9,7 +10,7 @@ import {
 // 1. GET: Lấy danh sách tất cả thông báo nội bộ công ty
 export async function GET() {
   try {
-    const list = getAnnouncements();
+    const list = await getAnnouncements();
     return NextResponse.json({
       success: true,
       announcements: list,
@@ -25,6 +26,10 @@ export async function GET() {
 // 2. POST: Đăng thông báo mới (Dành cho Quản trị viên / Admin)
 export async function POST(req: Request) {
   try {
+    const auth = await verifyAuthorization(req, "SUPER_ADMIN", "ADMIN");
+    if (!auth.authorized) {
+      return auth.response!;
+    }
     const body = await req.json();
     const { title, content, category, priority, author, author_role, target_department, is_pinned, document_number, attachment_url } = body;
 
@@ -35,7 +40,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const created = createAnnouncement({
+    const created = await createAnnouncement({
       title,
       content,
       category: category || "GENERAL",
@@ -64,6 +69,10 @@ export async function POST(req: Request) {
 // 3. DELETE: Xóa thông báo (Admin)
 export async function DELETE(req: Request) {
   try {
+    const auth = await verifyAuthorization(req, "SUPER_ADMIN", "ADMIN");
+    if (!auth.authorized) {
+      return auth.response!;
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -74,7 +83,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const ok = deleteAnnouncement(id);
+    const ok = await deleteAnnouncement(id);
     if (!ok) {
       return NextResponse.json(
         { success: false, message: "Không tìm thấy thông báo để xóa" },
@@ -97,6 +106,10 @@ export async function DELETE(req: Request) {
 // 4. PUT: Cập nhật thông báo (Admin)
 export async function PUT(req: Request) {
   try {
+    const auth = await verifyAuthorization(req, "SUPER_ADMIN", "ADMIN");
+    if (!auth.authorized) {
+      return auth.response!;
+    }
     const body = await req.json();
     const { id, ...updates } = body;
 
@@ -107,7 +120,7 @@ export async function PUT(req: Request) {
       );
     }
 
-    const updated = updateAnnouncement(id, updates);
+    const updated = await updateAnnouncement(id, updates);
     if (!updated) {
       return NextResponse.json(
         { success: false, message: "Không tìm thấy thông báo để cập nhật" },

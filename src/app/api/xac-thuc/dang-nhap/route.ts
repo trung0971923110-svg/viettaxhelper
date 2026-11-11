@@ -50,7 +50,8 @@ export async function POST(request: Request) {
         response.cookies.set({
           name: "company_session",
           value: sessionValue,
-          httpOnly: false,
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
           path: "/",
           sameSite: "lax",
           maxAge: 60 * 60 * 24 * 30, // 30 ngày
@@ -85,7 +86,8 @@ export async function POST(request: Request) {
       response.cookies.set({
         name: "company_session",
         value: sessionValue,
-        httpOnly: false,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
         path: "/",
         sameSite: "lax",
         maxAge: 60 * 60 * 24 * 30,
