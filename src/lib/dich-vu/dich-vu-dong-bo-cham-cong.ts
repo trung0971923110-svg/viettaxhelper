@@ -9,6 +9,11 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
+import {
+  syncSinglePunchLogToSql,
+  syncSingleAttendanceToSql,
+  deletePunchLogFromSql,
+} from "./dich-vu-dong-bo-sqlserver";
 
 // Helper chuyển đổi HH:mm:ss sang phút
 export function timeStringToMinutes(timeStr: string | null | undefined): number | null {
@@ -333,9 +338,11 @@ export async function saveRawPunchLog(
       saveDataFile(store);
 
       // Tự động đồng bộ sang Microsoft SQL Server 2019
-      import("./dich-vu-dong-bo-sqlserver")
-        .then((m) => m.syncSinglePunchLogToSql(updatedLog))
-        .catch((err) => console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err));
+      try {
+        await syncSinglePunchLogToSql(updatedLog);
+      } catch (err) {
+        console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err);
+      }
 
       if (isSupabaseConfigured) {
         Promise.resolve(supabase.from("raw_punch_logs").upsert(updatedLog)).catch(() => {});
@@ -380,9 +387,11 @@ export async function saveRawPunchLog(
       saveDataFile(store);
 
       // Tự động đồng bộ sang Microsoft SQL Server 2019
-      import("./dich-vu-dong-bo-sqlserver")
-        .then((m) => m.syncSinglePunchLogToSql(existingOut))
-        .catch((err) => console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err));
+      try {
+        await syncSinglePunchLogToSql(existingOut);
+      } catch (err) {
+        console.warn("Lỗi sync quẹt thẻ sang SQL Server:", err);
+      }
 
       if (isSupabaseConfigured) {
         Promise.resolve(supabase.from("raw_punch_logs").upsert(existingOut)).catch(() => {});
@@ -405,9 +414,11 @@ export async function saveRawPunchLog(
   saveDataFile(store);
 
   // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSinglePunchLogToSql(newLog))
-    .catch((err) => console.warn("Lỗi sync quẹt thẻ mới sang SQL Server:", err));
+  try {
+    await syncSinglePunchLogToSql(newLog);
+  } catch (err) {
+    console.warn("Lỗi sync quẹt thẻ mới sang SQL Server:", err);
+  }
 
   if (isSupabaseConfigured) {
     Promise.resolve(
@@ -442,9 +453,11 @@ export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?:
       );
 
       // Tự động xóa khỏi Microsoft SQL Server 2019
-      import("./dich-vu-dong-bo-sqlserver")
-        .then((m) => m.deletePunchLogFromSql(id))
-        .catch((err) => console.warn("Lỗi sync xóa quẹt thẻ khỏi SQL Server:", err));
+      try {
+        await deletePunchLogFromSql(id);
+      } catch (err) {
+        console.warn("Lỗi sync xóa quẹt thẻ khỏi SQL Server:", err);
+      }
     }
   }
 
@@ -1240,13 +1253,13 @@ export async function calculateMonthlyAttendance(
 
   // Đồng bộ sang Microsoft SQL Server 2019
   if (newAttendanceRecords.length > 0) {
-    import("./dich-vu-dong-bo-sqlserver")
-      .then(async (m) => {
-        for (const rec of newAttendanceRecords) {
-          await m.syncSingleAttendanceToSql(rec);
-        }
-      })
-      .catch((sqlErr) => console.warn("Lỗi sync attendance sang SQL Server:", sqlErr));
+    try {
+      for (const rec of newAttendanceRecords) {
+        await syncSingleAttendanceToSql(rec);
+      }
+    } catch (sqlErr) {
+      console.warn("Lỗi sync attendance sang SQL Server:", sqlErr);
+    }
   }
 
   // Đồng bộ Supabase nếu đã kết nối
