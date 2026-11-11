@@ -2844,8 +2844,10 @@ export default function TaxOptimizationPage() {
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Ngày thường (150%)</span>
+                      <div className="flex flex-col justify-between">
+                        <span className="text-[10px] leading-tight text-slate-500 dark:text-slate-400 h-7 flex flex-col justify-end mb-1">
+                          Ngày thường (150%)
+                        </span>
                         <div className="relative">
                           <input
                             type="number"
@@ -2865,8 +2867,10 @@ export default function TaxOptimizationPage() {
                           </span>
                         </div>
                       </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Cuối tuần (200%)</span>
+                      <div className="flex flex-col justify-between">
+                        <span className="text-[10px] leading-tight text-slate-500 dark:text-slate-400 h-7 flex flex-col justify-end mb-1">
+                          Cuối tuần (200%)
+                        </span>
                         <div className="relative">
                           <input
                             type="number"
@@ -2886,8 +2890,10 @@ export default function TaxOptimizationPage() {
                           </span>
                         </div>
                       </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Ngày lễ (300%)</span>
+                      <div className="flex flex-col justify-between">
+                        <span className="text-[10px] leading-tight text-slate-500 dark:text-slate-400 h-7 flex flex-col justify-end mb-1">
+                          Ngày lễ (300%)
+                        </span>
                         <div className="relative">
                           <input
                             type="number"
