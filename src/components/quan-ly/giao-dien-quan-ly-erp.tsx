@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "next/link"
 import { useState, useMemo, useRef, useEffect } from "react";
 import {
   House,
@@ -774,6 +774,7 @@ export default function ErpManagementView({
   const [selectedId, setSelectedId] = useState<string>(
     employeeList.find((e) => e.code === "NV004")?.id || employeeList[0]?.id || "6134cc45-f819-4926-b44e-4c64434c0c5c"
   );
+  const [isCreatingNewEmployee, setIsCreatingNewEmployee] = useState<boolean>(false);
   // Danh sách ID nhân sự được tick chọn trên bảng dữ liệu (Bulk Selection)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(true);
@@ -794,8 +795,9 @@ export default function ErpManagementView({
 
   // 4. Form State (Lý lịch & Thông tin chấm công)
   const selectedEmp = useMemo(() => {
-    return employeeList.find((e) => e.id === selectedId) || employeeList[0];
-  }, [employeeList, selectedId]);
+    if (isCreatingNewEmployee) return null;
+    return employeeList.find((e) => e.id === selectedId) || employeeList[0] || null;
+  }, [employeeList, selectedId, isCreatingNewEmployee]);
 
   const isSuperAdminSelected = useMemo(() => {
     if (!selectedEmp) return false;
@@ -844,42 +846,41 @@ export default function ErpManagementView({
 
   // Đồng bộ form khi đổi nhân viên được chọn
   useEffect(() => {
-    if (selectedEmp) {
-      setFormCode(selectedEmp.code);
-      setFormFullName(selectedEmp.fullName);
-      setFormUsername(selectedEmp.username || selectedEmp.code.toLowerCase());
-      setFormPassword(selectedEmp.password || "123456");
-      setFormDept(selectedEmp.dept);
-      setFormPosition(selectedEmp.position);
-      setFormBirthDate(selectedEmp.birthDate);
-      setFormGender(selectedEmp.gender);
-      setFormJoinDate(selectedEmp.joinDate);
-      const isWorking = isSentinelLeaveDate(selectedEmp.leaveDate);
-      setFormIsCurrentlyWorking(isWorking);
-      setFormLeaveDate(isWorking ? "" : selectedEmp.leaveDate);
-      setFormIsOvertimeEligible(selectedEmp.isOvertimeEligible);
+    if (isCreatingNewEmployee || !selectedEmp) return;
+    setFormCode(selectedEmp.code);
+    setFormFullName(selectedEmp.fullName);
+    setFormUsername(selectedEmp.username || selectedEmp.code.toLowerCase());
+    setFormPassword(selectedEmp.password || "123456");
+    setFormDept(selectedEmp.dept);
+    setFormPosition(selectedEmp.position);
+    setFormBirthDate(selectedEmp.birthDate);
+    setFormGender(selectedEmp.gender);
+    setFormJoinDate(selectedEmp.joinDate);
+    const isWorking = isSentinelLeaveDate(selectedEmp.leaveDate);
+    setFormIsCurrentlyWorking(isWorking);
+    setFormLeaveDate(isWorking ? "" : selectedEmp.leaveDate);
+    setFormIsOvertimeEligible(selectedEmp.isOvertimeEligible);
 
-      setFormBiometricId(selectedEmp.biometricId);
-      setFormBiometricName(selectedEmp.biometricName);
-      setFormBiometricPin(selectedEmp.biometricPin);
-      setFormCardNumber(selectedEmp.cardNumber);
-      setFormRolePermission(selectedEmp.rolePermission);
-      setFormIdCardNumber(selectedEmp.idCardNumber);
-      setFormIdCardDate(selectedEmp.idCardDate);
-      setFormIdCardPlace(selectedEmp.idCardPlace);
-      setFormPhone(selectedEmp.phone);
-      setFormEmail(selectedEmp.email);
-      setFormAddress(selectedEmp.address);
-      setFormHometown(selectedEmp.hometown);
-      setFormTaxCode(selectedEmp.taxCode || "");
-      setFormDependentsCount(selectedEmp.dependentsCount ?? 0);
-      setFormContractType(selectedEmp.contractType || "Chính thức (BHXH 10.5%)");
-      setFormBankName(selectedEmp.bankName || "");
-      setFormBankAccountNumber(selectedEmp.bankAccountNumber || "");
-      setFormBankAccountName(selectedEmp.bankAccountName || "");
-      setAvatarPreview(selectedEmp.avatarUrl || null);
-    }
-  }, [selectedEmp]);
+    setFormBiometricId(selectedEmp.biometricId);
+    setFormBiometricName(selectedEmp.biometricName);
+    setFormBiometricPin(selectedEmp.biometricPin);
+    setFormCardNumber(selectedEmp.cardNumber);
+    setFormRolePermission(selectedEmp.rolePermission);
+    setFormIdCardNumber(selectedEmp.idCardNumber);
+    setFormIdCardDate(selectedEmp.idCardDate);
+    setFormIdCardPlace(selectedEmp.idCardPlace);
+    setFormPhone(selectedEmp.phone);
+    setFormEmail(selectedEmp.email);
+    setFormAddress(selectedEmp.address);
+    setFormHometown(selectedEmp.hometown);
+    setFormTaxCode(selectedEmp.taxCode || "");
+    setFormDependentsCount(selectedEmp.dependentsCount ?? 0);
+    setFormContractType(selectedEmp.contractType || "Chính thức (BHXH 10.5%)");
+    setFormBankName(selectedEmp.bankName || "");
+    setFormBankAccountNumber(selectedEmp.bankAccountNumber || "");
+    setFormBankAccountName(selectedEmp.bankAccountName || "");
+    setAvatarPreview(selectedEmp.avatarUrl || null);
+  }, [selectedEmp, isCreatingNewEmployee]);
 
   // Đóng bảng chi tiết khi người dùng nhấn phím Escape
   useEffect(() => {
@@ -1124,7 +1125,12 @@ export default function ErpManagementView({
   // ==========================================================================
   // A. Tạo mới (làm trống form, sinh mã tự động)
   const handleAddNew = () => {
-    const nextNum = employeeList.length + 1;
+    const maxNumericCode = employeeList.reduce((max, emp) => {
+      const match = /^NV(\d+)$/i.exec((emp.code || "").trim());
+      const num = match ? Number.parseInt(match[1], 10) : 0;
+      return Number.isFinite(num) && num > max ? num : max;
+    }, employeeList.length);
+    const nextNum = maxNumericCode + 1;
     const nextCode = `NV${String(nextNum).padStart(3, "0")}`;
     const nextBioId = String(nextNum);
     const nextUsername = nextCode.toLowerCase();
@@ -1162,7 +1168,8 @@ export default function ErpManagementView({
     setFormContractType("Chính thức (BHXH 10.5%)");
     setAvatarPreview(null);
 
-    // Bỏ chọn dòng để biểu thị trạng thái đang thêm mới và mở form chi tiết
+    // Đánh dấu trạng thái đang thêm mới trước khi xóa selectedId để tránh tự điền lại nhân viên đầu danh sách
+    setIsCreatingNewEmployee(true);
     setSelectedId("");
     setIsDetailOpen(true);
     showToast("Đã mở form thêm nhân viên mới. Vui lòng nhập thông tin và bấm Lưu.");
@@ -1179,118 +1186,15 @@ export default function ErpManagementView({
       return;
     }
 
-    const isExisting = employeeList.some((e) => e.id === selectedId);
+    const isExisting = !isCreatingNewEmployee && employeeList.some((e) => e.id === selectedId);
     const finalUsername = formUsername.trim().toLowerCase() || formCode.trim().toLowerCase();
     const finalPassword = formPassword.trim() || "123456";
     const finalLeaveDate = formIsCurrentlyWorking ? "9990-12-31" : (formLeaveDate.trim() || "9990-12-31");
 
     if (isExisting) {
-      // Cập nhật
-      const updatedList = employeeList.map((e) => {
-        if (e.id === selectedId) {
-          return {
-            ...e,
-            code: formCode.trim(),
-            fullName: formFullName.trim(),
-            username: finalUsername,
-            password: finalPassword,
-            dept: formDept,
-            position: formPosition,
-            gender: formGender,
-            birthDate: formBirthDate,
-            joinDate: formJoinDate,
-            leaveDate: finalLeaveDate,
-            isOvertimeEligible: formIsOvertimeEligible,
-            biometricId: formBiometricId.trim(),
-            biometricName: formBiometricName.trim() || formFullName.trim(),
-            biometricPin: formBiometricPin.trim(),
-            cardNumber: formCardNumber.trim(),
-            rolePermission: formRolePermission,
-            idCardNumber: formIdCardNumber.trim(),
-            idCardDate: formIdCardDate,
-            idCardPlace: formIdCardPlace.trim(),
-            phone: formPhone.trim(),
-            email: formEmail.trim(),
-            address: formAddress.trim(),
-            hometown: formHometown.trim(),
-            bankName: formBankName.trim(),
-            bankAccountNumber: formBankAccountNumber.trim(),
-            bankAccountName: formBankAccountName.trim(),
-            taxCode: formTaxCode.trim(),
-            dependentsCount: formDependentsCount,
-            contractType: formContractType,
-            avatarUrl: avatarPreview || e.avatarUrl,
-          };
-        }
-        return e;
-      });
-
-      setEmployeeList(updatedList);
-      showToast(`Đã lưu cập nhật thông tin nhân viên ${formFullName}!`);
-
-      // Tự động đồng bộ Trưởng phòng nếu nhân sự được chỉ định vai trò Trưởng phòng
-      const isLeaderUpdated =
-        formRolePermission === "Trưởng phòng" ||
-        formRolePermission === "DEPARTMENT_HEAD" ||
-        formPosition.toLowerCase().includes("trưởng phòng") ||
-        formPosition.toLowerCase().includes("tp kt") ||
-        formPosition.toLowerCase().includes("tp.") ||
-        formCode.startsWith("TP");
-
-      if (isLeaderUpdated && formDept) {
-        // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
-        // Người cũ trong cùng phòng ban đang giữ chức Trưởng phòng SẼ TỰ ĐỘNG VỀ LÀM NHÂN VIÊN
-        const demotedEmps: ErpEmployeeDetail[] = [];
-        const nextList = updatedList.map((e) => {
-          if (e.id === selectedId) return e;
-          if (
-            e.dept.toLowerCase() === formDept.toLowerCase() &&
-            (e.rolePermission === "DEPARTMENT_HEAD" ||
-             e.rolePermission === "Trưởng phòng" ||
-             e.position.toLowerCase().includes("trưởng phòng") ||
-             e.position.toLowerCase().includes("tp kt") ||
-             e.position.toLowerCase().includes("tp."))
-          ) {
-            const demoted: ErpEmployeeDetail = {
-              ...e,
-              position: "Nhân viên",
-              rolePermission: "EMPLOYEE" as UserRole,
-            };
-            demotedEmps.push(demoted);
-            return demoted;
-          }
-          return e;
-        });
-
-        setEmployeeList(nextList);
-
-        // Lưu người cũ bị hạ chức về server
-        demotedEmps.forEach((demoted) => {
-          fetch(`/api/nhan-vien?id=${demoted.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: demoted.id,
-              position: "Nhân viên",
-              role: "EMPLOYEE",
-            }),
-          }).catch(console.warn);
-        });
-
-        setDepartments((prevDepts) =>
-          prevDepts.map((d) =>
-            d.name.toLowerCase() === formDept.toLowerCase()
-              ? { ...d, managerName: formFullName.trim() }
-              : d
-          )
-        );
-        if (deptNameInput.toLowerCase() === formDept.toLowerCase()) {
-          setDeptManagerInput(formFullName.trim());
-        }
-      }
-
+      // Cập nhật: Gọi máy chủ xác nhận thành công trước khi cập nhật state & thông báo
       if (onSaveEmployee) {
-        onSaveEmployee({
+        const savedOk = await onSaveEmployee({
           id: selectedId,
           username: finalUsername,
           password: finalPassword,
@@ -1337,53 +1241,52 @@ export default function ErpManagementView({
           avatar_url: avatarPreview || undefined,
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
+        if (savedOk === false) {
+          return;
+        }
       }
-    } else {
-      // Tạo mới với UUID chuẩn PostgreSQL cho Supabase
-      const newId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" 
-        ? crypto.randomUUID() 
-        : `e0000000-0000-4000-8000-${String(Date.now()).padStart(12, "0").slice(-12)}`;
 
-      const newEmp: ErpEmployeeDetail = {
-        id: newId,
-        code: formCode.trim(),
-        fullName: formFullName.trim(),
-        username: finalUsername,
-        password: finalPassword,
-        dept: formDept,
-        position: formPosition,
-        gender: formGender,
-        birthDate: formBirthDate,
-        joinDate: formJoinDate,
-        leaveDate: finalLeaveDate,
-        isOvertimeEligible: formIsOvertimeEligible,
-        biometricId: formBiometricId.trim() || String(employeeList.length + 1),
-        biometricName: formBiometricName.trim() || formFullName.trim(),
-        biometricPin: formBiometricPin.trim() || "1234",
-        cardNumber: formCardNumber.trim(),
-        rolePermission: formRolePermission === "Admin" ? "Nhân viên" : formRolePermission,
-        idCardNumber: formIdCardNumber.trim(),
-        idCardDate: formIdCardDate,
-        idCardPlace: formIdCardPlace.trim(),
-        phone: formPhone.trim(),
-        email: formEmail.trim(),
-        address: formAddress.trim(),
-        hometown: formHometown.trim(),
-        bankName: formBankName.trim(),
-        bankAccountNumber: formBankAccountNumber.trim(),
-        bankAccountName: formBankAccountName.trim(),
-        taxCode: formTaxCode.trim(),
-        dependentsCount: formDependentsCount,
-        contractType: formContractType,
-        avatarUrl: avatarPreview || undefined,
-      };
+      const updatedList = employeeList.map((e) => {
+        if (e.id === selectedId) {
+          return {
+            ...e,
+            code: formCode.trim(),
+            fullName: formFullName.trim(),
+            username: finalUsername,
+            password: finalPassword,
+            dept: formDept,
+            position: formPosition,
+            gender: formGender,
+            birthDate: formBirthDate,
+            joinDate: formJoinDate,
+            leaveDate: finalLeaveDate,
+            isOvertimeEligible: formIsOvertimeEligible,
+            biometricId: formBiometricId.trim(),
+            biometricName: formBiometricName.trim() || formFullName.trim(),
+            biometricPin: formBiometricPin.trim(),
+            cardNumber: formCardNumber.trim(),
+            rolePermission: formRolePermission,
+            idCardNumber: formIdCardNumber.trim(),
+            idCardDate: formIdCardDate,
+            idCardPlace: formIdCardPlace.trim(),
+            phone: formPhone.trim(),
+            email: formEmail.trim(),
+            address: formAddress.trim(),
+            hometown: formHometown.trim(),
+            bankName: formBankName.trim(),
+            bankAccountNumber: formBankAccountNumber.trim(),
+            bankAccountName: formBankAccountName.trim(),
+            taxCode: formTaxCode.trim(),
+            dependentsCount: formDependentsCount,
+            contractType: formContractType,
+            avatarUrl: avatarPreview || e.avatarUrl,
+          };
+        }
+        return e;
+      });
 
-      setEmployeeList([newEmp, ...employeeList]);
-      setSelectedId(newId);
-      showToast(`Đã thêm thành công nhân viên ${formFullName}!`);
-
-      // Tự động đồng bộ Trưởng phòng nếu nhân sự mới có vai trò Trưởng phòng
-      const isLeaderNew =
+      // Tự động đồng bộ Trưởng phòng nếu nhân sự được chỉ định vai trò Trưởng phòng
+      const isLeaderUpdated =
         formRolePermission === "Trưởng phòng" ||
         formRolePermission === "DEPARTMENT_HEAD" ||
         formPosition.toLowerCase().includes("trưởng phòng") ||
@@ -1391,7 +1294,53 @@ export default function ErpManagementView({
         formPosition.toLowerCase().includes("tp.") ||
         formCode.startsWith("TP");
 
-      if (isLeaderNew && formDept) {
+      if (isLeaderUpdated && formDept) {
+        // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
+        // Người cũ trong cùng phòng ban đang giữ chức Trưởng phòng SẼ TỰ ĐỘNG VỀ LÀM NHÂN VIÊN
+        const demotedEmps: ErpEmployeeDetail[] = [];
+        const nextList = updatedList.map((e) => {
+          if (e.id === selectedId) return e;
+          if (
+            e.dept.toLowerCase() === formDept.toLowerCase() &&
+            (e.rolePermission === "DEPARTMENT_HEAD" ||
+             e.rolePermission === "Trưởng phòng" ||
+             e.position.toLowerCase().includes("trưởng phòng") ||
+             e.position.toLowerCase().includes("tp kt") ||
+             e.position.toLowerCase().includes("tp."))
+          ) {
+            const demoted: ErpEmployeeDetail = {
+              ...e,
+              position: "Nhân viên",
+              rolePermission: "EMPLOYEE" as UserRole,
+            };
+            demotedEmps.push(demoted);
+            return demoted;
+          }
+          return e;
+        });
+
+        setEmployeeList(nextList);
+
+        // Lưu người cũ bị hạ chức về server và kiểm tra phản hồi
+        for (const demoted of demotedEmps) {
+          try {
+            const demoteRes = await fetch(`/api/nhan-vien?id=${encodeURIComponent(demoted.id)}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: demoted.id,
+                position: "Nhân viên",
+                role: "EMPLOYEE",
+              }),
+            });
+            if (!demoteRes.ok) {
+              console.warn("Không thể đồng bộ hạ chức trưởng phòng tiền nhiệm:", demoted.code);
+            }
+          } catch (err) {
+            console.warn("Lỗi đồng bộ hạ chức trưởng phòng tiền nhiệm:", err);
+          }
+        }
+
         setDepartments((prevDepts) =>
           prevDepts.map((d) =>
             d.name.toLowerCase() === formDept.toLowerCase()
@@ -1402,10 +1351,19 @@ export default function ErpManagementView({
         if (deptNameInput.toLowerCase() === formDept.toLowerCase()) {
           setDeptManagerInput(formFullName.trim());
         }
+      } else {
+        setEmployeeList(updatedList);
       }
 
+      showToast(`Đã lưu cập nhật thông tin nhân viên ${formFullName}!`);
+    } else {
+      // Tạo mới với UUID chuẩn PostgreSQL cho Supabase
+      const newId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" 
+        ? crypto.randomUUID() 
+        : `e0000000-0000-4000-8000-${String(Date.now()).padStart(12, "0").slice(-12)}`;
+
       if (onSaveEmployee) {
-        onSaveEmployee({
+        const savedOk = await onSaveEmployee({
           id: newId,
           username: finalUsername,
           password: finalPassword,
@@ -1452,6 +1410,70 @@ export default function ErpManagementView({
           avatar_url: avatarPreview || undefined,
           role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
         });
+        if (savedOk === false) {
+          return;
+        }
+      }
+
+      const newEmp: ErpEmployeeDetail = {
+        id: newId,
+        code: formCode.trim(),
+        fullName: formFullName.trim(),
+        username: finalUsername,
+        password: finalPassword,
+        dept: formDept,
+        position: formPosition,
+        gender: formGender,
+        birthDate: formBirthDate,
+        joinDate: formJoinDate,
+        leaveDate: finalLeaveDate,
+        isOvertimeEligible: formIsOvertimeEligible,
+        biometricId: formBiometricId.trim() || String(employeeList.length + 1),
+        biometricName: formBiometricName.trim() || formFullName.trim(),
+        biometricPin: formBiometricPin.trim() || "1234",
+        cardNumber: formCardNumber.trim(),
+        rolePermission: formRolePermission === "Admin" ? "Nhân viên" : formRolePermission,
+        idCardNumber: formIdCardNumber.trim(),
+        idCardDate: formIdCardDate,
+        idCardPlace: formIdCardPlace.trim(),
+        phone: formPhone.trim(),
+        email: formEmail.trim(),
+        address: formAddress.trim(),
+        hometown: formHometown.trim(),
+        bankName: formBankName.trim(),
+        bankAccountNumber: formBankAccountNumber.trim(),
+        bankAccountName: formBankAccountName.trim(),
+        taxCode: formTaxCode.trim(),
+        dependentsCount: formDependentsCount,
+        contractType: formContractType,
+        avatarUrl: avatarPreview || undefined,
+      };
+
+      setEmployeeList([newEmp, ...employeeList]);
+      setIsCreatingNewEmployee(false);
+      setSelectedId(newId);
+      showToast(`Đã thêm thành công nhân viên ${formFullName}!`);
+
+      // Tự động đồng bộ Trưởng phòng nếu nhân sự mới có vai trò Trưởng phòng
+      const isLeaderNew =
+        formRolePermission === "Trưởng phòng" ||
+        formRolePermission === "DEPARTMENT_HEAD" ||
+        formPosition.toLowerCase().includes("trưởng phòng") ||
+        formPosition.toLowerCase().includes("tp kt") ||
+        formPosition.toLowerCase().includes("tp.") ||
+        formCode.startsWith("TP");
+
+      if (isLeaderNew && formDept) {
+        setDepartments((prevDepts) =>
+          prevDepts.map((d) =>
+            d.name.toLowerCase() === formDept.toLowerCase()
+              ? { ...d, managerName: formFullName.trim() }
+              : d
+          )
+        );
+        if (deptNameInput.toLowerCase() === formDept.toLowerCase()) {
+          setDeptManagerInput(formFullName.trim());
+        }
       }
     }
   };
@@ -1472,19 +1494,30 @@ export default function ErpManagementView({
       return;
     }
 
-    const nextList = employeeList.filter((e) => !targetIds.includes(e.id));
-    setEmployeeList(nextList);
-    setSelectedIds([]);
-    if (targetIds.includes(selectedId)) {
-      setSelectedId(nextList[0]?.id || "");
-    }
-    showToast(`Đã xóa thành công ${targetIds.length} nhân sự!`);
-
+    const deletedIds: string[] = [];
     if (onDeleteEmployee) {
       for (const id of targetIds) {
-        onDeleteEmployee(id);
+        const deletedOk = await onDeleteEmployee(id);
+        if (deletedOk !== false) {
+          deletedIds.push(id);
+        }
       }
+    } else {
+      deletedIds.push(...targetIds);
     }
+
+    if (deletedIds.length === 0) {
+      return;
+    }
+
+    const nextList = employeeList.filter((e) => !deletedIds.includes(e.id));
+    setEmployeeList(nextList);
+    setSelectedIds((prev) => prev.filter((id) => !deletedIds.includes(id)));
+    if (deletedIds.includes(selectedId)) {
+      setIsCreatingNewEmployee(false);
+      setSelectedId(nextList[0]?.id || "");
+    }
+    showToast(`Đã xóa thành công ${deletedIds.length} nhân sự!`);
   };
 
   // D. Xuất Excel
@@ -1687,9 +1720,30 @@ export default function ErpManagementView({
     setIsSavingDept(true);
     try {
       if (isCreatingNewDept) {
-        const newId = `dept-${Date.now()}`;
+        const res = await fetch("/api/phong-ban", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "create",
+            name: trimmedName,
+            code: trimmedCode,
+            description: deptDescInput.trim(),
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+          department?: { id?: string };
+        };
+        if (!res.ok || data.success === false) {
+          showToast(data.message || data.error || "Không thể thêm bộ phận lên máy chủ SQL Server.", "error");
+          return;
+        }
+
+        const createdId = data.department?.id || `dept-${Date.now()}`;
         const newDept: ErpDepartment = {
-          id: newId,
+          id: createdId,
           name: trimmedName,
           code: trimmedCode,
           priority: cleanPriority,
@@ -1698,23 +1752,8 @@ export default function ErpManagementView({
           expenseAccount: cleanExpenseAccount,
         };
 
-        // Gửi API tạo mới
-        try {
-          await fetch("/api/phong-ban", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "create",
-              name: trimmedName,
-              code: trimmedCode,
-            }),
-          });
-        } catch (err) {
-          console.warn("API create dept warning:", err);
-        }
-
         setDepartments((prev) => [...prev, newDept]);
-        setSelectedDeptId(newId);
+        setSelectedDeptId(createdId);
         setIsCreatingNewDept(false);
         showToast(`Đã thêm thành công bộ phận: "${trimmedName}" (${trimmedCode})!`);
       } else {
@@ -1727,19 +1766,23 @@ export default function ErpManagementView({
 
         const oldName = currentDept.name;
 
-        // Gửi API đổi tên bộ phận
-        try {
-          await fetch("/api/phong-ban", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "rename",
-              deptId: currentDept.id,
-              newName: trimmedName,
-            }),
-          });
-        } catch (err) {
-          console.warn("API rename dept warning:", err);
+        const res = await fetch("/api/phong-ban", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "rename",
+            deptId: currentDept.id,
+            newName: trimmedName,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+        };
+        if (!res.ok || data.success === false) {
+          showToast(data.message || data.error || "Không thể lưu cập nhật bộ phận lên máy chủ.", "error");
+          return;
         }
 
         // Cập nhật danh sách phòng ban
@@ -1818,17 +1861,22 @@ export default function ErpManagementView({
 
     setIsSavingDept(true);
     try {
-      try {
-        await fetch("/api/phong-ban", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "delete",
-            deptId: currentDept.id,
-          }),
-        });
-      } catch (err) {
-        console.warn("API delete dept warning:", err);
+      const res = await fetch("/api/phong-ban", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          deptId: currentDept.id,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || data.success === false) {
+        showToast(data.message || data.error || "Không thể xóa bộ phận khỏi máy chủ SQL Server.", "error");
+        return;
       }
 
       const nextList = departments.filter((d) => d.id !== currentDept.id);
@@ -2457,9 +2505,10 @@ export default function ErpManagementView({
                                     key={emp.id}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      if (emp.id === selectedId && isDetailOpen && activeMainTab === "nhan-vien") {
+                                      if (emp.id === selectedId && !isCreatingNewEmployee && isDetailOpen && activeMainTab === "nhan-vien") {
                                         setIsDetailOpen(false);
                                       } else {
+                                        setIsCreatingNewEmployee(false);
                                         setSelectedId(emp.id);
                                         if (activeMainTab === "nhan-vien") {
                                           setIsDetailOpen(true);
@@ -2972,6 +3021,7 @@ export default function ErpManagementView({
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        setIsCreatingNewEmployee(false);
                                         setSelectedId(emp.id);
                                         setActiveMainTab("nhan-vien");
                                         setIsDetailOpen(true);
@@ -3281,20 +3331,9 @@ export default function ErpManagementView({
                             return emp;
                           });
 
-                          setEmployeeList(nextList);
-
-                          // 3. Cập nhật state departments
-                          setDepartments((prev) =>
-                            prev.map((d) =>
-                              d.name.toLowerCase() === currentDeptName.toLowerCase() || d.id === selectedDeptId
-                                ? { ...d, managerName: newHead.fullName }
-                                : d
-                            )
-                          );
-
-                          // 4. Lưu trực tiếp vào CSDL qua API /api/phong-ban (action: assign_head)
+                          // 2. Lưu trực tiếp vào CSDL qua API /api/phong-ban (action: assign_head) trước khi cập nhật state
                           try {
-                            await fetch("/api/phong-ban", {
+                            const res = await fetch("/api/phong-ban", {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({
@@ -3305,12 +3344,34 @@ export default function ErpManagementView({
                                 employeeName: newHead.fullName,
                               }),
                             });
+                            const data = (await res.json().catch(() => ({}))) as {
+                              success?: boolean;
+                              message?: string;
+                              error?: string;
+                            };
+                            if (!res.ok || data.success === false) {
+                              showToast(
+                                data.message || data.error || "Không thể bổ nhiệm Trưởng phòng trên máy chủ SQL Server.",
+                                "error"
+                              );
+                              return;
+                            }
+
+                            setEmployeeList(nextList);
+                            setDepartments((prev) =>
+                              prev.map((d) =>
+                                d.name.toLowerCase() === currentDeptName.toLowerCase() || d.id === selectedDeptId
+                                  ? { ...d, managerName: newHead.fullName }
+                                  : d
+                              )
+                            );
 
                             // Bắn sự kiện đồng bộ toàn hệ thống
                             window.dispatchEvent(new CustomEvent("employee_updated", { detail: { action: "assign_head" } }));
                             showToast(`Đã bổ nhiệm ${newHead.fullName} làm Trưởng phòng! Người tiền nhiệm đã tự động chuyển về làm Nhân viên.`);
                           } catch (err) {
                             console.warn("Lỗi gọi API assign_head:", err);
+                            showToast("Lỗi kết nối khi bổ nhiệm Trưởng phòng.", "error");
                           }
                         }}
                         className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-500/30 focus:border-teal-500 transition-all shadow-2xs cursor-pointer"
@@ -3466,6 +3527,7 @@ export default function ErpManagementView({
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setIsCreatingNewEmployee(false);
                                       setSelectedId(emp.id);
                                       setActiveMainTab("nhan-vien");
                                       setIsDetailOpen(true);
@@ -3801,9 +3863,10 @@ export default function ErpManagementView({
                       <tr
                         key={emp.id}
                         onClick={() => {
-                          if (emp.id === selectedId && isDetailOpen) {
+                          if (emp.id === selectedId && !isCreatingNewEmployee && isDetailOpen) {
                             setIsDetailOpen(false);
                           } else {
+                            setIsCreatingNewEmployee(false);
                             setSelectedId(emp.id);
                             setIsDetailOpen(true);
                           }
@@ -5431,15 +5494,66 @@ export default function ErpManagementView({
                 Hủy
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   const sel = (document.getElementById("targetDeptSelect") as HTMLSelectElement).value;
                   const targetIds = selectedIds.length > 0 ? selectedIds : (selectedEmp ? [selectedEmp.id] : []);
-                  if (targetIds.includes(selectedId)) {
+                  if (targetIds.length === 0) {
+                    showToast("Vui lòng chọn ít nhất một nhân sự để chuyển bộ phận.", "error");
+                    return;
+                  }
+
+                  const succeededIds: string[] = [];
+                  let lastError = "";
+                  for (const empId of targetIds) {
+                    try {
+                      const res = await fetch("/api/phong-ban", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "transfer",
+                          employeeId: empId,
+                          targetDeptName: sel,
+                        }),
+                      });
+                      const data = (await res.json().catch(() => ({}))) as {
+                        success?: boolean;
+                        message?: string;
+                        error?: string;
+                      };
+                      if (!res.ok || data.success === false) {
+                        lastError = data.message || data.error || "Không thể chuyển bộ phận trên SQL Server.";
+                      } else {
+                        succeededIds.push(empId);
+                      }
+                    } catch (err) {
+                      lastError = err instanceof Error ? err.message : "Lỗi kết nối khi chuyển bộ phận.";
+                    }
+                  }
+
+                  if (succeededIds.length === 0) {
+                    showToast(lastError || "Không thể chuyển bộ phận trên máy chủ.", "error");
+                    return;
+                  }
+
+                  if (succeededIds.includes(selectedId)) {
                     setFormDept(sel);
                   }
-                  setEmployeeList(employeeList.map((e) => (targetIds.includes(e.id) ? { ...e, dept: sel } : e)));
+                  setEmployeeList(
+                    employeeList.map((e) => (succeededIds.includes(e.id) ? { ...e, dept: sel } : e))
+                  );
                   setActiveModal(null);
-                  showToast(targetIds.length > 1 ? `Đã chuyển ${targetIds.length} nhân sự sang ${sel}!` : `Đã chuyển nhân viên sang ${sel}!`);
+                  if (succeededIds.length < targetIds.length) {
+                    showToast(
+                      `Đã chuyển ${succeededIds.length}/${targetIds.length} nhân sự sang ${sel}. Lỗi: ${lastError}`,
+                      "error"
+                    );
+                  } else {
+                    showToast(
+                      targetIds.length > 1
+                        ? `Đã chuyển ${targetIds.length} nhân sự sang ${sel}!`
+                        : `Đã chuyển nhân viên sang ${sel}!`
+                    );
+                  }
                 }}
                 className="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs active:scale-[0.98] transition-all"
               >
@@ -5619,17 +5733,9 @@ export default function ErpManagementView({
                             </span>
                             <button
                               type="button"
-                              onClick={() => {
-                                const nextList = employeeList.map((e) =>
-                                  e.id === emp.id ? { ...e, position: "Nhân viên" } : e
-                                );
-                                setEmployeeList(nextList);
-                                if (selectedId === emp.id) {
-                                  setFormPosition("Nhân viên");
-                                }
-                                showToast(`Đã gỡ chức danh "${selectedPosition}" của ${formattedName}, chuyển về "Nhân viên"`);
+                              onClick={async () => {
                                 if (onSaveEmployee) {
-                                  onSaveEmployee({
+                                  const savedOk = await onSaveEmployee({
                                     id: emp.id,
                                     username: emp.username,
                                     employee_code: emp.code,
@@ -5640,7 +5746,18 @@ export default function ErpManagementView({
                                     email: emp.email,
                                     role: "EMPLOYEE",
                                   });
+                                  if (savedOk === false) {
+                                    return;
+                                  }
                                 }
+                                const nextList = employeeList.map((e) =>
+                                  e.id === emp.id ? { ...e, position: "Nhân viên" } : e
+                                );
+                                setEmployeeList(nextList);
+                                if (selectedId === emp.id) {
+                                  setFormPosition("Nhân viên");
+                                }
+                                showToast(`Đã gỡ chức danh "${selectedPosition}" của ${formattedName}, chuyển về "Nhân viên"`);
                               }}
                               className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 transition-all cursor-pointer"
                               title="Gỡ khỏi chức danh này"
@@ -5651,17 +5768,9 @@ export default function ErpManagementView({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              const nextList = employeeList.map((e) =>
-                                e.id === emp.id ? { ...e, position: selectedPosition } : e
-                              );
-                              setEmployeeList(nextList);
-                              if (selectedId === emp.id) {
-                                setFormPosition(selectedPosition);
-                              }
-                              showToast(`Đã bổ nhiệm ${formattedName} vào chức danh "${selectedPosition}"`);
+                            onClick={async () => {
                               if (onSaveEmployee) {
-                                onSaveEmployee({
+                                const savedOk = await onSaveEmployee({
                                   id: emp.id,
                                   username: emp.username,
                                   employee_code: emp.code,
@@ -5677,7 +5786,18 @@ export default function ErpManagementView({
                                       ? "DEPARTMENT_HEAD"
                                       : "EMPLOYEE",
                                 });
+                                if (savedOk === false) {
+                                  return;
+                                }
                               }
+                              const nextList = employeeList.map((e) =>
+                                e.id === emp.id ? { ...e, position: selectedPosition } : e
+                              );
+                              setEmployeeList(nextList);
+                              if (selectedId === emp.id) {
+                                setFormPosition(selectedPosition);
+                              }
+                              showToast(`Đã bổ nhiệm ${formattedName} vào chức danh "${selectedPosition}"`);
                             }}
                             className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white cursor-pointer shadow-2xs active:scale-95 transition-all"
                           >

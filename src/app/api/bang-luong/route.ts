@@ -1,15 +1,41 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
+
+async function getSessionUser() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("company_session");
+  return decodeSessionCookie(sessionCookie?.value);
+}
+
+function isElevatedRole(user: { role?: string; username?: string; employee_code?: string | null } | null): boolean {
+  if (!user) return false;
+  const r = String(user.role || "").toUpperCase();
+  return (
+    r === "SUPER_ADMIN" ||
+    r === "ADMIN" ||
+    r === "ACCOUNTANT" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01"
+  );
+}
 
 export async function GET(request: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
+    const requestedUserId = searchParams.get("userId");
     const limit = parseInt(searchParams.get("limit") || "30", 10);
+    const isElevated = isElevatedRole(user);
 
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("limit", sql.Int, limit);
+    req.input("limit", sql.Int, Number.isNaN(limit) ? 30 : limit);
 
     let query = `
       SELECT TOP (@limit) 
@@ -18,8 +44,12 @@ export async function GET(request: Request) {
       FROM bang_luong
     `;
 
-    if (userId) {
-      req.input("userId", sql.NVarChar(100), userId);
+    if (!isElevated) {
+      req.input("selfUserId", sql.NVarChar(100), user.id || user.username || "");
+      req.input("selfEmpCode", sql.NVarChar(100), user.employee_code || user.username || "");
+      query += ` WHERE (user_id = @selfUserId OR employee_code = @selfEmpCode)`;
+    } else if (requestedUserId) {
+      req.input("userId", sql.NVarChar(100), requestedUserId);
       query += ` WHERE user_id = @userId`;
     }
 
@@ -42,13 +72,19 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
     const body = await request.json();
     const pool = await getSqlPool();
     const req = pool.request();
+    const targetUserId = isElevatedRole(user) ? (body.user_id || user.id || null) : (user.id || user.username || null);
 
     const id = body.id || (typeof crypto !== "undefined" ? crypto.randomUUID() : Date.now().toString());
     req.input("id", sql.NVarChar(100), id);
-    req.input("user_id", sql.NVarChar, body.user_id || null);
+    req.input("user_id", sql.NVarChar(100), targetUserId);
     req.input("calculation_direction", sql.NVarChar(100), body.calculation_direction || "gross-to-net");
     req.input("gross_salary", sql.Decimal(18, 2), body.gross_salary || 0);
     req.input("net_salary", sql.Decimal(18, 2), body.net_salary || 0);
@@ -88,6 +124,11 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 
@@ -99,7 +140,18 @@ export async function DELETE(request: Request) {
     const req = pool.request();
     req.input("id", sql.NVarChar(100), id);
 
-    await req.query("DELETE FROM bang_luong WHERE id = @id");
+    if (!isElevatedRole(user)) {
+      req.input("selfUserId", sql.NVarChar(100), user.id || user.username || "");
+      req.input("selfEmpCode", sql.NVarChar(100), user.employee_code || user.username || "");
+      const delRes = await req.query(
+        "DELETE FROM bang_luong WHERE id = @id AND (user_id = @selfUserId OR employee_code = @selfEmpCode)"
+      );
+      if ((delRes.rowsAffected?.[0] ?? 0) === 0) {
+        return NextResponse.json({ success: false, error: "Không tìm thấy bản ghi hợp lệ để xóa" }, { status: 404 });
+      }
+    } else {
+      await req.query("DELETE FROM bang_luong WHERE id = @id");
+    }
 
     return NextResponse.json({ success: true, message: "Đã xóa bản ghi thành công" });
   } catch (error: unknown) {

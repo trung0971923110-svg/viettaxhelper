@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import {
   syncBiDirectionalAll,
   seedTodayAttendanceForAllEmployees,
@@ -7,10 +9,27 @@ import {
 import { getSqlPool } from "@/lib/ket-noi-sqlserver";
 import { ensureDataFile } from "@/lib/dich-vu/dich-vu-nhan-vien";
 
+async function getSessionUser() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("company_session");
+  return decodeSessionCookie(sessionCookie?.value);
+}
+
 export async function GET(request: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 });
+    }
+    const roleUpper = String(user.role || "").toUpperCase();
+    const isAdmin =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
+
     const { searchParams } = new URL(request.url);
-    const action = searchParams.get("action") || "sync-all";
+    const action = searchParams.get("action") || "pull";
 
     // 1. CHẾ ĐỘ PULL NHẸ: Kéo các lượt quẹt thẻ & chấm công mới từ SQL Server về Web (Realtime Polling)
     if (action === "pull") {
@@ -68,15 +87,23 @@ export async function GET(request: Request) {
       });
     }
 
-    // 3. CHẾ ĐỘ SYNC-ALL: Đồng bộ 2 chiều toàn diện giữa dự án & SQL Server
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, message: "Chỉ Quản trị viên mới có quyền đồng bộ toàn hệ thống." },
+        { status: 403 }
+      );
+    }
+
+    // 3. CHẾ ĐỘ SYNC-ALL: Đồng bộ SQL -> Local an toàn (không ghi đè ngược bản ghi đã xóa)
     const syncResult = await syncBiDirectionalAll();
-    const dateStr = searchParams.get("date") || "2026-11-02";
-    const seedResult = await seedTodayAttendanceForAllEmployees(dateStr);
+    const shouldSeed = searchParams.get("seed") === "true";
+    const dateStr = searchParams.get("date") || new Date().toISOString().slice(0, 10);
+    const seedResult = shouldSeed ? await seedTodayAttendanceForAllEmployees(dateStr) : null;
 
     return NextResponse.json({
       success: true,
       action: "sync-all",
-      message: "Đồng bộ 2 chiều Dự án ⇄ SQL Server thành công 100%!",
+      message: "Đồng bộ Dự án ⇄ SQL Server thành công 100%!",
       sync: syncResult,
       seedToday: seedResult,
       timestamp: new Date().toISOString(),
@@ -95,11 +122,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 });
+    }
+
     const body = (await request.json().catch(() => ({}))) as {
       date?: string;
       action?: string;
+      seed?: boolean;
     };
-    const dateStr = body?.date || "2026-11-02";
+    const dateStr = body?.date || new Date().toISOString().slice(0, 10);
 
     if (body?.action === "pull") {
       const pullResult = await pollRecentSqlPunchesAndAttendance();
@@ -112,11 +145,25 @@ export async function POST(request: Request) {
       });
     }
 
-    // Đồng bộ 2 chiều
+    const roleUpper = String(user.role || "").toUpperCase();
+    const isAdmin =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
+
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, message: "Chỉ Quản trị viên mới có quyền đồng bộ toàn hệ thống." },
+        { status: 403 }
+      );
+    }
+
+    // Đồng bộ 2 chiều an toàn
     const syncResult = await syncBiDirectionalAll();
 
-    // Khởi tạo ngày chỉ định
-    const seedResult = await seedTodayAttendanceForAllEmployees(dateStr);
+    // Chỉ seed ngày chỉ định khi được yêu cầu tường minh
+    const seedResult = body?.seed ? await seedTodayAttendanceForAllEmployees(dateStr) : null;
 
     return NextResponse.json({
       success: true,

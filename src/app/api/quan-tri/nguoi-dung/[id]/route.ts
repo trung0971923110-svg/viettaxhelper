@@ -146,14 +146,28 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         }
       } catch (e: unknown) {
         console.warn("Lỗi cập nhật user lên SQL Server:", e);
+        return NextResponse.json(
+          { success: false, message: "Lỗi cập nhật CSDL SQL Server: " + (e instanceof Error ? e.message : String(e)) },
+          { status: 500 }
+        );
       }
 
       // 3. Đồng bộ cascade sang toàn bộ hệ thống (Chấm công, Tạm ứng EWA, Bảng lương)
       try {
         const empId = String(updatedEmployee?.id || id);
-        await updateEmployee(empId, updates);
+        const cascadeRes = await updateEmployee(empId, updates);
+        if (cascadeRes.data && !updatedEmployee) {
+          updatedEmployee = cascadeRes.data as unknown as Record<string, unknown>;
+        }
       } catch (cascadeErr) {
         console.warn("Lỗi đồng bộ cascade updateEmployee:", cascadeErr);
+      }
+
+      if (!updatedEmployee) {
+        return NextResponse.json(
+          { success: false, message: `Không tìm thấy tài khoản với id: ${id}` },
+          { status: 404 }
+        );
       }
 
       return NextResponse.json({
@@ -198,19 +212,36 @@ export const DELETE = authorizeRoles("SUPER_ADMIN")(
 
       // 1. Xóa trong local store
       const store = getLocalData();
+      const beforeCount = (store.employees || []).length;
       store.employees = (store.employees || []).filter(
         (e: { id?: unknown; username?: unknown }) => e.id !== id && e.username !== id
       );
-      saveLocalData(store);
+      const localDeleted = store.employees.length < beforeCount;
+      if (localDeleted) {
+        saveLocalData(store);
+      }
 
       // 2. Xóa trong SQL Server
+      let sqlDeletedCount = 0;
       try {
         const pool = await getSqlPool();
         const req = pool.request();
         req.input("id", sql.NVarChar(100), id);
-        await req.query(`DELETE FROM nhan_vien WHERE id = @id OR username = @id`);
+        const delRes = await req.query(`DELETE FROM nhan_vien WHERE id = @id OR username = @id`);
+        sqlDeletedCount = delRes.rowsAffected?.[0] ?? 0;
       } catch (e: unknown) {
         console.warn("Lỗi xóa user trên SQL Server:", e);
+        return NextResponse.json(
+          { success: false, message: "Lỗi xóa tài khoản trên SQL Server: " + (e instanceof Error ? e.message : String(e)) },
+          { status: 500 }
+        );
+      }
+
+      if (!localDeleted && sqlDeletedCount === 0) {
+        return NextResponse.json(
+          { success: false, message: `Không tìm thấy tài khoản cần xóa (${id}).` },
+          { status: 404 }
+        );
       }
 
       return NextResponse.json({

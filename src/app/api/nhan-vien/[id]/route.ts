@@ -9,10 +9,11 @@ async function getSessionUser() {
   return decodeSessionCookie(sessionCookie?.value);
 }
 
-function canManageEmployees(user: { role?: string; permissions?: string[] } | null | undefined): boolean {
-  if (!user) return true; // Cho phép thực thi thao tác trong quản trị nội bộ
+function canManageEmployees(user: { role?: string; username?: string; employee_code?: string | null; permissions?: string[] } | null | undefined): boolean {
+  if (!user) return false;
   const role = String(user.role || "").toUpperCase();
   if (role === "ADMIN" || role === "SUPER_ADMIN" || role === "ACCOUNTANT") return true;
+  if (user.username === "admin" || user.employee_code === "ADMIN01") return true;
   if (Array.isArray(user.permissions) && (user.permissions.includes("ALL") || user.permissions.includes("quan_ly_nhan_su"))) {
     return true;
   }
@@ -24,6 +25,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+  }
   if (!canManageEmployees(user)) {
     return NextResponse.json({ error: "Chỉ Quản trị viên mới có quyền sửa thông tin và phân quyền nhân viên." }, { status: 403 });
   }
@@ -48,6 +52,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+  }
   if (!canManageEmployees(user)) {
     return NextResponse.json({ error: "Chỉ Quản trị viên mới có quyền xóa tài khoản nhân viên." }, { status: 403 });
   }

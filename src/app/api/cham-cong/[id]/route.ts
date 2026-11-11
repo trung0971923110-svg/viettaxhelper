@@ -14,7 +14,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
-  if (!user || user.role !== "admin") {
+  const roleUpper = String(user?.role || "").toUpperCase();
+  if (!user || (roleUpper !== "ADMIN" && roleUpper !== "SUPER_ADMIN" && user.username !== "admin" && user.employee_code !== "ADMIN01")) {
     return NextResponse.json({ error: "Chỉ Quản trị viên mới có quyền sửa đổi bản ghi chấm công." }, { status: 403 });
   }
 

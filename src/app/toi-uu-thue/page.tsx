@@ -323,21 +323,27 @@ export default function TaxOptimizationPage() {
   };
 
   // Xác nhận đã nhận đủ giấy tờ (chuyển sang SUBMITTED - Sẵn sàng phê duyệt)
-  const handleMarkDocumentsSubmitted = (id: string) => {
-    setDependents((prev) => {
-      const updated = prev.map((item) =>
-        item.id === id ? { ...item, documentsStatus: "SUBMITTED" as const } : item
-      );
-      const target = updated.find((item) => item.id === id);
-      if (target) {
-        fetch("/api/nguoi-phu-thuoc", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(target),
-        }).catch(console.error);
+  const handleMarkDocumentsSubmitted = async (id: string) => {
+    const current = dependents.find((item) => item.id === id);
+    if (!current) return;
+    const nextItem: DependentItem = { ...current, documentsStatus: "SUBMITTED" };
+    try {
+      const res = await fetch("/api/nguoi-phu-thuoc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextItem),
+      });
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || json.success === false) {
+        alert(json.error || "Không thể cập nhật trạng thái hồ sơ người phụ thuộc.");
+        return;
       }
-      return updated;
-    });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Lỗi kết nối khi lưu trạng thái hồ sơ.");
+      return;
+    }
+
+    setDependents((prev) => prev.map((item) => (item.id === id ? nextItem : item)));
     setActionSuccessMsg("✓ Đã tiếp nhận đủ hồ sơ giấy tờ! Trạng thái chuyển sang: Sẵn sàng phê duyệt.");
     setTimeout(() => setActionSuccessMsg(null), 4000);
     setViewingDependent((prev) =>
@@ -346,21 +352,27 @@ export default function TaxOptimizationPage() {
   };
 
   // Duyệt hồ sơ NPT (Admin / Kế toán - Chỉ duyệt khi đã nộp đủ hồ sơ)
-  const handleApproveDocs = (id: string) => {
-    setDependents((prev) => {
-      const updated = prev.map((item) =>
-        item.id === id ? { ...item, status: "ACTIVE" as const, documentsStatus: "VERIFIED" as const } : item
-      );
-      const target = updated.find((item) => item.id === id);
-      if (target) {
-        fetch("/api/nguoi-phu-thuoc", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(target),
-        }).catch(console.error);
+  const handleApproveDocs = async (id: string) => {
+    const current = dependents.find((item) => item.id === id);
+    if (!current) return;
+    const nextItem: DependentItem = { ...current, status: "ACTIVE", documentsStatus: "VERIFIED" };
+    try {
+      const res = await fetch("/api/nguoi-phu-thuoc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextItem),
+      });
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || json.success === false) {
+        alert(json.error || "Không thể phê duyệt hồ sơ người phụ thuộc.");
+        return;
       }
-      return updated;
-    });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Lỗi kết nối khi phê duyệt hồ sơ.");
+      return;
+    }
+
+    setDependents((prev) => prev.map((item) => (item.id === id ? nextItem : item)));
     setActionSuccessMsg("✓ Đã xác nhận hồ sơ hợp lệ và kích hoạt giảm trừ NPT thành công!");
     setTimeout(() => setActionSuccessMsg(null), 4000);
     setViewingDependent((prev) =>
@@ -369,20 +381,34 @@ export default function TaxOptimizationPage() {
   };
 
   // Xóa NPT khỏi danh sách
-  const handleDeleteDependent = (id: string) => {
-    if (confirm("Bạn có chắc chắn muốn xóa người phụ thuộc này khỏi danh sách?")) {
-      fetch(`/api/nguoi-phu-thuoc?id=${id}`, { method: "DELETE" }).catch(console.error);
-      setDependents((prev) => prev.filter((item) => item.id !== id));
-      setActionSuccessMsg("Đã xóa người phụ thuộc khỏi danh sách!");
-      setTimeout(() => setActionSuccessMsg(null), 3000);
-      if (viewingDependent?.id === id) {
-        setViewingDependent(null);
+  const handleDeleteDependent = async (id: string) => {
+    if (!confirm("Bạn có chắc chắn muốn xóa người phụ thuộc này khỏi danh sách?")) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/nguoi-phu-thuoc?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || json.success === false) {
+        alert(json.error || "Không thể xóa người phụ thuộc khỏi hệ thống.");
+        return;
       }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Lỗi kết nối khi xóa người phụ thuộc.");
+      return;
+    }
+
+    setDependents((prev) => prev.filter((item) => item.id !== id));
+    setActionSuccessMsg("Đã xóa người phụ thuộc khỏi danh sách!");
+    setTimeout(() => setActionSuccessMsg(null), 3000);
+    if (viewingDependent?.id === id) {
+      setViewingDependent(null);
     }
   };
 
   // Submit đăng ký NPT mới
-  const handleCreateDependent = (e: React.FormEvent) => {
+  const handleCreateDependent = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
@@ -411,7 +437,7 @@ export default function TaxOptimizationPage() {
       return;
     }
 
-    const emp = COMPANY_EMPLOYEES.find((e) => e.code === newDepForm.employeeCode) || {
+    const emp = COMPANY_EMPLOYEES.find((item) => item.code === newDepForm.employeeCode) || {
       code: currentEmpCode,
       name: currentEmpName,
       department: "Phòng Kỹ Thuật",
@@ -435,12 +461,28 @@ export default function TaxOptimizationPage() {
       attachedFileSize: newDepForm.attachedFileSize || undefined,
     };
 
-    setDependents((prev) => [newDep, ...prev]);
-    fetch("/api/nguoi-phu-thuoc", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newDep),
-    }).catch(console.error);
+    try {
+      const res = await fetch("/api/nguoi-phu-thuoc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newDep),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        data?: DependentItem;
+      };
+      if (!res.ok || json.success === false) {
+        setFormError(json.error || "Không thể lưu người phụ thuộc lên máy chủ.");
+        return;
+      }
+      const savedItem: DependentItem = json.data || newDep;
+      setDependents((prev) => [savedItem, ...prev.filter((item) => item.id !== savedItem.id)]);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Lỗi kết nối khi lưu người phụ thuộc.");
+      return;
+    }
+
     setIsAddModalOpen(false);
     setNewDepForm({
       employeeCode: isAdminOrAccountant ? "NV004" : currentEmpCode,

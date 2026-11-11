@@ -331,7 +331,7 @@ function AdminOrganizationContent() {
       setUpdatingUserId(userId);
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
 
-      const res = await fetch(`/api/quan-tri/nguoi-dung/${userId}/role`, {
+      const res = await fetch(`/api/quan-tri/nguoi-dung/${userId}/vai-tro`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role: newRole }),

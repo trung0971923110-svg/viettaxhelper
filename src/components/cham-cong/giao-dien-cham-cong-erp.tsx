@@ -3385,6 +3385,39 @@ export default function ErpAttendanceView({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const persistShiftConfigToServer = async (payload: {
+    shifts?: ErpShift[];
+    schedules?: ErpSchedule[];
+    assignments?: ErpScheduleAssignment[];
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/cham-cong/ca-lam-viec", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok || json.success === false) {
+        showToast(
+          json.error || json.message || "Không thể lưu cấu hình ca/lịch trình lên SQL Server.",
+          "error"
+        );
+        return false;
+      }
+      return true;
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Lỗi kết nối khi lưu cấu hình ca/lịch trình.",
+        "error"
+      );
+      return false;
+    }
+  };
+
   // Mở một tab từ Ribbon
   const handleOpenTab = (tab: AttendanceTabType) => {
     if (!isAdmin && (tab === "khai-bao-ca" || tab === "khai-bao-lich-trinh" || tab === "sap-xep-lich-trinh" || tab === "khai-bao-nghi-vang")) {
@@ -5169,23 +5202,32 @@ export default function ErpAttendanceView({
     const logInfo = `[${rawLogToDelete.employeeCode}] ${rawLogToDelete.employeeName} (${rawLogToDelete.date} ${rawLogToDelete.time})`;
 
     try {
+      const res = await fetch(`/api/cham-cong/nhat-ky-cham-cong?id=${encodeURIComponent(targetId)}&reason=${encodeURIComponent(trimmed)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok || json.success === false) {
+        showToast(json.error || json.message || "Không thể xóa lượt quẹt khỏi máy chủ SQL Server.", "error");
+        return;
+      }
+
       const nextLogs = rawPunchLogs.filter((p) => p.id !== targetId);
       setRawPunchLogs(nextLogs);
       try {
         localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(nextLogs));
       } catch {}
 
-      await fetch(`/api/cham-cong/nhat-ky-cham-cong?id=${encodeURIComponent(targetId)}&reason=${encodeURIComponent(trimmed)}`, {
-        method: "DELETE",
-      });
-
       showToast(`Đã xóa lượt quẹt ${logInfo} và lưu lý do vào nhật ký kiểm toán hệ thống.`);
       setRawLogToDelete(null);
       setDeleteRawReason("");
       setDeleteRawReasonError(null);
-    } catch {
-      showToast(`Đã xóa lượt quẹt khỏi bộ nhớ tạm.`);
-      setRawLogToDelete(null);
+      if (onRefreshData) onRefreshData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Lỗi kết nối khi xóa lượt quẹt.", "error");
     } finally {
       setIsDeletingRawLog(false);
     }
@@ -5461,20 +5503,34 @@ export default function ErpAttendanceView({
         }),
       });
 
-      if (res.ok) {
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok || json.success === false) {
         showToast(
-          `Đã cập nhật giờ vào/ra thành công cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
+          json.error || json.message || `Không thể lưu giờ chấm công cho [${adjustPunchModal.employeeCode}] lên SQL Server.`,
+          "error"
         );
-      } else {
-        showToast(`Đã lưu giờ vào/ra trên giao diện cho [${adjustPunchModal.employeeCode}] ngày ${dateStr}`);
+        setAdjustPunchModal((prev) => ({ ...prev, isSaving: false }));
+        if (onRefreshData) onRefreshData();
+        return;
       }
 
+      showToast(
+        `Đã cập nhật giờ vào/ra thành công cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
+      );
       setAdjustPunchModal((prev) => ({ ...prev, isOpen: false, isSaving: false }));
       if (onRefreshData) onRefreshData();
     } catch (err) {
       console.error("Lỗi cập nhật giờ vào ra:", err);
-      showToast("Đã lưu cập nhật giờ chấm công trên giao diện.");
-      setAdjustPunchModal((prev) => ({ ...prev, isOpen: false, isSaving: false }));
+      showToast(
+        err instanceof Error ? err.message : "Lỗi kết nối khi lưu điều chỉnh giờ chấm công.",
+        "error"
+      );
+      setAdjustPunchModal((prev) => ({ ...prev, isSaving: false }));
+      if (onRefreshData) onRefreshData();
     }
   };
 
@@ -6252,16 +6308,13 @@ export default function ErpAttendanceView({
       };
     });
 
-    const nextRecords = [...newRecords, ...absenceRecords];
-    setAbsenceRecords(nextRecords);
-    try {
-      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
-    } catch {}
+    const successRecords: typeof newRecords = [];
+    let failedCount = 0;
 
     try {
-      await Promise.allSettled(
-        newRecords.map((rec) =>
-          fetch("/api/cham-cong/don-nghi-phep", {
+      const results = await Promise.allSettled(
+        newRecords.map(async (rec) => {
+          const res = await fetch("/api/cham-cong/don-nghi-phep", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -6279,24 +6332,55 @@ export default function ErpAttendanceView({
               status: "approved",
               reason: rec.reason,
             }),
-          })
-        )
+          });
+          const json = (await res.json().catch(() => ({}))) as { success?: boolean };
+          if (!res.ok || json.success === false) {
+            return null;
+          }
+          return rec;
+        })
       );
-      if (onRefreshData) {
-        await onRefreshData();
+
+      for (const r of results) {
+        if (r.status === "fulfilled" && r.value) {
+          successRecords.push(r.value);
+        } else {
+          failedCount += 1;
+        }
+      }
+
+      if (successRecords.length > 0) {
+        const nextRecords = [...successRecords, ...absenceRecords];
+        setAbsenceRecords(nextRecords);
+        try {
+          localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+        } catch {}
+        if (onRefreshData) {
+          await onRefreshData();
+        }
+      }
+
+      if (failedCount > 0 && successRecords.length === 0) {
+        showToast("Không thể lưu duyệt đơn vắng mặt lên máy chủ SQL Server.", "error");
+      } else if (failedCount > 0) {
+        showToast(
+          `Đã duyệt ${successRecords.length} đơn, ${failedCount} đơn gặp lỗi lưu SQL Server.`,
+          "error"
+        );
+      } else {
+        showToast(
+          `Đã duyệt nhanh ${itemsToApprove.length} đơn thành [${absName} - ${
+            isPaid ? "Có lương (1 công)" : "Không lương"
+          }] thành công!`
+        );
       }
     } catch (e) {
       console.error("Lỗi khi duyệt hàng loạt đơn vắng:", e);
+      showToast("Lỗi kết nối khi duyệt hàng loạt đơn vắng mặt.", "error");
     } finally {
       setIsBatchApproving(false);
       setSelectedUnpunchedIds([]);
     }
-
-    showToast(
-      `Đã duyệt nhanh ${itemsToApprove.length} đơn thành [${absName} - ${
-        isPaid ? "Có lương (1 công)" : "Không lương"
-      }] thành công!`
-    );
   };
 
   // Danh sách nhân sự lọc theo Cây nhân sự cho Báo Cáo Tổng Hợp
@@ -6799,12 +6883,10 @@ export default function ErpAttendanceView({
     if (exists) {
       nextShifts = shifts.map((s) => (s.id === updatedShiftData.id ? updatedShiftData : s));
       setShifts(nextShifts);
-      showToast(`Đã lưu thành công cấu hình ca [${trimmedCode}] - ${trimmedName}`);
     } else {
       nextShifts = [...shifts, updatedShiftData];
       setShifts(nextShifts);
       setSelectedShiftId(updatedShiftData.id);
-      showToast(`Đã thêm mới ca làm việc [${trimmedCode}] - ${trimmedName}`);
     }
     shiftsRef.current = nextShifts;
     try {
@@ -6812,11 +6894,17 @@ export default function ErpAttendanceView({
     } catch {}
 
     // Lưu bền vững lên server API (Single Source of Truth)
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shifts: nextShifts, schedules: schedulesRef.current }),
-    }).catch((e) => console.warn("Lỗi lưu ca lên server:", e));
+    void persistShiftConfigToServer({ shifts: nextShifts, schedules: schedulesRef.current }).then((ok) => {
+      if (ok) {
+        showToast(
+          exists
+            ? `Đã lưu thành công cấu hình ca [${trimmedCode}] - ${trimmedName}`
+            : `Đã thêm mới ca làm việc [${trimmedCode}] - ${trimmedName}`
+        );
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
+    });
 
     // Nếu đổi mã ca, tự động đồng bộ sang tất cả lịch trình đang dùng mã ca này
     if (oldCode && oldCode !== trimmedCode) {
@@ -6883,13 +6971,13 @@ export default function ErpAttendanceView({
     } catch {}
 
     // Đồng bộ tức thì ca làm việc và lịch trình sạch lên server (Single Source of Truth)
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shifts: nextShifts, schedules: nextSchedules }),
-    }).catch((e) => console.warn("Lỗi xóa ca trên server:", e));
-
-    showToast(`Đã xóa ca [${selectedShift.code}] - ${selectedShift.name} và tự động gỡ khỏi toàn bộ lịch trình`);
+    void persistShiftConfigToServer({ shifts: nextShifts, schedules: nextSchedules }).then((ok) => {
+      if (ok) {
+        showToast(`Đã xóa ca [${selectedShift.code}] - ${selectedShift.name} và tự động gỡ khỏi toàn bộ lịch trình`);
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
+    });
   };
 
   // 4. Hủy / Đặt lại (Ghost/Outline): Khôi phục lại cấu hình ca đã lưu hoặc hủy tạo mới
@@ -6961,13 +7049,13 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
     } catch {}
 
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch((e) => console.warn("Lỗi lưu lịch trình lên server:", e));
-
-    showToast(`Đã thêm mới [${newCode}] - ${newName}. Bạn có thể thay đổi các ca và bấm Lưu thay đổi.`);
+    void persistShiftConfigToServer({ schedules: nextSchedules }).then((ok) => {
+      if (ok) {
+        showToast(`Đã thêm mới [${newCode}] - ${newName}. Bạn có thể thay đổi các ca và bấm Lưu thay đổi.`);
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
+    });
   };
 
   const handleSchedSave = () => {
@@ -6999,11 +7087,9 @@ export default function ErpAttendanceView({
     let rawNextSchedules: ErpSchedule[];
     if (exists) {
       rawNextSchedules = schedules.map((s) => (s.id === updatedSchedule.id ? updatedSchedule : s));
-      showToast(`Đã lưu thành công lịch trình [${trimmedCode}] - ${trimmedName}`);
     } else {
       rawNextSchedules = [...schedules, updatedSchedule];
       setSelectedScheduleId(updatedSchedule.id);
-      showToast(`Đã thêm mới lịch trình [${trimmedCode}] - ${trimmedName}`);
     }
     const nextSchedules = sanitizeSchedulesWithShifts(rawNextSchedules, shifts);
     setSchedules(nextSchedules);
@@ -7012,30 +7098,32 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
     } catch {}
 
-    // Lưu bền vững lên server API (Single Source of Truth)
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch((e) => console.warn("Lỗi lưu lịch trình lên server:", e));
-
     // Đồng bộ ngay tên lịch trình sang phân công nhân sự (assignments)
-    setAssignments((prevAssignments) => {
-      const next = prevAssignments.map((as) =>
-        as.scheduleId === updatedSchedule.id
-          ? { ...as, scheduleName: updatedSchedule.name }
-          : as
-      );
-      assignmentsRef.current = next;
-      try {
-        localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(next));
-      } catch {}
-      fetch("/api/cham-cong/ca-lam-viec", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignments: next }),
-      }).catch(() => {});
-      return next;
+    const nextAssignments = (assignmentsRef.current || assignments).map((as) =>
+      as.scheduleId === updatedSchedule.id
+        ? { ...as, scheduleName: updatedSchedule.name }
+        : as
+    );
+    setAssignments(nextAssignments);
+    assignmentsRef.current = nextAssignments;
+    try {
+      localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+    } catch {}
+
+    // Lưu bền vững lên server API (Single Source of Truth)
+    void persistShiftConfigToServer({
+      schedules: nextSchedules,
+      assignments: nextAssignments,
+    }).then((ok) => {
+      if (ok) {
+        showToast(
+          exists
+            ? `Đã lưu thành công lịch trình [${trimmedCode}] - ${trimmedName}`
+            : `Đã thêm mới lịch trình [${trimmedCode}] - ${trimmedName}`
+        );
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
     });
   };
 
@@ -7053,6 +7141,8 @@ export default function ErpAttendanceView({
       setShowDeleteSchedModal(false);
       return;
     }
+    const deletedCode = selectedSchedule.code;
+    const deletedName = selectedSchedule.name;
     const nextSchedules = schedules.filter((s) => s.id !== selectedSchedule.id);
     setSchedules(nextSchedules);
     schedulesRef.current = nextSchedules;
@@ -7063,36 +7153,39 @@ export default function ErpAttendanceView({
       localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
     } catch {}
 
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch((e) => console.warn("Lỗi xóa lịch trình trên server:", e));
-
     // Tự động chuyển nhân viên đang gán lịch trình bị xóa sang lịch trình còn lại đầu tiên
     const fallbackSched = nextSchedules[0];
     const affectedCount = assignments.filter((as) => as.scheduleId === selectedSchedule.id).length;
-    setAssignments((prevAssignments) => {
-      const next = prevAssignments.map((as) =>
-        as.scheduleId === selectedSchedule.id
-          ? {
-              ...as,
-              scheduleId: fallbackSched ? fallbackSched.id : "",
-              scheduleName: fallbackSched ? fallbackSched.name : "Chưa phân công",
-            }
-          : as
-      );
-      try {
-        localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-    setShowDeleteSchedModal(false);
-    showToast(
-      affectedCount > 0
-        ? `Đã xóa lịch trình [${selectedSchedule.code}] và chuyển ${affectedCount} nhân sự sang [${fallbackSched?.name || "mặc định"}]`
-        : `Đã xóa lịch trình [${selectedSchedule.code}] - ${selectedSchedule.name}`
+    const nextAssignments = (assignmentsRef.current || assignments).map((as) =>
+      as.scheduleId === selectedSchedule.id
+        ? {
+            ...as,
+            scheduleId: fallbackSched ? fallbackSched.id : "",
+            scheduleName: fallbackSched ? fallbackSched.name : "Chưa phân công",
+          }
+        : as
     );
+    setAssignments(nextAssignments);
+    assignmentsRef.current = nextAssignments;
+    try {
+      localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
+    } catch {}
+    setShowDeleteSchedModal(false);
+
+    void persistShiftConfigToServer({
+      schedules: nextSchedules,
+      assignments: nextAssignments,
+    }).then((ok) => {
+      if (ok) {
+        showToast(
+          affectedCount > 0
+            ? `Đã xóa lịch trình [${deletedCode}] và chuyển ${affectedCount} nhân sự sang [${fallbackSched?.name || "mặc định"}]`
+            : `Đã xóa lịch trình [${deletedCode}] - ${deletedName}`
+        );
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
+    });
   };
 
   const handleSchedExit = () => {
@@ -7183,21 +7276,27 @@ export default function ErpAttendanceView({
       isNowActive = true;
     }
 
-    const rawNextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
+    const dayLabel = DAYS_OF_WEEK.find((d) => d.key === dayKey)?.label || dayKey;
+    commitScheduleGridUpdate(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s)),
+      `${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho ${dayLabel}`
+    );
+  };
+
+  const commitScheduleGridUpdate = (rawNextSchedules: ErpSchedule[], successMsg: string) => {
     const nextSchedules = sanitizeSchedulesWithShifts(rawNextSchedules, shifts);
     setSchedules(nextSchedules);
     schedulesRef.current = nextSchedules;
     try {
       localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
     } catch {}
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch(() => {});
-
-    const dayLabel = DAYS_OF_WEEK.find((d) => d.key === dayKey)?.label || dayKey;
-    showToast(`${isNowActive ? "Đã kích hoạt" : "Đã tắt"} ca [${shiftCode}] cho ${dayLabel}`);
+    void persistShiftConfigToServer({ schedules: nextSchedules }).then((ok) => {
+      if (ok) {
+        showToast(successMsg);
+      } else if (onRefreshData) {
+        onRefreshData();
+      }
+    });
   };
 
   const handleToggleWeekday = (shiftCode: string) => handleToggleDayShift("mon", shiftCode);
@@ -7210,19 +7309,10 @@ export default function ErpAttendanceView({
     const nextShifts = currentShifts.filter(
       (r) => r.mon !== shiftCode && r.tue !== shiftCode && r.wed !== shiftCode && r.thu !== shiftCode && r.fri !== shiftCode && r.sat !== shiftCode && r.sun !== shiftCode
     );
-    const rawNextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
-    const nextSchedules = sanitizeSchedulesWithShifts(rawNextSchedules, shifts);
-    setSchedules(nextSchedules);
-    schedulesRef.current = nextSchedules;
-    try {
-      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
-    } catch {}
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch(() => {});
-    showToast(`Đã gỡ ca [${shiftCode}] khỏi lịch trình [${selectedSchedule.code}]`);
+    commitScheduleGridUpdate(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s)),
+      `Đã gỡ ca [${shiftCode}] khỏi lịch trình [${selectedSchedule.code}]`
+    );
   };
 
   const handleConfirmAddShift = () => {
@@ -7260,20 +7350,11 @@ export default function ErpAttendanceView({
       nextShifts = [...currentShifts, newShiftRow];
     }
 
-    const rawNextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
-    const nextSchedules = sanitizeSchedulesWithShifts(rawNextSchedules, shifts);
-    setSchedules(nextSchedules);
-    schedulesRef.current = nextSchedules;
     setShowShiftPickerModal(false);
-    try {
-      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
-    } catch {}
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch(() => {});
-    showToast(`Đã thêm ca [${pickerShiftCode}] vào lịch trình [${selectedSchedule.code}]`);
+    commitScheduleGridUpdate(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s)),
+      `Đã thêm ca [${pickerShiftCode}] vào lịch trình [${selectedSchedule.code}]`
+    );
   };
 
   const handleSchedDeleteShift = () => {
@@ -7283,24 +7364,15 @@ export default function ErpAttendanceView({
     }
     const currentShifts = selectedSchedule.shifts || [];
     const nextShifts = currentShifts.filter((r) => r.id !== selectedShiftRowId);
-    const rawNextSchedules = schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s));
-    const nextSchedules = sanitizeSchedulesWithShifts(rawNextSchedules, shifts);
-    setSchedules(nextSchedules);
-    schedulesRef.current = nextSchedules;
     if (nextShifts.length > 0) {
       setSelectedShiftRowId(nextShifts[0].id);
     } else {
       setSelectedShiftRowId("");
     }
-    try {
-      localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(nextSchedules));
-    } catch {}
-    fetch("/api/cham-cong/ca-lam-viec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ schedules: nextSchedules }),
-    }).catch(() => {});
-    showToast("Đã xóa ca khỏi lịch trình");
+    commitScheduleGridUpdate(
+      schedules.map((s) => (s.id === selectedSchedule.id ? { ...s, shifts: nextShifts } : s)),
+      "Đã xóa ca khỏi lịch trình"
+    );
   };
 
   // =========================================================================
@@ -7600,37 +7672,54 @@ export default function ErpAttendanceView({
 
       // 6. Gửi lệnh tính toán công và lưu bền vững vào backend
       const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
-      fetch("/api/cham-cong/tinh-toan", {
+      const calcPromise = fetch("/api/cham-cong/tinh-toan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month: monthStr }),
-      }).catch(() => {});
+      }).then(async (res) => {
+        if (!res.ok) {
+          throw new Error("Không thể cập nhật bảng tổng hợp công trên máy chủ.");
+        }
+      });
 
-      // 6.1. Kích hoạt đồng bộ 2 chiều toàn diện với Microsoft SQL Server 2019
-      fetch("/api/he-thong/dong-bo-sqlserver?action=sync-all", { method: "GET" })
-        .then((res) => res.json())
-        .then((json) => {
-          if (json?.message) console.log("✓ SQL Server 2019:", json.message);
-        })
-        .catch((e) => console.warn("Lỗi đồng bộ SQL Server:", e));
+      // 6.1. Kéo dữ liệu mới nhất từ Microsoft SQL Server 2019 (chống ghi đè dữ liệu đã xóa)
+      const pullPromise = fetch("/api/he-thong/dong-bo-sqlserver?action=pull", { method: "GET" })
+        .then(async (res) => {
+          const json = (await res.json().catch(() => ({}))) as {
+            success?: boolean;
+            message?: string;
+            error?: string;
+          };
+          if (!res.ok || json.success === false) {
+            throw new Error(json.error || json.message || "Lỗi đồng bộ dữ liệu từ SQL Server.");
+          }
+          if (json.message) console.log("✓ SQL Server 2019:", json.message);
+        });
 
       // 6.2. Lưu bền vững Ca làm việc, Lịch trình & Phân công lên máy chủ (Single Source of Truth)
-      fetch("/api/cham-cong/ca-lam-viec", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shifts: currentShifts,
-          schedules: updatedSchedules,
-          assignments: updatedAssignments,
-        }),
-      }).catch(() => {});
+      const shiftPromise = persistShiftConfigToServer({
+        shifts: currentShifts,
+        schedules: updatedSchedules,
+        assignments: updatedAssignments,
+      });
 
-      // 7. Làm mới dữ liệu từ server
-      if (onRefreshData) onRefreshData();
-
-      if (!silent) {
-        showToast("Đã đồng bộ toàn bộ dữ liệu: Dự án ⇄ Microsoft SQL Server 2019, Vào/Ra, Báo cáo tính công & Lịch trình!");
-      }
+      // 7. Làm mới dữ liệu từ server sau khi đồng bộ
+      void Promise.all([calcPromise, pullPromise, shiftPromise])
+        .then(([, , shiftOk]) => {
+          if (onRefreshData) onRefreshData();
+          if (!silent && shiftOk) {
+            showToast("Đã đồng bộ toàn bộ dữ liệu: Dự án ⇄ Microsoft SQL Server 2019, Vào/Ra, Báo cáo tính công & Lịch trình!");
+          }
+        })
+        .catch((syncErr: unknown) => {
+          console.warn("Lỗi đồng bộ SQL Server:", syncErr);
+          if (!silent) {
+            showToast(
+              syncErr instanceof Error ? syncErr.message : "Lỗi đồng bộ dữ liệu với SQL Server 2019.",
+              "error"
+            );
+          }
+        });
     } catch (err: unknown) {
       if (!silent) {
         showToast("Lỗi khi đồng bộ dữ liệu: " + ((err instanceof Error ? err.message : undefined) || "Không xác định"), "error");
@@ -12161,14 +12250,16 @@ export default function ErpAttendanceView({
             try {
               localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
             } catch {}
-            fetch("/api/cham-cong/ca-lam-viec", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ assignments: nextAssignments }),
-            }).catch(() => {});
-
-            showToast(`Đã gán lịch trình [${targetSched.name}] áp dụng từ ${bulkEffectiveDate.split("-").reverse().join("/")} cho ${scopeLabel} thành công!`);
             setSelectedAssignEmpIds([]);
+            const bulkDateFormatted = bulkEffectiveDate.split("-").reverse().join("/");
+            const schedName = targetSched.name;
+            void persistShiftConfigToServer({ assignments: nextAssignments }).then((ok) => {
+              if (ok) {
+                showToast(`Đã gán lịch trình [${schedName}] áp dụng từ ${bulkDateFormatted} cho ${scopeLabel} thành công!`);
+              } else if (onRefreshData) {
+                onRefreshData();
+              }
+            });
           };
 
 
@@ -12242,14 +12333,15 @@ export default function ErpAttendanceView({
             try {
               localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
             } catch {}
-            fetch("/api/cham-cong/ca-lam-viec", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ assignments: nextAssignments }),
-            }).catch(() => {});
-
             const emp = validEmployees.find((e) => e.id === empId);
-            showToast(`Đã gán [${targetSched?.name || schedId}] cho ${emp?.full_name || "nhân viên"}!`);
+            const assignedSchedName = targetSched?.name || schedId;
+            void persistShiftConfigToServer({ assignments: nextAssignments }).then((ok) => {
+              if (ok) {
+                showToast(`Đã gán [${assignedSchedName}] cho ${emp?.full_name || "nhân viên"}!`);
+              } else if (onRefreshData) {
+                onRefreshData();
+              }
+            });
           };
 
           const handleDateChange = (empId: string, newDate: string) => {
@@ -12268,14 +12360,15 @@ export default function ErpAttendanceView({
             try {
               localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(nextAssignments));
             } catch {}
-            fetch("/api/cham-cong/ca-lam-viec", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ assignments: nextAssignments }),
-            }).catch(() => {});
-
             const emp = validEmployees.find((e) => e.id === empId);
-            showToast(`Đã cập nhật ngày áp dụng cho ${emp?.full_name || "nhân viên"}: ${newDate.split("-").reverse().join("/")}`);
+            const formattedEffDate = newDate.split("-").reverse().join("/");
+            void persistShiftConfigToServer({ assignments: nextAssignments }).then((ok) => {
+              if (ok) {
+                showToast(`Đã cập nhật ngày áp dụng cho ${emp?.full_name || "nhân viên"}: ${formattedEffDate}`);
+              } else if (onRefreshData) {
+                onRefreshData();
+              }
+            });
           };
 
           return (

@@ -119,10 +119,10 @@ function QuanLyContent() {
     loadData();
   }, [loadData]);
 
-  const handleSaveEmployee = async (empData: Partial<CompanyEmployee>) => {
+  const handleSaveEmployee = async (empData: Partial<CompanyEmployee>): Promise<boolean> => {
     if (!isElevated && user && empData.id !== user.id && (!user.employee_code || empData.employee_code !== user.employee_code)) {
       alert("Bạn chỉ có quyền cập nhật thông tin cá nhân của chính mình!");
-      return;
+      return false;
     }
     try {
       const isExisting = employees.some((e) => e.id === empData.id);
@@ -140,35 +140,46 @@ function QuanLyContent() {
           body: JSON.stringify(empData),
         });
       }
-      if (res && !res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        alert(errData.error || errData.message || "Không thể lưu thông tin nhân viên");
-        return;
+      if (!res || !res.ok) {
+        const errData = await res?.json().catch(() => ({}));
+        alert(errData?.error || errData?.message || "Không thể lưu thông tin nhân viên");
+        return false;
       }
       await loadData();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("employee_updated", { detail: empData }));
       }
+      return true;
     } catch (err) {
       console.warn("Lỗi lưu nhân viên:", err);
+      alert("Lỗi kết nối máy chủ khi lưu thông tin nhân viên!");
+      return false;
     }
   };
 
-  const handleDeleteEmployee = async (empId: string) => {
+  const handleDeleteEmployee = async (empId: string): Promise<boolean> => {
     if (!isElevated) {
       alert("Bạn không có quyền xóa tài khoản nhân sự!");
-      return;
+      return false;
     }
     try {
-      await fetch(`/api/nhan-vien?id=${empId}`, {
+      const res = await fetch(`/api/nhan-vien?id=${encodeURIComponent(empId)}`, {
         method: "DELETE",
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData?.error || errData?.message || "Không thể xóa tài khoản nhân viên!");
+        return false;
+      }
       await loadData();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("employee_updated", { detail: { id: empId } }));
       }
+      return true;
     } catch (err) {
       console.warn("Lỗi xóa nhân viên:", err);
+      alert("Lỗi kết nối máy chủ khi xóa nhân viên!");
+      return false;
     }
   };
 

@@ -1,5 +1,10 @@
 import crypto from "crypto";
-import { ensureDataFile, saveDataFile, getEmployees } from "./dich-vu-nhan-vien";
+import {
+  getEmployees,
+  getCompanyShifts,
+  getCompanySchedules,
+  getCompanyAssignments,
+} from "./dich-vu-nhan-vien";
 import {
   getRawPunchLogs,
   saveRawPunchLog,
@@ -340,15 +345,19 @@ export async function processQrAttendanceScan({
   const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : (firstInLog ? firstInLog.time.slice(0, 5) : empTodayLogs[0].time.slice(0, 5));
   const punchTimeOut = isFirstPunch ? null : vnTimeStr.slice(0, 5);
 
-  const store = ensureDataFile();
+  const [dynamicShifts, dynamicSchedules, dynamicAssignments] = await Promise.all([
+    getCompanyShifts(),
+    getCompanySchedules(),
+    getCompanyAssignments(),
+  ]);
   const { shiftCode, shiftObj, isPreScheduled } = resolveEmployeeShift({
     empId: employee.id,
     dateObj: new Date(),
     timeIn: punchTimeIn,
     timeOut: punchTimeOut,
-    shifts: store.shifts,
-    schedules: store.schedules,
-    assignments: store.assignments,
+    shifts: dynamicShifts,
+    schedules: dynamicSchedules,
+    assignments: dynamicAssignments,
   });
 
   const shiftStartMins = parseTimeToMinutes(shiftObj.firstHalfStart) ?? 8 * 60;

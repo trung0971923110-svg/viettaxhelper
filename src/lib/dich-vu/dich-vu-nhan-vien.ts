@@ -792,6 +792,78 @@ export async function syncEmployeeToSqlDirect(emp: CompanyEmployee): Promise<boo
   }
 }
 
+function mapSqlEmployeeRow(row: Record<string, unknown>): CompanyEmployee {
+  let permissions = row.permissions;
+  if (typeof permissions === "string") {
+    try {
+      permissions = JSON.parse(permissions);
+    } catch {}
+  }
+  const phoneVal = (row.phone_number as string) || (row.phone as string) || null;
+  const bankNameVal = (row.bank_name as string) || null;
+  const bankAccNumVal = (row.bank_account_number as string) || null;
+  const bankAccNameVal = (row.bank_account_name as string) || null;
+  const birthDateVal = (row.birth_date as string) || (row.birthDate as string) || null;
+  const idCardVal = (row.id_card as string) || (row.idCard as string) || null;
+  const idCardDateVal = (row.id_card_date as string) || (row.idCardDate as string) || null;
+  const idCardPlaceVal = (row.id_card_place as string) || (row.idCardPlace as string) || null;
+  const joinDateVal = (row.join_date as string) || (row.joinDate as string) || null;
+  const leaveDateVal = (row.leave_date as string) || (row.leaveDate as string) || null;
+  const attendanceCodeVal = (row.attendance_code as string) || (row.attendanceCode as string) || null;
+  const taxCodeVal = (row.tax_code as string) || (row.taxCode as string) || null;
+  const contractTypeVal = (row.contract_type as string) || (row.contractType as string) || null;
+  const avatarUrlVal = (row.avatar_url as string) || (row.avatarUrl as string) || null;
+  const depCountVal =
+    row.dependents_count !== undefined && row.dependents_count !== null
+      ? Number(row.dependents_count)
+      : row.dependentsCount !== undefined && row.dependentsCount !== null
+      ? Number(row.dependentsCount)
+      : 0;
+  const otEligibleVal = row.is_overtime_eligible !== false && row.isOvertimeEligible !== false;
+
+  return {
+    ...row,
+    permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
+    base_salary: Number(row.base_salary) || 0,
+    phone: phoneVal,
+    phoneNumber: phoneVal,
+    phone_number: phoneVal,
+    bankName: bankNameVal,
+    bank_name: bankNameVal,
+    bankAccountNumber: bankAccNumVal,
+    bank_account_number: bankAccNumVal,
+    bankAccountName: bankAccNameVal,
+    bank_account_name: bankAccNameVal,
+    birthDate: birthDateVal,
+    birth_date: birthDateVal,
+    gender: (row.gender as string) || null,
+    idCard: idCardVal,
+    id_card: idCardVal,
+    idCardDate: idCardDateVal,
+    id_card_date: idCardDateVal,
+    idCardPlace: idCardPlaceVal,
+    id_card_place: idCardPlaceVal,
+    address: (row.address as string) || null,
+    hometown: (row.hometown as string) || null,
+    joinDate: joinDateVal,
+    join_date: joinDateVal,
+    leaveDate: leaveDateVal,
+    leave_date: leaveDateVal,
+    attendanceCode: attendanceCodeVal,
+    attendance_code: attendanceCodeVal,
+    taxCode: taxCodeVal,
+    tax_code: taxCodeVal,
+    dependentsCount: depCountVal,
+    dependents_count: depCountVal,
+    contractType: contractTypeVal,
+    contract_type: contractTypeVal,
+    isOvertimeEligible: otEligibleVal,
+    is_overtime_eligible: otEligibleVal,
+    avatarUrl: avatarUrlVal,
+    avatar_url: avatarUrlVal,
+  } as CompanyEmployee;
+}
+
 export async function getEmployees(options?: { includeSuperAdmin?: boolean }): Promise<CompanyEmployee[]> {
   const includeSuperAdmin = !!options?.includeSuperAdmin;
 
@@ -805,52 +877,12 @@ export async function getEmployees(options?: { includeSuperAdmin?: boolean }): P
     query += " ORDER BY created_at DESC";
 
     const res = await pool.request().query(query);
-    if (res.recordset && res.recordset.length > 0) {
-      const mapped = res.recordset.map((row: Record<string, unknown>) => {
-        let permissions = row.permissions;
-        if (typeof permissions === "string") {
-          try { permissions = JSON.parse(permissions); } catch {}
-        }
-        return {
-          ...row,
-          permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
-          base_salary: Number(row.base_salary) || 0,
-          birthDate: (row.birth_date as string) || (row.birthDate as string) || null,
-          birth_date: (row.birth_date as string) || (row.birthDate as string) || null,
-          gender: (row.gender as string) || null,
-          idCard: (row.id_card as string) || (row.idCard as string) || null,
-          id_card: (row.id_card as string) || (row.idCard as string) || null,
-          idCardDate: (row.id_card_date as string) || (row.idCardDate as string) || null,
-          id_card_date: (row.id_card_date as string) || (row.idCardDate as string) || null,
-          idCardPlace: (row.id_card_place as string) || (row.idCardPlace as string) || null,
-          id_card_place: (row.id_card_place as string) || (row.idCardPlace as string) || null,
-          address: (row.address as string) || null,
-          hometown: (row.hometown as string) || null,
-          joinDate: (row.join_date as string) || (row.joinDate as string) || null,
-          join_date: (row.join_date as string) || (row.joinDate as string) || null,
-          leaveDate: (row.leave_date as string) || (row.leaveDate as string) || null,
-          leave_date: (row.leave_date as string) || (row.leaveDate as string) || null,
-          attendanceCode: (row.attendance_code as string) || (row.attendanceCode as string) || null,
-          attendance_code: (row.attendance_code as string) || (row.attendanceCode as string) || null,
-          taxCode: (row.tax_code as string) || (row.taxCode as string) || null,
-          tax_code: (row.tax_code as string) || (row.taxCode as string) || null,
-          dependentsCount: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : (row.dependentsCount !== undefined ? Number(row.dependentsCount) : 0),
-          dependents_count: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : (row.dependentsCount !== undefined ? Number(row.dependentsCount) : 0),
-          contractType: (row.contract_type as string) || (row.contractType as string) || null,
-          contract_type: (row.contract_type as string) || (row.contractType as string) || null,
-          isOvertimeEligible: row.is_overtime_eligible !== false && row.isOvertimeEligible !== false,
-          is_overtime_eligible: row.is_overtime_eligible !== false && row.isOvertimeEligible !== false,
-          avatarUrl: (row.avatar_url as string) || (row.avatarUrl as string) || null,
-          avatar_url: (row.avatar_url as string) || (row.avatarUrl as string) || null,
-        };
-      }) as CompanyEmployee[];
-
-      const filtered = mapped.filter((emp) => {
+    if (res.recordset) {
+      const mapped = res.recordset.map((row: Record<string, unknown>) => mapSqlEmployeeRow(row));
+      return mapped.filter((emp) => {
         const n = (emp.full_name || "").toLowerCase().trim();
         return !n.includes("nguyễn văn a") && !n.includes("trần thị b") && !n.includes("lê văn c");
       });
-
-      return filtered;
     }
   } catch (err) {
     console.warn("Lỗi đọc nhan_vien từ SQL Server, dùng dữ liệu dự phòng:", err);
@@ -874,7 +906,7 @@ export async function getEmployees(options?: { includeSuperAdmin?: boolean }): P
 export async function getEmployeeByUsername(identifier: string): Promise<CompanyEmployee | null> {
   const normalized = (identifier || "").trim().toLowerCase();
   if (!normalized) return null;
-  
+
   try {
     const pool = await getSqlPool();
     const req = pool.request();
@@ -884,52 +916,10 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
       WHERE LOWER(id) = @id OR LOWER(username) = @id OR LOWER(employee_code) = @id OR LOWER(email) = @id
     `);
     if (res.recordset[0]) {
-      const row = res.recordset[0] as Record<string, unknown>;
-      let permissions = row.permissions;
-      if (typeof permissions === "string") {
-        try { permissions = JSON.parse(permissions); } catch {}
-      }
-      return {
-        ...row,
-        permissions: Array.isArray(permissions) ? permissions : ["cham_cong", "xem_luong"],
-        base_salary: Number(row.base_salary) || 0,
-        birthDate: (row.birth_date as string) || (row.birthDate as string) || null,
-        birth_date: (row.birth_date as string) || (row.birthDate as string) || null,
-        gender: (row.gender as string) || null,
-        idCard: (row.id_card as string) || (row.idCard as string) || null,
-        id_card: (row.id_card as string) || (row.idCard as string) || null,
-        idCardDate: (row.id_card_date as string) || (row.idCardDate as string) || null,
-        id_card_date: (row.id_card_date as string) || (row.idCardDate as string) || null,
-        idCardPlace: (row.id_card_place as string) || (row.idCardPlace as string) || null,
-        id_card_place: (row.id_card_place as string) || (row.idCardPlace as string) || null,
-        address: (row.address as string) || null,
-        hometown: (row.hometown as string) || null,
-        joinDate: (row.join_date as string) || (row.joinDate as string) || null,
-        join_date: (row.join_date as string) || (row.joinDate as string) || null,
-        leaveDate: (row.leave_date as string) || (row.leaveDate as string) || null,
-        leave_date: (row.leave_date as string) || (row.leaveDate as string) || null,
-        attendanceCode: (row.attendance_code as string) || (row.attendanceCode as string) || null,
-        attendance_code: (row.attendance_code as string) || (row.attendanceCode as string) || null,
-        taxCode: (row.tax_code as string) || (row.taxCode as string) || null,
-        tax_code: (row.tax_code as string) || (row.taxCode as string) || null,
-        dependentsCount: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : 0,
-        dependents_count: row.dependents_count !== undefined && row.dependents_count !== null ? Number(row.dependents_count) : 0,
-        contractType: (row.contract_type as string) || null,
-        contract_type: (row.contract_type as string) || null,
-        isOvertimeEligible: row.is_overtime_eligible !== false,
-        is_overtime_eligible: row.is_overtime_eligible !== false,
-        avatarUrl: (row.avatar_url as string) || null,
-        avatar_url: (row.avatar_url as string) || null,
-        phoneNumber: (row.phone_number as string) || (row.phone as string) || null,
-        phone_number: (row.phone_number as string) || (row.phone as string) || null,
-        bankName: (row.bank_name as string) || null,
-        bank_name: (row.bank_name as string) || null,
-        bankAccountNumber: (row.bank_account_number as string) || null,
-        bank_account_number: (row.bank_account_number as string) || null,
-        bankAccountName: (row.bank_account_name as string) || null,
-        bank_account_name: (row.bank_account_name as string) || null,
-      } as CompanyEmployee;
+      return mapSqlEmployeeRow(res.recordset[0] as Record<string, unknown>);
     }
+    // Truy vấn SQL thành công nhưng không có dòng khớp -> trả về null để tránh lấy dữ liệu cũ từ JSON
+    return null;
   } catch (err) {
     console.warn("Lỗi tra cứu nhan_vien từ SQL Server:", err);
   }
@@ -937,6 +927,7 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
   const store = ensureDataFile();
   const found = store.employees.find(
     (e) =>
+      e.id.toLowerCase() === normalized ||
       e.username?.toLowerCase() === normalized ||
       (e.employee_code && e.employee_code.toLowerCase() === normalized) ||
       (e.email && e.email.toLowerCase() === normalized)
@@ -945,14 +936,12 @@ export async function getEmployeeByUsername(identifier: string): Promise<Company
 }
 
 export async function createEmployee(payload: Partial<CompanyEmployee>): Promise<{ data: CompanyEmployee | null; error: string | null }> {
-  // Chuẩn hóa họ tên
   const payloadRecord = payload as unknown as Record<string, unknown>;
   const fullName = (payload.full_name || (payloadRecord.fullName as string) || "").trim();
   if (!fullName) {
     return { data: null, error: "Vui lòng nhập Họ và tên nhân viên." };
   }
 
-  // Chuẩn hóa username
   let username = (payload.username || "").trim().toLowerCase();
   if (!username) {
     if (payload.employee_code) {
@@ -964,17 +953,34 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     }
   }
 
-  // Chuẩn hóa mật khẩu
   const password = payload.password || "123456";
-
-  // Chuẩn hóa ID dạng UUID cho tương thích 100% với PostgreSQL/Supabase
   const empId = isValidUUID(payload.id) ? (payload.id as string) : crypto.randomUUID();
-
-  // Chuẩn hóa mã nhân viên
   const employeeCode = (payload.employee_code || (payloadRecord.code as string) || `NV${String(Date.now()).slice(-4)}`).trim().toUpperCase();
-
-  const phone = (payload.phone || (payloadRecord.phoneNumber as string) || "").trim();
+  const phone = (payload.phone || payload.phoneNumber || (payloadRecord.phoneNumber as string) || "").trim();
   const email = (payload.email || `${username}@company.local`).trim().toLowerCase();
+  const birthDate = (payload.birth_date ?? payload.birthDate ?? (payloadRecord.birthDate as string | null) ?? null);
+  const gender = (payload.gender ?? (payloadRecord.gender as string | null) ?? null);
+  const idCard = (payload.id_card ?? payload.idCard ?? (payloadRecord.idCard as string | null) ?? (payloadRecord.idCardNumber as string | null) ?? null);
+  const idCardDate = (payload.id_card_date ?? payload.idCardDate ?? (payloadRecord.idCardDate as string | null) ?? null);
+  const idCardPlace = (payload.id_card_place ?? payload.idCardPlace ?? (payloadRecord.idCardPlace as string | null) ?? null);
+  const address = (payload.address ?? (payloadRecord.address as string | null) ?? null);
+  const hometown = (payload.hometown ?? (payloadRecord.hometown as string | null) ?? null);
+  const joinDate = (payload.join_date ?? payload.joinDate ?? (payloadRecord.joinDate as string | null) ?? new Date().toISOString().slice(0, 10));
+  const leaveDate = (payload.leave_date ?? payload.leaveDate ?? (payloadRecord.leaveDate as string | null) ?? "9990-12-31");
+  const attendanceCode = (payload.attendance_code ?? payload.attendanceCode ?? (payloadRecord.attendanceCode as string | null) ?? (payloadRecord.biometricId as string | null) ?? null);
+  const taxCode = (payload.tax_code ?? payload.taxCode ?? (payloadRecord.taxCode as string | null) ?? null);
+  const dependentsCount =
+    payload.dependents_count !== undefined && payload.dependents_count !== null
+      ? Number(payload.dependents_count)
+      : payload.dependentsCount !== undefined && payload.dependentsCount !== null
+      ? Number(payload.dependentsCount)
+      : 0;
+  const contractType = (payload.contract_type ?? payload.contractType ?? (payloadRecord.contractType as string | null) ?? null);
+  const isOvertimeEligible = payload.is_overtime_eligible !== false && payload.isOvertimeEligible !== false;
+  const bankName = (payload.bank_name ?? payload.bankName ?? (payloadRecord.bankName as string | null) ?? null);
+  const bankAccountNumber = (payload.bank_account_number ?? payload.bankAccountNumber ?? (payloadRecord.bankAccountNumber as string | null) ?? null);
+  const bankAccountName = (payload.bank_account_name ?? payload.bankAccountName ?? (payloadRecord.bankAccountName as string | null) ?? null);
+  const avatarUrl = (payload.avatar_url ?? payload.avatarUrl ?? (payloadRecord.avatarUrl as string | null) ?? null);
 
   const newEmp: CompanyEmployee = {
     id: empId,
@@ -985,17 +991,70 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     email,
     phone,
     phoneNumber: phone,
+    phone_number: phone,
     role: payload.role || "EMPLOYEE",
     department: payload.department || (payloadRecord.dept as string) || "Nhân sự",
     position: payload.position || "Nhân viên",
     base_salary: Number(payload.base_salary) || 12000000,
     permissions: payload.permissions || ["cham_cong", "xem_luong"],
     status: payload.status || "active",
+    birthDate,
+    birth_date: birthDate,
+    gender,
+    idCard,
+    id_card: idCard,
+    idCardDate,
+    id_card_date: idCardDate,
+    idCardPlace,
+    id_card_place: idCardPlace,
+    address,
+    hometown,
+    joinDate,
+    join_date: joinDate,
+    leaveDate,
+    leave_date: leaveDate,
+    attendanceCode,
+    attendance_code: attendanceCode,
+    taxCode,
+    tax_code: taxCode,
+    dependentsCount,
+    dependents_count: dependentsCount,
+    contractType,
+    contract_type: contractType,
+    isOvertimeEligible,
+    is_overtime_eligible: isOvertimeEligible,
+    bankName,
+    bank_name: bankName,
+    bankAccountNumber,
+    bank_account_number: bankAccountNumber,
+    bankAccountName,
+    bank_account_name: bankAccountName,
+    avatarUrl,
+    avatar_url: avatarUrl,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
 
-  // 1. Kiểm tra trùng lặp trên Supabase
+  // 1. Kiểm tra trùng lặp trên SQL Server & hệ thống hiện hành
+  const liveEmployees = await getEmployees({ includeSuperAdmin: true });
+  const dupUsername = liveEmployees.find((e) => e.username?.toLowerCase() === username);
+  if (dupUsername) {
+    return { data: null, error: `Tên đăng nhập "${username}" đã tồn tại.` };
+  }
+  const dupCode = liveEmployees.find(
+    (e) => e.employee_code && e.employee_code.trim().toUpperCase() === employeeCode
+  );
+  if (dupCode) {
+    return { data: null, error: `Mã nhân viên "${employeeCode}" đã tồn tại.` };
+  }
+  if (payload.email && payload.email.trim()) {
+    const dupEmail = liveEmployees.find((e) => e.email && e.email.trim().toLowerCase() === email);
+    if (dupEmail) {
+      return { data: null, error: `Email "${email}" đã được sử dụng.` };
+    }
+  }
+
+  // 2. Kiểm tra trùng lặp trên Supabase
   if (isSupabaseConfigured) {
     try {
       const { data: dupUser } = await supabase
@@ -1017,13 +1076,14 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     }
   }
 
-  // 2. Kiểm tra trùng lặp trong local
-  const store = ensureDataFile();
-  if (store.employees.some((e) => e.username.toLowerCase() === username)) {
-    return { data: null, error: `Tên đăng nhập "${username}" đã tồn tại.` };
+  // 3. Đồng bộ ghi vào Microsoft SQL Server 2019 (Await bắt buộc trước khi trả kết quả)
+  const { syncSingleEmployeeToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleEmployeeToSql(newEmp);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu nhân viên mới vào cơ sở dữ liệu SQL Server." };
   }
 
-  // 3. Đồng bộ ghi vào Supabase
+  // 4. Đồng bộ ghi vào Supabase
   if (isSupabaseConfigured) {
     try {
       const sbPayload = sanitizeEmployeeForSupabase(newEmp);
@@ -1046,7 +1106,8 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     }
   }
 
-  // 4. Lưu vào local cache
+  // 5. Lưu vào local cache (không fail nếu Vercel EROFS)
+  const store = ensureDataFile();
   const existingIdx = store.employees.findIndex((e) => e.id === newEmp.id);
   if (existingIdx >= 0) {
     store.employees[existingIdx] = newEmp;
@@ -1055,14 +1116,6 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
   }
   saveDataFile(store);
 
-  // 5. Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  try {
-    const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
-    await syncSingleEmployeeToSql(newEmp);
-  } catch (sqlErr) {
-    console.warn("Lỗi tự động sync nhân viên sang SQL Server:", sqlErr);
-  }
-
   return { data: newEmp, error: null };
 }
 
@@ -1070,10 +1123,13 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
   const store = ensureDataFile();
   const localIdx = store.employees.findIndex((e) => e.id === id);
 
-  // Lấy dữ liệu hiện tại
-  let currentEmp: CompanyEmployee | null = localIdx >= 0 ? store.employees[localIdx] : null;
+  // 1. Ưu tiên đọc dữ liệu hiện tại từ SQL Server 2019 (hoạt động cả trên Vercel EROFS)
+  let currentEmp: CompanyEmployee | null = await getEmployeeByUsername(id);
+  if (!currentEmp && localIdx >= 0) {
+    currentEmp = store.employees[localIdx];
+  }
 
-  if (isSupabaseConfigured) {
+  if (!currentEmp && isSupabaseConfigured) {
     try {
       const { data: sbEmp } = await supabase
         .from("company_employees")
@@ -1088,39 +1144,205 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
     }
   }
 
-  if (!currentEmp && localIdx === -1) {
+  if (!currentEmp) {
     return { data: null, error: "Không tìm thấy nhân viên cần sửa." };
   }
 
+  const targetId = currentEmp.id || id;
   const cleanPassword =
     payload.password !== undefined && payload.password.trim() !== ""
       ? payload.password.trim()
-      : currentEmp?.password || "123456";
+      : currentEmp.password || "123456";
 
   const cleanUsername =
     payload.username !== undefined && payload.username.trim() !== ""
       ? payload.username.trim().toLowerCase()
-      : currentEmp?.username;
+      : currentEmp.username;
+
+  // Kiểm tra trùng username / employee_code với nhân viên khác
+  const liveEmployees = await getEmployees({ includeSuperAdmin: true });
+  if (cleanUsername) {
+    const dupU = liveEmployees.find(
+      (e) => e.id !== targetId && e.username?.toLowerCase() === cleanUsername
+    );
+    if (dupU) {
+      return { data: null, error: `Tên đăng nhập "${cleanUsername}" đã tồn tại ở nhân viên khác.` };
+    }
+  }
+  const cleanCode = (payload.employee_code ?? currentEmp.employee_code ?? "").trim().toUpperCase();
+  if (cleanCode) {
+    const dupC = liveEmployees.find(
+      (e) => e.id !== targetId && e.employee_code && e.employee_code.trim().toUpperCase() === cleanCode
+    );
+    if (dupC) {
+      return { data: null, error: `Mã nhân viên "${cleanCode}" đã tồn tại ở nhân viên khác.` };
+    }
+  }
+
+  const payloadRec = payload as unknown as Record<string, unknown>;
+  const resolvedPhone =
+    payload.phone !== undefined
+      ? payload.phone
+      : payload.phoneNumber !== undefined
+      ? payload.phoneNumber
+      : payloadRec.phone_number !== undefined
+      ? (payloadRec.phone_number as string | null)
+      : currentEmp.phone;
+  const resolvedBankName =
+    payload.bank_name !== undefined
+      ? payload.bank_name
+      : payload.bankName !== undefined
+      ? payload.bankName
+      : currentEmp.bank_name;
+  const resolvedBankAcc =
+    payload.bank_account_number !== undefined
+      ? payload.bank_account_number
+      : payload.bankAccountNumber !== undefined
+      ? payload.bankAccountNumber
+      : currentEmp.bank_account_number;
+  const resolvedBankAccName =
+    payload.bank_account_name !== undefined
+      ? payload.bank_account_name
+      : payload.bankAccountName !== undefined
+      ? payload.bankAccountName
+      : currentEmp.bank_account_name;
+  const resolvedBirthDate =
+    payload.birth_date !== undefined
+      ? payload.birth_date
+      : payload.birthDate !== undefined
+      ? payload.birthDate
+      : currentEmp.birth_date;
+  const resolvedIdCard =
+    payload.id_card !== undefined
+      ? payload.id_card
+      : payload.idCard !== undefined
+      ? payload.idCard
+      : currentEmp.id_card;
+  const resolvedIdCardDate =
+    payload.id_card_date !== undefined
+      ? payload.id_card_date
+      : payload.idCardDate !== undefined
+      ? payload.idCardDate
+      : currentEmp.id_card_date;
+  const resolvedIdCardPlace =
+    payload.id_card_place !== undefined
+      ? payload.id_card_place
+      : payload.idCardPlace !== undefined
+      ? payload.idCardPlace
+      : currentEmp.id_card_place;
+  const resolvedJoinDate =
+    payload.join_date !== undefined
+      ? payload.join_date
+      : payload.joinDate !== undefined
+      ? payload.joinDate
+      : currentEmp.join_date;
+  const resolvedLeaveDate =
+    payload.leave_date !== undefined
+      ? payload.leave_date
+      : payload.leaveDate !== undefined
+      ? payload.leaveDate
+      : currentEmp.leave_date;
+  const resolvedAttCode =
+    payload.attendance_code !== undefined
+      ? payload.attendance_code
+      : payload.attendanceCode !== undefined
+      ? payload.attendanceCode
+      : currentEmp.attendance_code;
+  const resolvedTaxCode =
+    payload.tax_code !== undefined
+      ? payload.tax_code
+      : payload.taxCode !== undefined
+      ? payload.taxCode
+      : currentEmp.tax_code;
+  const resolvedDepCount =
+    payload.dependents_count !== undefined
+      ? Number(payload.dependents_count)
+      : payload.dependentsCount !== undefined
+      ? Number(payload.dependentsCount)
+      : currentEmp.dependents_count ?? 0;
+  const resolvedContractType =
+    payload.contract_type !== undefined
+      ? payload.contract_type
+      : payload.contractType !== undefined
+      ? payload.contractType
+      : currentEmp.contract_type;
+  const resolvedOtEligible =
+    payload.is_overtime_eligible !== undefined
+      ? Boolean(payload.is_overtime_eligible)
+      : payload.isOvertimeEligible !== undefined
+      ? Boolean(payload.isOvertimeEligible)
+      : currentEmp.is_overtime_eligible !== false;
+  const resolvedAvatar =
+    payload.avatar_url !== undefined
+      ? payload.avatar_url
+      : payload.avatarUrl !== undefined
+      ? payload.avatarUrl
+      : currentEmp.avatar_url;
 
   const updated: CompanyEmployee = {
-    ...(currentEmp || {}),
+    ...currentEmp,
     ...payload,
-    username: cleanUsername || currentEmp?.username || (payload.employee_code ? payload.employee_code.trim().toLowerCase() : "user"),
+    id: targetId,
+    employee_code: cleanCode || currentEmp.employee_code,
+    username: cleanUsername || currentEmp.username || (cleanCode ? cleanCode.toLowerCase() : "user"),
     password: cleanPassword,
-    id, // Giữ nguyên ID
+    phone: resolvedPhone,
+    phoneNumber: resolvedPhone,
+    phone_number: resolvedPhone,
+    bank_name: resolvedBankName,
+    bankName: resolvedBankName,
+    bank_account_number: resolvedBankAcc,
+    bankAccountNumber: resolvedBankAcc,
+    bank_account_name: resolvedBankAccName,
+    bankAccountName: resolvedBankAccName,
+    birth_date: resolvedBirthDate,
+    birthDate: resolvedBirthDate,
+    id_card: resolvedIdCard,
+    idCard: resolvedIdCard,
+    id_card_date: resolvedIdCardDate,
+    idCardDate: resolvedIdCardDate,
+    id_card_place: resolvedIdCardPlace,
+    idCardPlace: resolvedIdCardPlace,
+    join_date: resolvedJoinDate,
+    joinDate: resolvedJoinDate,
+    leave_date: resolvedLeaveDate,
+    leaveDate: resolvedLeaveDate,
+    attendance_code: resolvedAttCode,
+    attendanceCode: resolvedAttCode,
+    tax_code: resolvedTaxCode,
+    taxCode: resolvedTaxCode,
+    dependents_count: resolvedDepCount,
+    dependentsCount: resolvedDepCount,
+    contract_type: resolvedContractType,
+    contractType: resolvedContractType,
+    is_overtime_eligible: resolvedOtEligible,
+    isOvertimeEligible: resolvedOtEligible,
+    avatar_url: resolvedAvatar,
+    avatarUrl: resolvedAvatar,
     updated_at: new Date().toISOString(),
   } as CompanyEmployee;
 
-  // 1. Cập nhật trên Supabase
+  // 2. Ghi trực tiếp cập nhật nhân viên lên Microsoft SQL Server 2019 (Await bắt buộc)
+  const {
+    syncSingleEmployeeToSql,
+    syncSingleDepartmentToSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleEmployeeToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật thông tin nhân viên trên SQL Server." };
+  }
+
+  // 3. Cập nhật trên Supabase
   if (isSupabaseConfigured) {
     try {
       const sbPayload = sanitizeEmployeeForSupabase(updated);
-      delete sbPayload.id; // Không update cột id khóa chính
+      delete sbPayload.id;
 
       const { error: sbErr } = await supabase
         .from("company_employees")
         .update(sbPayload)
-        .eq("id", id);
+        .eq("id", targetId);
 
       if (sbErr) {
         console.error("Lỗi cập nhật company_employees trên Supabase:", sbErr);
@@ -1132,18 +1354,14 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
     }
   }
 
-  // 2. Cập nhật vào local cache
+  // 4. Cập nhật vào local cache
   if (localIdx >= 0) {
     store.employees[localIdx] = updated;
   } else {
     store.employees.unshift(updated);
   }
 
-  // Đồng bộ tức thời sang toàn bộ đơn tạm ứng nếu có thông tin ngân hàng
-  const payloadRec = payload as unknown as Record<string, unknown>;
-  const bName = payload.bank_name || payload.bankName || (payloadRec.bank_name as string) || (payloadRec.bankName as string);
-  const bAcc = payload.bank_account_number || payload.bankAccountNumber || (payloadRec.bank_account_number as string) || (payloadRec.bankAccountNumber as string);
-  const bAccName = payload.bank_account_name || payload.bankAccountName || (payloadRec.bank_account_name as string) || (payloadRec.bankAccountName as string);
+  // Đồng bộ tức thời sang toàn bộ đơn tạm ứng cục bộ nếu có
   if (store.advances && Array.isArray(store.advances)) {
     for (const adv of store.advances) {
       const matchId = adv.employee_id === updated.id;
@@ -1154,9 +1372,9 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
         if (updated.position) adv.position = updated.position;
         if (updated.role) adv.role = updated.role;
         if (updated.employee_code) adv.employee_code = updated.employee_code;
-        if (bName) adv.bank_name = bName;
-        if (bAcc) adv.bank_account_number = bAcc;
-        if (bAccName) adv.bank_account_name = bAccName;
+        if (resolvedBankName) adv.bank_name = resolvedBankName;
+        if (resolvedBankAcc) adv.bank_account_number = resolvedBankAcc;
+        if (resolvedBankAccName) adv.bank_account_name = resolvedBankAccName;
 
         if (updated.base_salary && adv.accrued_days) {
           const accruedD = new Decimal(updated.base_salary).times(adv.accrued_days).dividedBy(26).round();
@@ -1167,7 +1385,6 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
     }
   }
 
-  // Đồng bộ cascade tức thời sang toàn bộ bản ghi chấm công cục bộ
   if (store.attendance && Array.isArray(store.attendance)) {
     for (const att of store.attendance) {
       const matchId = att.employee_id === updated.id;
@@ -1182,18 +1399,16 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
     }
   }
 
-  // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
-  // Nếu nhân sự này được cập nhật làm Trưởng phòng (role DEPARTMENT_HEAD hoặc position có 'trưởng phòng')
-  // thì người tiền nhiệm / các nhân sự khác trong cùng phòng ban đang là Trưởng phòng SẼ TỰ ĐỘNG VỀ LÀM NHÂN VIÊN
+  // QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG: kiểm tra trên toàn bộ danh sách live (SQL + local)
   const isLeaderUpdate =
     updated.role === "DEPARTMENT_HEAD" ||
-    (updated.position && /trưởng phòng|truong phong|tp kt|tp\./i.test(updated.position));
+    Boolean(updated.position && /trưởng phòng|truong phong|tp kt|tp\./i.test(updated.position));
 
-  const targetDept = updated.department || payload.department || currentEmp?.department;
+  const targetDept = updated.department || payload.department || currentEmp.department;
 
   if (isLeaderUpdate && targetDept) {
     const demotedEmployees: CompanyEmployee[] = [];
-    store.employees.forEach((emp, idx) => {
+    for (const emp of liveEmployees) {
       const isSameDept = emp.department && emp.department.toLowerCase() === targetDept.toLowerCase();
       const isOtherEmp = emp.id !== updated.id && emp.employee_code !== updated.employee_code;
 
@@ -1203,16 +1418,32 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
           /trưởng phòng|truong phong|tp kt|tp\./i.test(emp.position || "");
 
         if (wasLeader) {
-          store.employees[idx] = {
-            ...store.employees[idx],
+          const demoted: CompanyEmployee = {
+            ...emp,
             position: "Nhân viên",
             role: "EMPLOYEE",
             updated_at: new Date().toISOString(),
           };
-          demotedEmployees.push(store.employees[idx]);
+          demotedEmployees.push(demoted);
+          const lIdx = store.employees.findIndex((se) => se.id === demoted.id);
+          if (lIdx >= 0) store.employees[lIdx] = demoted;
         }
       }
-    });
+    }
+
+    for (const demoted of demotedEmployees) {
+      await syncSingleEmployeeToSql(demoted);
+    }
+
+    const liveDepts = await getCompanyDepartments();
+    const matchedDept = liveDepts.find((d) => d.name.toLowerCase() === targetDept.toLowerCase());
+    if (matchedDept) {
+      await syncSingleDepartmentToSql({
+        ...matchedDept,
+        head_employee_id: updated.id,
+        head_employee_name: updated.full_name,
+      });
+    }
 
     if (store.departments && Array.isArray(store.departments)) {
       const dIdx = store.departments.findIndex((d) => d.name.toLowerCase() === targetDept.toLowerCase());
@@ -1224,44 +1455,33 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
         };
       }
     }
-
-    if (demotedEmployees.length > 0) {
-      import("./dich-vu-dong-bo-sqlserver")
-        .then(async (m) => {
-          for (const demoted of demotedEmployees) {
-            await m.syncSingleEmployeeToSql(demoted);
-          }
-        })
-        .catch((err) => console.warn("Lỗi sync demoted employees sang SQL Server:", err));
-    }
   }
 
   saveDataFile(store);
-
-  // 3. Tự động đồng bộ cập nhật nhân viên sang Microsoft SQL Server 2019
-  try {
-    const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
-    await syncSingleEmployeeToSql(updated);
-  } catch (sqlErr) {
-    console.warn("Lỗi tự động sync cập nhật nhân viên sang SQL Server:", sqlErr);
-  }
 
   return { data: updated, error: null };
 }
 
 export async function deleteEmployee(id: string): Promise<{ success: boolean; error: string | null }> {
   const store = ensureDataFile();
+  const sqlEmp = await getEmployeeByUsername(id);
   const localEmp = store.employees.find((e) => e.id === id);
+  const targetEmp = sqlEmp || localEmp;
 
-  // Không cho xóa admin
-  if (localEmp && (localEmp.username === "admin" || localEmp.role === "SUPER_ADMIN")) {
+  if (targetEmp && (targetEmp.username === "admin" || String(targetEmp.role || "").toUpperCase() === "SUPER_ADMIN" || targetEmp.employee_code === "ADMIN01")) {
     return { success: false, error: "Không thể xóa tài khoản Quản trị viên tối cao (admin)!" };
   }
 
-  // 1. Xóa trên Supabase
+  // 1. Xóa khỏi Microsoft SQL Server 2019 trước (Await bắt buộc)
+  const { deleteEmployeeFromSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlDeleted = await deleteEmployeeFromSql(id);
+  if (!sqlDeleted && isSqlServerConfigured()) {
+    return { success: false, error: "Không thể xóa nhân viên khỏi cơ sở dữ liệu SQL Server." };
+  }
+
+  // 2. Xóa trên Supabase
   if (isSupabaseConfigured) {
     try {
-      // Kiểm tra username trên Supabase trước khi xóa
       const { data: sbEmp } = await supabase
         .from("company_employees")
         .select("username, role")
@@ -1287,14 +1507,9 @@ export async function deleteEmployee(id: string): Promise<{ success: boolean; er
     }
   }
 
-  // 2. Xóa khỏi local cache
-  store.employees = store.employees.filter((e) => e.id !== id);
+  // 3. Xóa khỏi local cache
+  store.employees = store.employees.filter((e) => e.id !== id && e.username !== id && e.employee_code !== id);
   saveDataFile(store);
-
-  // 3. Tự động xóa nhân viên khỏi Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.deleteEmployeeFromSql(id))
-    .catch((sqlErr) => console.warn("Lỗi tự động xóa nhân viên khỏi SQL Server:", sqlErr));
 
   return { success: true, error: null };
 }
@@ -1353,7 +1568,7 @@ export async function getAttendanceRecords(filter?: {
     query += " ORDER BY c.date DESC, c.created_at DESC";
 
     const res = await req.query(query);
-    if (res.recordset && res.recordset.length > 0) {
+    if (res.recordset) {
       return res.recordset.map((r: Record<string, unknown>) => {
         const emp =
           empMap.get(String(r.employee_id || "")) ||
@@ -1422,36 +1637,37 @@ export async function getAttendanceRecords(filter?: {
 
 export async function checkIn(employeeId: string, note?: string): Promise<{ data: AttendanceRecord | null; error: string | null }> {
   const store = ensureDataFile();
-  const emp = store.employees.find((e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase());
+  const emp = await getEmployeeByUsername(employeeId);
   if (emp) {
     const roleUpper = String(emp.role || "").toUpperCase();
-    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin" || emp.employee_code === "ADMIN01") {
       return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." };
     }
   }
 
-  const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-  const nowTime = new Date().toTimeString().split(" ")[0]; // HH:mm:ss
+  const resolvedEmpId = emp?.id || employeeId;
+  const today = new Date().toISOString().split("T")[0];
+  const nowTime = new Date().toTimeString().split(" ")[0];
 
-  const existingIdx = store.attendance.findIndex(
-    (r) => r.employee_id === employeeId && r.date === today
-  );
-
-  if (existingIdx !== -1 && store.attendance[existingIdx].check_in_time) {
+  const todayRecords = await getAttendanceRecords({ employeeId: resolvedEmpId, date: today });
+  const existingRecord = todayRecords.find((r) => r.check_in_time);
+  if (existingRecord) {
     return {
-      data: store.attendance[existingIdx],
-      error: `Bạn đã chấm công vào lúc ${store.attendance[existingIdx].check_in_time} hôm nay rồi!`,
+      data: existingRecord,
+      error: `Bạn đã chấm công vào lúc ${existingRecord.check_in_time} hôm nay rồi!`,
     };
   }
 
-  // Kiểm tra đi muộn (Quy định vào ca: 08:30)
   const [h, m] = nowTime.split(":").map(Number);
   const isLate = h > 8 || (h === 8 && m > 30);
   const status = isLate ? "late" : "on_time";
 
   const newRecord: AttendanceRecord = {
-    id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    employee_id: employeeId,
+    id: `att-${resolvedEmpId}-${today}`,
+    employee_id: resolvedEmpId,
+    employee_code: emp?.employee_code || undefined,
+    employee_name: emp?.full_name || undefined,
+    department: emp?.department || undefined,
     date: today,
     check_in_time: nowTime,
     check_out_time: null,
@@ -1462,20 +1678,20 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
     created_at: new Date().toISOString(),
   };
 
+  const { syncSingleAttendanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAttendanceToSql(newRecord);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu dữ liệu chấm công vào SQL Server." };
+  }
+
+  const existingIdx = store.attendance.findIndex((r) => r.employee_id === resolvedEmpId && r.date === today);
   if (existingIdx !== -1) {
     store.attendance[existingIdx] = { ...store.attendance[existingIdx], ...newRecord };
   } else {
     store.attendance.unshift(newRecord);
   }
-
   saveDataFile(store);
 
-  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAttendanceToSql(newRecord))
-    .catch((err) => console.warn("Lỗi sync checkIn sang SQL Server:", err));
-
-  // Đồng bộ Supabase
   if (isSupabaseConfigured) {
     try {
       await supabase.from("attendance_records").upsert([newRecord], { onConflict: "employee_id,date" });
@@ -1487,31 +1703,25 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
 
 export async function checkOut(employeeId: string, note?: string): Promise<{ data: AttendanceRecord | null; error: string | null }> {
   const store = ensureDataFile();
-  const emp = store.employees.find((e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase());
+  const emp = await getEmployeeByUsername(employeeId);
   if (emp) {
     const roleUpper = String(emp.role || "").toUpperCase();
-    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+    if (roleUpper === "SUPER_ADMIN" || emp.username === "admin" || emp.employee_code === "ADMIN01") {
       return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." };
     }
   }
 
+  const resolvedEmpId = emp?.id || employeeId;
   const today = new Date().toISOString().split("T")[0];
   const nowTime = new Date().toTimeString().split(" ")[0];
 
-  const recordIdx = store.attendance.findIndex(
-    (r) => r.employee_id === employeeId && r.date === today
-  );
+  const todayRecords = await getAttendanceRecords({ employeeId: resolvedEmpId, date: today });
+  const existing = todayRecords.find((r) => r.check_in_time);
 
-  if (recordIdx === -1 || !store.attendance[recordIdx].check_in_time) {
-    return { data: null, error: "Bạn chưa chấm công vào hôm nay, không thể chấm công ra!" };
-  }
-
-  const existing = store.attendance[recordIdx];
   if (!existing || !existing.check_in_time) {
     return { data: null, error: "Bạn chưa chấm công vào hôm nay, không thể chấm công ra!" };
   }
 
-  // Tính số giờ làm việc thực tế
   let workHours = 8.0;
   let otHours = 0;
 
@@ -1520,11 +1730,10 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
     const outParts = nowTime.split(":").map(Number);
     const inMinutes = inParts[0] * 60 + inParts[1];
     const outMinutes = outParts[0] * 60 + outParts[1];
-    
-    // Trừ 60 phút nghỉ trưa (12:00 - 13:00) nếu làm qua trưa
+
     let diff = outMinutes - inMinutes;
-    if (diff > 240) diff -= 60; // Trừ giờ ăn trưa
-    
+    if (diff > 240) diff -= 60;
+
     const calculatedHours = Math.max(0, Math.round((diff / 60) * 10) / 10);
     workHours = Math.min(8, calculatedHours);
     otHours = Math.max(0, Math.round((calculatedHours - 8) * 10) / 10);
@@ -1539,15 +1748,17 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
     updated_at: new Date().toISOString(),
   };
 
-  store.attendance[recordIdx] = updated;
+  const { syncSingleAttendanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAttendanceToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật chấm công ra lên SQL Server." };
+  }
+
+  const recordIdx = store.attendance.findIndex((r) => r.id === existing.id || (r.employee_id === resolvedEmpId && r.date === today));
+  if (recordIdx !== -1) store.attendance[recordIdx] = updated;
+  else store.attendance.unshift(updated);
   saveDataFile(store);
 
-  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAttendanceToSql(updated))
-    .catch((err) => console.warn("Lỗi sync checkOut sang SQL Server:", err));
-
-  // Đồng bộ Supabase
   if (isSupabaseConfigured) {
     try {
       await supabase.from("attendance_records").upsert([updated], { onConflict: "employee_id,date" });
@@ -1559,25 +1770,64 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
 
 export async function adminUpdateAttendance(id: string, payload: Partial<AttendanceRecord>): Promise<{ data: AttendanceRecord | null; error: string | null }> {
   const store = ensureDataFile();
-  const idx = store.attendance.findIndex((r) => r.id === id);
+  let idx = store.attendance.findIndex((r) => r.id === id);
+  let existing: AttendanceRecord | null = idx !== -1 ? store.attendance[idx] : null;
 
-  if (idx === -1) {
+  if (!existing) {
+    try {
+      const pool = await getSqlPool();
+      const findReq = pool.request();
+      findReq.input("id", sql.NVarChar(100), id);
+      const findRes = await findReq.query("SELECT TOP 1 * FROM cham_cong WHERE id = @id");
+      const r = findRes.recordset?.[0] as Record<string, unknown> | undefined;
+      if (r) {
+        existing = {
+          id: String(r.id),
+          employee_id: String(r.employee_id || ""),
+          employee_code: r.employee_code ? String(r.employee_code) : undefined,
+          employee_name: r.employee_name ? String(r.employee_name) : undefined,
+          department: r.department ? String(r.department) : undefined,
+          date: String(r.date || ""),
+          check_in_time: r.check_in_time ? String(r.check_in_time) : null,
+          check_out_time: r.check_out_time ? String(r.check_out_time) : null,
+          status: (r.status as AttendanceRecord["status"]) || "on_time",
+          work_hours: Number(r.work_hours) || 0,
+          work_day: Number(r.work_day) || 0,
+          ot_hours: Number(r.ot_hours) || 0,
+          shift_code: r.shift_code ? String(r.shift_code) : "HC",
+          leave_type: r.leave_type ? String(r.leave_type) : null,
+          is_paid_leave: Boolean(r.is_paid_leave),
+          late_minutes: Number(r.late_minutes) || 0,
+          early_minutes: Number(r.early_minutes) || 0,
+          note: r.note ? String(r.note) : undefined,
+          created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+        };
+      }
+    } catch (sqlErr) {
+      console.warn("Lỗi tra cứu cham_cong từ SQL Server:", sqlErr);
+    }
+  }
+
+  if (!existing) {
     return { data: null, error: "Không tìm thấy bản ghi chấm công cần cập nhật" };
   }
 
   const updated: AttendanceRecord = {
-    ...store.attendance[idx],
+    ...existing,
     ...payload,
+    id: existing.id,
     updated_at: new Date().toISOString(),
   };
 
-  store.attendance[idx] = updated;
-  saveDataFile(store);
+  const { syncSingleAttendanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAttendanceToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật bản ghi chấm công lên SQL Server." };
+  }
 
-  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAttendanceToSql(updated))
-    .catch((err) => console.warn("Lỗi sync adminUpdateAttendance sang SQL Server:", err));
+  if (idx !== -1) store.attendance[idx] = updated;
+  else store.attendance.unshift(updated);
+  saveDataFile(store);
 
   if (isSupabaseConfigured) {
     try {
@@ -1599,7 +1849,7 @@ export async function getCompanyDepartments(): Promise<Department[]> {
   try {
     const pool = await getSqlPool();
     const res = await pool.request().query("SELECT * FROM phong_ban ORDER BY name ASC");
-    if (res.recordset && res.recordset.length > 0) {
+    if (res.recordset) {
       departments = res.recordset.map((row: Record<string, unknown>) => ({
         id: String(row.id),
         code: String(row.code || ""),
@@ -1615,9 +1865,11 @@ export async function getCompanyDepartments(): Promise<Department[]> {
     console.warn("Lỗi đọc phong_ban từ SQL Server, dùng dữ liệu dự phòng:", err);
   }
 
-  // Tính số lượng nhân sự và tổng quỹ lương cho từng phòng ban (bỏ qua SUPER_ADMIN)
+  const liveEmployees = await getEmployees({ includeSuperAdmin: false });
+
+  // Tính số lượng nhân sự và tổng quỹ lương cho từng phòng ban từ danh sách nhân sự live
   return departments.map((dept) => {
-    const members = store.employees.filter((e) => {
+    const members = liveEmployees.filter((e) => {
       const r = String(e.role || "").toUpperCase();
       return (
         e.department === dept.name &&
@@ -1628,10 +1880,9 @@ export async function getCompanyDepartments(): Promise<Department[]> {
     });
     const totalSalary = members.reduce((sum, e) => sum + (e.base_salary || 0), 0);
 
-    // Cập nhật tên trưởng phòng nếu có
     let headName = dept.head_employee_name;
     if (dept.head_employee_id) {
-      const headEmp = store.employees.find((e) => e.id === dept.head_employee_id);
+      const headEmp = liveEmployees.find((e) => e.id === dept.head_employee_id);
       if (headEmp) {
         headName = headEmp.full_name;
       }
@@ -1656,18 +1907,13 @@ export async function createDepartment(payload: {
     return { data: null, error: "Vui lòng nhập tên phòng ban." };
   }
 
-  const store = ensureDataFile();
-  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
-
-  // Kiểm tra trùng tên phòng ban
-  if (store.departments.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
+  const liveDepts = await getCompanyDepartments();
+  if (liveDepts.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
     return { data: null, error: `Phòng ban "${name}" đã tồn tại trong hệ thống.` };
   }
 
-  // Tự động sinh mã phòng ban nếu không nhập
   let code = (payload.code || "").trim().toUpperCase();
   if (!code) {
-    // Tách từ và loại bỏ dấu tiếng Việt để tạo mã ngắn gọn sạch
     const cleanName = name
       .replace(/^Phòng\s+/i, "")
       .normalize("NFD")
@@ -1679,8 +1925,7 @@ export async function createDepartment(payload: {
     code = abbr.length >= 2 ? `PB-${abbr}` : `PB-${Date.now().toString().slice(-4)}`;
   }
 
-  // Kiểm tra trùng mã phòng ban
-  if (store.departments.some((d) => d.code.toUpperCase() === code)) {
+  if (liveDepts.some((d) => d.code.toUpperCase() === code)) {
     code = `${code}-${Date.now().toString().slice(-3)}`;
   }
 
@@ -1697,15 +1942,17 @@ export async function createDepartment(payload: {
     total_salary: 0,
   };
 
+  const { syncSingleDepartmentToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleDepartmentToSql(newDept);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu phòng ban mới vào cơ sở dữ liệu SQL Server." };
+  }
+
+  const store = ensureDataFile();
+  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
   store.departments.push(newDept);
   saveDataFile(store);
 
-  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleDepartmentToSql(newDept))
-    .catch((err) => console.warn("Lỗi sync createDepartment sang SQL Server:", err));
-
-  // Đồng bộ lên Supabase nếu có bảng lưu trữ
   if (isSupabaseConfigured) {
     try {
       await supabase.from("company_departments").insert([newDept]);
@@ -1719,92 +1966,99 @@ export async function assignDepartmentHead(
   deptId: string,
   employeeId: string
 ): Promise<{ data: Department | null; error: string | null }> {
-  const store = ensureDataFile();
-  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
-
-  const deptIdx = (store.departments || []).findIndex(
+  const liveDepts = await getCompanyDepartments();
+  const targetDept = liveDepts.find(
     (d) => d.id === deptId || d.code === deptId || d.name.toLowerCase() === deptId.toLowerCase()
   );
 
-  if (deptIdx === -1) {
+  if (!targetDept) {
     return { data: null, error: "Không tìm thấy phòng ban" };
   }
 
-  const dept = store.departments[deptIdx];
-  const deptName = dept.name;
+  const deptName = targetDept.name;
+  const liveEmployees = await getEmployees({ includeSuperAdmin: true });
+  const employee =
+    liveEmployees.find(
+      (e) =>
+        e.id === employeeId ||
+        (e.employee_code && e.employee_code.toLowerCase() === employeeId.toLowerCase()) ||
+        e.full_name.toLowerCase() === employeeId.toLowerCase()
+    ) || null;
 
-  const employee = store.employees.find(
-    (e) => e.id === employeeId || e.employee_code === employeeId || e.full_name.toLowerCase() === employeeId.toLowerCase()
-  );
   if (!employee) {
     return { data: null, error: "Không tìm thấy nhân viên được chỉ định" };
   }
 
   const roleUpper = String(employee.role || "").toUpperCase();
-  if (roleUpper === "SUPER_ADMIN" || employee.username === "admin") {
+  if (roleUpper === "SUPER_ADMIN" || employee.username === "admin" || employee.employee_code === "ADMIN01") {
     return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thể được chỉ định làm trưởng phòng ban." };
   }
 
-  // 1. QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG:
-  // Hạ chức tất cả các nhân sự khác trong cùng phòng ban đang là Trưởng phòng về làm "Nhân viên"
+  // 1. QUY TẮC DUY NHẤT 1 TRƯỞNG PHÒNG: Hạ chức người tiền nhiệm trong cùng phòng
   const demotedEmployees: CompanyEmployee[] = [];
-  store.employees.forEach((emp, idx) => {
+  for (const emp of liveEmployees) {
     const isSameDept = emp.department && emp.department.toLowerCase() === deptName.toLowerCase();
     const isOther = emp.id !== employee.id && emp.employee_code !== employee.employee_code;
-
     if (isSameDept && isOther) {
       const isOldHead =
         String(emp.role || "").toUpperCase() === "DEPARTMENT_HEAD" ||
         /trưởng phòng|truong phong|tp kt|tp\./i.test(emp.position || "");
-
       if (isOldHead) {
-        store.employees[idx] = {
-          ...store.employees[idx],
+        demotedEmployees.push({
+          ...emp,
           position: "Nhân viên",
           role: "EMPLOYEE",
           updated_at: new Date().toISOString(),
-        };
-        demotedEmployees.push(store.employees[idx]);
+        });
       }
     }
-  });
-
-  // 2. Bổ nhiệm Trưởng phòng mới
-  const empIdx = store.employees.findIndex((e) => e.id === employee.id || e.employee_code === employee.employee_code);
-  const headTitle = deptName.toLowerCase().startsWith("phòng") ? `Trưởng ${deptName}` : `Trưởng Phòng ${deptName}`;
-
-  if (empIdx !== -1) {
-    store.employees[empIdx] = {
-      ...store.employees[empIdx],
-      position: headTitle,
-      role: "DEPARTMENT_HEAD",
-      department: deptName,
-      updated_at: new Date().toISOString(),
-    };
   }
 
-  // 3. Cập nhật phòng ban
-  store.departments[deptIdx] = {
-    ...store.departments[deptIdx],
+  // 2. Bổ nhiệm Trưởng phòng mới
+  const headTitle = deptName.toLowerCase().startsWith("phòng") ? `Trưởng ${deptName}` : `Trưởng Phòng ${deptName}`;
+  const promotedEmp: CompanyEmployee = {
+    ...employee,
+    position: headTitle,
+    role: "DEPARTMENT_HEAD",
+    department: deptName,
+    updated_at: new Date().toISOString(),
+  };
+
+  const updatedDept: Department = {
+    ...targetDept,
     head_employee_id: employee.id,
     head_employee_name: employee.full_name,
   };
 
-  const updatedDept = store.departments[deptIdx];
-  saveDataFile(store);
+  // 3. Đồng bộ lên SQL Server trước khi trả kết quả
+  const {
+    syncSingleDepartmentToSql,
+    syncSingleEmployeeToSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+  const deptOk = await syncSingleDepartmentToSql(updatedDept);
+  const empOk = await syncSingleEmployeeToSql(promotedEmp);
+  for (const demoted of demotedEmployees) {
+    await syncSingleEmployeeToSql(demoted);
+  }
+  if ((!deptOk || !empOk) && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu bổ nhiệm trưởng phòng lên SQL Server." };
+  }
 
-  // 4. Tự động đồng bộ SQL Server cho Trưởng phòng mới, người cũ bị hạ chức, và phòng ban
-  import("./dich-vu-dong-bo-sqlserver")
-    .then(async (m) => {
-      await m.syncSingleDepartmentToSql(updatedDept);
-      if (empIdx !== -1) {
-        await m.syncSingleEmployeeToSql(store.employees[empIdx]);
-      }
-      for (const demoted of demotedEmployees) {
-        await m.syncSingleEmployeeToSql(demoted);
-      }
-    })
-    .catch((err) => console.warn("Lỗi sync assignDepartmentHead sang SQL Server:", err));
+  // 4. Cập nhật local cache
+  const store = ensureDataFile();
+  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
+  const deptIdx = store.departments.findIndex((d) => d.id === updatedDept.id || d.name.toLowerCase() === deptName.toLowerCase());
+  if (deptIdx >= 0) store.departments[deptIdx] = updatedDept;
+  else store.departments.push(updatedDept);
+
+  for (const demoted of demotedEmployees) {
+    const idx = store.employees.findIndex((e) => e.id === demoted.id);
+    if (idx >= 0) store.employees[idx] = demoted;
+  }
+  const pIdx = store.employees.findIndex((e) => e.id === promotedEmp.id);
+  if (pIdx >= 0) store.employees[pIdx] = promotedEmp;
+  saveDataFile(store);
 
   return { data: updatedDept, error: null };
 }
@@ -1818,88 +2072,100 @@ export async function updateDepartmentName(
     return { data: null, error: "Vui lòng nhập tên mới cho phòng ban." };
   }
 
-  const store = ensureDataFile();
-  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
-
-  const deptIdx = store.departments.findIndex((d) => d.id === deptId || d.code === deptId);
-  if (deptIdx === -1) {
+  const liveDepts = await getCompanyDepartments();
+  const targetDept = liveDepts.find((d) => d.id === deptId || d.code === deptId);
+  if (!targetDept) {
     return { data: null, error: "Không tìm thấy phòng ban." };
   }
 
-  const oldName = store.departments[deptIdx].name;
+  const oldName = targetDept.name;
 
   if (
-    store.departments.some(
-      (d, idx) => idx !== deptIdx && d.name.toLowerCase() === trimmedName.toLowerCase()
+    liveDepts.some(
+      (d) => d.id !== targetDept.id && d.name.toLowerCase() === trimmedName.toLowerCase()
     )
   ) {
     return { data: null, error: `Phòng ban "${trimmedName}" đã tồn tại.` };
   }
 
-  store.departments[deptIdx] = {
-    ...store.departments[deptIdx],
+  const updatedDept: Department = {
+    ...targetDept,
     name: trimmedName,
   };
 
-  store.employees = (store.employees || []).map((e) => {
-    if (e.department === oldName) {
-      return { ...e, department: trimmedName, updated_at: new Date().toISOString() };
-    }
-    return e;
-  });
+  const {
+    syncSingleDepartmentToSql,
+    cascadeDepartmentRenameInSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleDepartmentToSql(updatedDept);
+  if (oldName.toLowerCase() !== trimmedName.toLowerCase()) {
+    await cascadeDepartmentRenameInSql(oldName, trimmedName);
+  }
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật tên phòng ban trên SQL Server." };
+  }
 
-  const updatedDept = store.departments[deptIdx];
+  const store = ensureDataFile();
+  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
+  const deptIdx = store.departments.findIndex((d) => d.id === targetDept.id || d.code === targetDept.code);
+  if (deptIdx >= 0) {
+    store.departments[deptIdx] = updatedDept;
+  } else {
+    store.departments.push(updatedDept);
+  }
+  store.employees = (store.employees || []).map((e) =>
+    e.department === oldName ? { ...e, department: trimmedName, updated_at: new Date().toISOString() } : e
+  );
   saveDataFile(store);
-
-  // Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleDepartmentToSql(updatedDept))
-    .catch((err) => console.warn("Lỗi sync updateDepartmentName sang SQL Server:", err));
 
   if (isSupabaseConfigured) {
     try {
-      await supabase.from("company_departments").update({ name: trimmedName }).eq("id", deptId);
+      await supabase.from("company_departments").update({ name: trimmedName }).eq("id", targetDept.id);
       await supabase.from("company_employees").update({ department: trimmedName }).eq("department", oldName);
     } catch {}
   }
 
-  return { data: store.departments[deptIdx], error: null };
+  return { data: updatedDept, error: null };
 }
 
 export async function deleteDepartment(
   deptId: string
 ): Promise<{ success: boolean; movedCount: number; error: string | null }> {
-  const store = ensureDataFile();
-  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
-
-  const deptIdx = store.departments.findIndex((d) => d.id === deptId || d.code === deptId);
-  if (deptIdx === -1) {
+  const liveDepts = await getCompanyDepartments();
+  const targetDept = liveDepts.find((d) => d.id === deptId || d.code === deptId);
+  if (!targetDept) {
     return { success: false, movedCount: 0, error: "Không tìm thấy phòng ban." };
   }
 
-  const targetDept = store.departments[deptIdx];
   const oldName = targetDept.name;
+  const liveEmployees = await getEmployees({ includeSuperAdmin: false });
+  const movedCount = liveEmployees.filter((e) => e.department === oldName).length;
 
-  let movedCount = 0;
-  store.employees = (store.employees || []).map((e) => {
-    if (e.department === oldName) {
-      movedCount++;
-      return { ...e, department: "Chưa phân bổ", updated_at: new Date().toISOString() };
-    }
-    return e;
-  });
+  const {
+    deleteDepartmentFromSql,
+    cascadeDepartmentDeleteInSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlDeleted = await deleteDepartmentFromSql(targetDept.id);
+  if (movedCount > 0) {
+    await cascadeDepartmentDeleteInSql(oldName);
+  }
+  if (!sqlDeleted && isSqlServerConfigured()) {
+    return { success: false, movedCount: 0, error: "Không thể xóa phòng ban khỏi SQL Server." };
+  }
 
-  store.departments.splice(deptIdx, 1);
+  const store = ensureDataFile();
+  if (!store.departments) store.departments = [...DEFAULT_DEPARTMENTS];
+  store.employees = (store.employees || []).map((e) =>
+    e.department === oldName ? { ...e, department: "Chưa phân bổ", updated_at: new Date().toISOString() } : e
+  );
+  store.departments = store.departments.filter((d) => d.id !== targetDept.id && d.code !== targetDept.code);
   saveDataFile(store);
-
-  // Tự động xóa khỏi Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.deleteDepartmentFromSql(deptId))
-    .catch((err) => console.warn("Lỗi sync deleteDepartment khỏi SQL Server:", err));
 
   if (isSupabaseConfigured) {
     try {
-      await supabase.from("company_departments").delete().eq("id", deptId);
+      await supabase.from("company_departments").delete().eq("id", targetDept.id);
       await supabase.from("company_employees").update({ department: "Chưa phân bổ" }).eq("department", oldName);
     } catch {}
   }
@@ -1912,33 +2178,17 @@ export async function transferEmployeeDepartment(
   targetDeptName: string
 ): Promise<{ data: CompanyEmployee | null; error: string | null }> {
   const store = ensureDataFile();
-  const empIdx = (store.employees || []).findIndex(
-    (e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase()
-  );
+  const emp = await getEmployeeByUsername(employeeId);
 
-  if (empIdx === -1) {
+  if (!emp) {
     return { data: null, error: "Không tìm thấy nhân viên." };
   }
 
-  const emp = store.employees[empIdx];
   const roleUpper = String(emp.role || "").toUpperCase();
-  if (roleUpper === "SUPER_ADMIN" || emp.username === "admin") {
+  if (roleUpper === "SUPER_ADMIN" || emp.username === "admin" || emp.employee_code === "ADMIN01") {
     return { data: null, error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng điều chuyển phòng ban lao động." };
   }
-  const oldDept = emp.department;
-
-  if (store.departments) {
-    store.departments = store.departments.map((d) => {
-      if (d.name === oldDept && d.head_employee_id === emp.id) {
-        return {
-          ...d,
-          head_employee_id: undefined,
-          head_employee_name: "Chưa chỉ định",
-        };
-      }
-      return d;
-    });
-  }
+  const oldDeptName = emp.department;
 
   const updated: CompanyEmployee = {
     ...emp,
@@ -1946,7 +2196,39 @@ export async function transferEmployeeDepartment(
     updated_at: new Date().toISOString(),
   };
 
-  store.employees[empIdx] = updated;
+  const {
+    syncSingleEmployeeToSql,
+    syncSingleDepartmentToSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+
+  const sqlSaved = await syncSingleEmployeeToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu điều chuyển phòng ban lên SQL Server." };
+  }
+
+  // Gỡ chức vụ trưởng phòng của phòng cũ nếu nhân viên này đang là trưởng phòng của phòng cũ
+  const liveDepts = await getCompanyDepartments();
+  for (const d of liveDepts) {
+    if (d.name === oldDeptName && d.head_employee_id === emp.id) {
+      await syncSingleDepartmentToSql({
+        ...d,
+        head_employee_id: undefined,
+        head_employee_name: "Chưa chỉ định",
+      });
+    }
+  }
+
+  if (store.departments) {
+    store.departments = store.departments.map((d) =>
+      d.name === oldDeptName && d.head_employee_id === emp.id
+        ? { ...d, head_employee_id: undefined, head_employee_name: "Chưa chỉ định" }
+        : d
+    );
+  }
+  const empIdx = (store.employees || []).findIndex((e) => e.id === emp.id);
+  if (empIdx >= 0) store.employees[empIdx] = updated;
+  else store.employees.unshift(updated);
   saveDataFile(store);
 
   if (isSupabaseConfigured) {
@@ -1963,16 +2245,13 @@ export async function toggleEmployeeLock(
   employeeId: string
 ): Promise<{ data: CompanyEmployee | null; error: string | null }> {
   const store = ensureDataFile();
-  const empIdx = (store.employees || []).findIndex(
-    (e) => e.id === employeeId || e.username.toLowerCase() === employeeId.toLowerCase()
-  );
+  const emp = await getEmployeeByUsername(employeeId);
 
-  if (empIdx === -1) {
+  if (!emp) {
     return { data: null, error: "Không tìm thấy nhân viên." };
   }
 
-  const emp = store.employees[empIdx];
-  if (emp.id === "admin-system" || emp.username === "admin") {
+  if (emp.id === "admin-system" || emp.username === "admin" || emp.employee_code === "ADMIN01" || String(emp.role || "").toUpperCase() === "SUPER_ADMIN") {
     return { data: null, error: "Không thể khóa tài khoản Quản trị viên hệ thống tối cao!" };
   }
 
@@ -1983,7 +2262,15 @@ export async function toggleEmployeeLock(
     updated_at: new Date().toISOString(),
   };
 
-  store.employees[empIdx] = updated;
+  const { syncSingleEmployeeToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleEmployeeToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật trạng thái khóa tài khoản trên SQL Server." };
+  }
+
+  const empIdx = (store.employees || []).findIndex((e) => e.id === emp.id);
+  if (empIdx >= 0) store.employees[empIdx] = updated;
+  else store.employees.unshift(updated);
   saveDataFile(store);
 
   if (isSupabaseConfigured) {
@@ -2027,7 +2314,7 @@ export async function updateAttendanceAdjustmentStatus(
 
   store.adjustments[idx] = updatedReq;
 
-  // Nếu duyệt thành công -> Tự động thêm / sửa bản ghi chấm công ngày hôm đó thành Đúng Giờ
+  // Nếu duyệt thành công -> Tự động thêm / sửa bản ghi chấm công ngày hôm đó thành Đúng Giờ và lưu SQL Server
   if (status === "approved") {
     const existingIdx = store.attendance.findIndex(
       (a) => a.employee_id === req.employee_id && a.date === req.date
@@ -2036,8 +2323,9 @@ export async function updateAttendanceAdjustmentStatus(
     const checkIn = req.check_in_proposed || "08:30:00";
     const checkOut = req.check_out_proposed || "17:30:00";
 
+    let approvedAtt: AttendanceRecord;
     if (existingIdx !== -1) {
-      store.attendance[existingIdx] = {
+      approvedAtt = {
         ...store.attendance[existingIdx],
         check_in_time: checkIn,
         check_out_time: checkOut,
@@ -2046,9 +2334,10 @@ export async function updateAttendanceAdjustmentStatus(
         note: `Đã duyệt giải trình: ${req.reason_detail}`,
         updated_at: new Date().toISOString(),
       };
+      store.attendance[existingIdx] = approvedAtt;
     } else {
-      store.attendance.push({
-        id: `att-adj-${Date.now()}`,
+      approvedAtt = {
+        id: `att-${req.employee_id}-${req.date}`,
         employee_id: req.employee_id,
         employee_name: req.employee_name,
         employee_code: req.employee_code,
@@ -2061,8 +2350,12 @@ export async function updateAttendanceAdjustmentStatus(
         ot_hours: 0,
         note: `Bổ sung theo giải trình đã duyệt: ${req.reason_detail}`,
         created_at: new Date().toISOString(),
-      });
+      };
+      store.attendance.push(approvedAtt);
     }
+
+    const { syncSingleAttendanceToSql } = await import("./dich-vu-dong-bo-sqlserver");
+    await syncSingleAttendanceToSql(approvedAtt);
   }
 
   saveDataFile(store);
@@ -2072,49 +2365,78 @@ export async function updateAttendanceAdjustmentStatus(
 // ============================================================================
 // 6. NGHIỆP VỤ DUYỆT TẠM ỨNG LƯƠNG (EWA)
 // ============================================================================
+function mapSqlAdvanceRow(row: Record<string, unknown>): SalaryAdvanceRequest {
+  let parsedAudit: SalaryAdvanceRequest["audit_logs"] = undefined;
+  if (typeof row.audit_logs === "string" && row.audit_logs.trim()) {
+    try {
+      const p = JSON.parse(row.audit_logs);
+      if (Array.isArray(p)) parsedAudit = p;
+    } catch {}
+  }
+  return {
+    id: String(row.id),
+    employee_id: String(row.employee_id || ""),
+    employee_code: String(row.employee_code || ""),
+    employee_name: String(row.employee_name || ""),
+    department: String(row.department || ""),
+    position: row.position ? String(row.position) : undefined,
+    role: row.role ? String(row.role) : undefined,
+    month: String(row.month || ""),
+    accrued_days: Number(row.accrued_days) || 0,
+    accrued_salary: Number(row.accrued_salary) || 0,
+    max_advance_limit: Number(row.max_advance_limit) || 0,
+    advance_amount: Number(row.advance_amount) || 0,
+    approved_amount:
+      row.approved_amount !== null && row.approved_amount !== undefined
+        ? Number(row.approved_amount)
+        : undefined,
+    net_disbursed_amount:
+      row.net_disbursed_amount !== null && row.net_disbursed_amount !== undefined
+        ? Number(row.net_disbursed_amount)
+        : undefined,
+    fee_amount: Number(row.fee_amount) || 0,
+    fee_payer: (row.fee_payer as SalaryAdvanceRequest["fee_payer"]) || "company",
+    reason: String(row.reason || ""),
+    status: (row.status as SalaryAdvanceRequest["status"]) || "pending",
+    bank_name: row.bank_name ? String(row.bank_name) : undefined,
+    bank_account_number: row.bank_account_number ? String(row.bank_account_number) : undefined,
+    bank_account_name: row.bank_account_name ? String(row.bank_account_name) : undefined,
+    payout_method: (row.payout_method as SalaryAdvanceRequest["payout_method"]) || "bank_transfer",
+    recovery_period: (row.recovery_period as SalaryAdvanceRequest["recovery_period"]) || "current_month",
+    approved_by: row.approved_by ? String(row.approved_by) : undefined,
+    reviewed_at: row.reviewed_at ? String(row.reviewed_at) : undefined,
+    transaction_code: row.transaction_code ? String(row.transaction_code) : undefined,
+    notes: row.notes ? String(row.notes) : undefined,
+    audit_logs: parsedAudit,
+    created_at: row.created_at
+      ? new Date(row.created_at as string).toISOString()
+      : new Date().toISOString(),
+  };
+}
+
 export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
   const store = ensureDataFile();
   let allAdvances: SalaryAdvanceRequest[] = [];
+  let loadedFromSql = false;
 
   // 1. Đọc trực tiếp từ CSDL SQL Server 2019 (bảng tam_ung_luong)
   try {
     const pool = await getSqlPool();
     const res = await pool.request().query("SELECT * FROM tam_ung_luong ORDER BY created_at DESC");
-    if (res.recordset && res.recordset.length > 0) {
-      allAdvances = res.recordset.map((row: Record<string, unknown>) => ({
-        id: String(row.id),
-        employee_id: String(row.employee_id || ""),
-        employee_code: String(row.employee_code || ""),
-        employee_name: String(row.employee_name || ""),
-        department: String(row.department || ""),
-        month: String(row.month || ""),
-        accrued_days: Number(row.accrued_days) || 0,
-        accrued_salary: Number(row.accrued_salary) || 0,
-        max_advance_limit: Number(row.max_advance_limit) || 0,
-        advance_amount: Number(row.advance_amount) || 0,
-        approved_amount: row.approved_amount !== null && row.approved_amount !== undefined ? Number(row.approved_amount) : undefined,
-        fee_amount: Number(row.fee_amount) || 0,
-        fee_payer: (row.fee_payer as SalaryAdvanceRequest["fee_payer"]) || "company",
-        reason: String(row.reason || ""),
-        status: (row.status as SalaryAdvanceRequest["status"]) || "pending",
-        bank_name: row.bank_name ? String(row.bank_name) : undefined,
-        bank_account_number: row.bank_account_number ? String(row.bank_account_number) : undefined,
-        bank_account_name: row.bank_account_name ? String(row.bank_account_name) : undefined,
-        payout_method: (row.payout_method as SalaryAdvanceRequest["payout_method"]) || "bank_transfer",
-        recovery_period: (row.recovery_period as SalaryAdvanceRequest["recovery_period"]) || "current_month",
-        created_at: row.created_at ? new Date(row.created_at as string).toISOString() : new Date().toISOString(),
-      }));
+    if (res.recordset) {
+      loadedFromSql = true;
+      allAdvances = res.recordset.map((row: Record<string, unknown>) => mapSqlAdvanceRow(row));
     }
   } catch (err) {
     console.warn("Lỗi đọc tam_ung_luong từ SQL Server, dùng dữ liệu dự phòng:", err);
   }
 
-  // 2. Fallback nếu SQL Server chưa có dữ liệu hoặc gặp lỗi
-  if (allAdvances.length === 0) {
+  // 2. Fallback chỉ khi SQL Server không khả dụng
+  if (!loadedFromSql) {
     allAdvances = store.advances || DEFAULT_ADVANCES;
   }
 
-  const validEmployees = store.employees || DEFAULT_EMPLOYEES;
+  const validEmployees = await getEmployees({ includeSuperAdmin: true });
   const validEmpIds = new Set(validEmployees.map((e) => e.id));
   const validEmpCodes = new Set(
     validEmployees.map((e) => (e.employee_code || "").trim().toUpperCase()).filter(Boolean)
@@ -2128,7 +2450,6 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
     if (emp.username) empMap.set(emp.username.trim().toLowerCase(), emp);
   }
 
-  let hasBankSyncChanges = false;
   const filtered = allAdvances.filter((a) => {
     const name = (a.employee_name || "").toLowerCase().trim();
     if (
@@ -2179,7 +2500,6 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
         hasSyncChanges = true;
       }
 
-      // Tự động cập nhật hạn mức tích lũy nếu có mức lương mới
       if (emp.base_salary && adv.accrued_days) {
         const accruedD = new Decimal(emp.base_salary).times(adv.accrued_days).dividedBy(26).round();
         const maxLimitD = accruedD.times(0.7).round();
@@ -2224,7 +2544,7 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
     }
   }
 
-  if (hasSyncChanges && store.advances) {
+  if (hasSyncChanges && !loadedFromSql && store.advances) {
     try {
       saveDataFile(store);
     } catch (saveErr) {
@@ -2245,14 +2565,20 @@ export async function updateSalaryAdvanceStatus(
   error: string | null;
 }> {
   const store = ensureDataFile();
-  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+  if (!store.advances) store.advances = [];
 
-  const idx = store.advances.findIndex((a) => a.id === id);
-  if (idx === -1) {
+  let idx = store.advances.findIndex((a) => a.id === id);
+  let adv: SalaryAdvanceRequest | undefined = idx !== -1 ? store.advances[idx] : undefined;
+
+  if (!adv) {
+    const liveAdvs = await getSalaryAdvances();
+    adv = liveAdvs.find((a) => a.id === id);
+  }
+
+  if (!adv) {
     return { data: null, error: "Không tìm thấy yêu cầu tạm ứng" };
   }
 
-  const adv = store.advances[idx];
   const now = new Date().toISOString();
   const dateStr = (adv.created_at || now).slice(0, 10).replace(/-/g, "");
   const cleanEmpCode = (adv.employee_code || "NV").trim().toUpperCase();
@@ -2260,12 +2586,9 @@ export async function updateSalaryAdvanceStatus(
 
   let emailResult: EmailSendResult | undefined;
 
-  // Khi kế toán duyệt chi hoặc xác nhận giải ngân thành công:
   if (status === "approved" || status === "disbursed") {
     try {
-      // 1. Lấy thông tin tài khoản và cấu hình nhận thông báo của nhân viên
       const profile = await getUserProfile(adv.employee_id);
-
       const recipientEmail = profile?.email || `${adv.employee_code.toLowerCase()}@company.local`;
       const recipientName = profile?.full_name || adv.employee_name;
       const profileRecord = profile as unknown as Record<string, unknown>;
@@ -2279,7 +2602,6 @@ export async function updateSalaryAdvanceStatus(
       const emailNotifications =
         profile?.emailNotifications !== undefined ? profile.emailNotifications : true;
 
-      // 2. Gửi email thông báo HTML qua Email Service
       emailResult = await sendPaymentDisbursementEmail({
         recipientEmail,
         recipientName,
@@ -2317,11 +2639,16 @@ export async function updateSalaryAdvanceStatus(
       : adv.email_status,
   };
 
-  store.advances[idx] = updated;
+  const { syncSingleAdvanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAdvanceToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, emailResult, error: "Không thể cập nhật đơn tạm ứng trên SQL Server." };
+  }
+
+  if (idx !== -1) store.advances[idx] = updated;
+  else store.advances.unshift(updated);
   saveDataFile(store);
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAdvanceToSql(updated))
-    .catch((err) => console.warn("Lỗi sync advance sang SQL Server:", err));
+
   return { data: updated, emailResult, error: null };
 }
 export async function createSalaryAdvance(params: {
@@ -2348,10 +2675,12 @@ export async function createSalaryAdvance(params: {
   const store = ensureDataFile();
   if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
 
-  // Kiểm tra số lần tạm ứng trong tháng (tối đa 2 lần/tháng)
-  const currentMonthAdvances = store.advances.filter(
+  // Kiểm tra số lần tạm ứng trong tháng trên danh sách live SQL Server (tối đa 2 lần/tháng)
+  const liveAdvances = await getSalaryAdvances();
+  const currentMonthAdvances = liveAdvances.filter(
     (a) =>
-      (a.employee_id === params.employee_id || a.employee_code === params.employee_code) &&
+      (a.employee_id === params.employee_id ||
+        (a.employee_code && params.employee_code && a.employee_code.trim().toUpperCase() === params.employee_code.trim().toUpperCase())) &&
       a.month === params.month &&
       a.status !== "rejected"
   );
@@ -2407,11 +2736,14 @@ export async function createSalaryAdvance(params: {
     created_at: now,
   };
 
+  const { syncSingleAdvanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAdvanceToSql(newAdvance);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu yêu cầu tạm ứng vào cơ sở dữ liệu SQL Server." };
+  }
+
   store.advances.unshift(newAdvance);
   saveDataFile(store);
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAdvanceToSql(newAdvance))
-    .catch((err) => console.warn("Lỗi sync new advance sang SQL Server:", err));
   return { data: newAdvance, error: null };
 }
 
@@ -2440,14 +2772,20 @@ export async function updateSalaryAdvanceFull(params: {
   error: string | null;
 }> {
   const store = ensureDataFile();
-  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+  if (!store.advances) store.advances = [];
 
-  const idx = store.advances.findIndex((a) => a.id === params.id);
-  if (idx === -1) {
+  let idx = store.advances.findIndex((a) => a.id === params.id);
+  let adv: SalaryAdvanceRequest | undefined = idx !== -1 ? store.advances[idx] : undefined;
+
+  if (!adv) {
+    const liveAdvs = await getSalaryAdvances();
+    adv = liveAdvs.find((a) => a.id === params.id);
+  }
+
+  if (!adv) {
     return { data: null, error: "Không tìm thấy yêu cầu tạm ứng" };
   }
 
-  const adv = store.advances[idx];
   const now = new Date().toISOString();
   const auditLogs = adv.audit_logs ? [...adv.audit_logs] : [];
 
@@ -2463,7 +2801,6 @@ export async function updateSalaryAdvanceFull(params: {
     netDisbursed = Math.max(0, finalApprovedAmount - feeAmount);
   }
 
-  // Ghi log kiểm toán nếu có thay đổi số tiền duyệt
   if (
     params.approved_amount !== undefined &&
     params.approved_amount !== (adv.approved_amount ?? adv.advance_amount)
@@ -2482,7 +2819,6 @@ export async function updateSalaryAdvanceFull(params: {
     });
   }
 
-  // Ghi log kiểm toán nếu đổi trạng thái
   if (params.status && params.status !== adv.status) {
     auditLogs.push({
       id: `log-${Date.now()}-status`,
@@ -2496,7 +2832,6 @@ export async function updateSalaryAdvanceFull(params: {
     });
   }
 
-  // Ghi log kiểm toán nếu đổi kỳ khấu trừ
   if (params.recovery_period && params.recovery_period !== adv.recovery_period) {
     auditLogs.push({
       id: `log-${Date.now()}-recovery`,
@@ -2598,26 +2933,48 @@ export async function updateSalaryAdvanceFull(params: {
       : adv.email_status,
   };
 
-  store.advances[idx] = updated;
+  const { syncSingleAdvanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleAdvanceToSql(updated);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, emailResult, error: "Không thể lưu cập nhật đơn tạm ứng lên SQL Server." };
+  }
+
+  if (idx !== -1) store.advances[idx] = updated;
+  else store.advances.unshift(updated);
   saveDataFile(store);
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleAdvanceToSql(updated))
-    .catch((err) => console.warn("Lỗi sync advance sang SQL Server:", err));
   return { data: updated, emailResult, error: null };
 }
 
 export async function deleteSalaryAdvance(id: string): Promise<{ success: boolean; error: string | null }> {
   const store = ensureDataFile();
-  if (!store.advances) store.advances = [...DEFAULT_ADVANCES];
+  if (!store.advances) store.advances = [];
   const idx = store.advances.findIndex((a) => a.id === id);
-  if (idx === -1) {
+
+  let foundInSql = false;
+  try {
+    const pool = await getSqlPool();
+    const findReq = pool.request();
+    findReq.input("id", sql.NVarChar(100), id);
+    const findRes = await findReq.query("SELECT TOP 1 id FROM tam_ung_luong WHERE id = @id");
+    foundInSql = Boolean(findRes.recordset?.[0]);
+  } catch (sqlErr) {
+    console.warn("Lỗi kiểm tra tam_ung_luong trước khi xóa:", sqlErr);
+  }
+
+  if (idx === -1 && !foundInSql) {
     return { success: false, error: "Không tìm thấy yêu cầu tạm ứng" };
   }
-  store.advances.splice(idx, 1);
-  saveDataFile(store);
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.deleteAdvanceFromSql(id))
-    .catch((err) => console.warn("Lỗi delete advance khỏi SQL Server:", err));
+
+  const { deleteAdvanceFromSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlDeleted = await deleteAdvanceFromSql(id);
+  if (!sqlDeleted && isSqlServerConfigured()) {
+    return { success: false, error: "Không thể xóa đơn tạm ứng khỏi SQL Server." };
+  }
+
+  if (idx !== -1) {
+    store.advances.splice(idx, 1);
+    saveDataFile(store);
+  }
   return { success: true, error: null };
 }
 
@@ -3026,9 +3383,10 @@ export async function updateUserProfile(
 
   const nowIso = new Date().toISOString();
 
-  // 1. Cập nhật local file company-data.json
+  // 1. Tra cứu nhân viên hiện tại từ SQL Server TRƯỚC (hoạt động chuẩn cả trên Vercel EROFS)
   const store = ensureDataFile();
   const lower = identifier.toLowerCase();
+  const sqlExistingEmp = await getEmployeeByUsername(identifier);
   let empIdx = store.employees.findIndex(
     (e) =>
       e.id === identifier ||
@@ -3036,6 +3394,7 @@ export async function updateUserProfile(
       (e.employee_code && e.employee_code.toLowerCase() === lower) ||
       (e.email && e.email.toLowerCase() === lower)
   );
+  let existingEmp: CompanyEmployee | null = sqlExistingEmp || (empIdx !== -1 ? store.employees[empIdx] : null);
 
   // Kiểm tra xác thực mật khẩu cũ nếu người dùng yêu cầu đổi mật khẩu
   if (passwordVal !== undefined) {
@@ -3043,7 +3402,6 @@ export async function updateUserProfile(
       return { data: null, error: "Mật khẩu mới phải có tối thiểu 6 ký tự." };
     }
 
-    const existingEmp = empIdx !== -1 ? store.employees[empIdx] : null;
     let currentPassword = existingEmp?.password;
 
     if (!currentPassword && isSupabaseConfigured) {
@@ -3075,81 +3433,78 @@ export async function updateUserProfile(
     }
   }
 
-  // Nếu chưa có trong store (ví dụ tài khoản admin mới hoặc tài khoản từ Supabase/session)
-  if (empIdx === -1) {
+  // Fallback nếu chưa tồn tại ở cả SQL Server lẫn local cache
+  if (!existingEmp) {
     const isSuperAdmin = lower === "admin" || identifier === DEFAULT_EMPLOYEES[0].id;
-    const baseEmp: CompanyEmployee = isSuperAdmin ? { ...DEFAULT_EMPLOYEES[0] } : {
-      id: identifier,
-      username: identifier,
-      password: "password123",
-      full_name: fullNameVal || identifier,
-      employee_code: identifier.toUpperCase(),
-      email: `${identifier}@company.local`,
-      phone: null,
-      role: "EMPLOYEE",
-      department: "Phòng Kỹ Thuật",
-      position: "Nhân viên",
-      permissions: ["cham_cong", "xem_luong"],
-      status: "active",
-      created_at: nowIso,
-    };
-    store.employees.unshift(baseEmp);
-    empIdx = 0;
+    existingEmp = isSuperAdmin
+      ? { ...DEFAULT_EMPLOYEES[0] }
+      : {
+          id: identifier,
+          username: identifier,
+          password: "password123",
+          full_name: fullNameVal || identifier,
+          employee_code: identifier.toUpperCase(),
+          email: `${identifier}@company.local`,
+          phone: null,
+          role: "EMPLOYEE",
+          department: "Phòng Kỹ Thuật",
+          position: "Nhân viên",
+          permissions: ["cham_cong", "xem_luong"],
+          status: "active",
+          created_at: nowIso,
+        };
   }
 
-  if (empIdx !== -1) {
-    const existing = store.employees[empIdx];
-    const updatedEmp: CompanyEmployee = {
-      ...existing,
-      phone: phoneNumberVal !== undefined ? (phoneNumberVal || "") : existing.phone,
-      phoneNumber: phoneNumberVal !== undefined ? phoneNumberVal : existing.phoneNumber,
-      phone_number: phoneNumberVal !== undefined ? phoneNumberVal : existing.phone_number,
-      bankName: bankNameVal !== undefined ? bankNameVal : existing.bankName,
-      bank_name: bankNameVal !== undefined ? bankNameVal : existing.bank_name,
-      bankAccountNumber: bankAccNumVal !== undefined ? bankAccNumVal : existing.bankAccountNumber,
-      bank_account_number: bankAccNumVal !== undefined ? bankAccNumVal : existing.bank_account_number,
-      bankAccountName: bankAccNameVal !== undefined ? bankAccNameVal : existing.bankAccountName,
-      bank_account_name: bankAccNameVal !== undefined ? bankAccNameVal : existing.bank_account_name,
-      emailNotifications: emailNotifVal !== undefined ? emailNotifVal : existing.emailNotifications,
-      email_notifications: emailNotifVal !== undefined ? emailNotifVal : existing.email_notifications,
-      smsNotifications: smsNotifVal !== undefined ? smsNotifVal : existing.smsNotifications,
-      sms_notifications: smsNotifVal !== undefined ? smsNotifVal : existing.sms_notifications,
-      full_name: fullNameVal !== undefined ? (fullNameVal || existing.full_name) : existing.full_name,
-      email: emailVal !== undefined ? (emailVal || existing.email) : existing.email,
-      birthDate: birthDateVal !== undefined ? birthDateVal : existing.birthDate,
-      birth_date: birthDateVal !== undefined ? birthDateVal : existing.birth_date,
-      address: addressVal !== undefined ? addressVal : existing.address,
-      idCard: idCardVal !== undefined ? idCardVal : existing.idCard,
-      id_card: idCardVal !== undefined ? idCardVal : existing.id_card,
-      password: passwordVal !== undefined ? (passwordVal || existing.password) : existing.password,
-      updated_at: nowIso,
-    };
-    store.employees[empIdx] = updatedEmp;
+  const updatedEmp: CompanyEmployee = {
+    ...existingEmp,
+    phone: phoneNumberVal !== undefined ? (phoneNumberVal || "") : existingEmp.phone,
+    phoneNumber: phoneNumberVal !== undefined ? phoneNumberVal : existingEmp.phoneNumber,
+    phone_number: phoneNumberVal !== undefined ? phoneNumberVal : existingEmp.phone_number,
+    bankName: bankNameVal !== undefined ? bankNameVal : existingEmp.bankName,
+    bank_name: bankNameVal !== undefined ? bankNameVal : existingEmp.bank_name,
+    bankAccountNumber: bankAccNumVal !== undefined ? bankAccNumVal : existingEmp.bankAccountNumber,
+    bank_account_number: bankAccNumVal !== undefined ? bankAccNumVal : existingEmp.bank_account_number,
+    bankAccountName: bankAccNameVal !== undefined ? bankAccNameVal : existingEmp.bankAccountName,
+    bank_account_name: bankAccNameVal !== undefined ? bankAccNameVal : existingEmp.bank_account_name,
+    emailNotifications: emailNotifVal !== undefined ? emailNotifVal : existingEmp.emailNotifications,
+    email_notifications: emailNotifVal !== undefined ? emailNotifVal : existingEmp.email_notifications,
+    smsNotifications: smsNotifVal !== undefined ? smsNotifVal : existingEmp.smsNotifications,
+    sms_notifications: smsNotifVal !== undefined ? smsNotifVal : existingEmp.sms_notifications,
+    full_name: fullNameVal !== undefined ? (fullNameVal || existingEmp.full_name) : existingEmp.full_name,
+    email: emailVal !== undefined ? (emailVal || existingEmp.email) : existingEmp.email,
+    birthDate: birthDateVal !== undefined ? birthDateVal : existingEmp.birthDate,
+    birth_date: birthDateVal !== undefined ? birthDateVal : existingEmp.birth_date,
+    address: addressVal !== undefined ? addressVal : existingEmp.address,
+    idCard: idCardVal !== undefined ? idCardVal : existingEmp.idCard,
+    id_card: idCardVal !== undefined ? idCardVal : existingEmp.id_card,
+    password: passwordVal !== undefined ? (passwordVal || existingEmp.password) : existingEmp.password,
+    updated_at: nowIso,
+  };
 
-    // Đồng bộ lập tức thông tin ngân hàng mới sang toàn bộ các đơn tạm ứng của nhân viên này
-    if (store.advances && Array.isArray(store.advances) && (bankNameVal !== undefined || bankAccNumVal !== undefined || bankAccNameVal !== undefined)) {
-      for (const adv of store.advances) {
-        const matchId = adv.employee_id === updatedEmp.id || adv.employee_id === identifier;
-        const matchCode = updatedEmp.employee_code && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.employee_code.trim().toUpperCase();
-        const matchUsername = updatedEmp.username && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.username.trim().toUpperCase();
-        if (matchId || matchCode || matchUsername) {
-          if (bankNameVal !== undefined) adv.bank_name = bankNameVal || undefined;
-          if (bankAccNumVal !== undefined) adv.bank_account_number = bankAccNumVal || undefined;
-          if (bankAccNameVal !== undefined) adv.bank_account_name = bankAccNameVal || undefined;
-        }
+  // Đồng bộ ngay lập tức sang bảng nhan_vien của SQL Server (Single Source of Truth)
+  const { syncSingleEmployeeToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const sqlSaved = await syncSingleEmployeeToSql(updatedEmp);
+  if (!sqlSaved && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể cập nhật thông tin cá nhân lên SQL Server." };
+  }
+
+  if (empIdx !== -1) store.employees[empIdx] = updatedEmp;
+  else store.employees.unshift(updatedEmp);
+
+  if (store.advances && Array.isArray(store.advances) && (bankNameVal !== undefined || bankAccNumVal !== undefined || bankAccNameVal !== undefined)) {
+    for (const adv of store.advances) {
+      const matchId = adv.employee_id === updatedEmp.id || adv.employee_id === identifier;
+      const matchCode = updatedEmp.employee_code && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.employee_code.trim().toUpperCase();
+      const matchUsername = updatedEmp.username && adv.employee_code && adv.employee_code.trim().toUpperCase() === updatedEmp.username.trim().toUpperCase();
+      if (matchId || matchCode || matchUsername) {
+        if (bankNameVal !== undefined) adv.bank_name = bankNameVal || undefined;
+        if (bankAccNumVal !== undefined) adv.bank_account_number = bankAccNumVal || undefined;
+        if (bankAccNameVal !== undefined) adv.bank_account_name = bankAccNameVal || undefined;
       }
     }
-
-    saveDataFile(store);
-
-    // Đồng bộ ngay lập tức sang bảng nhan_vien của SQL Server (Single Source of Truth)
-    try {
-      const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
-      await syncSingleEmployeeToSql(updatedEmp);
-    } catch (sqlErr) {
-      console.warn("[Profile] Lỗi đồng bộ profile sang SQL Server:", sqlErr);
-    }
   }
+
+  saveDataFile(store);
 
   // 2. Cập nhật Supabase nếu có kết nối
   if (isSupabaseConfigured) {
@@ -3207,7 +3562,7 @@ export async function getDependentsList(): Promise<DependentItem[]> {
   try {
     const pool = await getSqlPool();
     const res = await pool.request().query("SELECT * FROM nguoi_phu_thuoc ORDER BY created_at DESC");
-    if (res.recordset && res.recordset.length > 0) {
+    if (res.recordset) {
       return res.recordset.map((row: Record<string, unknown>) => ({
         id: String(row.id),
         employeeCode: (row.employee_code as string) || (row.employeeCode as string) || "",
@@ -3243,33 +3598,14 @@ export async function getActiveDependentsCountForEmployee(employeeCode: string):
 }
 
 export async function saveDependentItem(item: DependentItem): Promise<DependentItem> {
-  const store = ensureDataFile();
-  if (!store.dependents) store.dependents = [...DEFAULT_DEPENDENTS];
-  const idx = store.dependents.findIndex((d) => d.id === item.id);
-  if (idx >= 0) {
-    store.dependents[idx] = item;
-  } else {
-    store.dependents.unshift(item);
-  }
-  // Đồng bộ lại dependentsCount cho employee trong store
-  const code = item.employeeCode?.trim().toUpperCase();
-  const activeCount = store.dependents.filter(
-    (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
-  ).length;
-  store.employees = store.employees.map((e) => {
-    if (e.employee_code?.trim().toUpperCase() === code) {
-      return { ...e, dependentsCount: activeCount, dependents_count: activeCount };
-    }
-    return e;
-  });
+  const { syncEmployeeDependentsCountInSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
 
-  saveDataFile(store);
-
-  // Đồng bộ sang bảng nguoi_phu_thuoc trong SQL Server
+  // 1. Đồng bộ sang bảng nguoi_phu_thuoc trong SQL Server (bắt buộc thành công nếu SQL được cấu hình)
   try {
     const pool = await getSqlPool();
     const req = pool.request();
     req.input("id", sql.NVarChar(100), item.id);
+    req.input("user_id", sql.NVarChar(100), item.employeeCode || null);
     req.input("employee_code", sql.NVarChar(50), item.employeeCode || null);
     req.input("employee_name", sql.NVarChar(255), item.employeeName || null);
     req.input("department", sql.NVarChar(100), item.department || null);
@@ -3292,6 +3628,7 @@ export async function saveDependentItem(item: DependentItem): Promise<DependentI
       ON target.id = source.id
       WHEN MATCHED THEN
         UPDATE SET
+          user_id = @user_id,
           employee_code = @employee_code,
           employee_name = @employee_name,
           department = @department,
@@ -3311,12 +3648,12 @@ export async function saveDependentItem(item: DependentItem): Promise<DependentI
           updated_at = GETDATE()
       WHEN NOT MATCHED THEN
         INSERT (
-          id, employee_code, employee_name, department, dependent_name, full_name,
+          id, user_id, employee_code, employee_name, department, dependent_name, full_name,
           relationship, id_card_number, tax_code, birth_date, start_date,
           status, documents_status, notes, attached_file_name, attached_file_size,
           deduction_amount, created_at, updated_at
         ) VALUES (
-          @id, @employee_code, @employee_name, @department, @dependent_name, @dependent_name,
+          @id, @user_id, @employee_code, @employee_name, @department, @dependent_name, @dependent_name,
           @relationship, @id_card_number, @tax_code, @birth_date, @start_date,
           @status, @documents_status, @notes, @attached_file_name, @attached_file_size,
           @deduction_amount, GETDATE(), GETDATE()
@@ -3324,41 +3661,81 @@ export async function saveDependentItem(item: DependentItem): Promise<DependentI
     `);
   } catch (err) {
     console.warn("Lỗi lưu nguoi_phu_thuoc sang SQL Server:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể lưu người phụ thuộc vào SQL Server.");
+    }
   }
+
+  // 2. Cập nhật local cache và số lượng NPT trên nhan_vien SQL Server
+  const store = ensureDataFile();
+  if (!store.dependents) store.dependents = [];
+  const idx = store.dependents.findIndex((d) => d.id === item.id);
+  if (idx >= 0) store.dependents[idx] = item;
+  else store.dependents.unshift(item);
+
+  const code = item.employeeCode?.trim().toUpperCase();
+  const activeCount = code ? await getActiveDependentsCountForEmployee(code) : 0;
+  if (code) {
+    await syncEmployeeDependentsCountInSql(code, activeCount);
+  }
+  store.employees = store.employees.map((e) =>
+    e.employee_code?.trim().toUpperCase() === code
+      ? { ...e, dependentsCount: activeCount, dependents_count: activeCount }
+      : e
+  );
+  saveDataFile(store);
 
   return item;
 }
 
 export async function deleteDependentItem(id: string): Promise<boolean> {
   const store = ensureDataFile();
-  if (!store.dependents) return false;
-  const target = store.dependents.find((d) => d.id === id);
-  store.dependents = store.dependents.filter((d) => d.id !== id);
-  if (target) {
-    const code = target.employeeCode?.trim().toUpperCase();
-    const activeCount = store.dependents.filter(
-      (d) => d.employeeCode?.trim().toUpperCase() === code && d.status === "ACTIVE"
-    ).length;
-    store.employees = store.employees.map((e) => {
-      if (e.employee_code?.trim().toUpperCase() === code) {
-        return { ...e, dependentsCount: activeCount, dependents_count: activeCount };
+  const { syncEmployeeDependentsCountInSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+
+  const localTarget = (store.dependents || []).find((d) => d.id === id);
+  let targetEmpCode = localTarget?.employeeCode?.trim().toUpperCase() || "";
+  let sqlDeleted = false;
+
+  try {
+    const pool = await getSqlPool();
+    if (!targetEmpCode) {
+      const findReq = pool.request();
+      findReq.input("id", sql.NVarChar(100), id);
+      const findRes = await findReq.query("SELECT TOP 1 employee_code FROM nguoi_phu_thuoc WHERE id = @id");
+      if (findRes.recordset?.[0]?.employee_code) {
+        targetEmpCode = String(findRes.recordset[0].employee_code).trim().toUpperCase();
       }
-      return e;
-    });
+    }
+    const delReq = pool.request();
+    delReq.input("id", sql.NVarChar(100), id);
+    const delRes = await delReq.query("DELETE FROM nguoi_phu_thuoc WHERE id = @id");
+    sqlDeleted = (delRes.rowsAffected?.[0] ?? 0) > 0;
+  } catch (err) {
+    console.warn("Lỗi xóa nguoi_phu_thuoc khỏi SQL Server:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể xóa người phụ thuộc khỏi SQL Server.");
+    }
+  }
+
+  let localDeleted = false;
+  if (Array.isArray(store.dependents)) {
+    const before = store.dependents.length;
+    store.dependents = store.dependents.filter((d) => d.id !== id);
+    localDeleted = store.dependents.length < before;
+  }
+
+  if (targetEmpCode) {
+    const activeCount = await getActiveDependentsCountForEmployee(targetEmpCode);
+    await syncEmployeeDependentsCountInSql(targetEmpCode, activeCount);
+    store.employees = store.employees.map((e) =>
+      e.employee_code?.trim().toUpperCase() === targetEmpCode
+        ? { ...e, dependentsCount: activeCount, dependents_count: activeCount }
+        : e
+    );
   }
   saveDataFile(store);
 
-  // Xóa khỏi SQL Server
-  try {
-    const pool = await getSqlPool();
-    const req = pool.request();
-    req.input("id", sql.NVarChar(100), id);
-    await req.query("DELETE FROM nguoi_phu_thuoc WHERE id = @id");
-  } catch (err) {
-    console.warn("Lỗi xóa nguoi_phu_thuoc khỏi SQL Server:", err);
-  }
-
-  return true;
+  return sqlDeleted || localDeleted;
 }
 
 
@@ -3419,10 +3796,34 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
   store.shifts = shifts;
   saveDataFile(store);
 
+  const { isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  let tx: sql.Transaction | null = null;
   try {
     const pool = await getSqlPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    if (shifts.length === 0) {
+      await new sql.Request(tx).query("DELETE FROM ca_lam_viec");
+    } else {
+      const delReq = new sql.Request(tx);
+      const idParams: string[] = [];
+      const codeParams: string[] = [];
+      shifts.forEach((s, idx) => {
+        const idKey = `keepId${idx}`;
+        const codeKey = `keepCode${idx}`;
+        delReq.input(idKey, sql.NVarChar(100), s.id || s.code);
+        delReq.input(codeKey, sql.NVarChar(50), s.code);
+        idParams.push(`@${idKey}`);
+        codeParams.push(`@${codeKey}`);
+      });
+      await delReq.query(
+        `DELETE FROM ca_lam_viec WHERE id NOT IN (${idParams.join(", ")}) AND code NOT IN (${codeParams.join(", ")})`
+      );
+    }
+
     for (const s of shifts) {
-      const req = pool.request();
+      const req = new sql.Request(tx);
       req.input("id", sql.NVarChar(100), s.id || s.code);
       req.input("code", sql.NVarChar(50), s.code);
       req.input("name", sql.NVarChar(255), s.name || "");
@@ -3502,8 +3903,15 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
           );
       `);
     }
+    await tx.commit();
   } catch (err) {
+    if (tx) {
+      await tx.rollback().catch(() => {});
+    }
     console.warn("Lỗi lưu ca_lam_viec vào SQL Server:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể lưu danh sách ca làm việc vào SQL Server.");
+    }
   }
 
   return shifts;
@@ -3550,10 +3958,34 @@ export async function saveCompanySchedules(schedules: ErpSchedule[]): Promise<Er
   store.schedules = schedules;
   saveDataFile(store);
 
+  const { isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  let tx: sql.Transaction | null = null;
   try {
     const pool = await getSqlPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    if (schedules.length === 0) {
+      await new sql.Request(tx).query("DELETE FROM lich_trinh");
+    } else {
+      const delReq = new sql.Request(tx);
+      const idParams: string[] = [];
+      const codeParams: string[] = [];
+      schedules.forEach((s, idx) => {
+        const idKey = `keepId${idx}`;
+        const codeKey = `keepCode${idx}`;
+        delReq.input(idKey, sql.NVarChar(100), s.id || s.code);
+        delReq.input(codeKey, sql.NVarChar(50), s.code);
+        idParams.push(`@${idKey}`);
+        codeParams.push(`@${codeKey}`);
+      });
+      await delReq.query(
+        `DELETE FROM lich_trinh WHERE id NOT IN (${idParams.join(", ")}) AND code NOT IN (${codeParams.join(", ")})`
+      );
+    }
+
     for (const s of schedules) {
-      const req = pool.request();
+      const req = new sql.Request(tx);
       req.input("id", sql.NVarChar(100), s.id || s.code);
       req.input("code", sql.NVarChar(50), s.code);
       req.input("name", sql.NVarChar(255), s.name || "");
@@ -3576,8 +4008,15 @@ export async function saveCompanySchedules(schedules: ErpSchedule[]): Promise<Er
           VALUES (@id, @code, @name, @mode, @weekly_config, SYSDATETIME(), SYSDATETIME());
       `);
     }
+    await tx.commit();
   } catch (err) {
+    if (tx) {
+      await tx.rollback().catch(() => {});
+    }
     console.warn("Lỗi lưu lich_trinh vào SQL Server:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể lưu lịch trình làm việc vào SQL Server.");
+    }
   }
 
   return schedules;
@@ -3587,7 +4026,7 @@ export async function getCompanyAssignments(): Promise<ErpScheduleAssignment[]> 
   try {
     const pool = await getSqlPool();
     const res = await pool.request().query("SELECT * FROM phan_cong_lich_trinh ORDER BY employee_code ASC");
-    if (res.recordset && res.recordset.length > 0) {
+    if (res.recordset) {
       return res.recordset.map((r) => ({
         employeeId: r.employee_id,
         employeeCode: r.employee_code,
@@ -3610,10 +4049,30 @@ export async function saveCompanyAssignments(assignments: ErpScheduleAssignment[
   store.assignments = assignments;
   saveDataFile(store);
 
+  const { isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  let tx: sql.Transaction | null = null;
   try {
     const pool = await getSqlPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+
+    if (assignments.length === 0) {
+      await new sql.Request(tx).query("DELETE FROM phan_cong_lich_trinh");
+    } else {
+      const delReq = new sql.Request(tx);
+      const empCodeParams: string[] = [];
+      assignments.forEach((a, idx) => {
+        const key = `keepEmpCode${idx}`;
+        delReq.input(key, sql.NVarChar(50), a.employeeCode);
+        empCodeParams.push(`@${key}`);
+      });
+      await delReq.query(
+        `DELETE FROM phan_cong_lich_trinh WHERE employee_code NOT IN (${empCodeParams.join(", ")})`
+      );
+    }
+
     for (const a of assignments) {
-      const req = pool.request();
+      const req = new sql.Request(tx);
       const assignmentId = `${a.employeeCode}_${a.scheduleId}`;
       req.input("id", sql.NVarChar(100), assignmentId);
       req.input("employee_id", sql.NVarChar(100), a.employeeId || "");
@@ -3644,8 +4103,15 @@ export async function saveCompanyAssignments(assignments: ErpScheduleAssignment[
           VALUES (@id, @employee_id, @employee_code, @employee_name, @department, @schedule_id, @schedule_code, @schedule_name, @applied_date, SYSDATETIME(), SYSDATETIME());
       `);
     }
+    await tx.commit();
   } catch (err) {
+    if (tx) {
+      await tx.rollback().catch(() => {});
+    }
     console.warn("Lỗi lưu phan_cong_lich_trinh vào SQL Server:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể lưu phân công lịch trình vào SQL Server.");
+    }
   }
 
   return assignments;

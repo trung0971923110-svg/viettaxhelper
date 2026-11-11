@@ -761,7 +761,23 @@ export default function BatchPayrollPage() {
         payrolls: calculatedList,
         reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
       }),
-    }).catch((err) => console.warn("Lỗi lưu bảng lương xuống SQL Server:", err));
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          setSyncMessage({
+            type: "error",
+            text: errJson?.message || "Cảnh báo: Không thể lưu khóa bảng lương xuống CSDL SQL Server.",
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn("Lỗi lưu bảng lương xuống SQL Server:", err);
+        setSyncMessage({
+          type: "error",
+          text: "Lỗi kết nối khi lưu bảng lương xuống CSDL SQL Server.",
+        });
+      });
 
     setShowLockModal(false);
     setSyncMessage({
@@ -812,7 +828,23 @@ export default function BatchPayrollPage() {
         month: selectedMonth,
         reason: unlockReason.trim(),
       }),
-    }).catch((err) => console.warn("Lỗi mở khóa bảng lương trên SQL Server:", err));
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          setSyncMessage({
+            type: "error",
+            text: errJson?.message || "Cảnh báo: Không thể mở khóa bảng lương trên CSDL SQL Server.",
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn("Lỗi mở khóa bảng lương trên SQL Server:", err);
+        setSyncMessage({
+          type: "error",
+          text: "Lỗi kết nối khi mở khóa bảng lương trên CSDL SQL Server.",
+        });
+      });
 
     setShowUnlockModal(false);
     setUnlockReason("");

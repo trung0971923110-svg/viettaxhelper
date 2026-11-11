@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import {
   getCompanyDepartments,
   createDepartment,
@@ -7,6 +9,38 @@ import {
   deleteDepartment,
   transferEmployeeDepartment,
 } from "@/lib/dich-vu/dich-vu-nhan-vien";
+
+async function requireDepartmentAdmin() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("company_session");
+  const user = decodeSessionCookie(sessionCookie?.value);
+  if (!user) {
+    return {
+      ok: false as const,
+      response: NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 }),
+    };
+  }
+  const role = String(user.role || "").toUpperCase();
+  const allowed =
+    role === "SUPER_ADMIN" ||
+    role === "ADMIN" ||
+    role === "MANAGER" ||
+    role === "DEPARTMENT_HEAD" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01" ||
+    (Array.isArray(user.permissions) &&
+      (user.permissions.includes("ALL") || user.permissions.includes("quan_ly_nhan_su")));
+  if (!allowed) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { success: false, message: "Bạn không có quyền quản lý phòng ban." },
+        { status: 403 }
+      ),
+    };
+  }
+  return { ok: true as const, user };
+}
 
 export async function GET() {
   try {
@@ -21,6 +55,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireDepartmentAdmin();
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { action, name, newName, code, description, deptId, employeeId, targetDeptName } = body;
@@ -140,6 +177,9 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const auth = await requireDepartmentAdmin();
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { deptId, newName } = body;
@@ -167,6 +207,9 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const auth = await requireDepartmentAdmin();
+  if (!auth.ok) return auth.response;
+
   try {
     const { searchParams } = new URL(request.url);
     const deptId = searchParams.get("deptId") || searchParams.get("id");

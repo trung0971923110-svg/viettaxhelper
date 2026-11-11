@@ -179,7 +179,8 @@ export async function PUT(request: Request) {
           };
           const encoded = encodeSessionCookie(updatedSession);
           response.cookies.set("company_session", encoded, {
-            httpOnly: false,
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
             sameSite: "lax",
             path: "/",
             maxAge: 60 * 60 * 24 * 30,

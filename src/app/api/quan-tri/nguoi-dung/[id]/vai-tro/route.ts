@@ -154,8 +154,13 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         updatePayload.position = updatedTargetUser.position;
       }
       try {
-        await updateEmployee(empIdForUpdate, updatePayload);
-        isFound = true;
+        const svcRes = await updateEmployee(empIdForUpdate, updatePayload);
+        if (svcRes.data) {
+          isFound = true;
+          if (!updatedTargetUser) {
+            updatedTargetUser = svcRes.data as unknown as Record<string, unknown>;
+          }
+        }
       } catch (svcErr) {
         console.warn("Lỗi cascade updateEmployee:", svcErr);
       }

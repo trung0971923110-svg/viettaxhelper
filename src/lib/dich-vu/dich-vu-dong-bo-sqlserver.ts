@@ -11,6 +11,16 @@ import {
   SalaryAdvanceRequest,
 } from "@/types/cham-cong";
 
+export function isSqlServerConfigured(): boolean {
+  return Boolean(
+    process.env.DB_SERVER ||
+      process.env.MSSQL_SERVER ||
+      process.env.DB_HOST ||
+      process.env.DB_PASSWORD ||
+      process.env.MSSQL_PASSWORD
+  );
+}
+
 export interface SyncBiDirectionalResult {
   success: boolean;
   message: string;
@@ -196,85 +206,106 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
     const req = pool.request();
     const empRecord = emp as unknown as Record<string, unknown>;
 
+    const optStr = (val: unknown, maxLen?: number): string | null => {
+      if (val === undefined || val === null) return null;
+      const s = String(val).trim();
+      if (!s) return null;
+      return maxLen && s.length > maxLen ? s.slice(0, maxLen) : s;
+    };
+
+    const rawAvatar = emp.avatar_url ?? emp.avatarUrl ?? empRecord.avatarUrl;
+    const safeAvatar =
+      rawAvatar && String(rawAvatar).trim().length > 0 && String(rawAvatar).trim().length <= 500
+        ? String(rawAvatar).trim()
+        : null;
+
     req.input("id", sql.NVarChar(100), emp.id);
-    req.input("username", sql.NVarChar(100), emp.username || null);
-    req.input("password", sql.NVarChar(255), emp.password || "123456");
-    req.input("full_name", sql.NVarChar(255), emp.full_name || null);
-    req.input("employee_code", sql.NVarChar(50), emp.employee_code || null);
-    req.input("email", sql.NVarChar(255), emp.email || null);
-    req.input("phone", sql.NVarChar(50), emp.phone || emp.phoneNumber || (empRecord.phone as string) || null);
-    req.input("role", sql.NVarChar(50), emp.role || "EMPLOYEE");
-    req.input("department", sql.NVarChar(100), emp.department || null);
-    req.input("position", sql.NVarChar(100), emp.position || null);
-    req.input("base_salary", sql.Decimal(18, 2), emp.base_salary || 0);
+    req.input("username", sql.NVarChar(100), optStr(emp.username, 100));
+    req.input("password", sql.NVarChar(255), emp.password ? String(emp.password) : null);
+    req.input("full_name", sql.NVarChar(255), optStr(emp.full_name, 255));
+    req.input("employee_code", sql.NVarChar(50), optStr(emp.employee_code, 50));
+    req.input("email", sql.NVarChar(255), optStr(emp.email, 255));
+    req.input("phone", sql.NVarChar(50), optStr(emp.phone ?? emp.phoneNumber ?? empRecord.phone, 50));
+    req.input("role", sql.NVarChar(50), optStr(emp.role, 50) || "EMPLOYEE");
+    req.input("department", sql.NVarChar(100), optStr(emp.department, 100));
+    req.input("position", sql.NVarChar(100), optStr(emp.position, 100));
+    req.input("base_salary", sql.Decimal(18, 2), emp.base_salary ?? 0);
     req.input(
       "permissions",
       sql.NVarChar(sql.MAX),
       JSON.stringify(emp.permissions || ["cham_cong", "xem_luong"])
     );
-    req.input("status", sql.NVarChar(50), emp.status || "active");
-    req.input("phone_number", sql.NVarChar(50), emp.phoneNumber || emp.phone || (empRecord.phone_number as string) || null);
-    req.input("bank_name", sql.NVarChar(100), emp.bank_name || (empRecord.bankName as string) || null);
-    req.input("bank_account_number", sql.NVarChar(100), emp.bank_account_number || (empRecord.bankAccountNumber as string) || null);
-    req.input("bank_account_name", sql.NVarChar(255), emp.bank_account_name || (empRecord.bankAccountName as string) || null);
+    req.input("status", sql.NVarChar(50), optStr(emp.status, 50) || "active");
+    req.input("phone_number", sql.NVarChar(50), optStr(emp.phoneNumber ?? emp.phone ?? empRecord.phone_number, 50));
+    req.input("bank_name", sql.NVarChar(100), optStr(emp.bank_name ?? empRecord.bankName, 100));
+    req.input("bank_account_number", sql.NVarChar(100), optStr(emp.bank_account_number ?? empRecord.bankAccountNumber, 100));
+    req.input("bank_account_name", sql.NVarChar(255), optStr(emp.bank_account_name ?? empRecord.bankAccountName, 255));
     req.input("email_notifications", sql.Bit, emp.email_notifications !== false ? 1 : 0);
     req.input("sms_notifications", sql.Bit, emp.sms_notifications ? 1 : 0);
-    req.input("birth_date", sql.NVarChar(50), emp.birth_date || emp.birthDate || (empRecord.birthDate as string) || null);
-    req.input("gender", sql.NVarChar(20), emp.gender || (empRecord.gender as string) || null);
-    req.input("id_card", sql.NVarChar(50), emp.id_card || emp.idCard || (empRecord.idCard as string) || (empRecord.idCardNumber as string) || null);
-    req.input("id_card_date", sql.NVarChar(50), emp.id_card_date || emp.idCardDate || (empRecord.idCardDate as string) || null);
-    req.input("id_card_place", sql.NVarChar(255), emp.id_card_place || emp.idCardPlace || (empRecord.idCardPlace as string) || null);
-    req.input("address", sql.NVarChar(500), emp.address || (empRecord.address as string) || null);
-    req.input("hometown", sql.NVarChar(255), emp.hometown || (empRecord.hometown as string) || null);
-    req.input("join_date", sql.NVarChar(50), emp.join_date || emp.joinDate || (empRecord.joinDate as string) || null);
-    req.input("leave_date", sql.NVarChar(50), emp.leave_date || emp.leaveDate || (empRecord.leaveDate as string) || null);
-    req.input("attendance_code", sql.NVarChar(50), emp.attendance_code || emp.attendanceCode || (empRecord.attendanceCode as string) || (empRecord.biometricId as string) || null);
-    req.input("tax_code", sql.NVarChar(50), emp.tax_code || emp.taxCode || (empRecord.taxCode as string) || null);
-    req.input("dependents_count", sql.Int, emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : (empRecord.dependentsCount !== undefined ? Number(empRecord.dependentsCount) : 0)));
-    req.input("contract_type", sql.NVarChar(100), emp.contract_type || emp.contractType || (empRecord.contractType as string) || null);
+    req.input("birth_date", sql.NVarChar(50), optStr(emp.birth_date ?? emp.birthDate ?? empRecord.birthDate, 50));
+    req.input("gender", sql.NVarChar(20), optStr(emp.gender ?? empRecord.gender, 20));
+    req.input("id_card", sql.NVarChar(50), optStr(emp.id_card ?? emp.idCard ?? empRecord.idCard ?? empRecord.idCardNumber, 50));
+    req.input("id_card_date", sql.NVarChar(50), optStr(emp.id_card_date ?? emp.idCardDate ?? empRecord.idCardDate, 50));
+    req.input("id_card_place", sql.NVarChar(255), optStr(emp.id_card_place ?? emp.idCardPlace ?? empRecord.idCardPlace, 255));
+    req.input("address", sql.NVarChar(500), optStr(emp.address ?? empRecord.address, 500));
+    req.input("hometown", sql.NVarChar(255), optStr(emp.hometown ?? empRecord.hometown, 255));
+    req.input("join_date", sql.NVarChar(50), optStr(emp.join_date ?? emp.joinDate ?? empRecord.joinDate, 50));
+    req.input("leave_date", sql.NVarChar(50), optStr(emp.leave_date ?? emp.leaveDate ?? empRecord.leaveDate, 50));
+    req.input("attendance_code", sql.NVarChar(50), optStr(emp.attendance_code ?? emp.attendanceCode ?? empRecord.attendanceCode ?? empRecord.biometricId, 50));
+    req.input("tax_code", sql.NVarChar(50), optStr(emp.tax_code ?? emp.taxCode ?? empRecord.taxCode, 50));
+    req.input(
+      "dependents_count",
+      sql.Int,
+      emp.dependents_count !== undefined && emp.dependents_count !== null
+        ? Number(emp.dependents_count)
+        : emp.dependentsCount !== undefined && emp.dependentsCount !== null
+        ? Number(emp.dependentsCount)
+        : empRecord.dependentsCount !== undefined
+        ? Number(empRecord.dependentsCount)
+        : 0
+    );
+    req.input("contract_type", sql.NVarChar(100), optStr(emp.contract_type ?? emp.contractType ?? empRecord.contractType, 100));
     req.input("is_overtime_eligible", sql.Bit, emp.is_overtime_eligible !== false && emp.isOvertimeEligible !== false ? 1 : 0);
-    req.input("avatar_url", sql.NVarChar(500), emp.avatar_url || emp.avatarUrl || (empRecord.avatarUrl as string) || null);
+    req.input("avatar_url", sql.NVarChar(500), safeAvatar);
 
     await req.query(`
       MERGE INTO nhan_vien WITH (HOLDLOCK) AS target
-      USING (SELECT @id AS id, @username AS username, @employee_code AS employee_code) AS source
-      ON target.id = source.id 
-         OR (source.username IS NOT NULL AND target.username = source.username)
-         OR (source.employee_code IS NOT NULL AND target.employee_code = source.employee_code)
+      USING (SELECT @id AS id) AS source
+      ON target.id = source.id
       WHEN MATCHED THEN
         UPDATE SET 
           username = COALESCE(@username, target.username),
-          password = COALESCE(@password, target.password),
+          password = COALESCE(NULLIF(@password, ''), target.password),
           full_name = COALESCE(@full_name, target.full_name),
           employee_code = COALESCE(@employee_code, target.employee_code),
           email = COALESCE(@email, target.email),
-          phone = COALESCE(@phone, target.phone),
+          phone = @phone,
           role = COALESCE(@role, target.role),
           department = COALESCE(@department, target.department),
           position = COALESCE(@position, target.position),
           base_salary = COALESCE(@base_salary, target.base_salary),
           permissions = COALESCE(@permissions, target.permissions),
           status = COALESCE(@status, target.status),
-          phone_number = COALESCE(@phone_number, target.phone_number),
-          bank_name = COALESCE(@bank_name, target.bank_name),
-          bank_account_number = COALESCE(@bank_account_number, target.bank_account_number),
-          bank_account_name = COALESCE(@bank_account_name, target.bank_account_name),
-          email_notifications = COALESCE(@email_notifications, target.email_notifications),
-          sms_notifications = COALESCE(@sms_notifications, target.sms_notifications),
-          birth_date = COALESCE(@birth_date, target.birth_date),
-          gender = COALESCE(@gender, target.gender),
-          id_card = COALESCE(@id_card, target.id_card),
-          id_card_date = COALESCE(@id_card_date, target.id_card_date),
-          id_card_place = COALESCE(@id_card_place, target.id_card_place),
-          address = COALESCE(@address, target.address),
-          hometown = COALESCE(@hometown, target.hometown),
+          phone_number = @phone_number,
+          bank_name = @bank_name,
+          bank_account_number = @bank_account_number,
+          bank_account_name = @bank_account_name,
+          email_notifications = @email_notifications,
+          sms_notifications = @sms_notifications,
+          birth_date = @birth_date,
+          gender = @gender,
+          id_card = @id_card,
+          id_card_date = @id_card_date,
+          id_card_place = @id_card_place,
+          address = @address,
+          hometown = @hometown,
           join_date = COALESCE(@join_date, target.join_date),
-          leave_date = COALESCE(@leave_date, target.leave_date),
-          attendance_code = COALESCE(@attendance_code, target.attendance_code),
-          tax_code = COALESCE(@tax_code, target.tax_code),
-          dependents_count = COALESCE(@dependents_count, target.dependents_count),
-          contract_type = COALESCE(@contract_type, target.contract_type),
-          is_overtime_eligible = COALESCE(@is_overtime_eligible, target.is_overtime_eligible),
+          leave_date = @leave_date,
+          attendance_code = @attendance_code,
+          tax_code = @tax_code,
+          dependents_count = @dependents_count,
+          contract_type = @contract_type,
+          is_overtime_eligible = @is_overtime_eligible,
           avatar_url = COALESCE(@avatar_url, target.avatar_url),
           updated_at = GETDATE()
       WHEN NOT MATCHED THEN
@@ -287,7 +318,7 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           hometown, join_date, leave_date, attendance_code, tax_code,
           dependents_count, contract_type, is_overtime_eligible, avatar_url
         ) VALUES (
-          @id, @username, @password, @full_name, @employee_code, @email, @phone, @role,
+          @id, @username, COALESCE(@password, '123456'), @full_name, @employee_code, @email, @phone, @role,
           @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
           @phone_number, @bank_name, @bank_account_number, @bank_account_name,
           @email_notifications, @sms_notifications,
@@ -296,14 +327,35 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           @dependents_count, @contract_type, @is_overtime_eligible, @avatar_url
         );
 
-      -- Đồng bộ cascade sang bảng cham_cong trong SQL Server (Single Source of Truth)
-      IF @full_name IS NOT NULL OR @department IS NOT NULL
+      IF @full_name IS NOT NULL OR @department IS NOT NULL OR @employee_code IS NOT NULL
       BEGIN
         UPDATE cham_cong
         SET 
           employee_name = COALESCE(@full_name, employee_name),
-          department = COALESCE(@department, department)
-        WHERE (employee_id = @id OR employee_code = @employee_code);
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code)
+        WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
+
+        UPDATE nhat_ky_quet_the
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code)
+        WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
+
+        UPDATE nghi_phep
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code)
+        WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
+
+        UPDATE tam_ung_luong
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code)
+        WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
       END;
     `);
     return true;
@@ -321,7 +373,12 @@ export async function deleteEmployeeFromSql(id: string): Promise<boolean> {
     const pool = await getSqlPool();
     const req = pool.request();
     req.input("id", sql.NVarChar(100), id);
-    await req.query("DELETE FROM nhan_vien WHERE id = @id");
+    await req.query(`
+      DELETE FROM nhan_vien
+      WHERE (id = @id OR LOWER(username) = LOWER(@id) OR UPPER(employee_code) = UPPER(@id))
+        AND LOWER(ISNULL(username, '')) != 'admin'
+        AND UPPER(ISNULL(role, '')) != 'SUPER_ADMIN'
+    `);
     return true;
   } catch (err) {
     console.warn("Lỗi xóa nhân viên khỏi SQL Server:", err);
@@ -380,10 +437,83 @@ export async function deleteDepartmentFromSql(id: string): Promise<boolean> {
     const pool = await getSqlPool();
     const req = pool.request();
     req.input("id", sql.NVarChar(100), id);
-    await req.query("DELETE FROM phong_ban WHERE id = @id");
+    await req.query("DELETE FROM phong_ban WHERE id = @id OR code = @id");
     return true;
   } catch (err) {
     console.warn("Lỗi xóa phòng ban khỏi SQL Server:", err);
+    return false;
+  }
+}
+
+export async function cascadeDepartmentRenameInSql(oldName: string, newName: string): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("oldName", sql.NVarChar(255), oldName);
+    req.input("newName", sql.NVarChar(255), newName);
+    await req.query(`
+      UPDATE nhan_vien SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE cham_cong SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nhat_ky_quet_the SET department = @newName WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nghi_phep SET department = @newName WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE tam_ung_luong SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nguoi_phu_thuoc SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE phan_cong_lich_trinh SET department = @newName, updated_at = SYSDATETIME() WHERE LOWER(department) = LOWER(@oldName);
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi cascade đổi tên phòng ban trong SQL Server:", err);
+    return false;
+  }
+}
+
+export async function cascadeDepartmentDeleteInSql(oldName: string): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("oldName", sql.NVarChar(255), oldName);
+    await req.query(`
+      UPDATE nhan_vien
+      SET department = N'Chưa phân bổ', updated_at = GETDATE()
+      WHERE LOWER(department) = LOWER(@oldName);
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi cascade xóa phòng ban trong SQL Server:", err);
+    return false;
+  }
+}
+
+export async function updatePunchLogNoteInSql(id: string, note: string | null): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    req.input("note", sql.NVarChar(sql.MAX), note);
+    const res = await req.query(`
+      UPDATE nhat_ky_quet_the SET note = @note WHERE id = @id;
+    `);
+    return (res.rowsAffected?.[0] ?? 0) > 0;
+  } catch (err) {
+    console.warn("Lỗi cập nhật ghi chú quẹt thẻ trong SQL Server:", err);
+    return false;
+  }
+}
+
+export async function syncEmployeeDependentsCountInSql(empCodeOrId: string, count: number): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("code", sql.NVarChar(100), empCodeOrId);
+    req.input("count", sql.Int, count);
+    await req.query(`
+      UPDATE nhan_vien
+      SET dependents_count = @count, updated_at = GETDATE()
+      WHERE UPPER(employee_code) = UPPER(@code) OR id = @code;
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi cập nhật số lượng NPT trên SQL Server:", err);
     return false;
   }
 }
@@ -861,45 +991,23 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.phong_ban.inSql = sqlDepts.length;
     stats.phong_ban.inLocal = store.departments.length;
 
-    const sqlDeptMap = new Map(sqlDepts.map((d) => [String(d.id), d]));
-    const localDeptMap = new Map(store.departments.map((d) => [d.id, d]));
-
-    // Local -> SQL
-    for (const d of store.departments) {
-      if (!sqlDeptMap.has(d.id)) {
-        const req = pool.request();
-        req.input("id", sql.NVarChar(100), d.id);
-        req.input("code", sql.NVarChar(50), d.code || null);
-        req.input("name", sql.NVarChar(255), d.name || null);
-        req.input("description", sql.NVarChar(sql.MAX), d.description || null);
-        req.input("head_employee_id", sql.NVarChar(100), d.head_employee_id || null);
-        req.input("head_employee_name", sql.NVarChar(255), d.head_employee_name || null);
-        req.input("member_count", sql.Int, d.member_count || 0);
-        req.input("total_salary", sql.Decimal(18, 2), d.total_salary || 0);
-        await req.query(`
-          INSERT INTO phong_ban (id, code, name, description, head_employee_id, head_employee_name, member_count, total_salary, created_at)
-          VALUES (@id, @code, @name, @description, @head_employee_id, @head_employee_name, @member_count, @total_salary, GETDATE());
-        `);
+    if (sqlDepts.length === 0) {
+      for (const d of store.departments) {
+        await syncSingleDepartmentToSql(d);
         stats.phong_ban.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    for (const d of sqlDepts) {
-      const id = String(d.id);
-      if (!localDeptMap.has(id)) {
-        store.departments.push({
-          id,
-          code: String(d.code || ""),
-          name: String(d.name || ""),
-          description: String(d.description || ""),
-          head_employee_id: d.head_employee_id ? String(d.head_employee_id) : undefined,
-          head_employee_name: d.head_employee_name ? String(d.head_employee_name) : undefined,
-          member_count: Number(d.member_count) || 0,
-          total_salary: Number(d.total_salary) || 0,
-        });
-        stats.phong_ban.syncedToLocal++;
-      }
+    } else {
+      store.departments = sqlDepts.map((d) => ({
+        id: String(d.id),
+        code: String(d.code || ""),
+        name: String(d.name || ""),
+        description: String(d.description || ""),
+        head_employee_id: d.head_employee_id ? String(d.head_employee_id) : undefined,
+        head_employee_name: d.head_employee_name ? String(d.head_employee_name) : undefined,
+        member_count: Number(d.member_count) || 0,
+        total_salary: Number(d.total_salary) || 0,
+      }));
+      stats.phong_ban.syncedToLocal = sqlDepts.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ phong_ban:", err);
@@ -914,54 +1022,13 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.nhan_vien.inSql = sqlEmps.length;
     stats.nhan_vien.inLocal = store.employees.length;
 
-    const sqlEmpMap = new Map(sqlEmps.map((e) => [String(e.id), e]));
-    const localEmpMap = new Map(store.employees.map((e) => [e.id, e]));
-
-    // Local -> SQL
-    for (const e of store.employees) {
-      if (!sqlEmpMap.has(e.id)) {
-        const req = pool.request();
-        req.input("id", sql.NVarChar(100), e.id);
-        req.input("username", sql.NVarChar(100), e.username || null);
-        req.input("password", sql.NVarChar(255), e.password || "123456");
-        req.input("full_name", sql.NVarChar(255), e.full_name || null);
-        req.input("employee_code", sql.NVarChar(50), e.employee_code || null);
-        req.input("email", sql.NVarChar(255), e.email || null);
-        req.input("phone", sql.NVarChar(50), e.phone || e.phone_number || null);
-        req.input("role", sql.NVarChar(50), e.role || "EMPLOYEE");
-        req.input("department", sql.NVarChar(100), e.department || null);
-        req.input("position", sql.NVarChar(100), e.position || null);
-        req.input("base_salary", sql.Decimal(18, 2), e.base_salary || 0);
-        req.input("permissions", sql.NVarChar(sql.MAX), JSON.stringify(e.permissions || ["cham_cong", "xem_luong"]));
-        req.input("status", sql.NVarChar(50), e.status || "active");
-        req.input("phone_number", sql.NVarChar(50), e.phone_number || e.phone || null);
-        req.input("bank_name", sql.NVarChar(100), e.bank_name || null);
-        req.input("bank_account_number", sql.NVarChar(100), e.bank_account_number || null);
-        req.input("bank_account_name", sql.NVarChar(255), e.bank_account_name || null);
-        req.input("email_notifications", sql.Bit, e.email_notifications !== false ? 1 : 0);
-        req.input("sms_notifications", sql.Bit, e.sms_notifications ? 1 : 0);
-
-        await req.query(`
-          INSERT INTO nhan_vien (
-            id, username, password, full_name, employee_code, email, phone, role,
-            department, position, base_salary, permissions, status, created_at, updated_at,
-            phone_number, bank_name, bank_account_number, bank_account_name,
-            email_notifications, sms_notifications
-          ) VALUES (
-            @id, @username, @password, @full_name, @employee_code, @email, @phone, @role,
-            @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
-            @phone_number, @bank_name, @bank_account_number, @bank_account_name,
-            @email_notifications, @sms_notifications
-          );
-        `);
-        stats.nhan_vien.syncedToSql++;
+    if (sqlEmps.length === 0) {
+      for (const e of store.employees) {
+        const ok = await syncSingleEmployeeToSql(e);
+        if (ok) stats.nhan_vien.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    for (const e of sqlEmps) {
-      const id = String(e.id);
-      if (!localEmpMap.has(id)) {
+    } else {
+      store.employees = sqlEmps.map((e) => {
         let perms: string[] = ["cham_cong", "xem_luong"];
         if (typeof e.permissions === "string") {
           try {
@@ -969,9 +1036,10 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
             if (Array.isArray(p)) perms = p;
           } catch {}
         }
-        store.employees.push({
-          id,
+        return {
+          id: String(e.id),
           username: String(e.username || ""),
+          password: e.password ? String(e.password) : undefined,
           full_name: String(e.full_name || ""),
           employee_code: String(e.employee_code || ""),
           email: String(e.email || ""),
@@ -988,9 +1056,24 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
           bank_name: e.bank_name ? String(e.bank_name) : undefined,
           bank_account_number: e.bank_account_number ? String(e.bank_account_number) : undefined,
           bank_account_name: e.bank_account_name ? String(e.bank_account_name) : undefined,
-        });
-        stats.nhan_vien.syncedToLocal++;
-      }
+          birth_date: e.birth_date ? String(e.birth_date) : null,
+          gender: e.gender ? String(e.gender) : null,
+          id_card: e.id_card ? String(e.id_card) : null,
+          id_card_date: e.id_card_date ? String(e.id_card_date) : null,
+          id_card_place: e.id_card_place ? String(e.id_card_place) : null,
+          address: e.address ? String(e.address) : null,
+          hometown: e.hometown ? String(e.hometown) : null,
+          join_date: e.join_date ? String(e.join_date) : null,
+          leave_date: e.leave_date ? String(e.leave_date) : null,
+          attendance_code: e.attendance_code ? String(e.attendance_code) : null,
+          tax_code: e.tax_code ? String(e.tax_code) : null,
+          dependents_count: e.dependents_count !== undefined && e.dependents_count !== null ? Number(e.dependents_count) : 0,
+          contract_type: e.contract_type ? String(e.contract_type) : null,
+          is_overtime_eligible: e.is_overtime_eligible !== false,
+          avatar_url: e.avatar_url ? String(e.avatar_url) : null,
+        } as CompanyEmployee;
+      });
+      stats.nhan_vien.syncedToLocal = sqlEmps.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ nhan_vien:", err);
@@ -1005,45 +1088,35 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.cham_cong.inSql = sqlAtts.length;
     stats.cham_cong.inLocal = store.attendance.length;
 
-    const sqlAttMap = new Map(sqlAtts.map((a) => [String(a.id), a]));
-    const localAttMap = new Map(store.attendance.map((a) => [a.id, a]));
-
-    // Local -> SQL (Đồng bộ các bản ghi chưa có vào SQL Server, đặc biệt từ 20/10 đến 02/11)
-    for (const a of store.attendance) {
-      if (!sqlAttMap.has(a.id)) {
+    if (sqlAtts.length === 0) {
+      for (const a of store.attendance) {
         await syncSingleAttendanceToSql(a);
         stats.cham_cong.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    for (const a of sqlAtts) {
-      const id = String(a.id);
-      if (!localAttMap.has(id)) {
-        store.attendance.push({
-          id,
-          employee_id: String(a.employee_id || ""),
-          employee_code: String(a.employee_code || ""),
-          employee_name: String(a.employee_name || ""),
-          department: String(a.department || ""),
-          date: String(a.date || ""),
-          check_in_time: a.check_in_time ? String(a.check_in_time) : null,
-          check_out_time: a.check_out_time ? String(a.check_out_time) : null,
-          status: (a.status as AttendanceRecord["status"]) || "on_time",
-          work_hours: Number(a.work_hours) || 0,
-          work_day: Number(a.work_day) || 0,
-          ot_hours: Number(a.ot_hours) || 0,
-          shift_code: String(a.shift_code || "HC"),
-          leave_type: a.leave_type ? String(a.leave_type) : null,
-          is_paid_leave: Boolean(a.is_paid_leave),
-          late_minutes: Number(a.late_minutes) || 0,
-          early_minutes: Number(a.early_minutes) || 0,
-          note: a.note ? String(a.note) : undefined,
-          created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
-          updated_at: a.updated_at ? new Date(a.updated_at as string).toISOString() : new Date().toISOString(),
-        });
-        stats.cham_cong.syncedToLocal++;
-      }
+    } else {
+      store.attendance = sqlAtts.map((a) => ({
+        id: String(a.id),
+        employee_id: String(a.employee_id || ""),
+        employee_code: String(a.employee_code || ""),
+        employee_name: String(a.employee_name || ""),
+        department: String(a.department || ""),
+        date: String(a.date || ""),
+        check_in_time: a.check_in_time ? String(a.check_in_time) : null,
+        check_out_time: a.check_out_time ? String(a.check_out_time) : null,
+        status: (a.status as AttendanceRecord["status"]) || "on_time",
+        work_hours: Number(a.work_hours) || 0,
+        work_day: Number(a.work_day) || 0,
+        ot_hours: Number(a.ot_hours) || 0,
+        shift_code: String(a.shift_code || "HC"),
+        leave_type: a.leave_type ? String(a.leave_type) : null,
+        is_paid_leave: Boolean(a.is_paid_leave),
+        late_minutes: Number(a.late_minutes) || 0,
+        early_minutes: Number(a.early_minutes) || 0,
+        note: a.note ? String(a.note) : undefined,
+        created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
+        updated_at: a.updated_at ? new Date(a.updated_at as string).toISOString() : new Date().toISOString(),
+      }));
+      stats.cham_cong.syncedToLocal = sqlAtts.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ cham_cong:", err);
@@ -1058,40 +1131,29 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.nhat_ky_quet_the.inSql = sqlPunches.length;
     stats.nhat_ky_quet_the.inLocal = (store.raw_punch_logs || []).length;
 
-    const sqlPunchMap = new Map(sqlPunches.map((p) => [String(p.id), p]));
-    const localPunchMap = new Map((store.raw_punch_logs || []).map((p) => [p.id, p]));
-
-    // Local -> SQL
-    for (const p of store.raw_punch_logs || []) {
-      if (!sqlPunchMap.has(p.id)) {
+    if (sqlPunches.length === 0) {
+      for (const p of store.raw_punch_logs || []) {
         await syncSinglePunchLogToSql(p);
         stats.nhat_ky_quet_the.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    if (!store.raw_punch_logs) store.raw_punch_logs = [];
-    for (const p of sqlPunches) {
-      const id = String(p.id);
-      if (!localPunchMap.has(id)) {
-        store.raw_punch_logs.push({
-          id,
-          employee_id: String(p.employee_id || ""),
-          employee_code: String(p.employee_code || ""),
-          employee_name: String(p.employee_name || ""),
-          department: String(p.department || ""),
-          date: String(p.date || ""),
-          time: String(p.time || ""),
-          device: String(p.device || "QR Chấm Công"),
-          machine_status: (p.machine_status as RawPunchLog["machine_status"]) || "Vào",
-          verify_type: String(p.verify_type || "Mã QR Động"),
-          source: (p.source as RawPunchLog["source"]) || "machine",
-          note: p.note ? String(p.note) : undefined,
-          timestamp: p.timestamp ? String(p.timestamp) : new Date().toISOString(),
-          created_at: p.created_at ? new Date(p.created_at as string).toISOString() : new Date().toISOString(),
-        });
-        stats.nhat_ky_quet_the.syncedToLocal++;
-      }
+    } else {
+      store.raw_punch_logs = sqlPunches.map((p) => ({
+        id: String(p.id),
+        employee_id: String(p.employee_id || ""),
+        employee_code: String(p.employee_code || ""),
+        employee_name: String(p.employee_name || ""),
+        department: String(p.department || ""),
+        date: String(p.date || ""),
+        time: String(p.time || ""),
+        device: String(p.device || "QR Chấm Công"),
+        machine_status: (p.machine_status as RawPunchLog["machine_status"]) || "Vào",
+        verify_type: String(p.verify_type || "Mã QR Động"),
+        source: (p.source as RawPunchLog["source"]) || "machine",
+        note: p.note ? String(p.note) : undefined,
+        timestamp: p.timestamp ? String(p.timestamp) : new Date().toISOString(),
+        created_at: p.created_at ? new Date(p.created_at as string).toISOString() : new Date().toISOString(),
+      }));
+      stats.nhat_ky_quet_the.syncedToLocal = sqlPunches.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ nhat_ky_quet_the:", err);
@@ -1106,69 +1168,31 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.nghi_phep.inSql = sqlLeaves.length;
     stats.nghi_phep.inLocal = (store.leave_records || []).length;
 
-    const sqlLeaveMap = new Map(sqlLeaves.map((l) => [String(l.id), l]));
-    const localLeaveMap = new Map((store.leave_records || []).map((l) => [l.id, l]));
-
-    // Local -> SQL
-    for (const l of store.leave_records || []) {
-      if (!sqlLeaveMap.has(l.id)) {
-        const req = pool.request();
-        req.input("id", sql.NVarChar(100), l.id);
-        req.input("employee_id", sql.NVarChar(100), l.employee_id || null);
-        req.input("employee_code", sql.NVarChar(50), l.employee_code || null);
-        req.input("employee_name", sql.NVarChar(255), l.employee_name || null);
-        req.input("department", sql.NVarChar(100), l.department || null);
-        req.input("from_date", sql.NVarChar(50), l.from_date || null);
-        req.input("to_date", sql.NVarChar(50), l.to_date || null);
-        req.input("leave_type", sql.NVarChar(50), l.leave_type || null);
-        req.input("leave_type_name", sql.NVarChar(255), l.leave_type_name || null);
-        req.input("session", sql.NVarChar(50), l.session || "ALL_DAY");
-        req.input("days_count", sql.Decimal(10, 2), l.days_count || 1);
-        req.input("is_paid_leave", sql.Bit, l.is_paid_leave ? 1 : 0);
-        req.input("status", sql.NVarChar(50), l.status || "approved");
-        req.input("reason", sql.NVarChar(sql.MAX), l.reason || null);
-        req.input("approved_by", sql.NVarChar(255), l.approved_by || null);
-
-        await req.query(`
-          INSERT INTO nghi_phep (
-            id, employee_id, employee_code, employee_name, department,
-            from_date, to_date, leave_type, leave_type_name, session,
-            days_count, is_paid_leave, status, reason, approved_by, created_at
-          ) VALUES (
-            @id, @employee_id, @employee_code, @employee_name, @department,
-            @from_date, @to_date, @leave_type, @leave_type_name, @session,
-            @days_count, @is_paid_leave, @status, @reason, @approved_by, GETDATE()
-          );
-        `);
+    if (sqlLeaves.length === 0) {
+      for (const l of store.leave_records || []) {
+        await syncSingleLeaveToSql(l);
         stats.nghi_phep.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    if (!store.leave_records) store.leave_records = [];
-    for (const l of sqlLeaves) {
-      const id = String(l.id);
-      if (!localLeaveMap.has(id)) {
-        store.leave_records.push({
-          id,
-          employee_id: String(l.employee_id || ""),
-          employee_code: String(l.employee_code || ""),
-          employee_name: String(l.employee_name || ""),
-          department: String(l.department || ""),
-          from_date: String(l.from_date || ""),
-          to_date: String(l.to_date || ""),
-          leave_type: String(l.leave_type || "ANNUAL_LEAVE"),
-          leave_type_name: String(l.leave_type_name || "Nghỉ phép năm"),
-          session: (l.session as LeaveRecord["session"]) || "Cả ngày",
-          days_count: Number(l.days_count) || 1,
-          is_paid_leave: Boolean(l.is_paid_leave),
-          status: (l.status as LeaveRecord["status"]) || "approved",
-          reason: l.reason ? String(l.reason) : "Nghỉ phép",
-          approved_by: l.approved_by ? String(l.approved_by) : undefined,
-          created_at: l.created_at ? new Date(l.created_at as string).toISOString() : new Date().toISOString(),
-        });
-        stats.nghi_phep.syncedToLocal++;
-      }
+    } else {
+      store.leave_records = sqlLeaves.map((l) => ({
+        id: String(l.id),
+        employee_id: String(l.employee_id || ""),
+        employee_code: String(l.employee_code || ""),
+        employee_name: String(l.employee_name || ""),
+        department: String(l.department || ""),
+        from_date: String(l.from_date || ""),
+        to_date: String(l.to_date || ""),
+        leave_type: String(l.leave_type || "ANNUAL_LEAVE"),
+        leave_type_name: String(l.leave_type_name || "Nghỉ phép năm"),
+        session: (l.session as LeaveRecord["session"]) || "Cả ngày",
+        days_count: Number(l.days_count) || 1,
+        is_paid_leave: Boolean(l.is_paid_leave),
+        status: (l.status as LeaveRecord["status"]) || "approved",
+        reason: l.reason ? String(l.reason) : "Nghỉ phép",
+        approved_by: l.approved_by ? String(l.approved_by) : undefined,
+        created_at: l.created_at ? new Date(l.created_at as string).toISOString() : new Date().toISOString(),
+      }));
+      stats.nghi_phep.syncedToLocal = sqlLeaves.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ nghi_phep:", err);
@@ -1184,33 +1208,35 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.tam_ung_luong.inSql = sqlAdvs.length;
     stats.tam_ung_luong.inLocal = store.advances.length;
 
-    const sqlAdvMap = new Map(sqlAdvs.map((a) => [String(a.id), a]));
-    const localAdvMap = new Map(store.advances.map((a) => [a.id, a]));
-
-    // Local -> SQL
-    for (const a of store.advances) {
-      if (!sqlAdvMap.has(a.id)) {
+    if (sqlAdvs.length === 0) {
+      for (const a of store.advances) {
         await syncSingleAdvanceToSql(a);
         stats.tam_ung_luong.syncedToSql++;
       }
-    }
-
-    // SQL -> Local
-    for (const a of sqlAdvs) {
-      const id = String(a.id);
-      if (!localAdvMap.has(id)) {
-        store.advances.push({
-          id,
+    } else {
+      store.advances = sqlAdvs.map((a) => {
+        let parsedAudit: SalaryAdvanceRequest["audit_logs"] = undefined;
+        if (typeof a.audit_logs === "string" && a.audit_logs.trim()) {
+          try {
+            const p = JSON.parse(a.audit_logs);
+            if (Array.isArray(p)) parsedAudit = p;
+          } catch {}
+        }
+        return {
+          id: String(a.id),
           employee_id: String(a.employee_id || ""),
           employee_code: String(a.employee_code || ""),
           employee_name: String(a.employee_name || ""),
           department: String(a.department || ""),
+          position: a.position ? String(a.position) : undefined,
+          role: a.role ? String(a.role) : undefined,
           month: String(a.month || ""),
           accrued_days: Number(a.accrued_days) || 0,
           accrued_salary: Number(a.accrued_salary) || 0,
           max_advance_limit: Number(a.max_advance_limit) || 0,
           advance_amount: Number(a.advance_amount) || 0,
           approved_amount: a.approved_amount !== null && a.approved_amount !== undefined ? Number(a.approved_amount) : undefined,
+          net_disbursed_amount: a.net_disbursed_amount !== null && a.net_disbursed_amount !== undefined ? Number(a.net_disbursed_amount) : undefined,
           fee_amount: Number(a.fee_amount) || 0,
           fee_payer: (a.fee_payer as SalaryAdvanceRequest["fee_payer"]) || "company",
           reason: String(a.reason || ""),
@@ -1220,10 +1246,15 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
           bank_account_name: a.bank_account_name ? String(a.bank_account_name) : undefined,
           payout_method: (a.payout_method as SalaryAdvanceRequest["payout_method"]) || "bank_transfer",
           recovery_period: (a.recovery_period as SalaryAdvanceRequest["recovery_period"]) || "current_month",
+          approved_by: a.approved_by ? String(a.approved_by) : undefined,
+          reviewed_at: a.reviewed_at ? String(a.reviewed_at) : undefined,
+          transaction_code: a.transaction_code ? String(a.transaction_code) : undefined,
+          notes: a.notes ? String(a.notes) : undefined,
+          audit_logs: parsedAudit,
           created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
-        });
-        stats.tam_ung_luong.syncedToLocal++;
-      }
+        };
+      });
+      stats.tam_ung_luong.syncedToLocal = sqlAdvs.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ tam_ung_luong:", err);
@@ -1250,10 +1281,8 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.thong_bao.inSql = sqlAnns.length;
     stats.thong_bao.inLocal = announcements.length;
 
-    const sqlAnnMap = new Map(sqlAnns.map((a) => [String(a.id), a]));
-
-    for (const a of announcements) {
-      if (!sqlAnnMap.has(a.id)) {
+    if (sqlAnns.length === 0) {
+      for (const a of announcements) {
         const req = pool.request();
         req.input("id", sql.NVarChar(100), a.id);
         req.input("title", sql.NVarChar(255), a.title);
@@ -1278,6 +1307,23 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
         `);
         stats.thong_bao.syncedToSql++;
       }
+    } else {
+      store.announcements = sqlAnns.map((a) => ({
+        id: String(a.id),
+        title: String(a.title || ""),
+        category: (a.category as CompanyAnnouncement["category"]) || "GENERAL",
+        content: String(a.content || ""),
+        priority: (a.priority as CompanyAnnouncement["priority"]) || "NORMAL",
+        author: String(a.author || "Ban Quản Trị"),
+        author_role: String(a.author_role || "SUPER_ADMIN"),
+        target_department: a.target_department ? String(a.target_department) : "ALL",
+        document_number: a.document_number ? String(a.document_number) : undefined,
+        attachment_url: a.attachment_url ? String(a.attachment_url) : undefined,
+        is_pinned: Boolean(a.is_pinned),
+        created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
+        updated_at: a.updated_at ? new Date(a.updated_at as string).toISOString() : new Date().toISOString(),
+      }));
+      stats.thong_bao.syncedToLocal = sqlAnns.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ thong_bao:", err);
@@ -1293,43 +1339,62 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.nguoi_phu_thuoc.inSql = sqlDeps.length;
     stats.nguoi_phu_thuoc.inLocal = dependents.length;
 
-    const sqlDepMap = new Map(sqlDeps.map((d) => [String(d.id), d]));
-
-    for (const d of dependents) {
-      if (!sqlDepMap.has(d.id)) {
+    if (sqlDeps.length === 0) {
+      for (const d of dependents) {
         const req = pool.request();
         req.input("id", sql.NVarChar(100), d.id);
-        req.input("employee_id", sql.NVarChar(100), d.employeeCode || "");
+        req.input("user_id", sql.NVarChar(100), d.employeeCode || "");
         req.input("employee_code", sql.NVarChar(50), d.employeeCode || "");
         req.input("employee_name", sql.NVarChar(255), d.employeeName || "");
-        req.input("department", sql.NVarChar(255), d.department || "");
+        req.input("department", sql.NVarChar(100), d.department || "");
         req.input("dependent_name", sql.NVarChar(255), d.dependentName || "");
+        req.input("full_name", sql.NVarChar(255), d.dependentName || "");
         req.input("relationship", sql.NVarChar(100), d.relationship || "");
-        req.input("date_of_birth", sql.NVarChar(50), d.birthDate || "");
-        req.input("tax_id", sql.NVarChar(50), d.taxCode || null);
-        req.input("id_card_number", sql.NVarChar(50), d.idNumber || null);
+        req.input("birth_date", sql.NVarChar(50), d.birthDate || "");
+        req.input("tax_code", sql.NVarChar(100), d.taxCode || null);
+        req.input("id_card_number", sql.NVarChar(100), d.idNumber || null);
         req.input("start_date", sql.NVarChar(50), d.startDate || "2026-01-01");
         req.input("status", sql.NVarChar(50), d.status || "ACTIVE");
         req.input("documents_status", sql.NVarChar(50), d.documentsStatus || "VERIFIED");
         req.input("notes", sql.NVarChar(sql.MAX), d.notes || null);
         req.input("attached_file_name", sql.NVarChar(255), d.attachedFileName || null);
         req.input("attached_file_size", sql.NVarChar(50), d.attachedFileSize || null);
+        req.input("deduction_amount", sql.Decimal(18, 2), 4400000);
 
         await req.query(`
           INSERT INTO nguoi_phu_thuoc (
-            id, employee_id, employee_code, employee_name, department,
-            dependent_name, relationship, date_of_birth, tax_id, id_card_number,
+            id, user_id, employee_code, employee_name, department,
+            dependent_name, full_name, relationship, birth_date, tax_code, id_card_number,
             start_date, status, documents_status, notes, attached_file_name,
-            attached_file_size, created_at, updated_at
+            attached_file_size, deduction_amount, created_at, updated_at
           ) VALUES (
-            @id, @employee_id, @employee_code, @employee_name, @department,
-            @dependent_name, @relationship, @date_of_birth, @tax_id, @id_card_number,
+            @id, @user_id, @employee_code, @employee_name, @department,
+            @dependent_name, @full_name, @relationship, @birth_date, @tax_code, @id_card_number,
             @start_date, @status, @documents_status, @notes, @attached_file_name,
-            @attached_file_size, SYSDATETIME(), SYSDATETIME()
+            @attached_file_size, @deduction_amount, SYSDATETIME(), SYSDATETIME()
           );
         `);
         stats.nguoi_phu_thuoc.syncedToSql++;
       }
+    } else {
+      store.dependents = sqlDeps.map((row) => ({
+        id: String(row.id),
+        employeeCode: String(row.employee_code || ""),
+        employeeName: String(row.employee_name || ""),
+        department: String(row.department || ""),
+        dependentName: String(row.dependent_name || row.full_name || ""),
+        relationship: (row.relationship as DependentItem["relationship"]) || "Khác",
+        idNumber: String(row.id_card_number || ""),
+        taxCode: row.tax_code ? String(row.tax_code) : undefined,
+        birthDate: String(row.birth_date || "2015-01-01"),
+        startDate: String(row.start_date || "2026-01-01"),
+        status: (row.status as DependentItem["status"]) || "ACTIVE",
+        documentsStatus: (row.documents_status as DependentItem["documentsStatus"]) || "VERIFIED",
+        notes: row.notes ? String(row.notes) : undefined,
+        attachedFileName: row.attached_file_name ? String(row.attached_file_name) : undefined,
+        attachedFileSize: row.attached_file_size ? String(row.attached_file_size) : undefined,
+      }));
+      stats.nguoi_phu_thuoc.syncedToLocal = sqlDeps.length;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ nguoi_phu_thuoc:", err);
