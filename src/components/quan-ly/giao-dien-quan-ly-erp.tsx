@@ -413,27 +413,27 @@ const DEFAULT_SAMPLE_EMPLOYEES: ErpEmployeeDetail[] = [
     dept: "Phòng Kỹ Thuật",
     position: "Nhân viên",
     gender: "Nam",
-    birthDate: "1995-08-15",
+    birthDate: "1995-01-01",
     joinDate: "2026-10-01",
     leaveDate: "9990-12-31",
     isOvertimeEligible: true,
-    biometricId: "4",
+    biometricId: "5",
     biometricName: "Nguyen Thanh Trung",
     biometricPin: "1234",
     cardNumber: "0004928192",
     rolePermission: "EMPLOYEE",
-    idCardNumber: "001295018294",
-    idCardDate: "2021-05-10",
+    idCardNumber: "030204009664",
+    idCardDate: "2021-01-01",
     idCardPlace: "Cục CS QLHC về TTXH",
-    phone: "0971923110",
-    email: "nv004@company.local",
-    address: "Hà Nội, Việt Nam",
-    hometown: "Hà Nội",
+    phone: "0332605465",
+    email: "trung0971923110@gmail.com",
+    address: "Đồng Nai, Việt Nam",
+    hometown: "Hải Phòng",
     taxCode: "8012950182",
     dependentsCount: 1,
     contractType: "Chính thức (BHXH 10.5%)",
     bankName: "Vietcombank (VCB)",
-    bankAccountNumber: "0011001234567",
+    bankAccountNumber: "1031442313",
     bankAccountName: "NGUYEN THANH TRUNG",
   },
   {
@@ -617,7 +617,7 @@ export default function ErpManagementView({
         dept: emp.department || "Phòng Kỹ Thuật",
         position: emp.position || "Nhân viên",
         gender: emp.gender ? (emp.gender === "Nữ" ? "Nữ" : "Nam") : resolveEmployeeGender(emp, idx),
-        birthDate: emp.birthDate || emp.birth_date || "1995-01-01",
+        birthDate: emp.birthDate || emp.birth_date || "",
         joinDate: emp.joinDate || emp.join_date || (emp.created_at ? emp.created_at.slice(0, 10) : "2020-01-01"),
         leaveDate: emp.leaveDate || emp.leave_date || "9990-12-31",
         isOvertimeEligible: emp.isOvertimeEligible !== undefined ? emp.isOvertimeEligible : (emp.is_overtime_eligible !== undefined ? emp.is_overtime_eligible : true),
@@ -626,15 +626,15 @@ export default function ErpManagementView({
         biometricPin: "1234",
         cardNumber: `000${String(idx + 1).padStart(7, "0")}`,
         rolePermission: emp.role || "Nhân viên",
-        idCardNumber: emp.idCard || emp.id_card || ((emp as unknown as Record<string, unknown>).idCardNumber as string) || `001195${String(idx + 1).padStart(6, "0")}`,
-        idCardDate: emp.idCardDate || emp.id_card_date || "2021-01-01",
-        idCardPlace: emp.idCardPlace || emp.id_card_place || "Cục CS QLHC về TTXH",
+        idCardNumber: emp.idCard || emp.id_card || ((emp as unknown as Record<string, unknown>).idCardNumber as string) || "",
+        idCardDate: emp.idCardDate || emp.id_card_date || "",
+        idCardPlace: emp.idCardPlace || emp.id_card_place || "",
         phone: emp.phone || emp.phoneNumber || "",
         email: emp.email || "",
-        address: emp.address || "Hà Nội, Việt Nam",
-        hometown: emp.hometown || "Hà Nội",
-        taxCode: emp.taxCode || emp.tax_code || (emp.employee_code === "NV004" ? "8012950182" : ""),
-        dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.employee_code === "NV004" ? 1 : 0),
+        address: emp.address || "",
+        hometown: emp.hometown || "",
+        taxCode: emp.taxCode || emp.tax_code || "",
+        dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : 0,
         contractType: emp.contractType || emp.contract_type || "Chính thức (BHXH 10.5%)",
         bankName: emp.bankName || emp.bank_name || "",
         bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
@@ -670,7 +670,7 @@ export default function ErpManagementView({
           dept: emp.department || "Phòng Kỹ Thuật",
           position: emp.position || "Nhân viên",
           gender: emp.gender ? (emp.gender === "Nữ" ? "Nữ" : "Nam") : resolveEmployeeGender(emp, idx),
-          birthDate: emp.birthDate || emp.birth_date || "1995-01-01",
+          birthDate: emp.birthDate || emp.birth_date || "",
           joinDate: emp.joinDate || emp.join_date || (emp.created_at ? emp.created_at.slice(0, 10) : "2020-01-01"),
           leaveDate: emp.leaveDate || emp.leave_date || "9990-12-31",
           isOvertimeEligible: emp.isOvertimeEligible !== undefined ? emp.isOvertimeEligible : (emp.is_overtime_eligible !== undefined ? emp.is_overtime_eligible : true),
@@ -679,15 +679,15 @@ export default function ErpManagementView({
           biometricPin: "1234",
           cardNumber: `000${String(idx + 1).padStart(7, "0")}`,
           rolePermission: emp.role || "Nhân viên",
-          idCardNumber: emp.idCard || emp.id_card || ((emp as unknown as Record<string, unknown>).idCardNumber as string) || `001195${String(idx + 1).padStart(6, "0")}`,
-          idCardDate: emp.idCardDate || emp.id_card_date || "2021-01-01",
-          idCardPlace: emp.idCardPlace || emp.id_card_place || "Cục CS QLHC về TTXH",
+          idCardNumber: emp.idCard || emp.id_card || ((emp as unknown as Record<string, unknown>).idCardNumber as string) || "",
+          idCardDate: emp.idCardDate || emp.id_card_date || "",
+          idCardPlace: emp.idCardPlace || emp.id_card_place || "",
           phone: emp.phone || emp.phoneNumber || "",
           email: emp.email || "",
-          address: emp.address || "Hà Nội, Việt Nam",
-          hometown: emp.hometown || "Hà Nội",
-          taxCode: emp.taxCode || emp.tax_code || (emp.employee_code === "NV004" ? "8012950182" : ""),
-          dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : (emp.employee_code === "NV004" ? 1 : 0),
+          address: emp.address || "",
+          hometown: emp.hometown || "",
+          taxCode: emp.taxCode || emp.tax_code || "",
+          dependentsCount: emp.dependentsCount !== undefined && emp.dependentsCount !== null ? Number(emp.dependentsCount) : emp.dependents_count !== undefined && emp.dependents_count !== null ? Number(emp.dependents_count) : 0,
           contractType: emp.contractType || emp.contract_type || "Chính thức (BHXH 10.5%)",
           bankName: emp.bankName || emp.bank_name || "",
           bankAccountNumber: emp.bankAccountNumber || emp.bank_account_number || "",
@@ -832,8 +832,8 @@ export default function ErpManagementView({
   const [formEmail, setFormEmail] = useState("");
   const [formAddress, setFormAddress] = useState("");
   const [formHometown, setFormHometown] = useState("");
-  const [formTaxCode, setFormTaxCode] = useState("8012950182");
-  const [formDependentsCount, setFormDependentsCount] = useState<number>(1);
+  const [formTaxCode, setFormTaxCode] = useState("");
+  const [formDependentsCount, setFormDependentsCount] = useState<number>(0);
   const [formContractType, setFormContractType] = useState<string>("Chính thức (BHXH 10.5%)");
   const [formBankName, setFormBankName] = useState("");
   const [formBankAccountNumber, setFormBankAccountNumber] = useState("");
@@ -871,8 +871,8 @@ export default function ErpManagementView({
       setFormEmail(selectedEmp.email);
       setFormAddress(selectedEmp.address);
       setFormHometown(selectedEmp.hometown);
-      setFormTaxCode(selectedEmp.taxCode || (selectedEmp.code === "NV004" ? "8012950182" : ""));
-      setFormDependentsCount(selectedEmp.dependentsCount !== undefined ? selectedEmp.dependentsCount : (selectedEmp.code === "NV004" ? 1 : 0));
+      setFormTaxCode(selectedEmp.taxCode || "");
+      setFormDependentsCount(selectedEmp.dependentsCount ?? 0);
       setFormContractType(selectedEmp.contractType || "Chính thức (BHXH 10.5%)");
       setFormBankName(selectedEmp.bankName || "");
       setFormBankAccountNumber(selectedEmp.bankAccountNumber || "");

@@ -1,3 +1,4 @@
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
@@ -7,19 +8,7 @@ import { CalculatedEmployeePayroll } from "@/types/bang-luong-hang-loat";
 async function getSessionUser() {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  try {
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    return JSON.parse(decoded) as {
-      id?: string;
-      employee_code?: string;
-      username?: string;
-      full_name?: string;
-      role?: string;
-    };
-  } catch {
-    return null;
-  }
+  return decodeSessionCookie(sessionCookie?.value);
 }
 
 /**

@@ -126,18 +126,24 @@ function QuanLyContent() {
     }
     try {
       const isExisting = employees.some((e) => e.id === empData.id);
+      let res: Response | null = null;
       if (isExisting && empData.id) {
-        await fetch(`/api/nhan-vien?id=${empData.id}`, {
+        res = await fetch(`/api/nhan-vien?id=${empData.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(empData),
         });
       } else if (isElevated) {
-        await fetch("/api/nhan-vien", {
+        res = await fetch("/api/nhan-vien", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(empData),
         });
+      }
+      if (res && !res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.error || errData.message || "Không thể lưu thông tin nhân viên");
+        return;
       }
       await loadData();
       if (typeof window !== "undefined") {

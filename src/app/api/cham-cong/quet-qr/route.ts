@@ -1,3 +1,4 @@
+import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { processQrAttendanceScan } from "@/lib/dich-vu/dich-vu-cham-cong-qr";
@@ -5,13 +6,7 @@ import { processQrAttendanceScan } from "@/lib/dich-vu/dich-vu-cham-cong-qr";
 async function getSessionUser() {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  try {
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
+  return decodeSessionCookie(sessionCookie?.value);
 }
 
 /**
@@ -21,6 +16,14 @@ async function getSessionUser() {
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
+    const sourceUser = user?.id && user?.username
+      ? {
+          id: user.id,
+          username: user.username,
+          employee_code: user.employee_code || undefined,
+          full_name: user.full_name || undefined,
+        }
+      : null;
     const body = await request.json().catch(() => ({}));
     const { token, employeeId, employeeCode } = body;
 
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
       token,
       employeeId,
       employeeCode,
-      sourceUser: user,
+      sourceUser,
     });
 
     const scanRes = result as unknown as { success: boolean; error?: string };

@@ -1,3 +1,4 @@
+import { decodeSessionCookie, SessionUserData } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
 import Decimal from "decimal.js";
 import { getEmployees, getSalaryAdvances, getActiveDependentsCountForEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
@@ -13,7 +14,7 @@ import {
 import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from "@/types/bang-luong-hang-loat";
 import { Period } from "@/types/tien-luong";
 
-async function generatePayroll(options: { month?: string; period?: Period }, user?: { id?: string; employee_code?: string; username?: string; full_name?: string; role?: string } | null) {
+async function generatePayroll(options: { month?: string; period?: Period }, user?: SessionUserData | null) {
   try {
     const now = new Date();
     const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -454,13 +455,7 @@ import { cookies } from "next/headers";
 async function getSessionUser() {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  try {
-    const decoded = Buffer.from(sessionCookie.value, "base64").toString("utf-8");
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
+  return decodeSessionCookie(sessionCookie?.value);
 }
 
 export async function GET(request: Request) {

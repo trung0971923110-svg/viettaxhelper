@@ -1056,9 +1056,12 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
   saveDataFile(store);
 
   // 5. Tự động đồng bộ ngay lập tức sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleEmployeeToSql(newEmp))
-    .catch((sqlErr) => console.warn("Lỗi tự động sync nhân viên sang SQL Server:", sqlErr));
+  try {
+    const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
+    await syncSingleEmployeeToSql(newEmp);
+  } catch (sqlErr) {
+    console.warn("Lỗi tự động sync nhân viên sang SQL Server:", sqlErr);
+  }
 
   return { data: newEmp, error: null };
 }
@@ -1236,9 +1239,12 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
   saveDataFile(store);
 
   // 3. Tự động đồng bộ cập nhật nhân viên sang Microsoft SQL Server 2019
-  import("./dich-vu-dong-bo-sqlserver")
-    .then((m) => m.syncSingleEmployeeToSql(updated))
-    .catch((sqlErr) => console.warn("Lỗi tự động sync cập nhật nhân viên sang SQL Server:", sqlErr));
+  try {
+    const { syncSingleEmployeeToSql } = await import("./dich-vu-dong-bo-sqlserver");
+    await syncSingleEmployeeToSql(updated);
+  } catch (sqlErr) {
+    console.warn("Lỗi tự động sync cập nhật nhân viên sang SQL Server:", sqlErr);
+  }
 
   return { data: updated, error: null };
 }
