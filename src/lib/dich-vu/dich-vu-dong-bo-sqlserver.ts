@@ -109,6 +109,108 @@ export async function syncSingleAttendanceToSql(rec: AttendanceRecord): Promise<
 }
 
 /**
+ * 1.1. ĐỒNG BỘ HÀNG LOẠT BẢNG cham_cong BẰNG OPENJSON (SQL SERVER 2019)
+ * Giảm hàng trăm round-trip TCP qua tunnel xuống còn 1-2 truy vấn
+ */
+export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Promise<boolean> {
+  if (!records || records.length === 0) return true;
+  try {
+    const pool = await getSqlPool();
+    const CHUNK_SIZE = 80;
+    for (let i = 0; i < records.length; i += CHUNK_SIZE) {
+      const chunk = records.slice(i, i + CHUNK_SIZE).map((rec) => ({
+        id: rec.id,
+        employee_id: rec.employee_id || null,
+        employee_code: rec.employee_code || null,
+        employee_name: rec.employee_name || null,
+        department: rec.department || null,
+        date: rec.date || null,
+        check_in_time: rec.check_in_time || null,
+        check_out_time: rec.check_out_time || null,
+        status: rec.status || "on_time",
+        work_hours: rec.work_hours ?? 0,
+        work_day: rec.work_day ?? 0,
+        ot_hours: rec.ot_hours ?? 0,
+        shift_code: rec.shift_code || "HC",
+        leave_type: rec.leave_type || null,
+        is_paid_leave: rec.is_paid_leave ? 1 : 0,
+        late_minutes: rec.late_minutes ?? 0,
+        early_minutes: rec.early_minutes ?? 0,
+        note: rec.note || null,
+      }));
+
+      const req = pool.request();
+      req.input("recordsJson", sql.NVarChar(sql.MAX), JSON.stringify(chunk));
+      await req.query(`
+        MERGE INTO cham_cong WITH (HOLDLOCK) AS target
+        USING (
+          SELECT * FROM OPENJSON(@recordsJson) WITH (
+            id NVARCHAR(100) '$.id',
+            employee_id NVARCHAR(100) '$.employee_id',
+            employee_code NVARCHAR(50) '$.employee_code',
+            employee_name NVARCHAR(255) '$.employee_name',
+            department NVARCHAR(100) '$.department',
+            date NVARCHAR(50) '$.date',
+            check_in_time NVARCHAR(50) '$.check_in_time',
+            check_out_time NVARCHAR(50) '$.check_out_time',
+            status NVARCHAR(50) '$.status',
+            work_hours DECIMAL(10, 2) '$.work_hours',
+            work_day DECIMAL(10, 2) '$.work_day',
+            ot_hours DECIMAL(10, 2) '$.ot_hours',
+            shift_code NVARCHAR(50) '$.shift_code',
+            leave_type NVARCHAR(50) '$.leave_type',
+            is_paid_leave BIT '$.is_paid_leave',
+            late_minutes DECIMAL(10, 2) '$.late_minutes',
+            early_minutes DECIMAL(10, 2) '$.early_minutes',
+            note NVARCHAR(MAX) '$.note'
+          )
+        ) AS source
+        ON target.id = source.id
+        WHEN MATCHED THEN
+          UPDATE SET
+            employee_id = source.employee_id,
+            employee_code = source.employee_code,
+            employee_name = source.employee_name,
+            department = source.department,
+            date = source.date,
+            check_in_time = source.check_in_time,
+            check_out_time = source.check_out_time,
+            status = source.status,
+            work_hours = source.work_hours,
+            work_day = source.work_day,
+            ot_hours = source.ot_hours,
+            shift_code = source.shift_code,
+            leave_type = source.leave_type,
+            is_paid_leave = source.is_paid_leave,
+            late_minutes = source.late_minutes,
+            early_minutes = source.early_minutes,
+            note = source.note,
+            updated_at = GETDATE()
+        WHEN NOT MATCHED THEN
+          INSERT (
+            id, employee_id, employee_code, employee_name, department,
+            date, check_in_time, check_out_time, status, work_hours,
+            work_day, ot_hours, shift_code, leave_type, is_paid_leave,
+            late_minutes, early_minutes, note, created_at, updated_at
+          ) VALUES (
+            source.id, source.employee_id, source.employee_code, source.employee_name, source.department,
+            source.date, source.check_in_time, source.check_out_time, source.status, source.work_hours,
+            source.work_day, source.ot_hours, source.shift_code, source.leave_type, source.is_paid_leave,
+            source.late_minutes, source.early_minutes, source.note, GETDATE(), GETDATE()
+          );
+      `);
+    }
+    return true;
+  } catch (err) {
+    console.warn("Lỗi syncBatchAttendanceToSql, fallback từng bản ghi:", err);
+    for (const rec of records) {
+      await syncSingleAttendanceToSql(rec);
+    }
+    return true;
+  }
+}
+
+/**
  * 2. ĐỒNG BỘ MỘT LƯỢT QUẸT THẺ VÀO BẢNG nhat_ky_quet_the CỦA SQL SERVER (UPSERT)
  */
 export async function syncSinglePunchLogToSql(log: RawPunchLog): Promise<boolean> {

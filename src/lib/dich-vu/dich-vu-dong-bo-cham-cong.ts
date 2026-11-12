@@ -20,6 +20,7 @@ import {
   isSqlServerConfigured,
   syncSinglePunchLogToSql,
   syncSingleAttendanceToSql,
+  syncBatchAttendanceToSql,
   deletePunchLogFromSql,
   updatePunchLogNoteInSql,
   syncSingleLeaveToSql,
@@ -286,7 +287,8 @@ function deduplicateFirstInLastOut(inputLogs: RawPunchLog[]): RawPunchLog[] {
 
 // Lưu thêm lượt quẹt thẻ thô - SQL-SERVER-FIRST
 export async function saveRawPunchLog(
-  punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string }
+  punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string },
+  options?: { knownEmpDayLogs?: RawPunchLog[] }
 ): Promise<RawPunchLog> {
   const store = ensureDataFile();
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
@@ -335,17 +337,21 @@ export async function saveRawPunchLog(
   }
 
   // 2. TỰ ĐỘNG CHỐNG TRÙNG LẶP & ÁP DỤNG QUY TẮC "VÀO ĐẦU - RA CUỐI":
-  let empDayLogs = store.raw_punch_logs.filter((l) => isSameEmp(l) && l.date === punch.date);
-  try {
-    const sqlLogsForDay = await getRawPunchLogs({
-      employeeId: punch.employee_id || punch.employee_code,
-      fromDate: punch.date,
-      toDate: punch.date,
-    });
-    if (sqlLogsForDay.length > 0) {
-      empDayLogs = sqlLogsForDay;
-    }
-  } catch {}
+  let empDayLogs = options?.knownEmpDayLogs
+    ? options.knownEmpDayLogs
+    : store.raw_punch_logs.filter((l) => isSameEmp(l) && l.date === punch.date);
+  if (!options?.knownEmpDayLogs) {
+    try {
+      const sqlLogsForDay = await getRawPunchLogs({
+        employeeId: punch.employee_id || punch.employee_code,
+        fromDate: punch.date,
+        toDate: punch.date,
+      });
+      if (sqlLogsForDay.length > 0) {
+        empDayLogs = sqlLogsForDay;
+      }
+    } catch {}
+  }
 
   // Nếu là lượt quét VÀO:
   if (punch.machine_status === "Vào") {
@@ -1032,7 +1038,8 @@ export async function deleteLeaveRecord(id: string): Promise<boolean> {
 // ============================================================================
 export async function calculateMonthlyAttendance(
   month: string, // YYYY-MM (e.g. "2026-10" or "2026-09")
-  departmentId?: string
+  departmentId?: string,
+  options?: { syncSql?: boolean }
 ): Promise<MonthlyAttendanceSummaryResult> {
   const store = ensureDataFile();
 
@@ -1040,7 +1047,23 @@ export async function calculateMonthlyAttendance(
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
   if (!store.leave_records) store.leave_records = [];
 
-  const allEmployees = await getEmployees();
+  // Đọc song song toàn bộ 6 bảng chỉ trong 1 lượt Promise.all thay vì đợi nối tiếp
+  const [
+    allEmployees,
+    dynamicShifts,
+    dynamicSchedules,
+    dynamicAssignments,
+    rawLogs,
+    allLeaves,
+  ] = await Promise.all([
+    getEmployees(),
+    getCompanyShifts(),
+    getCompanySchedules(),
+    getCompanyAssignments(),
+    getRawPunchLogs({ month }),
+    getLeaveRecords({ month }),
+  ]);
+
   // Lọc chỉ những nhân viên chính thức (bỏ Super Admin)
   let employees = allEmployees.filter((e) => {
     const roleUpper = String(e.role || "").toUpperCase();
@@ -1053,16 +1076,6 @@ export async function calculateMonthlyAttendance(
     );
   }
 
-  // Đọc ca làm việc, lịch trình & phân công mới nhất từ SQL Server (Single Source of Truth)
-  const [dynamicShifts, dynamicSchedules, dynamicAssignments] = await Promise.all([
-    getCompanyShifts(),
-    getCompanySchedules(),
-    getCompanyAssignments(),
-  ]);
-
-  // Đọc từ SQL Server / Supabase (có fallback local cache tự động)
-  const rawLogs = await getRawPunchLogs({ month });
-  const allLeaves = await getLeaveRecords({ month });
   const leaveRecords = allLeaves.filter(
     (l) => l.status === "approved" && (l.from_date.startsWith(month) || l.to_date.startsWith(month))
   );
@@ -1390,14 +1403,13 @@ export async function calculateMonthlyAttendance(
   store.attendance = [...newAttendanceRecords, ...otherMonthAttendance];
   saveDataFile(store);
 
-  // Đồng bộ sang Microsoft SQL Server 2019
-  if (newAttendanceRecords.length > 0) {
+  // Đồng bộ hàng loạt sang Microsoft SQL Server 2019 (OPENJSON 1-2 truy vấn thay vì vòng lặp trăm câu)
+  const shouldSyncSql = options?.syncSql ?? true;
+  if (shouldSyncSql && newAttendanceRecords.length > 0) {
     try {
-      for (const rec of newAttendanceRecords) {
-        await syncSingleAttendanceToSql(rec);
-      }
+      await syncBatchAttendanceToSql(newAttendanceRecords);
     } catch (sqlErr) {
-      console.warn("Lỗi sync attendance sang SQL Server:", sqlErr);
+      console.warn("Lỗi sync batch attendance sang SQL Server:", sqlErr);
     }
   }
 

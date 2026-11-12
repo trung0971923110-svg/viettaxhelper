@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import {
+  ensureDataFile,
+  saveDataFile,
   getEmployees,
+  getEmployeeByUsername,
   getCompanyShifts,
   getCompanySchedules,
   getCompanyAssignments,
@@ -8,10 +11,10 @@ import {
 import {
   getRawPunchLogs,
   saveRawPunchLog,
-  calculateMonthlyAttendance,
   timeStringToMinutes,
 } from "./dich-vu-dong-bo-cham-cong";
-import { RawPunchLog, CompanyEmployee } from "@/types/cham-cong";
+import { syncSingleAttendanceToSql } from "./dich-vu-dong-bo-sqlserver";
+import { RawPunchLog, CompanyEmployee, AttendanceRecord } from "@/types/cham-cong";
 import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
 
 // Khóa bí mật HMAC cho Kiosk QR Code (Chống giả mạo mã QR)
@@ -223,31 +226,41 @@ export async function processQrAttendanceScan({
     };
   }
 
-  // 2. Tìm nhân viên thực hiện quét
-  const employees = await getEmployees();
-  let employee: CompanyEmployee | undefined;
-
+  // 2. Tìm nhân viên thực hiện quét (Ưu tiên query 1 bản ghi thay vì tải cả bảng nhan_vien)
   const targetId = employeeId || sourceUser?.id;
   const targetCode = employeeCode || sourceUser?.employee_code;
+  const primaryLookup = targetId || targetCode || sourceUser?.username || "";
 
-  if (targetId) {
-    employee = employees.find(
-      (e) => e.id === targetId || e.employee_code === targetId || e.username === targetId
-    );
+  let employee: CompanyEmployee | undefined;
+  if (primaryLookup) {
+    const quickMatch = await getEmployeeByUsername(primaryLookup);
+    if (quickMatch) {
+      const rUpper = String(quickMatch.role || "").toUpperCase();
+      if (rUpper !== "SUPER_ADMIN" && quickMatch.username !== "admin" && quickMatch.employee_code !== "ADMIN01") {
+        employee = quickMatch;
+      }
+    }
   }
 
-  if (!employee && targetCode) {
-    employee = employees.find(
-      (e) =>
-        e.employee_code?.toLowerCase() === targetCode.toLowerCase() ||
-        e.username.toLowerCase() === targetCode.toLowerCase()
-    );
-  }
-
-  if (!employee && sourceUser?.username) {
-    employee = employees.find(
-      (e) => e.username.toLowerCase() === sourceUser.username.toLowerCase()
-    );
+  if (!employee) {
+    const employees = await getEmployees();
+    if (targetId) {
+      employee = employees.find(
+        (e) => e.id === targetId || e.employee_code === targetId || e.username === targetId
+      );
+    }
+    if (!employee && targetCode) {
+      employee = employees.find(
+        (e) =>
+          e.employee_code?.toLowerCase() === targetCode.toLowerCase() ||
+          e.username.toLowerCase() === targetCode.toLowerCase()
+      );
+    }
+    if (!employee && sourceUser?.username) {
+      employee = employees.find(
+        (e) => e.username.toLowerCase() === sourceUser.username.toLowerCase()
+      );
+    }
   }
 
   if (!employee) {
@@ -286,12 +299,17 @@ export async function processQrAttendanceScan({
   const todayStr = vnDateParts;
   const currentMinutes = timeStringToMinutes(vnTimeStr) ?? 8 * 60;
 
-  // 4. Lấy các lần chấm công trong ngày hôm nay của nhân viên
-  const allLogsToday = await getRawPunchLogs({
-    fromDate: todayStr,
-    toDate: todayStr,
-    employeeId: employee.id,
-  });
+  // 4. Đọc song song trong 1 lượt duy nhất: lượt quẹt trong ngày + cấu hình ca/lịch trình/phân công
+  const [allLogsToday, dynamicShifts, dynamicSchedules, dynamicAssignments] = await Promise.all([
+    getRawPunchLogs({
+      fromDate: todayStr,
+      toDate: todayStr,
+      employeeId: employee.id,
+    }),
+    getCompanyShifts(),
+    getCompanySchedules(),
+    getCompanyAssignments(),
+  ]);
 
   const empTodayLogs = allLogsToday
     .filter(
@@ -345,12 +363,7 @@ export async function processQrAttendanceScan({
   const punchTimeIn = isFirstPunch ? vnTimeStr.slice(0, 5) : (firstInLog ? firstInLog.time.slice(0, 5) : empTodayLogs[0].time.slice(0, 5));
   const punchTimeOut = isFirstPunch ? null : vnTimeStr.slice(0, 5);
 
-  const [dynamicShifts, dynamicSchedules, dynamicAssignments] = await Promise.all([
-    getCompanyShifts(),
-    getCompanySchedules(),
-    getCompanyAssignments(),
-  ]);
-  const { shiftCode, shiftObj, isPreScheduled } = resolveEmployeeShift({
+  const { shiftCode, shiftObj } = resolveEmployeeShift({
     empId: employee.id,
     dateObj: new Date(),
     timeIn: punchTimeIn,
@@ -412,36 +425,106 @@ export async function processQrAttendanceScan({
 
   const deviceName = "QR Chấm Công";
   const verifyTypeName = "Mã QR Động";
-  // Cột Ghi chú để trống (undefined) cho các lượt quẹt máy QR tự động;
-  // Dành riêng cho các trường hợp đặc biệt (Admin sửa tay, quẹt ngoài vùng GPS, lỗi thiết bị...)
   const note = undefined;
 
-  // 6. Lưu bản ghi quẹt thẻ thô (Raw log):
-  // QUY TẮC CỐT LÕI: Nếu đã có lượt Ra trước đó, cập nhật đè (update in-place) vào ID cũ để luôn giữ lần quét cuối cùng là Ra!
+  // 6. Lưu bản ghi quẹt thẻ thô (truyền sẵn empTodayLogs để không query lại DB)
   const targetLogId = existingOutLog ? existingOutLog.id : undefined;
 
-  const newLog = await saveRawPunchLog({
-    id: targetLogId,
-    employee_id: employee.id,
-    employee_code: employee.employee_code || "NV",
-    employee_name: employee.full_name,
-    department: employee.department || "Phòng Kỹ Thuật",
-    date: todayStr,
-    time: vnTimeStr,
-    timestamp: `${todayStr}T${vnTimeStr}.000Z`,
-    device: deviceName,
-    machine_status: machineStatus,
-    verify_type: verifyTypeName,
-    source: "machine",
-    note: note,
-  });
+  const newLog = await saveRawPunchLog(
+    {
+      id: targetLogId,
+      employee_id: employee.id,
+      employee_code: employee.employee_code || "NV",
+      employee_name: employee.full_name,
+      department: employee.department || "Phòng Kỹ Thuật",
+      date: todayStr,
+      time: vnTimeStr,
+      timestamp: `${todayStr}T${vnTimeStr}.000Z`,
+      device: deviceName,
+      machine_status: machineStatus,
+      verify_type: verifyTypeName,
+      source: "machine",
+      note: note,
+    },
+    { knownEmpDayLogs: empTodayLogs }
+  );
 
-  // 7. Tự động tính toán lại bảng tổng hợp công của tháng này và đồng bộ sang SQL Server
-  const currentMonth = todayStr.slice(0, 7);
+  // 7. Chỉ cập nhật đúng 1 dòng cham_cong của nhân viên này trong ngày hôm nay (thay vì tính & MERGE cả tháng toàn công ty)
   try {
-    await calculateMonthlyAttendance(currentMonth);
+    const inTimeFull = isFirstPunch ? newLog.time : (firstInLog?.time || newLog.time);
+    const outTimeFull = isFirstPunch ? null : newLog.time;
+    const targetHours = shiftObj.workHours || 8.0;
+    const breakMins = shiftObj.breakTotalMinutes ?? 0;
+
+    let dayWorkHours = 0;
+    let dayWorkDay = 0;
+    let dayLateMins = lateMinutes;
+    let dayEarlyMins = earlyMinutes;
+
+    if (isFirstPunch) {
+      if (shiftObj.singlePunchCounted) {
+        dayWorkDay = 0.5;
+        dayWorkHours = Math.round((targetHours / 2) * 10) / 10;
+      }
+    } else {
+      const inM = timeStringToMinutes(inTimeFull) ?? shiftStartMins;
+      let outM = timeStringToMinutes(outTimeFull) ?? shiftEndMins;
+      if (shiftEndMins > 24 * 60 && outM < inM) outM += 24 * 60;
+      if (inM > shiftStartMins + allowGraceMins) {
+        dayLateMins = inM - shiftStartMins;
+      }
+      if (outM < shiftEndMins - allowEarlyMins) {
+        dayEarlyMins = shiftEndMins - outM;
+      }
+      const elapsed = Math.max(0, outM - inM - breakMins);
+      dayWorkHours = Math.round((elapsed / 60) * 10) / 10;
+      if (elapsed >= targetHours * 60 * 0.85) {
+        dayWorkDay = 1.0 * (shiftObj.workCoefficient || 1.0);
+      } else if (elapsed >= targetHours * 60 * 0.4) {
+        dayWorkDay = 0.5 * (shiftObj.workCoefficient || 1.0);
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const singleAttendance: AttendanceRecord = {
+      id: `att-${employee.id}-${todayStr}`,
+      employee_id: employee.id,
+      employee_code: employee.employee_code || "NV",
+      employee_name: employee.full_name,
+      department: employee.department || "Phòng Kỹ Thuật",
+      date: todayStr,
+      check_in_time: inTimeFull,
+      check_out_time: outTimeFull,
+      status: dayLateMins > 0 ? "late" : dayEarlyMins > 0 ? "early_leave" : "on_time",
+      work_hours: dayWorkHours,
+      work_day: dayWorkDay,
+      ot_hours: otHours,
+      shift_code: shiftCode,
+      leave_type: null,
+      is_paid_leave: false,
+      late_minutes: dayLateMins,
+      early_minutes: dayEarlyMins,
+      note: statusText,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    try {
+      const store = ensureDataFile();
+      const idx = store.attendance.findIndex(
+        (a) => a.id === singleAttendance.id || (a.employee_id === employee.id && a.date === todayStr)
+      );
+      if (idx >= 0) {
+        store.attendance[idx] = { ...store.attendance[idx], ...singleAttendance };
+      } else {
+        store.attendance.unshift(singleAttendance);
+      }
+      saveDataFile(store);
+    } catch {}
+
+    await syncSingleAttendanceToSql(singleAttendance);
   } catch (calcErr) {
-    console.warn("Lỗi đồng bộ bảng công tháng:", calcErr);
+    console.warn("Lỗi cập nhật bản ghi cham_cong ngày hôm nay:", calcErr);
   }
 
   // 8. Đưa vào danh sách lượt quét gần nhất của Kiosk

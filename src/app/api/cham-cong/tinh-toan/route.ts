@@ -20,9 +20,10 @@ export async function GET(request: Request) {
   const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const month = searchParams.get("month") || currentMonthStr;
   const departmentId = searchParams.get("departmentId") || undefined;
+  const syncSql = searchParams.get("sync") === "true";
 
   try {
-    const result = await calculateMonthlyAttendance(month, departmentId);
+    const result = await calculateMonthlyAttendance(month, departmentId, { syncSql });
     return NextResponse.json({ success: true, result });
   } catch (err: unknown) {
     return NextResponse.json(

@@ -1,7 +1,7 @@
 import { decodeSessionCookie, SessionUserData } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
 import Decimal from "decimal.js";
-import { getEmployees, getSalaryAdvances, getActiveDependentsCountForEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
+import { getEmployees, getSalaryAdvances, getDependentsList } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { calculateMonthlyAttendance } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import {
   CURRENT_TAX_POLICY_2026,
@@ -23,8 +23,17 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
     // Áp dụng chuẩn luật Thuế TNCN hiện hành (NQ 954/2020: 11tr bản thân, 4.4tr người phụ thuộc) cho cả H1 và H2
     const policy = period === "H2_2026" ? CURRENT_TAX_POLICY_H2_2026 : CURRENT_TAX_POLICY_2026;
 
-    // 1. Lấy danh sách nhân viên đang hoạt động (không bao gồm Super Admin kỹ thuật)
-    const allEmployees = await getEmployees();
+    // 1. Đọc song song nhân sự, bảng công tháng (chỉ đọc/tính RAM, không MERGE ngược), tạm ứng & NPT trong 1 lượt Promise.all
+    const [allEmployees, attendanceSummary, allAdvances, allDependents] = await Promise.all([
+      getEmployees(),
+      calculateMonthlyAttendance(month, undefined, { syncSql: false }).catch((err) => {
+        console.warn("Không thể tính chấm công tự động:", err);
+        return { records: [] };
+      }),
+      getSalaryAdvances(),
+      getDependentsList(),
+    ]);
+
     const activeEmployees = allEmployees.filter((emp) => {
       const roleUpper = String(emp.role || "").toUpperCase();
       return (
@@ -62,15 +71,6 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
             (user.username && emp.username?.toLowerCase() === user.username.toLowerCase())
         );
       }
-    }
-
-    // 2. Tính toán bảng tổng hợp chấm công tháng này
-    let attendanceSummary;
-    try {
-      attendanceSummary = await calculateMonthlyAttendance(month);
-    } catch (err) {
-      console.warn("Không thể tính chấm công tự động:", err);
-      attendanceSummary = { records: [] };
     }
 
     // Nhóm quẹt công theo employee_id / employee_code / full_name
@@ -151,8 +151,7 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       if (nameKey) attendanceMap.set(nameKey, item);
     }
 
-    // 3. Lấy danh sách phiếu tạm ứng lương (EWA / Advance) đã được duyệt hoặc đã giải ngân trong tháng
-    const allAdvances = await getSalaryAdvances();
+    // 3. Tổng hợp tạm ứng lương (EWA / Advance) và số NPT (từ dữ liệu đã tải song song ở bước 1)
     const advancesMap = new Map<string, number>();
 
     for (const adv of allAdvances) {
@@ -181,9 +180,16 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
       }
     }
 
-    // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine (Liên kết NPT trực tiếp từ module Người phụ thuộc)
-    const payrollInputs: PayrollInputItem[] = await Promise.all(
-      targetEmployees.map(async (emp) => {
+    const activeDependentsMap = new Map<string, number>();
+    for (const dep of allDependents) {
+      if (dep.status === "ACTIVE" && dep.employeeCode) {
+        const depCode = dep.employeeCode.trim().toUpperCase();
+        activeDependentsMap.set(depCode, (activeDependentsMap.get(depCode) || 0) + 1);
+      }
+    }
+
+    // 4. Lắp ghép dữ liệu đầu vào cho Rule Engine (Liên kết NPT trực tiếp từ dữ liệu đã nạp)
+    const payrollInputs: PayrollInputItem[] = targetEmployees.map((emp) => {
       const code = emp.employee_code?.trim();
       const name = emp.full_name?.trim().toLowerCase();
       const empId = emp.id?.trim();
@@ -292,12 +298,11 @@ async function generatePayroll(options: { month?: string; period?: Period }, use
         otNormalHours,
         otWeekendHours,
         otHolidayHours,
-        dependents: await getActiveDependentsCountForEmployee(emp.employee_code || ""),
+        dependents: activeDependentsMap.get((emp.employee_code || "").trim().toUpperCase()) ?? 0,
         advanceAmount: advance,
         note,
       };
-    })
-  );
+    });
 
     // 5. Xử lý qua Tax Rule Engine (Decimal.js 100%, không sai số dấu phẩy động)
     const batchResult = await processPayrollBatch(payrollInputs, policy);

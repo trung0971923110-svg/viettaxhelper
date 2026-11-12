@@ -1275,20 +1275,30 @@ export default function ErpAttendanceView({
     }
   }, [initialTab]);
 
-  // Tự động kiểm tra và đồng bộ 2 chiều với Microsoft SQL Server 2019 mỗi 30s
+  // Kiểm tra nhẹ lượt quẹt thẻ trong ngày khi tab đang mở (tránh kéo cả 9 bảng qua tunnel mỗi 30s)
   useEffect(() => {
     let isMounted = true;
     const interval = setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
       try {
-        const res = await fetch("/api/he-thong/dong-bo-sqlserver?action=pull");
+        const todayStr = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+        const res = await fetch(`/api/cham-cong/nhat-ky-cham-cong?fromDate=${todayStr}&toDate=${todayStr}`);
+        if (!res.ok) return;
         const json = await res.json();
-        if (json?.data?.newPunches > 0 || json?.data?.newAttendance > 0) {
-          if (isMounted && onRefreshData) {
-            onRefreshData();
-          }
+        const todayLogs: unknown[] = Array.isArray(json?.logs) ? json.logs : [];
+        const currentTodayCount = (rawPunchLogsRef.current || []).filter((l) => l.date === todayStr).length;
+        if (todayLogs.length !== currentTodayCount && isMounted && onRefreshData) {
+          onRefreshData();
         }
       } catch {}
-    }, 30000);
+    }, 45000);
 
     return () => {
       isMounted = false;

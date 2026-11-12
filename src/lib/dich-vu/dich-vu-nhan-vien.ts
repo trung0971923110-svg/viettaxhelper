@@ -1523,7 +1523,46 @@ export async function getAttendanceRecords(filter?: {
   date?: string;
   month?: string; // YYYY-MM
 }): Promise<AttendanceRecord[]> {
-  const employees = await getEmployees();
+  // Chạy song song truy vấn nhan_vien và cham_cong để giảm độ trễ qua mạng/tunnel
+  const sqlRecordsPromise = (async (): Promise<Record<string, unknown>[] | null> => {
+    try {
+      const pool = await getSqlPool();
+      let query = `
+        SELECT 
+          c.*,
+          e.full_name AS e_full_name,
+          e.employee_code AS e_code,
+          e.department AS e_department,
+          e.position AS e_position,
+          e.role AS e_role
+        FROM cham_cong c
+        LEFT JOIN nhan_vien e ON (c.employee_id = e.id OR c.employee_code = e.employee_code)
+        WHERE 1=1
+      `;
+      const req = pool.request();
+      if (filter?.employeeId) {
+        req.input("empId", sql.NVarChar(100), filter.employeeId);
+        query += " AND (c.employee_id = @empId OR c.employee_code = @empId)";
+      }
+      if (filter?.date) {
+        req.input("fDate", sql.NVarChar(50), filter.date);
+        query += " AND c.date = @fDate";
+      }
+      if (filter?.month) {
+        req.input("fMonth", sql.NVarChar(50), `${filter.month}%`);
+        query += " AND c.date LIKE @fMonth";
+      }
+      query += " ORDER BY c.date DESC, c.created_at DESC";
+
+      const res = await req.query(query);
+      return res.recordset ? (res.recordset as Record<string, unknown>[]) : null;
+    } catch (err) {
+      console.warn("Lỗi đọc cham_cong từ SQL Server, chuyển sang đọc local:", err);
+      return null;
+    }
+  })();
+
+  const [employees, sqlRows] = await Promise.all([getEmployees(), sqlRecordsPromise]);
   const empMap = new Map<string, CompanyEmployee>();
   employees.forEach((e) => {
     if (e.id) empMap.set(e.id, e);
@@ -1537,70 +1576,36 @@ export async function getAttendanceRecords(filter?: {
     }
   });
 
-  // 1. ĐỌC TRỰC TIẾP TỪ SQL SERVER 2019 LOCAL (Sử dụng LEFT JOIN nhan_vien để lấy thông tin mới nhất)
-  try {
-    const pool = await getSqlPool();
-    let query = `
-      SELECT 
-        c.*,
-        e.full_name AS e_full_name,
-        e.employee_code AS e_code,
-        e.department AS e_department,
-        e.position AS e_position,
-        e.role AS e_role
-      FROM cham_cong c
-      LEFT JOIN nhan_vien e ON (c.employee_id = e.id OR c.employee_code = e.employee_code)
-      WHERE 1=1
-    `;
-    const req = pool.request();
-    if (filter?.employeeId) {
-      req.input("empId", sql.NVarChar(100), filter.employeeId);
-      query += " AND (c.employee_id = @empId OR c.employee_code = @empId)";
-    }
-    if (filter?.date) {
-      req.input("fDate", sql.NVarChar(50), filter.date);
-      query += " AND c.date = @fDate";
-    }
-    if (filter?.month) {
-      req.input("fMonth", sql.NVarChar(50), `${filter.month}%`);
-      query += " AND c.date LIKE @fMonth";
-    }
-    query += " ORDER BY c.date DESC, c.created_at DESC";
-
-    const res = await req.query(query);
-    if (res.recordset) {
-      return res.recordset.map((r: Record<string, unknown>) => {
-        const emp =
-          empMap.get(String(r.employee_id || "")) ||
-          (r.employee_code ? empMap.get(String(r.employee_code).trim().toUpperCase()) : undefined);
-        return {
-          id: String(r.id),
-          employee_id: emp?.id || String(r.employee_id || ""),
-          employee_code: emp?.employee_code || (r.e_code ? String(r.e_code) : "") || String(r.employee_code || ""),
-          employee_name: emp?.full_name || (r.e_full_name ? String(r.e_full_name) : "") || String(r.employee_name || "Nhân viên"),
-          department: emp?.department || (r.e_department ? String(r.e_department) : "") || String(r.department || ""),
-          position: emp?.position || (r.e_position ? String(r.e_position) : "") || undefined,
-          role: emp?.role || (r.e_role ? String(r.e_role) : "") || undefined,
-          date: String(r.date || ""),
-          check_in_time: r.check_in_time ? String(r.check_in_time) : null,
-          check_out_time: r.check_out_time ? String(r.check_out_time) : null,
-          status: (r.status as AttendanceRecord["status"]) || "on_time",
-          work_hours: Number(r.work_hours) || 0,
-          work_day: Number(r.work_day) || 0,
-          ot_hours: Number(r.ot_hours) || 0,
-          shift_code: String(r.shift_code || "HC"),
-          leave_type: r.leave_type ? String(r.leave_type) : null,
-          is_paid_leave: Boolean(r.is_paid_leave),
-          late_minutes: Number(r.late_minutes) || 0,
-          early_minutes: Number(r.early_minutes) || 0,
-          note: r.note ? String(r.note) : undefined,
-          created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
-          updated_at: r.updated_at ? new Date(r.updated_at as string).toISOString() : new Date().toISOString(),
-        };
-      });
-    }
-  } catch (err) {
-    console.warn("Lỗi đọc cham_cong từ SQL Server, chuyển sang đọc local:", err);
+  if (sqlRows) {
+    return sqlRows.map((r: Record<string, unknown>) => {
+      const emp =
+        empMap.get(String(r.employee_id || "")) ||
+        (r.employee_code ? empMap.get(String(r.employee_code).trim().toUpperCase()) : undefined);
+      return {
+        id: String(r.id),
+        employee_id: emp?.id || String(r.employee_id || ""),
+        employee_code: emp?.employee_code || (r.e_code ? String(r.e_code) : "") || String(r.employee_code || ""),
+        employee_name: emp?.full_name || (r.e_full_name ? String(r.e_full_name) : "") || String(r.employee_name || "Nhân viên"),
+        department: emp?.department || (r.e_department ? String(r.e_department) : "") || String(r.department || ""),
+        position: emp?.position || (r.e_position ? String(r.e_position) : "") || undefined,
+        role: emp?.role || (r.e_role ? String(r.e_role) : "") || undefined,
+        date: String(r.date || ""),
+        check_in_time: r.check_in_time ? String(r.check_in_time) : null,
+        check_out_time: r.check_out_time ? String(r.check_out_time) : null,
+        status: (r.status as AttendanceRecord["status"]) || "on_time",
+        work_hours: Number(r.work_hours) || 0,
+        work_day: Number(r.work_day) || 0,
+        ot_hours: Number(r.ot_hours) || 0,
+        shift_code: String(r.shift_code || "HC"),
+        leave_type: r.leave_type ? String(r.leave_type) : null,
+        is_paid_leave: Boolean(r.is_paid_leave),
+        late_minutes: Number(r.late_minutes) || 0,
+        early_minutes: Number(r.early_minutes) || 0,
+        note: r.note ? String(r.note) : undefined,
+        created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+        updated_at: r.updated_at ? new Date(r.updated_at as string).toISOString() : new Date().toISOString(),
+      };
+    });
   }
 
   // 2. Fallback đọc dữ liệu local cache
@@ -2419,24 +2424,34 @@ export async function getSalaryAdvances(): Promise<SalaryAdvanceRequest[]> {
   let allAdvances: SalaryAdvanceRequest[] = [];
   let loadedFromSql = false;
 
-  // 1. Đọc trực tiếp từ CSDL SQL Server 2019 (bảng tam_ung_luong)
-  try {
-    const pool = await getSqlPool();
-    const res = await pool.request().query("SELECT * FROM tam_ung_luong ORDER BY created_at DESC");
-    if (res.recordset) {
-      loadedFromSql = true;
-      allAdvances = res.recordset.map((row: Record<string, unknown>) => mapSqlAdvanceRow(row));
+  // 1. Đọc song song tam_ung_luong và nhan_vien để giảm 1 round-trip qua tunnel
+  const sqlAdvancesPromise = (async () => {
+    try {
+      const pool = await getSqlPool();
+      const res = await pool.request().query("SELECT * FROM tam_ung_luong ORDER BY created_at DESC");
+      if (res.recordset) {
+        return res.recordset.map((row: Record<string, unknown>) => mapSqlAdvanceRow(row));
+      }
+    } catch (err) {
+      console.warn("Lỗi đọc tam_ung_luong từ SQL Server, dùng dữ liệu dự phòng:", err);
     }
-  } catch (err) {
-    console.warn("Lỗi đọc tam_ung_luong từ SQL Server, dùng dữ liệu dự phòng:", err);
+    return null;
+  })();
+
+  const [sqlAdvances, validEmployees] = await Promise.all([
+    sqlAdvancesPromise,
+    getEmployees({ includeSuperAdmin: true }),
+  ]);
+
+  if (sqlAdvances) {
+    loadedFromSql = true;
+    allAdvances = sqlAdvances;
   }
 
   // 2. Fallback chỉ khi SQL Server không khả dụng
   if (!loadedFromSql) {
     allAdvances = store.advances || DEFAULT_ADVANCES;
   }
-
-  const validEmployees = await getEmployees({ includeSuperAdmin: true });
   const validEmpIds = new Set(validEmployees.map((e) => e.id));
   const validEmpCodes = new Set(
     validEmployees.map((e) => (e.employee_code || "").trim().toUpperCase()).filter(Boolean)
