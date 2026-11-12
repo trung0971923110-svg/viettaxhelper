@@ -30,11 +30,12 @@ export function grossToNetDecimal(input: SalaryInput): SalaryResult {
   const bhtnD = bhtnBaseD.times(insuranceConfig.employeeRates.bhtn).round();
   const employeeInsuranceTotalD = bhxhD.plus(bhytD).plus(bhtnD);
 
-  // 3. Tính bảo hiểm phần Doanh nghiệp đóng (21.4%)
+  // 3. Tính bảo hiểm phần Doanh nghiệp đóng (21.5%: BHXH 17% + TNLĐ 0.5% + BHYT 3% + BHTN 1%)
   const empBhxhD = bhxhBaseD.times(insuranceConfig.employerRates.bhxh).round();
+  const empBhtnldD = bhxhBaseD.times(insuranceConfig.employerRates.bhtnld ?? 0.005).round();
   const empBhytD = bhytBaseD.times(insuranceConfig.employerRates.bhyt).round();
   const empBhtnD = bhtnBaseD.times(insuranceConfig.employerRates.bhtn).round();
-  const employerInsuranceTotalD = empBhxhD.plus(empBhytD).plus(empBhtnD);
+  const employerInsuranceTotalD = empBhxhD.plus(empBhtnldD).plus(empBhytD).plus(empBhtnD);
 
   // 4. Thu nhập trước thuế
   const preTaxIncomeD = Decimal.max(0, grossD.minus(employeeInsuranceTotalD));
@@ -85,7 +86,7 @@ export function grossToNetDecimal(input: SalaryInput): SalaryResult {
   };
 
   const employerInsurance: InsuranceBreakdown = {
-    bhxh: empBhxhD.toNumber(),
+    bhxh: empBhxhD.plus(empBhtnldD).toNumber(),
     bhyt: empBhytD.toNumber(),
     bhtn: empBhtnD.toNumber(),
     total: employerInsuranceTotalD.toNumber(),

@@ -77,7 +77,8 @@ import {
   PayrollBatchSummary,
   ContractType,
 } from "@/types/bang-luong-hang-loat";
-import { Period } from "@/types/tien-luong";
+import { AllowanceCalculationDetail } from "@/types/phu-cap";
+import { Period, Region } from "@/types/tien-luong";
 import { CompanyEmployee, UserRole } from "@/types/cham-cong";
 import AttendanceEmployeeTree from "@/components/cham-cong/cay-nhan-vien-cham-cong";
 import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
@@ -92,6 +93,7 @@ import {
 import { calculatePayrollBatchAsync } from "@/lib/tinh-thue/dong-co-bang-luong-hang-loat";
 import { formatVND, formatDeductionVND } from "@/lib/tien-ich/dinh-dang-tien-te";
 import MonthCalendarPicker from "@/components/dung-chung/chon-thang-lich";
+import PayrollPayslipModal from "@/components/bang-luong/modal-phieu-luong";
 import Link from "next/link";
 import { useAuth } from "@/hooks/dung-xac-thuc";
 
@@ -354,9 +356,13 @@ function applyAllowancesToEmployees(
       ...existingCustomItems,
       ...applicableAllowances.map((a) => {
         let finalAmount = a.amount;
-        // Tiền ăn trưa tính theo số ngày làm việc thực tế
+        // Tiền ăn trưa tính theo số ngày làm việc thực tế (Decimal.js)
         if (a.code === "MEAL" && actDays < stdDays) {
-          finalAmount = Math.round((a.amount / stdDays) * actDays);
+          finalAmount = new Decimal(a.amount)
+            .dividedBy(Math.max(1, stdDays))
+            .times(Math.max(0, actDays))
+            .round()
+            .toNumber();
         }
         // Phụ cấp chuyên cần: nếu công thực tế < 20 ngày hoặc có ghi chú vắng, cắt chuyên cần
         if (a.code === "ATTENDANCE" && (actDays < 20 || (emp.note && emp.note.includes("Vắng")))) {
@@ -398,14 +404,24 @@ function getAllowanceIcon(code: string) {
   }
 }
 
+interface SqlPayrollStatusInfo {
+  status: string;
+  id?: string;
+  transactionCode?: string;
+  paymentDate?: string;
+  paidBy?: string;
+}
+
 export default function BatchPayrollPage() {
   const router = useRouter();
-  const { user, loading: authLoading, isAdmin, isSuperAdmin } = useAuth();
+  const { user, loading: authLoading, isAdmin, isSuperAdmin, isAccountant } = useAuth();
   const isElevated = Boolean(
     isAdmin ||
     isSuperAdmin ||
-    user?.role === "ADMIN" ||
-    user?.role === "SUPER_ADMIN" ||
+    isAccountant ||
+    user?.role?.toUpperCase() === "ADMIN" ||
+    user?.role?.toUpperCase() === "SUPER_ADMIN" ||
+    user?.role?.toUpperCase() === "ACCOUNTANT" ||
     user?.username === "admin" ||
     user?.employee_code === "ADMIN01"
   );
@@ -423,8 +439,18 @@ export default function BatchPayrollPage() {
   });
   const [companyName, setCompanyName] = useState<string>("CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI");
 
-  // Kiểm tra trạng thái khóa kỳ chấm công từ Module Chấm công (ERP Freeze Period)
+  // Kiểm tra trạng thái khóa kỳ chấm công & trạng thái SQL Server (DRAFT / LOCKED / PAID)
   const [lockedAttendancePeriods, setLockedAttendancePeriods] = useState<string[]>([]);
+  const [isDbPeriodLocked, setIsDbPeriodLocked] = useState<boolean>(false);
+  const [isPeriodPaid, setIsPeriodPaid] = useState<boolean>(false);
+  const [payrollStatusMap, setPayrollStatusMap] = useState<Record<string, SqlPayrollStatusInfo>>({});
+  const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [isDisbursing, setIsDisbursing] = useState<boolean>(false);
+  const [disbursingEmpCode, setDisbursingEmpCode] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState<boolean>(false);
+  const isDirtyRef = useRef<boolean>(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -437,8 +463,8 @@ export default function BatchPayrollPage() {
   }, []);
 
   const isCurrentMonthAttendanceLocked = useMemo(() => {
-    return lockedAttendancePeriods.includes(selectedMonth);
-  }, [lockedAttendancePeriods, selectedMonth]);
+    return lockedAttendancePeriods.includes(selectedMonth) || isDbPeriodLocked || isPeriodPaid;
+  }, [lockedAttendancePeriods, selectedMonth, isDbPeriodLocked, isPeriodPaid]);
 
   const currentMonthStr = useMemo(() => {
     const d = new Date();
@@ -558,8 +584,13 @@ export default function BatchPayrollPage() {
   const [editEmpDept, setEditEmpDept] = useState<string>("");
   const [editEmpBaseSalary, setEditEmpBaseSalary] = useState<number>(0);
   const [editEmpWorkDays, setEditEmpWorkDays] = useState<number>(26);
+  const [editEmpPaidLeaveDays, setEditEmpPaidLeaveDays] = useState<number>(0);
+  const [editEmpOtNormal, setEditEmpOtNormal] = useState<number>(0);
+  const [editEmpOtWeekend, setEditEmpOtWeekend] = useState<number>(0);
+  const [editEmpOtHoliday, setEditEmpOtHoliday] = useState<number>(0);
   const [editEmpBonus, setEditEmpBonus] = useState<number>(0);
   const [editEmpAdvance, setEditEmpAdvance] = useState<number>(0);
+  const [editEmpOtherDeductions, setEditEmpOtherDeductions] = useState<number>(0);
   const [editEmpDependents, setEditEmpDependents] = useState<number>(0);
   const [editEmpContractType, setEditEmpContractType] = useState<ContractType>("OFFICIAL");
 
@@ -591,6 +622,8 @@ export default function BatchPayrollPage() {
     ) => {
       const updatedEmployees = applyAllowancesToEmployees(currentRaw, newAllowances, companyEmployeesRef.current);
       setRawEmployees(updatedEmployees);
+      isDirtyRef.current = true;
+      setIsDirty(true);
       if (updatedEmployees.length > 0) {
         const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(updatedEmployees, period);
         setCalculatedList(cList);
@@ -671,10 +704,14 @@ export default function BatchPayrollPage() {
         const compSetting = companyAllowances.find((c) => c.code === allowanceCode);
         let defaultAmt = compSetting?.amount || def?.defaultAmount || 500000;
 
-        // Riêng tiền ăn trưa tính theo tỷ lệ ngày công thực tế
+        // Riêng tiền ăn trưa tính theo tỷ lệ ngày công thực tế (Decimal.js)
         if (allowanceCode === "MEAL" && actDays < stdDays) {
           const baseMeal = compSetting?.amount || def?.defaultAmount || 730000;
-          defaultAmt = Math.round((baseMeal / stdDays) * actDays);
+          defaultAmt = new Decimal(baseMeal)
+            .dividedBy(Math.max(1, stdDays))
+            .times(Math.max(0, actDays))
+            .round()
+            .toNumber();
         }
 
         if (existingIdx >= 0) {
@@ -705,6 +742,8 @@ export default function BatchPayrollPage() {
       });
 
       setRawEmployees(updatedRaw);
+      isDirtyRef.current = true;
+      setIsDirty(true);
 
       // Tính toán lại ngay lập tức cho toàn bộ bảng lương
       const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(updatedRaw, period);
@@ -718,9 +757,60 @@ export default function BatchPayrollPage() {
     [isCurrentMonthAttendanceLocked, rawEmployees, selectedEmployeeForPayslip, companyAllowances, period]
   );
 
+  // Xử lý Lưu nháp (DRAFT) xuống SQL Server
+  const handleSaveDraft = useCallback(async () => {
+    if (!isElevated || isCurrentMonthAttendanceLocked || calculatedList.length === 0 || isSavingDraft) return;
+    setIsSavingDraft(true);
+    try {
+      const res = await fetch("/api/bang-luong/luu-bang-luong", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          month: selectedMonth,
+          period,
+          payrolls: calculatedList,
+          reason: `Lưu nháp bảng lương tháng ${selectedMonth} (${calculatedList.length} nhân sự)`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setSyncMessage({
+          type: "error",
+          text: data?.message || "Không thể lưu nháp bảng lương xuống SQL Server.",
+        });
+        return;
+      }
+
+      isDirtyRef.current = false;
+      setIsDirty(false);
+      setPayrollStatusMap((prev) => {
+        const next: Record<string, SqlPayrollStatusInfo> = { ...prev };
+        calculatedList.forEach((emp) => {
+          const existing = next[emp.employeeCode];
+          if (!existing || (existing.status !== "LOCKED" && existing.status !== "PAID")) {
+            next[emp.employeeCode] = { ...existing, status: "DRAFT" };
+          }
+        });
+        return next;
+      });
+      setSyncMessage({
+        type: "success",
+        text: data.message || `Đã lưu nháp ${calculatedList.length} phiếu lương tháng ${selectedMonth} vào SQL Server.`,
+      });
+    } catch {
+      setSyncMessage({
+        type: "error",
+        text: "Lỗi kết nối khi lưu nháp bảng lương xuống SQL Server.",
+      });
+    } finally {
+      setIsSavingDraft(false);
+    }
+  }, [isElevated, isCurrentMonthAttendanceLocked, calculatedList, isSavingDraft, selectedMonth, period]);
+
   // Xử lý Chốt & Khóa kỳ bảng lương (Freeze Period Lock)
   const handleConfirmLock = useCallback(async () => {
-    if (lockedAttendancePeriods.includes(selectedMonth)) {
+    if (isDbPeriodLocked && lockedAttendancePeriods.includes(selectedMonth)) {
       setShowLockModal(false);
       return;
     }
@@ -737,20 +827,34 @@ export default function BatchPayrollPage() {
           reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
         }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok || !resJson?.success) {
         setSyncMessage({
           type: "error",
-          text: errJson?.message || "Không thể chốt & khóa bảng lương xuống CSDL SQL Server.",
+          text: resJson?.message || "Không thể chốt & khóa bảng lương xuống CSDL SQL Server.",
         });
         return;
       }
 
-      const nextLocked = [...lockedAttendancePeriods, selectedMonth];
+      const nextLocked = lockedAttendancePeriods.includes(selectedMonth)
+        ? lockedAttendancePeriods
+        : [...lockedAttendancePeriods, selectedMonth];
       setLockedAttendancePeriods(nextLocked);
+      setIsDbPeriodLocked(true);
+      isDirtyRef.current = false;
+      setIsDirty(false);
+      setPayrollStatusMap((prev) => {
+        const next: Record<string, SqlPayrollStatusInfo> = { ...prev };
+        calculatedList.forEach((emp) => {
+          const existing = next[emp.employeeCode];
+          if (existing?.status !== "PAID") {
+            next[emp.employeeCode] = { ...existing, status: "LOCKED" };
+          }
+        });
+        return next;
+      });
       try {
         localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
-        window.dispatchEvent(new Event("storage"));
       } catch (e) {
         console.error(e);
       }
@@ -785,7 +889,7 @@ export default function BatchPayrollPage() {
         text: "Lỗi kết nối khi lưu bảng lương xuống CSDL SQL Server.",
       });
     }
-  }, [lockedAttendancePeriods, selectedMonth, period, calculatedList, user]);
+  }, [isDbPeriodLocked, lockedAttendancePeriods, selectedMonth, period, calculatedList, user]);
 
   // Xử lý Mở khóa kỳ bảng lương
   const handleConfirmUnlock = useCallback(async () => {
@@ -804,8 +908,8 @@ export default function BatchPayrollPage() {
           reason: unlockReason.trim(),
         }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+      const errJson = await res.json().catch(() => ({}));
+      if (!res.ok || !errJson?.success) {
         setSyncMessage({
           type: "error",
           text: errJson?.message || "Không thể mở khóa bảng lương trên CSDL SQL Server.",
@@ -815,9 +919,18 @@ export default function BatchPayrollPage() {
 
       const nextLocked = lockedAttendancePeriods.filter((m) => m !== selectedMonth);
       setLockedAttendancePeriods(nextLocked);
+      setIsDbPeriodLocked(false);
+      setPayrollStatusMap((prev) => {
+        const next: Record<string, SqlPayrollStatusInfo> = { ...prev };
+        Object.keys(next).forEach((code) => {
+          if (next[code]?.status === "LOCKED") {
+            next[code] = { ...next[code], status: "DRAFT" };
+          }
+        });
+        return next;
+      });
       try {
         localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
-        window.dispatchEvent(new Event("storage"));
       } catch (e) {
         console.error(e);
       }
@@ -865,8 +978,14 @@ export default function BatchPayrollPage() {
       if (!confirm(`Bạn có chắc chắn muốn xóa nhân sự [${calcEmp.employeeCode}] ${calcEmp.fullName} khỏi bảng lương tháng ${selectedMonth}?`)) {
         return;
       }
-      const nextRaw = rawEmployees.filter((r) => r.rowNumber !== calcEmp.rowNumber && r.employeeCode !== calcEmp.employeeCode);
+      const nextRaw = rawEmployees.filter((r) =>
+        calcEmp.employeeCode
+          ? r.employeeCode.toUpperCase() !== calcEmp.employeeCode.toUpperCase()
+          : r.rowNumber !== calcEmp.rowNumber
+      );
       setRawEmployees(nextRaw);
+      isDirtyRef.current = true;
+      setIsDirty(true);
       if (nextRaw.length > 0) {
         const rawWithAllowances = applyAllowancesToEmployees(nextRaw, companyAllowancesRef.current, companyEmployeesRef.current);
         const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
@@ -878,7 +997,7 @@ export default function BatchPayrollPage() {
       }
       setSyncMessage({
         type: "success",
-        text: `Đã xóa nhân sự [${calcEmp.employeeCode}] ${calcEmp.fullName} khỏi bảng lương tháng ${selectedMonth}.`,
+        text: `Đã xóa nhân sự [${calcEmp.employeeCode}] ${calcEmp.fullName} khỏi bảng lương tháng ${selectedMonth}. Bấm "Lưu nháp" để ghi nhận vào SQL Server.`,
       });
     },
     [isCurrentMonthAttendanceLocked, rawEmployees, selectedMonth, period]
@@ -891,7 +1010,11 @@ export default function BatchPayrollPage() {
         alert(`Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể sửa đổi dữ liệu!`);
         return;
       }
-      const foundRaw = rawEmployees.find((r) => r.rowNumber === calcEmp.rowNumber || r.employeeCode === calcEmp.employeeCode);
+      const foundRaw = rawEmployees.find((r) =>
+        calcEmp.employeeCode
+          ? r.employeeCode.toUpperCase() === calcEmp.employeeCode.toUpperCase()
+          : r.rowNumber === calcEmp.rowNumber
+      );
       const target = foundRaw || ({
         rowNumber: calcEmp.rowNumber,
         employeeCode: calcEmp.employeeCode,
@@ -901,13 +1024,15 @@ export default function BatchPayrollPage() {
         contractType: calcEmp.contractType || "OFFICIAL",
         baseSalary: calcEmp.baseSalary || 0,
         actualWorkDays: calcEmp.actualWorkDays !== undefined ? calcEmp.actualWorkDays : 26,
+        paidLeaveDays: calcEmp.paidLeaveDays || 0,
         taxableAllowances: 0,
         nonTaxableAllowances: 0,
-        otNormalHours: 0,
-        otWeekendHours: 0,
-        otHolidayHours: 0,
-        bonusAmount: 0,
-        advanceAmount: 0,
+        otNormalHours: calcEmp.otNormalHours || 0,
+        otWeekendHours: calcEmp.otWeekendHours || 0,
+        otHolidayHours: calcEmp.otHolidayHours || 0,
+        bonusAmount: calcEmp.bonusAmount || 0,
+        advanceAmount: calcEmp.advanceAmount || 0,
+        otherDeductions: calcEmp.otherDeductions || 0,
         dependents: calcEmp.dependentsCount || 0,
       } as RawEmployeeRow);
 
@@ -916,8 +1041,13 @@ export default function BatchPayrollPage() {
       setEditEmpDept(target.department);
       setEditEmpBaseSalary(target.baseSalary);
       setEditEmpWorkDays(target.actualWorkDays !== undefined ? target.actualWorkDays : 26);
+      setEditEmpPaidLeaveDays(target.paidLeaveDays || 0);
+      setEditEmpOtNormal(target.otNormalHours || 0);
+      setEditEmpOtWeekend(target.otWeekendHours || 0);
+      setEditEmpOtHoliday(target.otHolidayHours || 0);
       setEditEmpBonus(target.bonusAmount || 0);
       setEditEmpAdvance(target.advanceAmount || 0);
+      setEditEmpOtherDeductions(target.otherDeductions || 0);
       setEditEmpDependents(target.dependents || 0);
       setEditEmpContractType(target.contractType || "OFFICIAL");
     },
@@ -934,17 +1064,48 @@ export default function BatchPayrollPage() {
       if (!editingEmployee) return;
 
       const nextRaw = rawEmployees.map((r) => {
-        if (r.rowNumber === editingEmployee.rowNumber) {
+        const isMatch = editingEmployee.employeeCode
+          ? r.employeeCode.toUpperCase() === editingEmployee.employeeCode.toUpperCase()
+          : r.rowNumber === editingEmployee.rowNumber;
+        if (isMatch) {
+          const stdDays = r.standardWorkDays && r.standardWorkDays > 0 ? r.standardWorkDays : 26;
+          let nextAllowanceItems = r.allowanceItems;
+          if (r.hasCustomAllowances && Array.isArray(r.allowanceItems) && editEmpWorkDays !== r.actualWorkDays) {
+            const mealSetting = companyAllowancesRef.current.find((a) => a.code === "MEAL");
+            const baseMeal = mealSetting?.amount || 730000;
+            nextAllowanceItems = r.allowanceItems.map((it) =>
+              it.code === "MEAL"
+                ? {
+                    ...it,
+                    amount:
+                      editEmpWorkDays < stdDays
+                        ? new Decimal(baseMeal)
+                            .dividedBy(Math.max(1, stdDays))
+                            .times(Math.max(0, editEmpWorkDays))
+                            .round()
+                            .toNumber()
+                        : baseMeal,
+                  }
+                : it
+            );
+          }
+
           return {
             ...r,
             fullName: editEmpName.trim() || r.fullName,
             department: editEmpDept.trim() || r.department,
-            baseSalary: editEmpBaseSalary,
-            actualWorkDays: editEmpWorkDays,
-            bonusAmount: editEmpBonus,
-            advanceAmount: editEmpAdvance,
-            dependents: editEmpDependents,
+            baseSalary: Math.max(0, editEmpBaseSalary),
+            actualWorkDays: Math.max(0, editEmpWorkDays),
+            paidLeaveDays: Math.max(0, editEmpPaidLeaveDays),
+            otNormalHours: Math.max(0, editEmpOtNormal),
+            otWeekendHours: Math.max(0, editEmpOtWeekend),
+            otHolidayHours: Math.max(0, editEmpOtHoliday),
+            bonusAmount: Math.max(0, editEmpBonus),
+            advanceAmount: Math.max(0, editEmpAdvance),
+            otherDeductions: Math.max(0, editEmpOtherDeductions),
+            dependents: Math.max(0, editEmpDependents),
             contractType: editEmpContractType,
+            allowanceItems: nextAllowanceItems,
           };
         }
         return r;
@@ -952,6 +1113,8 @@ export default function BatchPayrollPage() {
 
       const rawWithAllowances = applyAllowancesToEmployees(nextRaw, companyAllowancesRef.current, companyEmployeesRef.current);
       setRawEmployees(rawWithAllowances);
+      isDirtyRef.current = true;
+      setIsDirty(true);
       const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
       setCalculatedList(cList);
       setSummary(cSum);
@@ -970,8 +1133,13 @@ export default function BatchPayrollPage() {
       editEmpDept,
       editEmpBaseSalary,
       editEmpWorkDays,
+      editEmpPaidLeaveDays,
+      editEmpOtNormal,
+      editEmpOtWeekend,
+      editEmpOtHoliday,
       editEmpBonus,
       editEmpAdvance,
+      editEmpOtherDeductions,
       editEmpDependents,
       editEmpContractType,
       period,
@@ -1004,11 +1172,11 @@ export default function BatchPayrollPage() {
         department: newEmpDept.trim() || "Phòng Kỹ Thuật",
         region: "I",
         contractType: newEmpContractType,
-        baseSalary: newEmpBaseSalary,
-        actualWorkDays: newEmpWorkDays,
-        bonusAmount: newEmpBonus,
-        advanceAmount: newEmpAdvance,
-        dependents: newEmpDependents,
+        baseSalary: Math.max(0, newEmpBaseSalary),
+        actualWorkDays: Math.max(0, newEmpWorkDays),
+        bonusAmount: Math.max(0, newEmpBonus),
+        advanceAmount: Math.max(0, newEmpAdvance),
+        dependents: Math.max(0, newEmpDependents),
         taxableAllowances: 0,
         nonTaxableAllowances: 0,
         otNormalHours: 0,
@@ -1019,6 +1187,8 @@ export default function BatchPayrollPage() {
       const nextList = [...rawEmployees, newRaw];
       const rawWithAllowances = applyAllowancesToEmployees(nextList, companyAllowancesRef.current, companyEmployeesRef.current);
       setRawEmployees(rawWithAllowances);
+      isDirtyRef.current = true;
+      setIsDirty(true);
       const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
       setCalculatedList(cList);
       setSummary(cSum);
@@ -1129,10 +1299,216 @@ export default function BatchPayrollPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 0. Hàm trích xuất & tính toán tự động từ Chấm công, Nhân sự và Tạm ứng ERP
-  const fetchPayrollFromERP = useCallback(async (silent = false) => {
-    if (isSyncingRef.current) return;
+  // 0. Hàm ánh xạ dữ liệu phiếu lương đã lưu trong SQL Server sang state UI (Single Source of Truth)
+  const mapSqlPayrollRecordsToUi = useCallback(
+    (records: Record<string, unknown>[], fallbackPeriod: Period): {
+      rawRows: RawEmployeeRow[];
+      calcRows: CalculatedEmployeePayroll[];
+      summary: PayrollBatchSummary;
+      statusMap: Record<string, SqlPayrollStatusInfo>;
+    } => {
+      const toNum = (v: unknown, def = 0): number => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : def;
+      };
+      const statusMap: Record<string, SqlPayrollStatusInfo> = {};
+      const departments: { [dept: string]: number } = {};
 
+      const calcRows: CalculatedEmployeePayroll[] = records.map((rec, idx) => {
+        const rowNumber = idx + 1;
+        const employeeCode = String(rec.employee_code || "").trim();
+        const fullName = formatFullName(String(rec.employee_name || employeeCode || "Nhân viên"));
+        const department = String(rec.department || "Phòng ban chung");
+        departments[department] = (departments[department] || 0) + 1;
 
+        let breakdown: AllowanceCalculationDetail[] = [];
+        if (typeof rec.allowance_breakdown === "string" && rec.allowance_breakdown.trim()) {
+          try {
+            const parsed = JSON.parse(rec.allowance_breakdown);
+            if (Array.isArray(parsed)) {
+              breakdown = parsed as AllowanceCalculationDetail[];
+            }
+          } catch {
+            // ignore invalid breakdown JSON
+          }
+        }
+
+        const stdDays = Math.max(1, toNum(rec.standard_work_days, 26));
+        const actDays = Math.max(0, toNum(rec.actual_work_days, 0));
+        const paidLeaveDays = Math.max(0, toNum(rec.paid_leave_days, 0));
+        const unpaidLeaveDays = Math.max(0, toNum(rec.unpaid_leave_days, 0));
+        const otNormalHours = Math.max(0, toNum(rec.ot_normal_hours, 0));
+        const otWeekendHours = Math.max(0, toNum(rec.ot_weekend_hours, 0));
+        const otHolidayHours = Math.max(0, toNum(rec.ot_holiday_hours, 0));
+        const totalOTHours = toNum(
+          rec.total_ot_hours,
+          new Decimal(otNormalHours).plus(otWeekendHours).plus(otHolidayHours).toDecimalPlaces(1).toNumber()
+        );
+        const standardWorkHours = new Decimal(stdDays).times(8).toDecimalPlaces(1).toNumber();
+        const actualWorkHours = new Decimal(actDays).times(8).toDecimalPlaces(1).toNumber();
+        const totalWorkHours = new Decimal(actualWorkHours).plus(totalOTHours).toDecimalPlaces(1).toNumber();
+
+        const grossSalary = toNum(rec.gross_salary, 0);
+        const totalInsuranceEmployer = toNum(rec.insurance_employer, 0);
+        const personalDeduction = toNum(rec.personal_deduction, 0);
+        const dependentDeduction = toNum(rec.dependent_deduction, 0);
+        const finalTakeHome = toNum(rec.final_take_home, 0);
+        const isNegativeTakeHome = Boolean(rec.is_negative_take_home) || finalTakeHome < 0;
+        const clawbackAmount = toNum(rec.clawback_amount, isNegativeTakeHome ? Math.abs(finalTakeHome) : 0);
+
+        statusMap[employeeCode] = {
+          status: String(rec.status || "DRAFT"),
+          id: rec.user_id ? String(rec.user_id) : undefined,
+          transactionCode: rec.transaction_code ? String(rec.transaction_code) : undefined,
+          paymentDate: rec.payment_date ? String(rec.payment_date) : undefined,
+          paidBy: rec.paid_by ? String(rec.paid_by) : undefined,
+        };
+
+        return {
+          rowNumber,
+          employeeCode,
+          fullName,
+          department,
+          position: rec.position ? String(rec.position) : "Nhân viên",
+          role: rec.role ? String(rec.role) : "EMPLOYEE",
+          region: (String(rec.region || "I") as Region),
+          contractType: (String(rec.contract_type || "OFFICIAL") as ContractType),
+          standardWorkDays: stdDays,
+          actualWorkDays: actDays,
+          paidLeaveDays,
+          unpaidLeaveDays,
+          standardWorkHours,
+          actualWorkHours,
+          totalWorkHours,
+          baseSalary: toNum(rec.base_salary, 0),
+          actualBaseSalary: toNum(rec.actual_base_salary, 0),
+          taxableAllowances: toNum(rec.taxable_allowances, 0),
+          nonTaxableAllowances: toNum(rec.non_taxable_allowances, 0),
+          totalAllowances: toNum(rec.total_allowances, 0),
+          bonusAmount: toNum(rec.bonus_amount, 0),
+          otherDeductions: toNum(rec.other_deductions, 0),
+          allowanceBreakdown: breakdown,
+          hourlyRate: toNum(rec.hourly_rate, 0),
+          otNormalHours,
+          otWeekendHours,
+          otHolidayHours,
+          totalOTHours,
+          otNormalAmount: toNum(rec.ot_normal_amount, 0),
+          otWeekendAmount: toNum(rec.ot_weekend_amount, 0),
+          otHolidayAmount: toNum(rec.ot_holiday_amount, 0),
+          totalOTAmount: toNum(rec.total_ot_amount, 0),
+          otExemptAmount: toNum(rec.ot_exempt_amount, 0),
+          otTaxableAmount: toNum(rec.ot_taxable_amount, 0),
+          grossSalary,
+          bhxhEmployee: toNum(rec.bhxh_employee, 0),
+          bhytEmployee: toNum(rec.bhyt_employee, 0),
+          bhtnEmployee: toNum(rec.bhtn_employee, 0),
+          totalInsuranceEmployee: toNum(rec.insurance_employee, toNum(rec.insurance_amount, 0)),
+          isInsuranceExemptDueToUnpaidLeave: Boolean(rec.is_insurance_exempt),
+          bhxhEmployer: toNum(rec.bhxh_employer, 0),
+          bhytEmployer: toNum(rec.bhyt_employer, 0),
+          bhtnEmployer: toNum(rec.bhtn_employer, 0),
+          bhtnldEmployer: toNum(rec.bhtnld_employer, 0),
+          totalInsuranceEmployer,
+          totalEmployerCost: new Decimal(grossSalary).plus(totalInsuranceEmployer).round().toNumber(),
+          personalDeduction,
+          dependentsCount: toNum(rec.dependents, 0),
+          dependentDeduction,
+          totalDeductions: new Decimal(personalDeduction).plus(dependentDeduction).round().toNumber(),
+          taxCalculationMethod: (String(rec.tax_calculation_method || "PROGRESSIVE") as "PROGRESSIVE" | "FLAT_10"),
+          taxableIncome: toNum(rec.taxable_income, 0),
+          assessableIncome: toNum(rec.assessable_income, 0),
+          pitAmount: toNum(rec.tax_amount, 0),
+          advanceAmount: toNum(rec.advance_amount, 0),
+          netSalary: toNum(rec.net_salary, 0),
+          finalTakeHome,
+          isNegativeTakeHome,
+          clawbackAmount,
+          bankAccountNumber: rec.bank_account_number ? String(rec.bank_account_number) : undefined,
+          bankName: rec.bank_name ? String(rec.bank_name) : undefined,
+          note: rec.note ? String(rec.note) : undefined,
+        };
+      });
+
+      const rawRows: RawEmployeeRow[] = calcRows.map((c) => ({
+        rowNumber: c.rowNumber,
+        employeeCode: c.employeeCode,
+        fullName: c.fullName,
+        department: c.department,
+        position: c.position,
+        role: c.role,
+        contractType: c.contractType,
+        region: c.region,
+        baseSalary: c.baseSalary,
+        taxableAllowances: c.taxableAllowances,
+        nonTaxableAllowances: c.nonTaxableAllowances,
+        bonusAmount: c.bonusAmount || 0,
+        otherDeductions: c.otherDeductions || 0,
+        allowanceItems: (c.allowanceBreakdown || []).map((b) => ({
+          code: b.code,
+          amount: b.totalAmount,
+          customName: b.name,
+          note: b.note,
+        })),
+        hasCustomAllowances: (c.allowanceBreakdown || []).length > 0,
+        standardWorkDays: c.standardWorkDays,
+        actualWorkDays: c.actualWorkDays,
+        paidLeaveDays: c.paidLeaveDays,
+        otNormalHours: c.otNormalHours || 0,
+        otWeekendHours: c.otWeekendHours || 0,
+        otHolidayHours: c.otHolidayHours || 0,
+        dependents: c.dependentsCount,
+        advanceAmount: c.advanceAmount,
+        bankAccountNumber: c.bankAccountNumber,
+        bankName: c.bankName,
+        note: c.note,
+      }));
+
+      const sumD = (picker: (item: CalculatedEmployeePayroll) => number): number =>
+        calcRows.reduce((acc, item) => acc.plus(new Decimal(picker(item) || 0)), new Decimal(0)).round().toNumber();
+
+      const resolvedPeriod = (String(records[0]?.period || fallbackPeriod) as Period);
+      const summaryObj: PayrollBatchSummary = {
+        period: resolvedPeriod,
+        totalEmployees: calcRows.length,
+        totalGross: sumD((i) => i.grossSalary),
+        totalBaseSalary: sumD((i) => i.baseSalary),
+        totalActualBaseSalary: sumD((i) => i.actualBaseSalary),
+        totalBonus: sumD((i) => i.bonusAmount || 0),
+        totalOtherDeductions: sumD((i) => i.otherDeductions || 0),
+        totalNegativeClawback: sumD((i) => (i.isNegativeTakeHome && i.clawbackAmount ? i.clawbackAmount : 0)),
+        totalAllowances: sumD((i) => i.totalAllowances),
+        totalTaxExemptAllowances: sumD((i) => i.nonTaxableAllowances),
+        totalTaxableAllowances: sumD((i) => i.taxableAllowances),
+        totalOTAmount: sumD((i) => i.totalOTAmount),
+        totalOTExempt: sumD((i) => i.otExemptAmount),
+        totalEmployeeInsurance: sumD((i) => i.totalInsuranceEmployee),
+        totalEmployerInsurance: sumD((i) => i.totalInsuranceEmployer),
+        totalEmployerCost: sumD((i) => i.totalEmployerCost),
+        totalPIT: sumD((i) => i.pitAmount),
+        totalAdvance: sumD((i) => i.advanceAmount),
+        totalNet: sumD((i) => i.netSalary),
+        totalFinalTakeHome: sumD((i) => i.finalTakeHome),
+        totalBankPayout: sumD((i) => (i.finalTakeHome > 0 ? i.finalTakeHome : 0)),
+        departments,
+      };
+
+      return { rawRows, calcRows, summary: summaryObj, statusMap };
+    },
+    []
+  );
+
+  // 0.1 Hàm trích xuất: ưu tiên đọc dữ liệu đã lưu/chốt từ SQL Server; nếu chưa có hoặc forceRecalculate=true mới tính mới từ Chấm công
+  const fetchPayrollFromERP = useCallback(async (silent = false, forceRecalculate = false) => {
+    if (silent && (isDirtyRef.current || isDbPeriodLocked || isPeriodPaid || dataSource === "custom_file")) {
+      return;
+    }
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     isSyncingRef.current = true;
     if (!silent) {
@@ -1140,9 +1516,52 @@ export default function BatchPayrollPage() {
       setSyncMessage(null);
     }
     try {
+      // 1) Đọc bản lưu/chốt trong SQL Server nếu không yêu cầu tính lại cưỡng bức
+      if (!forceRecalculate) {
+        const savedRes = await fetch(`/api/bang-luong/luu-bang-luong?month=${encodeURIComponent(selectedMonth)}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (savedRes.ok) {
+          const savedData = await savedRes.json().catch(() => null);
+          if (savedData?.success && Array.isArray(savedData.records) && savedData.records.length > 0) {
+            const { rawRows, calcRows, summary: dbSum, statusMap } = mapSqlPayrollRecordsToUi(
+              savedData.records as Record<string, unknown>[],
+              period
+            );
+            setRawEmployees(rawRows);
+            setCalculatedList(calcRows);
+            setSummary(dbSum);
+            setPayrollStatusMap(statusMap);
+            setIsDbPeriodLocked(Boolean(savedData.isLocked));
+            setIsPeriodPaid(Boolean(savedData.isPaid));
+            isDirtyRef.current = false;
+            setIsDirty(false);
+            setFileName(`Bang_Luong_SQL_${selectedMonth}.xlsx`);
+            setFileSize(`${calcRows.length} nhân sự`);
+            setValidationErrors([]);
+            setLastSyncedAt(new Date());
+
+            if (!silent) {
+              setSyncMessage({
+                type: "success",
+                text: savedData.isPaid
+                  ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHI TRẢ tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
+                  : savedData.isLocked
+                  ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHỐT KHÓA tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
+                  : `Đã tải ${calcRows.length} phiếu lương bản nháp đã lưu tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`,
+              });
+            }
+            return;
+          }
+        }
+      }
+
+      // 2) Fallback: Tính toán tự động từ Chấm công + Nhân sự + Tạm ứng EWA
       const res = await fetch("/api/bang-luong/tao-tu-cham-cong", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           month: selectedMonth,
           period,
@@ -1156,6 +1575,11 @@ export default function BatchPayrollPage() {
 
       const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current, companyEmployeesRef.current);
       setRawEmployees(rawWithAllowances);
+      setIsDbPeriodLocked(false);
+      setIsPeriodPaid(false);
+      setPayrollStatusMap({});
+      isDirtyRef.current = false;
+      setIsDirty(false);
       setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
       setFileSize(`${rawWithAllowances.length} nhân sự`);
       
@@ -1173,6 +1597,9 @@ export default function BatchPayrollPage() {
         });
       }
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       if (!silent) {
         setSyncMessage({
           type: "error",
@@ -1180,36 +1607,166 @@ export default function BatchPayrollPage() {
         });
       }
     } finally {
-      isSyncingRef.current = false;
-      if (!silent) {
-        setIsSyncingERP(false);
+      if (abortControllerRef.current === controller) {
+        isSyncingRef.current = false;
+        if (!silent) {
+          setIsSyncingERP(false);
+        }
       }
     }
-  }, [companyName, selectedMonth, period]);
+  }, [selectedMonth, period, dataSource, isDbPeriodLocked, isPeriodPaid, mapSqlPayrollRecordsToUi]);
 
-  // 1. Tự động đồng bộ khi vào trang hoặc khi đổi tháng / kỳ tính thuế / nguồn dữ liệu (KHÔNG để rawEmployees vào deps để tránh loop)
+  // Chi trả lương hàng loạt hoặc từng nhân sự cho kỳ đã Chốt & Khóa
+  const handleDisbursePayroll = useCallback(async () => {
+    if (!isElevated || isDisbursing) return;
+    if (!isDbPeriodLocked && !isCurrentMonthAttendanceLocked) {
+      alert(`Vui lòng bấm "Chốt & Khóa Kỳ" để lưu trạng thái LOCKED xuống SQL Server trước khi chi trả lương!`);
+      return;
+    }
+    const payable = calculatedList.filter(
+      (emp) => emp.finalTakeHome > 0 && payrollStatusMap[emp.employeeCode]?.status !== "PAID"
+    );
+    if (payable.length === 0) {
+      alert("Không có nhân sự nào còn khoản thực lĩnh dương chưa chi trả trong kỳ này.");
+      return;
+    }
+    const totalPayout = payable
+      .reduce((acc, e) => acc.plus(new Decimal(e.finalTakeHome || 0)), new Decimal(0))
+      .round()
+      .toNumber();
+    if (
+      !confirm(
+        `Xác nhận CHI TRẢ LƯƠNG kỳ ${selectedMonth} cho ${payable.length} nhân sự (Tổng thực lĩnh: ${formatVND(totalPayout)}) và gửi email thông báo?`
+      )
+    ) {
+      return;
+    }
+
+    setIsDisbursing(true);
+    try {
+      const payloadEmployees = payable.map((emp) => {
+        const matched = companyEmployeesRef.current.find(
+          (ce) => (ce.employee_code || "").toUpperCase() === emp.employeeCode.toUpperCase()
+        );
+        return {
+          id: matched?.id || emp.employeeCode,
+          netSalary: emp.finalTakeHome,
+        };
+      });
+
+      const res = await fetch("/api/bang-luong/chi-tra", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          month: selectedMonth,
+          employees: payloadEmployees,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setSyncMessage({
+          type: "error",
+          text: data?.message || "Không thể hoàn tất chi trả lương.",
+        });
+        await fetchPayrollFromERP(true, false);
+        return;
+      }
+
+      await fetchPayrollFromERP(true, false);
+      setSyncMessage({
+        type: "success",
+        text: data.message || `Đã chi trả lương thành công cho ${payable.length} nhân sự kỳ ${selectedMonth}.`,
+      });
+    } catch {
+      setSyncMessage({
+        type: "error",
+        text: "Lỗi kết nối khi thực hiện chi trả lương.",
+      });
+    } finally {
+      setIsDisbursing(false);
+    }
+  }, [isElevated, isDisbursing, isDbPeriodLocked, isCurrentMonthAttendanceLocked, calculatedList, payrollStatusMap, selectedMonth, fetchPayrollFromERP]);
+
+  const handleDisburseSingleEmployee = useCallback(
+    async (emp: CalculatedEmployeePayroll) => {
+      if (!isElevated || disbursingEmpCode || isDisbursing) return;
+      if (!isDbPeriodLocked && !isCurrentMonthAttendanceLocked) {
+        alert(`Vui lòng bấm "Chốt & Khóa Kỳ" trước khi chi trả lương cho ${emp.fullName}!`);
+        return;
+      }
+      if (emp.finalTakeHome <= 0) {
+        alert("Nhân sự này có thực lĩnh <= 0đ nên không thể tạo lệnh chi.");
+        return;
+      }
+      if (!confirm(`Xác nhận chi trả lương ${formatVND(emp.finalTakeHome)} cho [${emp.employeeCode}] ${emp.fullName}?`)) {
+        return;
+      }
+
+      setDisbursingEmpCode(emp.employeeCode);
+      try {
+        const matched = companyEmployeesRef.current.find(
+          (ce) => (ce.employee_code || "").toUpperCase() === emp.employeeCode.toUpperCase()
+        );
+        const res = await fetch("/api/bang-luong/chi-tra", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            employeeId: matched?.id || emp.employeeCode,
+            month: selectedMonth,
+            netSalary: emp.finalTakeHome,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.success) {
+          setSyncMessage({
+            type: "error",
+            text: data?.message || data?.error || `Không thể chi trả lương cho ${emp.employeeCode}.`,
+          });
+          return;
+        }
+        await fetchPayrollFromERP(true, false);
+        setSyncMessage({
+          type: "success",
+          text: data.message || `Đã chi trả lương ${formatVND(emp.finalTakeHome)} cho ${emp.fullName}.`,
+        });
+      } catch {
+        setSyncMessage({
+          type: "error",
+          text: `Lỗi kết nối khi chi trả lương cho ${emp.employeeCode}.`,
+        });
+      } finally {
+        setDisbursingEmpCode(null);
+      }
+    },
+    [isElevated, disbursingEmpCode, isDisbursing, isDbPeriodLocked, isCurrentMonthAttendanceLocked, selectedMonth, fetchPayrollFromERP]
+  );
+
+  // 1. Tự động đồng bộ khi vào trang hoặc khi đổi tháng / kỳ tính thuế / nguồn dữ liệu
   useEffect(() => {
     if (dataSource === "system") {
-      fetchPayrollFromERP(false);
+      fetchPayrollFromERP(false, false);
     }
-  }, [selectedMonth, period, dataSource, fetchPayrollFromERP]);
+  }, [selectedMonth, dataSource, fetchPayrollFromERP]);
 
   // Lắng nghe tín hiệu cập nhật nhân sự toàn cục (Single Source of Truth) để làm mới bảng lương
   useEffect(() => {
     const handleEmployeeUpdated = () => {
       fetchCompanyEmployees();
-      if (dataSource === "system") {
-        fetchPayrollFromERP(true);
+      if (dataSource === "system" && !isCurrentMonthAttendanceLocked && !isDirtyRef.current) {
+        fetchPayrollFromERP(true, false);
       }
     };
     window.addEventListener("employee_updated", handleEmployeeUpdated);
     return () => {
       window.removeEventListener("employee_updated", handleEmployeeUpdated);
     };
-  }, [fetchCompanyEmployees, fetchPayrollFromERP, dataSource]);
+  }, [fetchCompanyEmployees, fetchPayrollFromERP, dataSource, isCurrentMonthAttendanceLocked]);
 
-  // 2. Tự động tính lại khi đổi kỳ thuế H1/H2 nếu đang dùng file Excel tải lên
+  // 2. Tự động tính lại khi đổi kỳ thuế H1/H2 nếu đang dùng file Excel tải lên hoặc đang tính mới chưa chốt
+  const prevPeriodRef = useRef<Period>(period);
   useEffect(() => {
+    if (prevPeriodRef.current === period) return;
+    prevPeriodRef.current = period;
     if (dataSource === "custom_file" && rawEmployees.length > 0) {
       calculatePayrollBatchAsync(rawEmployees, period)
         .then(({ calculatedList: rList, summary: rSum }) => {
@@ -1218,7 +1775,7 @@ export default function BatchPayrollPage() {
         })
         .catch(() => {});
     }
-  }, [period]);
+  }, [period, dataSource, rawEmployees]);
 
   // 3. Tự động cập nhật ngầm liên tục: khi quay lại tab, khi có sự kiện chấm công/lưu trữ, và polling định kỳ 30s
   useEffect(() => {
@@ -1226,25 +1783,32 @@ export default function BatchPayrollPage() {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        fetchPayrollFromERP(true);
+        fetchPayrollFromERP(true, false);
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    const handleStorage = () => {
-      fetchPayrollFromERP(true);
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.key === "erp_attendance_locked_periods" && ev.newValue) {
+        try {
+          setLockedAttendancePeriods(JSON.parse(ev.newValue));
+        } catch {
+          // ignore
+        }
+      }
+      fetchPayrollFromERP(true, false);
     };
     window.addEventListener("storage", handleStorage);
 
     const handleAttendanceUpdated = () => {
-      fetchPayrollFromERP(true);
+      fetchPayrollFromERP(true, true);
     };
     window.addEventListener("attendance_updated", handleAttendanceUpdated);
 
     // Tự động đồng bộ ngầm định kỳ mỗi 30 giây khi tab đang hiển thị
     const autoSyncInterval = setInterval(() => {
       if (document.visibilityState === "visible") {
-        fetchPayrollFromERP(true);
+        fetchPayrollFromERP(true, false);
       }
     }, 30000);
 
@@ -1262,7 +1826,7 @@ export default function BatchPayrollPage() {
       return;
     }
     setDataSource("system");
-    fetchPayrollFromERP(false);
+    fetchPayrollFromERP(false, true);
   };
 
   // In Phiếu Lương Cá Nhân Chuyên Nghiệp (Isolated Iframe Print Engine - Chống trang trắng 100%)
@@ -1549,8 +2113,14 @@ export default function BatchPayrollPage() {
   // Lọc dữ liệu kết quả để hiển thị bảng theo Cây nhân sự & Phòng ban
   const filteredCalculated = useMemo(() => {
     return calculatedList.filter((item: CalculatedEmployeePayroll) => {
-      // 0. Lọc ẩn nhân sự 0 ngày công và 0đ lương (nếu bật toggle)
-      if (hideZeroWorkDays && (item.actualWorkDays ?? 0) === 0 && (item.grossSalary ?? 0) === 0) {
+      // 0. Lọc ẩn nhân sự 0 ngày công và 0đ lương (nhưng KHÔNG ẩn nếu phát sinh Tạm ứng / Âm lương cần thu hồi)
+      if (
+        hideZeroWorkDays &&
+        (item.actualWorkDays ?? 0) === 0 &&
+        (item.grossSalary ?? 0) === 0 &&
+        (item.advanceAmount ?? 0) === 0 &&
+        !item.isNegativeTakeHome
+      ) {
         return false;
       }
 
@@ -1587,14 +2157,32 @@ export default function BatchPayrollPage() {
     });
   }, [calculatedList, searchTerm, treeSelectedEmpId, treeSelectedDept, treeSelectedEmp, selectedDept, hideZeroWorkDays, isElevated, user]);
 
-  // Tổng hợp quỹ lương động theo kết quả lọc (Cây nhân sự / Bộ phận / Tìm kiếm)
+  // Đếm số lượng nhân sự có 0 ngày công, 0đ lương và không phát sinh tạm ứng trong kỳ
+  const zeroWorkDaysCount = useMemo(() => {
+    return calculatedList.filter(
+      (emp) =>
+        (emp.actualWorkDays ?? 0) === 0 &&
+        (emp.grossSalary ?? 0) === 0 &&
+        (emp.advanceAmount ?? 0) === 0 &&
+        !emp.isNegativeTakeHome
+    ).length;
+  }, [calculatedList]);
+
+  // Tổng hợp quỹ lương động theo kết quả lọc (Cây nhân sự / Bộ phận / Tìm kiếm / Ẩn 0 công)
   const displaySummary = useMemo((): PayrollBatchSummary | null => {
     if (!summary) return null;
-    if (isElevated && !treeSelectedEmpId && !treeSelectedDept && selectedDept === "all" && !searchTerm) {
+    if (
+      isElevated &&
+      !treeSelectedEmpId &&
+      !treeSelectedDept &&
+      selectedDept === "all" &&
+      !searchTerm &&
+      (!hideZeroWorkDays || zeroWorkDaysCount === 0)
+    ) {
       return summary;
     }
     const sumDecimal = (picker: (item: CalculatedEmployeePayroll) => number): number =>
-      filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(picker(item) || 0)), new Decimal(0)).toNumber();
+      filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(picker(item) || 0)), new Decimal(0)).round().toNumber();
 
     const totalGross = sumDecimal((item) => item.grossSalary);
     const totalBaseSalary = sumDecimal((item) => item.baseSalary);
@@ -1606,6 +2194,7 @@ export default function BatchPayrollPage() {
     const totalNet = sumDecimal((item) => item.netSalary);
     const totalAdvance = sumDecimal((item) => item.advanceAmount);
     const totalFinalTakeHome = sumDecimal((item) => item.finalTakeHome);
+    const totalBankPayout = sumDecimal((item) => (item.finalTakeHome > 0 ? item.finalTakeHome : 0));
     const totalEmployerCost = sumDecimal((item) => item.totalEmployerCost);
 
     const totalBonus = sumDecimal((item) => item.bonusAmount || 0);
@@ -1641,16 +2230,20 @@ export default function BatchPayrollPage() {
       totalAdvance,
       totalNet,
       totalFinalTakeHome,
+      totalBankPayout,
       departments,
     };
-  }, [summary, filteredCalculated, treeSelectedEmpId, treeSelectedDept, selectedDept, searchTerm]);
-
-  // Đếm số lượng nhân sự có 0 ngày công và 0đ lương trong kỳ
-  const zeroWorkDaysCount = useMemo(() => {
-    return calculatedList.filter(
-      (emp) => (emp.actualWorkDays ?? 0) === 0 && (emp.grossSalary ?? 0) === 0
-    ).length;
-  }, [calculatedList]);
+  }, [
+    summary,
+    filteredCalculated,
+    isElevated,
+    treeSelectedEmpId,
+    treeSelectedDept,
+    selectedDept,
+    searchTerm,
+    hideZeroWorkDays,
+    zeroWorkDaysCount,
+  ]);
 
   const totalErrors = validationErrors.filter((e) => e.severity === "error").length;
   const totalWarnings = validationErrors.filter((e) => e.severity === "warning").length;
@@ -1750,7 +2343,7 @@ export default function BatchPayrollPage() {
   // =========================================================================
   if (!isElevated) {
     return (
-      <div className="w-full max-w-7xl 2xl:max-w-[1700px] mx-auto px-3 sm:px-4 md:px-6 py-4 space-y-6 font-sans">
+      <div className={`w-full max-w-7xl 2xl:max-w-[1700px] mx-auto px-3 sm:px-4 md:px-6 py-4 space-y-6 font-sans ${selectedEmployeeForPayslip ? "is-printing-payslip" : ""}`}>
         {/* Header phiếu lương cá nhân chuẩn Desktop ERP */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -1772,7 +2365,7 @@ export default function BatchPayrollPage() {
             </div>
           </div>
 
-          <div className="print:hidden flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap shrink-0 overflow-x-auto pb-0.5 sm:pb-0">
+          <div className="print:hidden flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap shrink-0 pb-0.5 sm:pb-0">
             {/* Bộ chọn tháng */}
             <MonthCalendarPicker
               value={selectedMonth}
@@ -1812,6 +2405,23 @@ export default function BatchPayrollPage() {
             </button>
           </div>
         </div>
+
+        {/* Thông báo lỗi tải dữ liệu (nếu có) */}
+        {syncMessage && syncMessage.type === "error" && (
+          <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 font-medium">
+              <XCircle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
+              <span>{syncMessage.text}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => fetchPayrollFromERP(false, false)}
+              className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
 
         {/* Trạng thái Loading hoặc Empty */}
         {isSyncingERP ? (
@@ -1934,7 +2544,8 @@ export default function BatchPayrollPage() {
 
                   {/* Chú thích định mức áp dụng */}
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 text-[10.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    <strong>Định mức áp dụng:</strong> Giảm trừ bản thân 11.000.000 đ/tháng. Giảm trừ người phụ thuộc 4.400.000 đ/tháng. Trần BHXH/BHYT: 46.800.000 đ.
+                    <strong>Định mức áp dụng:</strong> Giảm trừ bản thân 11.000.000 đ/tháng. Giảm trừ người phụ thuộc 4.400.000 đ/tháng. Trần BHXH/BHYT:{" "}
+                    {period === "H2_2026" ? "50.600.000 đ (H2/2026)" : "46.800.000 đ (H1/2026)"}.
                   </div>
                 </div>
 
@@ -2069,7 +2680,7 @@ export default function BatchPayrollPage() {
                             <span>
                               {isInsuranceExempt
                                 ? "Miễn đóng BH (Nghỉ không lương >= 14 ngày hoặc Hợp đồng thử việc)"
-                                : "Đóng theo lương thực tế (tối đa bằng mức trần 46.8Tr)"}
+                                : `Đóng theo lương thực tế (tối đa bằng mức trần ${period === "H2_2026" ? "50.6Tr" : "46.8Tr"})`}
                             </span>
                           </div>
                           <div className="pl-5 text-[11px] text-slate-400">
@@ -2158,64 +2769,31 @@ export default function BatchPayrollPage() {
                             </div>
 
                             <div className="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800">
-                              <div className="pt-2 flex items-center justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                  <ForkKnife size={13} className="text-emerald-600" />
-                                  <span>Ăn trưa / giữa ca (MEAL)</span>
-                                </span>
-                                <div className="text-right">
-                                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                    {formatVND(myPayslip.nonTaxableAllowances > 0 ? Math.min(myPayslip.nonTaxableAllowances, 730_000) : 0)}
+                              {exemptAllowancesList.length > 0 ? (
+                                exemptAllowancesList.map((alw) => (
+                                  <div key={alw.code} className="pt-2 flex items-center justify-between gap-2">
+                                    <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+                                      {getAllowanceIcon(alw.name)}
+                                      <span className="truncate">{alw.name} ({alw.code})</span>
+                                    </span>
+                                    <div className="text-right shrink-0">
+                                      <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                                        {formatVND(alw.taxExemptAmount)}
+                                      </span>
+                                      {alw.note && (
+                                        <span className="text-[10px] text-slate-400 block truncate max-w-[180px]">{alw.note}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="pt-2 flex items-center justify-between">
+                                  <span className="text-slate-500 dark:text-slate-400">Tổng phụ cấp miễn thuế TNCN trong kỳ</span>
+                                  <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                                    {formatVND(myPayslip.nonTaxableAllowances)}
                                   </span>
-                                  <span className="text-[10px] text-slate-400 block">Trần miễn: 730k/tháng</span>
                                 </div>
-                              </div>
-
-                              <div className="pt-2 flex items-center justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                  <TShirt size={13} className="text-emerald-600" />
-                                  <span>Trang phục (UNIFORM)</span>
-                                </span>
-                                <div className="text-right">
-                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
-                                  <span className="text-[10px] text-slate-400 block">Trần miễn: 5tr/năm (~416k/th)</span>
-                                </div>
-                              </div>
-
-                              <div className="pt-2 flex items-center justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                  <PhoneCall size={13} className="text-emerald-600" />
-                                  <span>Điện thoại / Liên lạc (PHONE)</span>
-                                </span>
-                                <div className="text-right">
-                                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                    {formatVND(Math.max(0, (myPayslip.nonTaxableAllowances || 0) - 730_000))}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 block">Khoán chi miễn 100%</span>
-                                </div>
-                              </div>
-
-                              <div className="pt-2 flex items-center justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                  <Car size={13} className="text-emerald-600" />
-                                  <span>Xăng xe / Đi lại (TRANSPORT)</span>
-                                </span>
-                                <div className="text-right">
-                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
-                                  <span className="text-[10px] text-slate-400 block">Khoán công tác có chứng từ</span>
-                                </div>
-                              </div>
-
-                              <div className="pt-2 flex items-center justify-between">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                  <HouseLine size={13} className="text-emerald-600" />
-                                  <span>Hỗ trợ Nhà ở / Thuê nhà (HOUSING)</span>
-                                </span>
-                                <div className="text-right">
-                                  <span className="font-mono font-bold text-slate-900 dark:text-white">0 đ</span>
-                                  <span className="text-[10px] text-slate-400 block">Tính thuế tối đa 15% TNCT khác</span>
-                                </div>
-                              </div>
+                              )}
                             </div>
                           </div>
                         )}
@@ -2319,11 +2897,11 @@ export default function BatchPayrollPage() {
                             Kết quả quy đổi Gross ➔ Net
                           </span>
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white tabular-nums">
                               {myPayslip.isNegativeTakeHome
-                                ? "Lương Thực Nhận: 0 đ"
+                                ? `Lương Thực Nhận: 0 đ (Nợ tạm ứng ${formatVND(myPayslip.clawbackAmount ?? Math.abs(myPayslip.finalTakeHome))})`
                                 : hasBank
-                                ? `Lương Thực Nhận (NET): ${formatVND(myPayslip.netSalary)}`
+                                ? `Thực Lĩnh Chuyển Khoản: ${formatVND(myPayslip.finalTakeHome)}`
                                 : `Thực Lĩnh Chi Tiền Mặt: ${formatVND(myPayslip.finalTakeHome)}`}
                             </h3>
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs">
@@ -2381,7 +2959,7 @@ export default function BatchPayrollPage() {
                             {formatVND(myPayslip.totalEmployerCost ?? ((myPayslip.grossSalary || 0) + (myPayslip.totalInsuranceEmployer || 0)))}
                           </span>
                           <span className="text-[9px] text-slate-400 font-mono block mt-0.5">
-                            (Gross + 22% BH DN)
+                            (Gross + 21.5% BH DN)
                           </span>
                         </div>
                       </div>
@@ -3067,6 +3645,19 @@ export default function BatchPayrollPage() {
             </div>
           </div>
         )}
+
+        {selectedEmployeeForPayslip && (
+          <PayrollPayslipModal
+            employee={selectedEmployeeForPayslip}
+            selectedMonth={selectedMonth}
+            isElevated={false}
+            isLocked={isCurrentMonthAttendanceLocked}
+            allowanceOptions={FULL_ALLOWANCE_OPTIONS}
+            onClose={() => setSelectedEmployeeForPayslip(null)}
+            onPrint={handlePrintPayslip}
+            onToggleAllowance={handleToggleEmployeeAllowance}
+          />
+        )}
       </div>
     );
   }
@@ -3341,8 +3932,8 @@ export default function BatchPayrollPage() {
 
       {/* BỐ CỤC CHÍNH: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (TRÁI) + BẢNG LƯƠNG & KPI (PHẢI) */}
       <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start print:mt-0 print:block print:w-full">
-        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHỈ CHO ADMIN */}
-        {isAdmin && (
+        {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHO ADMIN & KẾ TOÁN */}
+        {isElevated && (
           <div className={`${isTreeCollapsed ? "w-12" : "w-full lg:w-72 2xl:w-80 3xl:w-88"} shrink-0 sticky top-20 transition-all duration-200 print:hidden`}>
             <AttendanceEmployeeTree
               employees={treeEmployees}
@@ -3353,7 +3944,7 @@ export default function BatchPayrollPage() {
               onSelectAll={handleSelectAllTree}
               onRefresh={fetchCompanyEmployees}
               title="Cơ cấu Lương & Nhân sự"
-              isAdmin={isAdmin}
+              isAdmin={isElevated}
               isCollapsible={true}
               isCollapsed={isTreeCollapsed}
               onToggleCollapse={() => setIsTreeCollapsed(!isTreeCollapsed)}
@@ -3364,7 +3955,7 @@ export default function BatchPayrollPage() {
         {/* CỘT PHẢI: BANNER PHẠM VI LỌC + BẢNG LƯƠNG & KPI (TỰ ĐỘNG LẤP ĐẦY KHÔNG GIAN CÒN LẠI) */}
         <div className="flex-1 min-w-0 space-y-6 w-full min-h-[calc(100vh-180px)] print:min-h-0 print:space-y-0 print:w-full print:block">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
-          {isAdmin && (treeSelectedDept || treeSelectedEmp) && (
+          {isElevated && (treeSelectedDept || treeSelectedEmp) && (
             <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs print:hidden">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold text-emerald-800 dark:text-emerald-300">
@@ -3451,6 +4042,16 @@ export default function BatchPayrollPage() {
                       <RefreshCw size={12} />
                       <span>Quay lại Dữ liệu Hệ thống</span>
                     </button>
+                    {syncMessage && (
+                      <span className={`inline-flex items-center gap-1 font-medium ${syncMessage.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-800 dark:text-emerald-300"}`}>
+                        {syncMessage.type === "error" ? (
+                          <XCircle size={14} className="shrink-0 text-red-600 dark:text-red-400" />
+                        ) : (
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        <span className="truncate max-w-xs sm:max-w-sm">{syncMessage.text}</span>
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -3543,14 +4144,22 @@ export default function BatchPayrollPage() {
 
           {/* TRẠNG THÁI CHƯA CÓ DỮ LIỆU */}
           {!isSyncingERP && !isProcessing && rawEmployees.length === 0 && (
-            <div className="p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center flex flex-col items-center justify-center gap-2">
+            <div className="p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center flex flex-col items-center justify-center gap-3">
               <Info size={28} className="text-slate-400 opacity-60" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                 Chưa có dữ liệu bảng lương cho tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}
               </p>
               <p className="text-xs text-slate-400 max-w-md">
-                Vui lòng chọn tháng khác bằng bộ chọn tháng phía trên hoặc bấm "Tải file Excel khác" để tính toán ngay.
+                Vui lòng chọn tháng khác bằng bộ chọn tháng phía trên, bấm nút đồng bộ lại ERP hoặc chọn &quot;Tải file Excel khác&quot;.
               </p>
+              <button
+                type="button"
+                onClick={() => fetchPayrollFromERP(false, true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+              >
+                <RefreshCw size={14} />
+                <span>Tải lại từ ERP</span>
+              </button>
             </div>
           )}
 {/* BƯỚC 3: TỔNG QUAN TÀI CHÍNH TOÀN CÔNG TY (KPI DASHBOARD) */}
@@ -3731,8 +4340,19 @@ export default function BatchPayrollPage() {
                 </span>
                 <Sparkles size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" weight="fill" />
               </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate my-1">
-                {formatVND(activeSummary.totalFinalTakeHome)}
+              <p
+                className="text-lg font-bold tracking-tight font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate my-1"
+                title={
+                  activeSummary.totalNegativeClawback > 0
+                    ? `Tổng lệnh chuyển khoản ngân hàng thực tế (>= 0): ${formatVND(activeSummary.totalBankPayout ?? activeSummary.totalFinalTakeHome)} | Số dư bù trừ ròng: ${formatVND(activeSummary.totalFinalTakeHome)}`
+                    : "Tổng tiền thực lĩnh chi trả"
+                }
+              >
+                {formatVND(
+                  activeSummary.totalNegativeClawback > 0
+                    ? activeSummary.totalBankPayout ?? activeSummary.totalFinalTakeHome
+                    : activeSummary.totalFinalTakeHome
+                )}
               </p>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate block">
                 {activeSummary.totalNegativeClawback > 0 ? (
@@ -3745,21 +4365,34 @@ export default function BatchPayrollPage() {
               </span>
             </div>
 
-            {/* 7. Chi Phí Doanh Nghiệp (22% Bảo hiểm + 2% KPCĐ NĐ 191/2013) */}
-            <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1 2xl:col-span-1 p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate" title="Chi phí trích theo lương gồm 22% BHXH/BHYT/BHTN + 2% Kinh phí công đoàn theo NĐ 191/2013/NĐ-CP">
-                  7. CHI PHÍ DN (24%)
-                </span>
-                <Buildings size={15} className="text-slate-400 dark:text-slate-500 shrink-0" weight="duotone" />
-              </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1" title="Tổng chi phí = Lương Gross + 22% Bảo hiểm DN + 2% Kinh phí công đoàn">
-                {formatVND(activeSummary.totalEmployerCost + Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}
-              </p>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block" title={`Bảo hiểm DN đóng 22%: ${formatVND(activeSummary.totalEmployerInsurance)} | Kinh phí công đoàn 2%: ${formatVND(Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}`}>
-                BH (22%): {formatVND(activeSummary.totalEmployerInsurance)} • CĐ (2%): {formatVND(Math.round(activeSummary.totalEmployerInsurance / 0.22 * 0.02))}
-              </span>
-            </div>
+            {/* 7. Chi Phí Doanh Nghiệp (21.5% Bảo hiểm + 2% KPCĐ NĐ 191/2013) */}
+            {(() => {
+              const unionFee = new Decimal(activeSummary.totalEmployerInsurance || 0)
+                .dividedBy(0.215)
+                .times(0.02)
+                .round()
+                .toNumber();
+              const totalCompanyCostWithUnion = new Decimal(activeSummary.totalEmployerCost || 0)
+                .plus(unionFee)
+                .round()
+                .toNumber();
+              return (
+                <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1 2xl:col-span-1 p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate" title="Chi phí trích theo lương gồm 21.5% BHXH/BHYT/BHTN/TNLĐ + 2% Kinh phí công đoàn theo NĐ 191/2013/NĐ-CP">
+                      7. CHI PHÍ DN (23.5%)
+                    </span>
+                    <Buildings size={15} className="text-slate-400 dark:text-slate-500 shrink-0" weight="duotone" />
+                  </div>
+                  <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1" title="Tổng chi phí = Lương Gross + 21.5% Bảo hiểm DN + 2% Kinh phí công đoàn">
+                    {formatVND(totalCompanyCostWithUnion)}
+                  </p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate block" title={`Bảo hiểm DN đóng 21.5%: ${formatVND(activeSummary.totalEmployerInsurance)} | Kinh phí công đoàn 2%: ${formatVND(unionFee)}`}>
+                    BH (21.5%): {formatVND(activeSummary.totalEmployerInsurance)} • CĐ (2%): {formatVND(unionFee)}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
           )}
 
@@ -4077,7 +4710,7 @@ export default function BatchPayrollPage() {
 
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
+              <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400 self-end sm:self-center">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
                   <Receipt size={14} className="text-emerald-500" />
                   <span>Bấm vào nhân sự để xem Phiếu lương Gross - Net</span>
@@ -4086,38 +4719,75 @@ export default function BatchPayrollPage() {
                   Hiển thị <strong>{filteredCalculated.length}</strong> / {calculatedList.length} nhân sự
                 </span>
                 {isElevated && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isCurrentMonthAttendanceLocked) {
-                        setShowUnlockModal(true);
-                      } else {
-                        setShowLockModal(true);
-                      }
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 border ml-1 ${
-                      isCurrentMonthAttendanceLocked
-                        ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100"
-                        : "bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white border-amber-600 shadow-amber-500/20"
-                    }`}
-                    title={
-                      isCurrentMonthAttendanceLocked
-                        ? `Kỳ ${selectedMonth} đang KHÓA. Nhấn để mở khóa điều chỉnh.`
-                        : `Bấm để Chốt & Khóa kỳ ${selectedMonth} (ngăn sửa công/lương).`
-                    }
-                  >
-                    {isCurrentMonthAttendanceLocked ? (
+                  <>
+                    {!isCurrentMonthAttendanceLocked && (
                       <>
-                        <LockKeyOpen size={14} weight="bold" className="text-rose-600 dark:text-rose-400" />
-                        <span>Mở Khóa Kỳ</span>
-                      </>
-                    ) : (
-                      <>
-                        <LockKey size={14} weight="fill" />
-                        <span>Chốt &amp; Khóa Kỳ</span>
+                        <button
+                          type="button"
+                          onClick={() => setIsAddModalOpen(true)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer active:scale-95"
+                          title="Thêm nhân sự mới vào bảng lương kỳ này"
+                        >
+                          <Plus size={14} weight="bold" />
+                          <span>Thêm NV</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingDraft || calculatedList.length === 0}
+                          onClick={handleSaveDraft}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-2xs transition-all cursor-pointer active:scale-95"
+                          title={isDirty ? "Có thay đổi chưa lưu xuống SQL Server" : "Lưu bảng lương bản nháp xuống SQL Server"}
+                        >
+                          <Database size={14} weight="bold" />
+                          <span>{isSavingDraft ? "Đang lưu..." : isDirty ? "Lưu Nháp*" : "Lưu Nháp"}</span>
+                        </button>
                       </>
                     )}
-                  </button>
+                    {isCurrentMonthAttendanceLocked && !isPeriodPaid && (
+                      <button
+                        type="button"
+                        disabled={isDisbursing}
+                        onClick={handleDisbursePayroll}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white shadow-2xs transition-all cursor-pointer active:scale-95"
+                        title="Thực hiện chi trả lương & gửi email xác nhận cho các nhân sự đã chốt"
+                      >
+                        <Bank size={14} weight="bold" />
+                        <span>{isDisbursing ? "Đang chi trả..." : "Chi Trả Lương"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isCurrentMonthAttendanceLocked) {
+                          setShowUnlockModal(true);
+                        } else {
+                          setShowLockModal(true);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 border ${
+                        isCurrentMonthAttendanceLocked
+                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100"
+                          : "bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white border-amber-600 shadow-amber-500/20"
+                      }`}
+                      title={
+                        isCurrentMonthAttendanceLocked
+                          ? `Kỳ ${selectedMonth} đang KHÓA. Nhấn để mở khóa điều chỉnh.`
+                          : `Bấm để Chốt & Khóa kỳ ${selectedMonth} (ngăn sửa công/lương).`
+                      }
+                    >
+                      {isCurrentMonthAttendanceLocked ? (
+                        <>
+                          <LockKeyOpen size={14} weight="bold" className="text-rose-600 dark:text-rose-400" />
+                          <span>Mở Khóa Kỳ</span>
+                        </>
+                      ) : (
+                        <>
+                          <LockKey size={14} weight="fill" />
+                          <span>Chốt &amp; Khóa Kỳ</span>
+                        </>
+                      )}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -4209,9 +4879,12 @@ export default function BatchPayrollPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredCalculated.map((emp) => (
+                    filteredCalculated.map((emp) => {
+                      const rowSqlInfo = payrollStatusMap[emp.employeeCode];
+                      const rowStatus = rowSqlInfo?.status || "NONE";
+                      return (
                       <tr
-                        key={emp.rowNumber}
+                        key={emp.employeeCode || emp.rowNumber}
                         onClick={() => setSelectedEmployeeForPayslip(emp)}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                       >
@@ -4226,6 +4899,21 @@ export default function BatchPayrollPage() {
                                 Thử việc 10%
                               </span>
                             ) : null}
+                            {rowStatus === "PAID" && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300/80 shrink-0" title={rowSqlInfo?.transactionCode ? `Mã GD: ${rowSqlInfo.transactionCode}` : "Đã chi trả lương"}>
+                                Đã chi trả
+                              </span>
+                            )}
+                            {rowStatus === "LOCKED" && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300/80 shrink-0">
+                                Đã chốt
+                              </span>
+                            )}
+                            {rowStatus === "DRAFT" && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-300/80 shrink-0">
+                                Nháp SQL
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-2.5 py-2.5 min-w-[110px] max-w-[140px] truncate text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80" title={emp.department}>
@@ -4239,10 +4927,12 @@ export default function BatchPayrollPage() {
                             <div className="flex items-center justify-center gap-1">
                               <button
                                 type="button"
-                                disabled={isCurrentMonthAttendanceLocked}
+                                disabled={isCurrentMonthAttendanceLocked || rowStatus === "PAID"}
                                 onClick={() => handleOpenEditModal(emp)}
                                 title={
-                                  isCurrentMonthAttendanceLocked
+                                  rowStatus === "PAID"
+                                    ? "Phiếu lương đã chi trả, không thể sửa!"
+                                    : isCurrentMonthAttendanceLocked
                                     ? `Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể chỉnh sửa!`
                                     : "Sửa thông tin lương, ngày công & thưởng"
                                 }
@@ -4252,10 +4942,12 @@ export default function BatchPayrollPage() {
                               </button>
                               <button
                                 type="button"
-                                disabled={isCurrentMonthAttendanceLocked}
+                                disabled={isCurrentMonthAttendanceLocked || rowStatus === "PAID"}
                                 onClick={() => handleDeleteEmployee(emp)}
                                 title={
-                                  isCurrentMonthAttendanceLocked
+                                  rowStatus === "PAID"
+                                    ? "Phiếu lương đã chi trả, không thể xóa!"
+                                    : isCurrentMonthAttendanceLocked
                                     ? `Kỳ lương Tháng ${selectedMonth} đã khóa chốt công. Không thể xóa!`
                                     : "Xóa nhân sự khỏi bảng lương"
                                 }
@@ -4263,6 +4955,17 @@ export default function BatchPayrollPage() {
                               >
                                 <Trash size={14} weight="bold" />
                               </button>
+                              {(rowStatus === "LOCKED" || isDbPeriodLocked) && rowStatus !== "PAID" && emp.finalTakeHome > 0 && (
+                                <button
+                                  type="button"
+                                  disabled={disbursingEmpCode === emp.employeeCode || isDisbursing}
+                                  onClick={() => handleDisburseSingleEmployee(emp)}
+                                  title={`Chi trả lương ${formatVND(emp.finalTakeHome)} cho ${emp.fullName}`}
+                                  className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 disabled:opacity-40 transition-all cursor-pointer active:scale-95"
+                                >
+                                  <Bank size={14} weight="bold" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         )}
@@ -4474,7 +5177,8 @@ export default function BatchPayrollPage() {
                           ) : null}
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
                 {filteredCalculated.length > 0 && activeSummary && (
@@ -4491,7 +5195,7 @@ export default function BatchPayrollPage() {
                         <td className="px-2 py-3 min-w-[80px] border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50"></td>
                       )}
                       <td className="px-2 py-3 text-center min-w-[90px] font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50" title="Tổng ngày công thực tế của các nhân sự hiển thị">
-                        {filteredCalculated.reduce((sum, item) => sum + (item.actualWorkDays ?? 26), 0)} công
+                        {filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(item.actualWorkDays ?? 0)), new Decimal(0)).toDecimalPlaces(1).toNumber()} công
                       </td>
                       <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalActualBaseSalary || activeSummary.totalBaseSalary)}
@@ -4525,7 +5229,7 @@ export default function BatchPayrollPage() {
                         {formatVND(activeSummary.totalEmployeeInsurance)}
                       </td>
                       <td className="px-1.5 py-3 text-center w-16 min-w-16 font-mono font-bold text-slate-700 dark:text-slate-300 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                        {filteredCalculated.reduce((sum, item) => sum + (item.dependentsCount || 0), 0)}
+                        {filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(item.dependentsCount || 0)), new Decimal(0)).toNumber()}
                       </td>
                       <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-purple-700 dark:text-purple-400 border-t-2 border-slate-300 dark:border-slate-700 bg-purple-50/40 dark:bg-purple-950/20">
                         {formatVND(activeSummary.totalPIT)}
@@ -5169,7 +5873,7 @@ export default function BatchPayrollPage() {
                       <div className="p-3 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex justify-between items-center border border-slate-200/60 dark:border-slate-700/60 print:p-2 print:border-slate-300 print:break-inside-avoid print:bg-white">
                         <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                           <Building2 size={14} className="text-slate-500 shrink-0" />
-                          <span>IV. TỔNG CHI PHÍ NHÂN SỰ DOANH NGHIỆP (Gross + 22% BH NSDLĐ):</span>
+                          <span>IV. TỔNG CHI PHÍ NHÂN SỰ DOANH NGHIỆP (Gross + 21.5% BH NSDLĐ):</span>
                         </span>
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
                           {formatVND(selectedEmployeeForPayslip.totalEmployerCost)}
@@ -5630,6 +6334,55 @@ export default function BatchPayrollPage() {
               </div>
 
               <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Nghỉ hưởng lương / Phép năm (ngày)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="31"
+                  value={editEmpPaidLeaveDays}
+                  onChange={(e) => setEditEmpPaidLeaveDays(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Giờ OT ngày thường (150%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtNormal}
+                  onChange={(e) => setEditEmpOtNormal(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Giờ OT ngày nghỉ (200%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtWeekend}
+                  onChange={(e) => setEditEmpOtWeekend(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Giờ OT ngày lễ (300%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtHoliday}
+                  onChange={(e) => setEditEmpOtHoliday(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Thưởng hiệu quả / KPI (VNĐ)</label>
                 <CurrencyInput
                   value={editEmpBonus}
@@ -5644,6 +6397,16 @@ export default function BatchPayrollPage() {
                 <CurrencyInput
                   value={editEmpAdvance}
                   onChange={(val) => setEditEmpAdvance(val)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Khấu trừ khác (VNĐ)</label>
+                <CurrencyInput
+                  value={editEmpOtherDeductions}
+                  onChange={(val) => setEditEmpOtherDeductions(val)}
                   placeholder="0"
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:ring-2 focus:ring-blue-500"
                 />

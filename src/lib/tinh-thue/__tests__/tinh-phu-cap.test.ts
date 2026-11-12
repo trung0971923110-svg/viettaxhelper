@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calculateAllowances, STANDARD_ALLOWANCE_CATALOG } from "../tinh-phu-cap";
+import { calculateAllowances, calculateAllowancesForPayroll, STANDARD_ALLOWANCE_CATALOG } from "../tinh-phu-cap";
 
 describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
   it("should have all 9 standard catalog items covering 3 groups", () => {
@@ -174,6 +174,44 @@ describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
         position: "Kế toán viên",
         role: "EMPLOYEE",
       })).toBe(false);
+    });
+  });
+
+  describe("Edge cases: HOUSING cap & negative/zero values", () => {
+    it("HOUSING khi thu nhập chịu thuế khác = 0đ thì đưa vào chịu thuế (không chia cho 0 / không NaN)", () => {
+      const zeroOther = calculateAllowances({ HOUSING: 2_000_000 }, 0);
+      expect(zeroOther.totalTaxable).toBe(2_000_000);
+      expect(zeroOther.totalTaxExempt).toBe(0);
+      expect(zeroOther.totalAmount).toBe(2_000_000);
+    });
+
+    it("calculateAllowancesForPayroll tính HOUSING 15% bao gồm cả phụ cấp chịu thuế khác", () => {
+      const res = calculateAllowancesForPayroll(
+        [
+          { code: "ATTENDANCE", amount: 1_000_000 },
+          { code: "HOUSING", amount: 4_000_000 },
+        ],
+        19_000_000
+      );
+      // Tổng TNCT khác = 19,000,000 + 1,000,000 = 20,000,000 -> 15% = 3,000,000
+      const housing = res.items.find((i) => i.code === "HOUSING");
+      expect(housing?.taxableAmount).toBe(3_000_000);
+      expect(housing?.taxExemptAmount).toBe(1_000_000);
+      expect(res.totalAmount).toBe(5_000_000);
+      expect(res.totalTaxable + res.totalTaxExempt).toBe(res.totalAmount);
+    });
+
+    it("Giá trị âm hoặc 0đ không gây NaN hoặc cộng âm", () => {
+      const res = calculateAllowances(
+        [
+          { code: "MEAL", amount: -500_000 },
+          { code: "PHONE", amount: 0 },
+        ],
+        10_000_000
+      );
+      expect(res.totalAmount).toBe(0);
+      expect(res.totalTaxExempt).toBe(0);
+      expect(res.totalTaxable).toBe(0);
     });
   });
 });

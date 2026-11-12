@@ -1,20 +1,48 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { authorizeRoles } from "@/lib/xac-thuc";
 import { disburseSalaryPayment } from "@/lib/dich-vu/dich-vu-nhan-vien";
 
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const DisburseEmployeeSchema = z.object({
+  id: z.string().trim().min(1).optional(),
+  employeeId: z.string().trim().min(1).optional(),
+  netSalary: z.coerce.number().min(0).finite().optional(),
+  net: z.coerce.number().min(0).finite().optional(),
+  note: z.string().max(1000).optional(),
+});
+
+const DisburseBodySchema = z.object({
+  employeeId: z.string().trim().min(1).optional(),
+  month: z.string().regex(MONTH_REGEX, "Kỳ lương month phải có định dạng YYYY-MM"),
+  netSalary: z.coerce.number().min(0).finite().optional(),
+  note: z.string().max(1000).optional(),
+  employees: z.array(DisburseEmployeeSchema).optional(),
+});
+
 /**
- * POST /api/payroll/disburse
+ * POST /api/bang-luong/chi-tra
  * Quyền: ACCOUNTANT hoặc SUPER_ADMIN
- * Thực hiện chuyển khoản/giải ngân lương tháng cho nhân viên và tự động gửi email thông báo
+ * Thực hiện chuyển khoản/giải ngân lương tháng đã CHỐT cho nhân viên và tự động gửi email thông báo
  */
 export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authUser) => {
   try {
-    const body = await request.json();
-    const { employeeId, month, netSalary, reviewer, employees } = body;
+    const rawBody = await request.json().catch(() => null);
+    const parsed = DisburseBodySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || "Dữ liệu yêu cầu chi trả lương không hợp lệ.",
+        },
+        { status: 400 }
+      );
+    }
 
-    const reviewerName =
-      reviewer || authUser.full_name || authUser.username || "Kế toán trưởng";
-    const selectedMonth = month || "2026-09";
+    const { employeeId, month: selectedMonth, netSalary, employees, note } = parsed.data;
+    // Khóa danh tính người duyệt chi theo tài khoản đang đăng nhập (không tin giá trị reviewer từ client)
+    const reviewerName = authUser.full_name || authUser.username || "Kế toán trưởng";
 
     // 1. Trường hợp chi trả hàng loạt cho danh sách nhân viên
     if (Array.isArray(employees) && employees.length > 0) {
@@ -25,8 +53,21 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
       let failedCount = 0;
 
       for (const emp of employees) {
+        const targetId = emp.id || emp.employeeId;
+        if (!targetId) {
+          failedCount++;
+          results.push({
+            success: false,
+            transactionCode: "",
+            employeeName: "",
+            amount: 0,
+            error: "Thiếu mã định danh nhân viên trong danh sách chi trả.",
+          });
+          continue;
+        }
+
         const res = await disburseSalaryPayment({
-          employeeId: emp.id || emp.employeeId,
+          employeeId: targetId,
           month: selectedMonth,
           netSalary: emp.netSalary ?? emp.net,
           reviewer: reviewerName,
@@ -55,7 +96,7 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
             summary: { total: results.length, succeededCount, failedCount, emailsSent, emailsSkipped },
             results,
           },
-          { status: 500 }
+          { status: 400 }
         );
       }
 
@@ -89,7 +130,7 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
       month: selectedMonth,
       netSalary,
       reviewer: reviewerName,
-      note: body.note || `Chi trả tiền lương kỳ Tháng ${selectedMonth.slice(5)}/${selectedMonth.slice(0, 4)}`,
+      note: note || `Chi trả tiền lương kỳ Tháng ${selectedMonth.slice(5)}/${selectedMonth.slice(0, 4)}`,
     });
 
     if (!result.success) {
@@ -121,7 +162,7 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
   } catch (error: unknown) {
     console.error("[Payroll Disburse API] Lỗi:", error);
     return NextResponse.json(
-      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Lỗi xử lý chuyển lương" },
+      { success: false, message: "Lỗi máy chủ khi xử lý chuyển lương" },
       { status: 500 }
     );
   }

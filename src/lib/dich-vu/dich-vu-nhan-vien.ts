@@ -3085,10 +3085,99 @@ export async function disburseSalaryPayment(params: {
     };
   }
 
-  const txnCode = generateTransactionCode("SAL");
-  const amount = params.netSalary ?? 0;
+  const txnCode = generateTransactionCode("SAL", profile.employee_code || profile.id);
   const reviewer = params.reviewer || "Kế toán trưởng";
   const profileRecord = profile as unknown as Record<string, unknown>;
+
+  const {
+    getLockedPayrollRecordForDisburse,
+    markPayrollPaidDetailedInSql,
+    isSqlServerConfigured,
+  } = await import("./dich-vu-dong-bo-sqlserver");
+
+  // Đối chiếu số tiền thực lĩnh đã chốt từ SQL Server trước khi giải ngân (không tin mù quáng số từ client)
+  let amount = params.netSalary ?? 0;
+  if (isSqlServerConfigured()) {
+    const lockedRecord = await getLockedPayrollRecordForDisburse({
+      employeeId: profile.id,
+      employeeCode: profile.employee_code || undefined,
+      month: params.month,
+    });
+    if (lockedRecord) {
+      if (!lockedRecord.found) {
+        return {
+          success: false,
+          transactionCode: "",
+          employeeName: profile.full_name,
+          amount: 0,
+          error: `Chưa lưu/chốt bảng lương tháng ${params.month} của ${profile.full_name} trên SQL Server.`,
+        };
+      }
+      if (lockedRecord.status === "PAID") {
+        return {
+          success: false,
+          transactionCode: "",
+          employeeName: profile.full_name,
+          amount: lockedRecord.finalTakeHome ?? 0,
+          error: `Bảng lương tháng ${params.month} của ${profile.full_name} đã được chi trả trước đó (PAID).`,
+        };
+      }
+      if (lockedRecord.status !== "LOCKED") {
+        return {
+          success: false,
+          transactionCode: "",
+          employeeName: profile.full_name,
+          amount: lockedRecord.finalTakeHome ?? 0,
+          error: `Bảng lương của ${profile.full_name} đang ở trạng thái ${lockedRecord.status || "DRAFT"}. Cần Chốt & Khóa kỳ trước khi chi trả.`,
+        };
+      }
+      if (typeof lockedRecord.finalTakeHome === "number") {
+        amount = lockedRecord.finalTakeHome;
+      }
+    }
+  }
+
+  if (amount <= 0) {
+    return {
+      success: false,
+      transactionCode: "",
+      employeeName: profile.full_name,
+      amount,
+      error: `Số tiền thực lĩnh của ${profile.full_name} là ${amount.toLocaleString("vi-VN")} đ (<= 0đ), không thực hiện lệnh chuyển khoản.`,
+    };
+  }
+
+  // Ghi nhận trạng thái PAID và mã giao dịch xuống SQL Server TRƯỚC khi gửi email xác nhận
+  try {
+    const paidRes = await markPayrollPaidDetailedInSql({
+      employeeId: profile.id,
+      employeeCode: profile.employee_code || undefined,
+      month: params.month,
+      transactionCode: txnCode,
+      reviewer,
+      note: params.note,
+    });
+    if (!paidRes.ok && isSqlServerConfigured()) {
+      return {
+        success: false,
+        transactionCode: txnCode,
+        employeeName: profile.full_name,
+        amount,
+        error: paidRes.error || "Không thể cập nhật trạng thái chi trả lương (PAID) vào SQL Server.",
+      };
+    }
+  } catch (dbErr: unknown) {
+    return {
+      success: false,
+      transactionCode: txnCode,
+      employeeName: profile.full_name,
+      amount,
+      error: dbErr instanceof Error ? dbErr.message : "Lỗi SQL Server khi xác nhận chi trả lương.",
+    };
+  }
+
+  const now = new Date();
+  const disbursedAtVn = `${now.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} ${now.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`;
 
   let emailResult: EmailSendResult | undefined;
   try {
@@ -3107,44 +3196,12 @@ export async function disburseSalaryPayment(params: {
       transactionCode: txnCode,
       period: `Lương Tháng ${params.month.slice(5)}/${params.month.slice(0, 4)}`,
       reviewerName: reviewer,
-      disbursedAt: `${new Date().toLocaleDateString("vi-VN")} ${new Date().toLocaleTimeString("vi-VN")}`,
+      disbursedAt: disbursedAtVn,
       reason: params.note || "Chi trả tiền lương thực lĩnh qua tài khoản ngân hàng",
       emailNotificationsEnabled: profile.emailNotifications,
     });
   } catch (err: unknown) {
     console.error("[EmployeeService] Lỗi khi gửi email chi trả lương:", err);
-  }
-
-  // Ghi nhận trạng thái PAID và mã giao dịch xuống bảng bang_luong trong SQL Server
-  try {
-    const { markPayrollPaidInSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
-    const dbUpdated = await markPayrollPaidInSql({
-      employeeId: profile.id,
-      employeeCode: profile.employee_code || undefined,
-      month: params.month,
-      transactionCode: txnCode,
-      reviewer,
-      note: params.note,
-    });
-    if (!dbUpdated && isSqlServerConfigured()) {
-      return {
-        success: false,
-        transactionCode: txnCode,
-        emailResult,
-        employeeName: profile.full_name,
-        amount,
-        error: "Không thể cập nhật trạng thái chi trả lương (PAID) vào SQL Server.",
-      };
-    }
-  } catch (dbErr: unknown) {
-    return {
-      success: false,
-      transactionCode: txnCode,
-      emailResult,
-      employeeName: profile.full_name,
-      amount,
-      error: dbErr instanceof Error ? dbErr.message : "Lỗi SQL Server khi xác nhận chi trả lương.",
-    };
   }
 
   return {

@@ -1,11 +1,11 @@
 import Decimal from "decimal.js";
 import {
   AllowanceDefinition,
-  AllowanceCode,
   EmployeeAllowanceItem,
   AllowanceCalculationDetail,
   AllowanceSummaryResult,
 } from "@/types/phu-cap";
+import type { ContractType } from "@/types/bang-luong-hang-loat";
 
 /**
  * DANH MỤC PHỤ CẤP TIÊU CHUẨN THEO LUẬT THUẾ TNCN & BHXH VIỆT NAM (2026)
@@ -129,6 +129,10 @@ export const ALLOWANCE_BY_CODE = new Map<string, AllowanceDefinition>(
   STANDARD_ALLOWANCE_CATALOG.map((item) => [item.code, item])
 );
 
+export interface AllowanceCalculationOptions {
+  lunchAllowanceCap?: number;
+}
+
 /**
  * ĐỘNG CƠ TÍNH TOÁN BÓC TÁCH PHỤ CẤP BẰNG DECIMAL.JS (ZERO FLOATING POINT BUG)
  * ==============================================================================
@@ -137,11 +141,12 @@ export const ALLOWANCE_BY_CODE = new Map<string, AllowanceDefinition>(
  */
 export function calculateAllowances(
   allowances: Record<string, number> | EmployeeAllowanceItem[],
-  otherTaxableIncome: number = 0
+  otherTaxableIncome: number = 0,
+  options?: AllowanceCalculationOptions
 ): AllowanceSummaryResult {
   // Chuẩn hóa đầu vào về dạng Array
   const normalizedItems: { code: string; amount: number; customName?: string }[] = Array.isArray(allowances)
-    ? allowances.map((a) => ({ code: a.code, amount: Math.max(0, a.amount || 0), customName: a.customName }))
+    ? allowances.map((a) => ({ code: a.code, amount: Math.max(0, Number(a.amount) || 0), customName: a.customName }))
     : Object.entries(allowances).map(([code, amount]) => ({
         code,
         amount: Math.max(0, Number(amount) || 0),
@@ -157,8 +162,7 @@ export function calculateAllowances(
   for (const item of normalizedItems) {
     if (item.amount <= 0) continue;
 
-    const amtD = new Decimal(item.amount);
-    totalAmountD = totalAmountD.plus(amtD);
+    const amtD = new Decimal(item.amount).round();
 
     const def = ALLOWANCE_BY_CODE.get(item.code);
     const code = item.code;
@@ -172,17 +176,18 @@ export function calculateAllowances(
     let note = def?.description || "";
 
     if (code === "MEAL") {
-      // 1. Tiền ăn trưa: Miễn tối đa 730.000 đ
-      const capD = new Decimal(def?.taxFreeLimit || 730000);
+      // 1. Tiền ăn trưa: Miễn tối đa 730.000 đ (hoặc theo lunchAllowanceCap của kỳ)
+      const capVal = options?.lunchAllowanceCap ?? def?.taxFreeLimit ?? 730000;
+      const capD = new Decimal(capVal).round();
       taxExemptD = Decimal.min(amtD, capD);
       taxableD = Decimal.max(0, amtD.minus(taxExemptD));
       excessTaxableD = taxableD;
       if (excessTaxableD.greaterThan(0)) {
-        note = `Miễn tối đa 730.000 đ. Vượt định mức ${excessTaxableD.toNumber().toLocaleString("vi-VN")} đ tính vào thu nhập chịu thuế.`;
+        note = `Miễn tối đa ${capD.toNumber().toLocaleString("vi-VN")} đ. Vượt định mức ${excessTaxableD.toNumber().toLocaleString("vi-VN")} đ tính vào thu nhập chịu thuế.`;
       }
     } else if (code === "UNIFORM") {
       // 2. Trang phục: Miễn tối đa 5.000.000 đ/năm (~416.667 đ/tháng)
-      const capD = new Decimal(def?.taxFreeLimit || 416667);
+      const capD = new Decimal(def?.taxFreeLimit ?? 416667).round();
       taxExemptD = Decimal.min(amtD, capD);
       taxableD = Decimal.max(0, amtD.minus(taxExemptD));
       excessTaxableD = taxableD;
@@ -202,12 +207,12 @@ export function calculateAllowances(
     } else if (code === "HOUSING") {
       // 5. Tiền nhà ở: Tính vào TNCT nhưng không vượt quá 15% tổng TNCT khác
       if (otherTaxableIncome > 0) {
-        const maxTaxableD = new Decimal(otherTaxableIncome).times(0.15);
+        const maxTaxableD = new Decimal(otherTaxableIncome).times(0.15).round();
         taxableD = Decimal.min(amtD, maxTaxableD);
         taxExemptD = Decimal.max(0, amtD.minus(taxableD));
-        note = `Tính thuế tối đa 15% thu nhập chịu thuế khác (${maxTaxableD.round().toNumber().toLocaleString("vi-VN")} đ). Phần vượt miễn thuế.`;
+        note = `Tính thuế tối đa 15% thu nhập chịu thuế khác (${maxTaxableD.toNumber().toLocaleString("vi-VN")} đ). Phần vượt miễn thuế.`;
       } else {
-        // Nếu chưa có thu nhập chịu thuế khác thì tạm tính toàn bộ vào chịu thuế
+        // Nếu chưa có thu nhập chịu thuế khác thì tính toàn bộ vào chịu thuế
         taxableD = amtD;
         taxExemptD = new Decimal(0);
       }
@@ -223,6 +228,7 @@ export function calculateAllowances(
       note = "Chịu thuế TNCN 100%, không tính đóng BHXH.";
     }
 
+    totalAmountD = totalAmountD.plus(amtD);
     totalTaxExemptD = totalTaxExemptD.plus(taxExemptD);
     totalTaxableD = totalTaxableD.plus(taxableD);
     totalInsuranceD = totalInsuranceD.plus(insuranceD);
@@ -231,11 +237,11 @@ export function calculateAllowances(
       code,
       name,
       category,
-      totalAmount: Math.round(amtD.toNumber()),
-      taxExemptAmount: Math.round(taxExemptD.toNumber()),
-      taxableAmount: Math.round(taxableD.toNumber()),
-      excessTaxableAmount: Math.round(excessTaxableD.toNumber()),
-      insuranceSubjectAmount: Math.round(insuranceD.toNumber()),
+      totalAmount: amtD.toNumber(),
+      taxExemptAmount: taxExemptD.toNumber(),
+      taxableAmount: taxableD.toNumber(),
+      excessTaxableAmount: excessTaxableD.toNumber(),
+      insuranceSubjectAmount: insuranceD.toNumber(),
       isInsuranceSubject: insuranceD.greaterThan(0),
       note,
     });
@@ -243,11 +249,86 @@ export function calculateAllowances(
 
   return {
     items,
-    totalAmount: Math.round(totalAmountD.toNumber()),
-    totalTaxExempt: Math.round(totalTaxExemptD.toNumber()),
-    totalTaxable: Math.round(totalTaxableD.toNumber()),
-    totalInsuranceSubject: Math.round(totalInsuranceD.toNumber()),
+    totalAmount: totalAmountD.toNumber(),
+    totalTaxExempt: totalTaxExemptD.toNumber(),
+    totalTaxable: totalTaxableD.toNumber(),
+    totalInsuranceSubject: totalInsuranceD.toNumber(),
   };
+}
+
+/**
+ * Tính phụ cấp theo 2 bước để xác định chuẩn xác trần 15% HOUSING trên tổng thu nhập chịu thuế khác
+ * (Lương thực tế + OT chịu thuế + Thưởng KPI + Các khoản phụ cấp chịu thuế ngoài tiền nhà).
+ */
+export function calculateAllowancesForPayroll(
+  allowances: Record<string, number> | EmployeeAllowanceItem[],
+  baseOtherTaxableIncome: number = 0,
+  options?: AllowanceCalculationOptions
+): AllowanceSummaryResult {
+  const hasHousing = Array.isArray(allowances)
+    ? allowances.some((a) => a.code === "HOUSING" && Number(a.amount) > 0)
+    : Number(allowances.HOUSING || 0) > 0;
+
+  if (!hasHousing) {
+    return calculateAllowances(allowances, baseOtherTaxableIncome, options);
+  }
+
+  const nonHousingItems = Array.isArray(allowances)
+    ? allowances.filter((a) => a.code !== "HOUSING")
+    : Object.fromEntries(Object.entries(allowances).filter(([k]) => k !== "HOUSING"));
+  const nonHousingResult = calculateAllowances(nonHousingItems, baseOtherTaxableIncome, options);
+  const fullOtherTaxableD = new Decimal(Math.max(0, baseOtherTaxableIncome)).plus(nonHousingResult.totalTaxable);
+
+  return calculateAllowances(allowances, fullOtherTaxableD.toNumber(), options);
+}
+
+/**
+ * Nhận diện loại hợp đồng chuẩn hóa (tránh kích hoạt nhầm các ghi chú như "đã kết thúc thử việc")
+ */
+export function detectContractType(input: {
+  contractType?: ContractType | string | null;
+  position?: string | null;
+  role?: string | null;
+  note?: string | null;
+}): ContractType {
+  const explicit = String(input.contractType || "").trim().toUpperCase();
+  if (explicit === "OFFICIAL" || explicit === "PROBATION" || explicit === "COLLABORATOR" || explicit === "SEASONAL") {
+    return explicit as ContractType;
+  }
+
+  const posLower = String(input.position || "").toLowerCase();
+  const roleLower = String(input.role || "").toLowerCase();
+  const noteCleaned = String(input.note || "")
+    .toLowerCase()
+    .replace(/(đã kết thúc|hết|hoàn thành|chuyển sang chính thức|lên chính thức)\s*(hợp đồng\s*)?thử việc/g, "");
+
+  if (
+    posLower.includes("thực tập") ||
+    roleLower.includes("intern") ||
+    posLower.includes("cộng tác") ||
+    roleLower.includes("collaborator") ||
+    noteCleaned.includes("cộng tác viên") ||
+    noteCleaned.includes("vãng lai")
+  ) {
+    return "COLLABORATOR";
+  }
+
+  if (posLower.includes("thời vụ")) {
+    return "SEASONAL";
+  }
+
+  if (
+    posLower.includes("thử việc") ||
+    posLower.includes("học việc") ||
+    roleLower.includes("probation") ||
+    noteCleaned.includes("đang thử việc") ||
+    noteCleaned.includes("nhân viên thử việc") ||
+    noteCleaned.includes("hợp đồng thử việc")
+  ) {
+    return "PROBATION";
+  }
+
+  return "OFFICIAL";
 }
 
 /**

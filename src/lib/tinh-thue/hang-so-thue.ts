@@ -19,11 +19,12 @@ export const EMPLOYEE_RATES = {
   bhtn: 0.01,  // 1% (Luật Việc làm)
 };
 
-// Tỷ lệ trích đóng bảo hiểm Người sử dụng lao động
+// Tỷ lệ trích đóng bảo hiểm Người sử dụng lao động (Chuẩn 21.5% theo Luật BHXH Việt Nam)
 export const EMPLOYER_RATES = {
-  bhxh: 0.175, // 17.5% (gồm 14% hưu trí, 3% ốm đau, 0.5% TNLĐ-BNN)
-  bhyt: 0.03,  // 3%
-  bhtn: 0.01,  // 1%
+  bhxh: 0.17,    // 17.0% (14% hưu trí/tử tuất + 3% ốm đau/thai sản)
+  bhyt: 0.03,    // 3.0% BHYT
+  bhtn: 0.01,    // 1.0% BHTN
+  bhtnld: 0.005, // 0.5% Quỹ TNLĐ-BNN (tổng BHXH+TNLĐ = 17.5%, tổng DN = 21.5%)
 };
 
 // Mức giảm trừ gia cảnh theo Luật Thuế TNCN hiện hành (Nghị quyết 954/2020/UBTVQH14)

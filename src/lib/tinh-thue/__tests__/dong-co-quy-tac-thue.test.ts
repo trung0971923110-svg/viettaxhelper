@@ -132,16 +132,16 @@ describe('Vietnam Tax & Payroll Rule Engine (Enterprise Decimal.js)', () => {
       // Tổng bảo hiểm NLĐ = 3,744,000 + 702,000 + 600,000 = 5,046,000 đ
       expect(result.totalInsuranceEmployee).toBe(5046000);
 
-      // Bảo hiểm người sử dụng lao động:
-      // BHXH DN (17.5% * 46.8M) = 8,190,000 đ
+      // Bảo hiểm người sử dụng lao động (Chuẩn 21.5%):
+      // BHXH DN (17% * 46.8M) = 7,956,000 đ
       // BHYT DN (3% * 46.8M) = 1,404,000 đ
       // TNLĐ-BNN DN (0.5% * 46.8M) = 234,000 đ
       // BHTN DN (1% * 60M) = 600,000 đ
-      expect(result.bhxhEmployer).toBe(8190000);
+      expect(result.bhxhEmployer).toBe(7956000);
       expect(result.bhytEmployer).toBe(1404000);
       expect(result.bhtnldEmployer).toBe(234000);
       expect(result.bhtnEmployer).toBe(600000);
-      expect(result.totalInsuranceEmployer).toBe(8190000 + 1404000 + 234000 + 600000);
+      expect(result.totalInsuranceEmployer).toBe(7956000 + 1404000 + 234000 + 600000);
     });
 
     it('should cap BHTN at 106,200,000 VND (Region I) when contract salary is 120,000,000 VND', () => {

@@ -48,6 +48,33 @@ export function normalizeRole(role?: string | null): UserRole {
   return "EMPLOYEE";
 }
 
+async function resolveLiveEmployeeRoleAndStatus(
+  id: string | undefined,
+  username: string | undefined,
+  fallbackRole?: string | null
+): Promise<{ active: boolean; role: UserRole }> {
+  let liveRole = fallbackRole;
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id || "");
+    req.input("username", sql.NVarChar(100), username || "");
+    const result = await req.query(`
+      SELECT TOP 1 role, status FROM nhan_vien WHERE id = @id OR username = @username
+    `);
+    const emp = result.recordset[0];
+    if (emp) {
+      if (emp.status === "locked" || emp.status === "inactive") {
+        return { active: false, role: "EMPLOYEE" };
+      }
+      liveRole = emp.role;
+    }
+  } catch {
+    // Giữ quyền đã ký trong token nếu truy vấn DB tạm gián đoạn
+  }
+  return { active: true, role: normalizeRole(liveRole) };
+}
+
 /**
  * Trích xuất người dùng hiện tại từ JWT (Bearer Header) hoặc Cookie Session (company_session)
  */
@@ -62,12 +89,15 @@ export async function extractUserFromRequest(
       if (token) {
         const verified = decodeSessionCookie(token);
         if (verified && (verified.id || verified.username)) {
-          const resolvedRole = normalizeRole(verified.role);
+          const live = await resolveLiveEmployeeRoleAndStatus(verified.id, verified.username, verified.role);
+          if (!live.active) {
+            return null;
+          }
           return {
             ...(verified as Record<string, unknown>),
             id: String(verified.id || verified.username || ""),
             username: verified.username,
-            role: resolvedRole,
+            role: live.role,
             name: verified.full_name || verified.name || verified.username,
           };
         }
@@ -108,37 +138,14 @@ export async function extractUserFromRequest(
     try {
       const user = decodeSessionCookie(sessionCookieValue);
       if (user && (user.id || user.username)) {
-        let liveRole = user.role;
-
-        // Truy vấn dữ liệu mới nhất từ SQL Server để cập nhật kịp thời khi Admin vừa đổi quyền
-        try {
-          const pool = await getSqlPool();
-          const req = pool.request();
-          const empId = user.id || "";
-          const empUsername = user.username || "";
-          req.input("id", sql.NVarChar(100), empId);
-          req.input("username", sql.NVarChar(100), empUsername);
-
-          const result = await req.query(`
-            SELECT TOP 1 role, status FROM nhan_vien WHERE id = @id OR username = @username
-          `);
-
-          const emp = result.recordset[0];
-          if (emp) {
-            if (emp.status === "locked" || emp.status === "inactive") {
-              return null;
-            }
-            liveRole = emp.role;
-          }
-        } catch {
-          // Sử dụng role đã lưu trong session nếu truy vấn DB gặp sự cố
+        const live = await resolveLiveEmployeeRoleAndStatus(user.id, user.username, user.role);
+        if (!live.active) {
+          return null;
         }
-
-        const normalized = normalizeRole(liveRole);
         return {
           ...user,
           id: user.id || user.username || "unknown",
-          role: normalized,
+          role: live.role,
           name: (user.full_name as string) || (user.name as string) || (user.username as string) || "Người dùng",
         };
       }

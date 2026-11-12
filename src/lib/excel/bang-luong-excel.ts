@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import Decimal from 'decimal.js';
 import {
   RawEmployeeRow,
   ValidationError,
@@ -417,13 +418,23 @@ export async function parsePayrollExcel(file: File): Promise<RawEmployeeRow[]> {
       return cell.value;
     };
 
-    const getNum = (col: number) => {
+    const getNum = (col: number): number => {
       const val = getVal(col);
-      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
       if (typeof val === 'string') {
-        const cleaned = val.replace(/[^0-9.-]/g, '');
-        const parsed = parseFloat(cleaned);
-        return isNaN(parsed) ? 0 : parsed;
+        const trimmed = val.trim().replace(/\s+/g, '');
+        if (!trimmed) return 0;
+        // Xử lý định dạng số Việt Nam có dấu chấm/phẩy phân cách hàng nghìn (vd "15.000.000" hoặc "15,000,000")
+        let normalized = trimmed.replace(/[^\d.,-]/g, '');
+        if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(normalized)) {
+          normalized = normalized.replace(/\./g, '').replace(',', '.');
+        } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(normalized)) {
+          normalized = normalized.replace(/,/g, '');
+        } else if (normalized.includes(',') && !normalized.includes('.')) {
+          normalized = normalized.replace(',', '.');
+        }
+        const parsed = parseFloat(normalized);
+        return Number.isFinite(parsed) ? parsed : 0;
       }
       return 0;
     };
@@ -450,14 +461,14 @@ export async function parsePayrollExcel(file: File): Promise<RawEmployeeRow[]> {
       fullName: fullName || `Nhân viên dòng ${rowNumber}`,
       department: String(getVal(4) || 'Chung').trim(),
       region: validRegion,
-      baseSalary: getNum(6),
-      taxableAllowances: getNum(7),
-      nonTaxableAllowances: getNum(8),
-      otNormalHours: getNum(9),
-      otWeekendHours: getNum(10),
-      otHolidayHours: getNum(11),
+      baseSalary: Math.max(0, getNum(6)),
+      taxableAllowances: Math.max(0, getNum(7)),
+      nonTaxableAllowances: Math.max(0, getNum(8)),
+      otNormalHours: Math.max(0, getNum(9)),
+      otWeekendHours: Math.max(0, getNum(10)),
+      otHolidayHours: Math.max(0, getNum(11)),
       dependents: Math.max(0, Math.floor(getNum(12))),
-      advanceAmount: getNum(13),
+      advanceAmount: Math.max(0, getNum(13)),
       note: String(getVal(14) || '').trim(),
     });
   });
@@ -470,8 +481,20 @@ export async function parsePayrollExcel(file: File): Promise<RawEmployeeRow[]> {
  */
 export function validatePayrollData(rows: RawEmployeeRow[]): ValidationError[] {
   const errors: ValidationError[] = [];
+  const seenCodes = new Set<string>();
 
   rows.forEach((row) => {
+    const codeUpper = (row.employeeCode || '').trim().toUpperCase();
+    if (codeUpper && seenCodes.has(codeUpper)) {
+      errors.push({
+        rowNumber: row.rowNumber,
+        field: 'Mã Nhân Viên',
+        message: `Mã nhân viên "${row.employeeCode}" bị trùng lặp trong bảng tính`,
+        severity: 'error',
+      });
+    }
+    if (codeUpper) seenCodes.add(codeUpper);
+
     // Lỗi: Tên nhân viên trống
     if (!row.fullName || row.fullName.startsWith('Nhân viên dòng')) {
       errors.push({
@@ -482,12 +505,28 @@ export function validatePayrollData(rows: RawEmployeeRow[]): ValidationError[] {
       });
     }
 
-    // Lỗi: Lương cơ bản <= 0
+    // Lỗi: Lương cơ bản <= 0 hoặc số âm ở phụ cấp/OT/tạm ứng
     if (row.baseSalary <= 0) {
       errors.push({
         rowNumber: row.rowNumber,
         field: 'Lương Cơ Bản',
         message: 'Lương cơ bản phải lớn hơn 0',
+        severity: 'error',
+      });
+    }
+    if (row.taxableAllowances < 0 || row.nonTaxableAllowances < 0 || row.advanceAmount < 0) {
+      errors.push({
+        rowNumber: row.rowNumber,
+        field: 'Phụ cấp / Tạm ứng',
+        message: 'Không được nhập giá trị âm cho phụ cấp hoặc tạm ứng',
+        severity: 'error',
+      });
+    }
+    if (row.otNormalHours < 0 || row.otWeekendHours < 0 || row.otHolidayHours < 0) {
+      errors.push({
+        rowNumber: row.rowNumber,
+        field: 'Giờ Tăng Ca (OT)',
+        message: 'Số giờ tăng ca không được âm',
         severity: 'error',
       });
     }
@@ -503,7 +542,7 @@ export function validatePayrollData(rows: RawEmployeeRow[]): ValidationError[] {
     }
 
     // Cảnh báo: Giờ OT quá cao (> 40h/tháng theo luật lao động)
-    const totalOT = row.otNormalHours + row.otWeekendHours + row.otHolidayHours;
+    const totalOT = new Decimal(row.otNormalHours).plus(row.otWeekendHours).plus(row.otHolidayHours).toNumber();
     if (totalOT > 40) {
       errors.push({
         rowNumber: row.rowNumber,
@@ -546,7 +585,7 @@ export async function exportPayrollExcel(
 
   // Dòng 1: Tiêu đề công ty
   sheet.addRow([companyName.toUpperCase()]);
-  sheet.mergeCells('A1:Y1');
+  sheet.mergeCells('A1:AA1');
   const titleRow = sheet.getRow(1);
   titleRow.height = 24;
   titleRow.font = { bold: true, size: 12, color: { argb: 'FF1F2937' }, name: 'Segoe UI' };
@@ -555,7 +594,7 @@ export async function exportPayrollExcel(
   sheet.addRow([
     `BẢNG THANH TOÁN TIỀN LƯƠNG & NGHĨA VỤ THUẾ TNCN (KỲ: ${summary.period === 'H1_2026' ? '6 THÁNG ĐẦU NĂM 2026' : '6 THÁNG CUỐI NĂM 2026'})`,
   ]);
-  sheet.mergeCells('A2:Y2');
+  sheet.mergeCells('A2:AA2');
   const subtitleRow = sheet.getRow(2);
   subtitleRow.height = 28;
   subtitleRow.font = { bold: true, size: 14, color: { argb: 'FF047857' }, name: 'Segoe UI' };
@@ -574,6 +613,7 @@ export async function exportPayrollExcel(
     '',
     '',
     '',
+    '',
     'III. BẢO HIỂM NLĐ ĐÓNG (10.5%)',
     '',
     '',
@@ -584,6 +624,7 @@ export async function exportPayrollExcel(
     '',
     'V. LƯƠNG NET & KHẤU TRỪ',
     '',
+    '',
     'VI. THỰC LĨNH CHUYỂN KHOẢN',
     '',
     'VII. CHI PHÍ DOANH NGHIỆP',
@@ -591,12 +632,12 @@ export async function exportPayrollExcel(
   ]);
 
   sheet.mergeCells('A3:E3'); // Nhân sự (5 cột)
-  sheet.mergeCells('F3:K3'); // Thu nhập Gross (6 cột)
-  sheet.mergeCells('L3:O3'); // BH NLĐ (4 cột)
-  sheet.mergeCells('P3:S3'); // Thuế TNCN (4 cột)
-  sheet.mergeCells('T3:U3'); // Lương Net & Tạm ứng (2 cột)
-  sheet.mergeCells('V3:W3'); // Thực lĩnh (2 cột)
-  sheet.mergeCells('X3:Y3'); // Chi phí DN (2 cột)
+  sheet.mergeCells('F3:L3'); // Thu nhập Gross (7 cột)
+  sheet.mergeCells('M3:P3'); // BH NLĐ (4 cột)
+  sheet.mergeCells('Q3:T3'); // Thuế TNCN (4 cột)
+  sheet.mergeCells('U3:W3'); // Lương Net & Khấu trừ (3 cột)
+  sheet.mergeCells('X3:Y3'); // Thực lĩnh (2 cột)
+  sheet.mergeCells('Z3:AA3'); // Chi phí DN (2 cột)
 
   const groupHeader = sheet.getRow(3);
   groupHeader.height = 26;
@@ -606,11 +647,11 @@ export async function exportPayrollExcel(
   const groupTheme: { [cell: string]: string } = {
     A3: 'FF1E40AF', // Xanh đậm - Nhân sự
     F3: 'FF065F46', // Xanh lục - Gross
-    L3: 'FF92400E', // Nâu cam - BH NLĐ
-    P3: 'FF6B21A8', // Tím - Thuế TNCN
-    T3: 'FF1E3A8A', // Xanh navy - Lương Net
-    V3: 'FF047857', // Emerald - Thực lĩnh
-    X3: 'FF374151', // Xám - Chi phí DN
+    M3: 'FF92400E', // Nâu cam - BH NLĐ
+    Q3: 'FF6B21A8', // Tím - Thuế TNCN
+    U3: 'FF1E3A8A', // Xanh navy - Lương Net
+    X3: 'FF047857', // Emerald - Thực lĩnh
+    Z3: 'FF374151', // Xám - Chi phí DN
   };
 
   for (const [cellKey, color] of Object.entries(groupTheme)) {
@@ -633,6 +674,7 @@ export async function exportPayrollExcel(
     'Phụ Cấp Miễn Thuế',
     'Tổng Tiền OT',
     'OT Miễn Thuế',
+    'Thưởng / KPI',
     'TỔNG LƯƠNG GROSS',
     'BHXH (8%)',
     'BHYT (1.5%)',
@@ -644,9 +686,10 @@ export async function exportPayrollExcel(
     'THUẾ TNCN PHẢI NỘP',
     'LƯƠNG NET (Gross - BH - Thuế)',
     'Đã Tạm Ứng (EWA)',
+    'Khấu Trừ Khác',
     'THỰC LĨNH CHUYỂN KHOẢN',
     'Chữ Ký Người Nhận',
-    'Bảo Hiểm DN Đóng (22%)',
+    'Bảo Hiểm DN Đóng (21.5%)',
     'TỔNG CHI PHÍ DOANH NGHIỆP',
   ]);
 
@@ -657,12 +700,12 @@ export async function exportPayrollExcel(
 
   colHeader.eachCell((cell, colNum) => {
     let color = 'FF2563EB';
-    if (colNum >= 6 && colNum <= 11) color = 'FF059669'; // Gross
-    else if (colNum >= 12 && colNum <= 15) color = 'FFD97706'; // BH NLĐ
-    else if (colNum >= 16 && colNum <= 19) color = 'FF7C3AED'; // Thuế
-    else if (colNum === 20) color = 'FF1D4ED8'; // Lương Net
-    else if (colNum === 21) color = 'FFDC2626'; // Tạm ứng
-    else if (colNum >= 22 && colNum <= 23) color = 'FF047857'; // Thực lĩnh
+    if (colNum >= 6 && colNum <= 12) color = 'FF059669'; // Gross
+    else if (colNum >= 13 && colNum <= 16) color = 'FFD97706'; // BH NLĐ
+    else if (colNum >= 17 && colNum <= 20) color = 'FF7C3AED'; // Thuế
+    else if (colNum === 21) color = 'FF1D4ED8'; // Lương Net
+    else if (colNum >= 22 && colNum <= 23) color = 'FFDC2626'; // Tạm ứng & Khấu trừ khác
+    else if (colNum >= 24 && colNum <= 25) color = 'FF047857'; // Thực lĩnh
     else color = 'FF4B5563'; // Chi phí DN
 
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
@@ -674,7 +717,7 @@ export async function exportPayrollExcel(
     };
   });
 
-  // Chiều rộng cột (25 cột đầy đủ Gross - Net)
+  // Chiều rộng cột (27 cột đầy đủ Gross - Net + Thưởng + Khấu trừ)
   sheet.columns = [
     { width: 6 }, // 1. STT
     { width: 12 }, // 2. Mã NV
@@ -686,21 +729,23 @@ export async function exportPayrollExcel(
     { width: 16 }, // 8. PC miễn thuế
     { width: 16 }, // 9. Tổng OT
     { width: 15 }, // 10. OT miễn thuế
-    { width: 20 }, // 11. TỔNG GROSS
-    { width: 14 }, // 12. BHXH (8%)
-    { width: 14 }, // 13. BHYT (1.5%)
-    { width: 14 }, // 14. BHTN (1%)
-    { width: 16 }, // 15. Tổng BH NLĐ
-    { width: 16 }, // 16. GT bản thân
-    { width: 16 }, // 17. GT NPT
-    { width: 18 }, // 18. TNTT
-    { width: 18 }, // 19. THUẾ TNCN
-    { width: 22 }, // 20. LƯƠNG NET
-    { width: 16 }, // 21. Tạm ứng
-    { width: 24 }, // 22. THỰC LĨNH CHUYỂN KHOẢN
-    { width: 18 }, // 23. Chữ ký
-    { width: 18 }, // 24. BH DN (22%)
-    { width: 22 }, // 25. TỔNG CHI PHÍ DN
+    { width: 16 }, // 11. Thưởng / KPI
+    { width: 20 }, // 12. TỔNG GROSS
+    { width: 14 }, // 13. BHXH (8%)
+    { width: 14 }, // 14. BHYT (1.5%)
+    { width: 14 }, // 15. BHTN (1%)
+    { width: 16 }, // 16. Tổng BH NLĐ
+    { width: 16 }, // 17. GT bản thân
+    { width: 16 }, // 18. GT NPT
+    { width: 18 }, // 19. TNTT
+    { width: 18 }, // 20. THUẾ TNCN
+    { width: 22 }, // 21. LƯƠNG NET
+    { width: 16 }, // 22. Tạm ứng
+    { width: 16 }, // 23. Khấu trừ khác
+    { width: 24 }, // 24. THỰC LĨNH CHUYỂN KHOẢN
+    { width: 18 }, // 25. Chữ ký
+    { width: 18 }, // 26. BH DN (21.5%)
+    { width: 22 }, // 27. TỔNG CHI PHÍ DN
   ];
 
   // Thêm từng dòng dữ liệu
@@ -719,6 +764,7 @@ export async function exportPayrollExcel(
       emp.nonTaxableAllowances,
       emp.totalOTAmount,
       emp.otExemptAmount,
+      emp.bonusAmount || 0,
       emp.grossSalary,
       emp.bhxhEmployee,
       emp.bhytEmployee,
@@ -730,6 +776,7 @@ export async function exportPayrollExcel(
       emp.pitAmount,
       emp.netSalary,
       emp.advanceAmount,
+      emp.otherDeductions || 0,
       emp.finalTakeHome,
       '', // Chữ ký
       emp.totalInsuranceEmployer,
@@ -745,29 +792,26 @@ export async function exportPayrollExcel(
     row.getCell(2).alignment = { horizontal: 'center' };
     row.getCell(5).alignment = { horizontal: 'center' };
 
-    // Format số tiền có phân cách hàng nghìn cho các cột tiền (6 đến 22, 24, 25)
-    for (let c = 6; c <= 22; c++) {
+    // Format số tiền có phân cách hàng nghìn cho các cột tiền (6 đến 24, 26, 27)
+    for (let c = 6; c <= 24; c++) {
       row.getCell(c).numFmt = '#,##0';
     }
-    row.getCell(24).numFmt = '#,##0';
-    row.getCell(25).numFmt = '#,##0';
+    row.getCell(26).numFmt = '#,##0';
+    row.getCell(27).numFmt = '#,##0';
 
     // Highlight cột Quan trọng:
-    // Cột 11: Tổng Gross (In đậm)
-    row.getCell(11).font = { bold: true, name: 'Segoe UI', size: 9.5 };
-    // Cột 19: Thuế TNCN (Màu tím đậm/đỏ)
-    row.getCell(19).font = { bold: true, color: { argb: 'FF6B21A8' }, name: 'Segoe UI', size: 9.5 };
-    // Cột 20: Lương Net (Màu xanh dương đậm, nền xanh pastel)
-    row.getCell(20).font = { bold: true, color: { argb: 'FF1E40AF' }, name: 'Segoe UI', size: 9.5 };
-    row.getCell(20).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
-    
-    // Cột 22: Thực Lĩnh Chuyển Khoản (Đỏ nếu âm / Nợ lương, Xanh lục nếu dương)
+    row.getCell(12).font = { bold: true, name: 'Segoe UI', size: 9.5 }; // Tổng Gross
+    row.getCell(20).font = { bold: true, color: { argb: 'FF6B21A8' }, name: 'Segoe UI', size: 9.5 }; // Thuế TNCN
+    row.getCell(21).font = { bold: true, color: { argb: 'FF1E40AF' }, name: 'Segoe UI', size: 9.5 }; // Lương Net
+    row.getCell(21).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+
+    // Cột 24: Thực Lĩnh Chuyển Khoản (Đỏ nếu âm / Nợ lương, Xanh lục nếu dương)
     if (isNegativeTakeHome) {
-      row.getCell(22).font = { bold: true, color: { argb: 'FFDC2626' }, name: 'Segoe UI', size: 10 };
-      row.getCell(22).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+      row.getCell(24).font = { bold: true, color: { argb: 'FFDC2626' }, name: 'Segoe UI', size: 10 };
+      row.getCell(24).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
     } else {
-      row.getCell(22).font = { bold: true, color: { argb: 'FF047857' }, name: 'Segoe UI', size: 10 };
-      row.getCell(22).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
+      row.getCell(24).font = { bold: true, color: { argb: 'FF047857' }, name: 'Segoe UI', size: 10 };
+      row.getCell(24).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
     }
 
     // Viền ô
@@ -781,6 +825,9 @@ export async function exportPayrollExcel(
     });
   });
 
+  const sumDecimal = (picker: (r: CalculatedEmployeePayroll) => number): number =>
+    records.reduce((acc, r) => acc.plus(picker(r) || 0), new Decimal(0)).toNumber();
+
   // Dòng TỔNG CỘNG TOÀN DOANH NGHIỆP (TOTAL ROW)
   const totalRow = sheet.addRow([
     '',
@@ -788,22 +835,24 @@ export async function exportPayrollExcel(
     'TỔNG CỘNG TOÀN DOANH NGHIỆP',
     '',
     '',
-    summary.totalActualBaseSalary || summary.totalBaseSalary,
-    '',
-    '',
+    summary.totalActualBaseSalary ?? summary.totalBaseSalary,
+    summary.totalTaxableAllowances,
+    summary.totalTaxExemptAllowances,
     summary.totalOTAmount,
     summary.totalOTExempt,
+    summary.totalBonus,
     summary.totalGross,
-    '',
-    '',
-    '',
+    sumDecimal((r) => r.bhxhEmployee),
+    sumDecimal((r) => r.bhytEmployee),
+    sumDecimal((r) => r.bhtnEmployee),
     summary.totalEmployeeInsurance,
-    '',
-    '',
-    '',
+    sumDecimal((r) => r.personalDeduction),
+    sumDecimal((r) => r.dependentDeduction),
+    sumDecimal((r) => r.assessableIncome),
     summary.totalPIT,
     summary.totalNet,
     summary.totalAdvance,
+    summary.totalOtherDeductions,
     summary.totalFinalTakeHome,
     '',
     summary.totalEmployerInsurance,
@@ -814,7 +863,7 @@ export async function exportPayrollExcel(
   totalRow.font = { bold: true, size: 10, name: 'Segoe UI' };
   totalRow.alignment = { vertical: 'middle' };
 
-  for (let c = 1; c <= 25; c++) {
+  for (let c = 1; c <= 27; c++) {
     const cell = totalRow.getCell(c);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } }; // Vàng nhạt nổi bật
     cell.border = {
@@ -846,17 +895,19 @@ export async function exportPayrollExcel(
   sumHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sumHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
 
-  const gross = summary.totalGross || 1;
+  const grossD = new Decimal(summary.totalGross || 0);
+  const pct = (val: number): string =>
+    grossD.greaterThan(0) ? `${new Decimal(val || 0).dividedBy(grossD).times(100).toDecimalPlaces(2).toFixed(2)}%` : '0.00%';
   const kpiItems = [
     ['1. Tổng số lượng nhân viên', `${summary.totalEmployees} người`, '100%'],
-    ['2. Tổng quỹ lương Gross', summary.totalGross, '100%'],
-    ['3. Tổng bảo hiểm NLĐ đóng (10.5%)', summary.totalEmployeeInsurance, `${((summary.totalEmployeeInsurance / gross) * 100).toFixed(2)}%`],
-    ['4. Tổng Thuế TNCN toàn công ty', summary.totalPIT, `${((summary.totalPIT / gross) * 100).toFixed(2)}%`],
-    ['5. TỔNG QUỸ LƯƠNG NET (Gross - BH - Thuế)', summary.totalNet, `${((summary.totalNet / gross) * 100).toFixed(2)}%`],
-    ['6. Tổng tiền tạm ứng đã chi (EWA)', summary.totalAdvance, `${((summary.totalAdvance / gross) * 100).toFixed(2)}%`],
-    ['7. Tổng thực lĩnh chuyển khoản cho nhân viên (Net - Tạm ứng)', summary.totalFinalTakeHome, `${((summary.totalFinalTakeHome / gross) * 100).toFixed(2)}%`],
-    ['8. Tổng bảo hiểm DN đóng (22%)', summary.totalEmployerInsurance, `${((summary.totalEmployerInsurance / gross) * 100).toFixed(2)}%`],
-    ['9. TỔNG CHI PHÍ NHÂN SỰ CỦA DOANH NGHIỆP', summary.totalEmployerCost, `${((summary.totalEmployerCost / gross) * 100).toFixed(2)}%`],
+    ['2. Tổng quỹ lương Gross', summary.totalGross, grossD.greaterThan(0) ? '100%' : '0.00%'],
+    ['3. Tổng bảo hiểm NLĐ đóng (10.5%)', summary.totalEmployeeInsurance, pct(summary.totalEmployeeInsurance)],
+    ['4. Tổng Thuế TNCN toàn công ty', summary.totalPIT, pct(summary.totalPIT)],
+    ['5. TỔNG QUỸ LƯƠNG NET (Gross - BH - Thuế)', summary.totalNet, pct(summary.totalNet)],
+    ['6. Tổng tiền tạm ứng đã chi (EWA)', summary.totalAdvance, pct(summary.totalAdvance)],
+    ['7. Tổng thực lĩnh chuyển khoản cho nhân viên (Net - Tạm ứng)', summary.totalFinalTakeHome, pct(summary.totalFinalTakeHome)],
+    ['8. Tổng bảo hiểm DN đóng (21.5%)', summary.totalEmployerInsurance, pct(summary.totalEmployerInsurance)],
+    ['9. TỔNG CHI PHÍ NHÂN SỰ CỦA DOANH NGHIỆP', summary.totalEmployerCost, pct(summary.totalEmployerCost)],
   ];
 
   kpiItems.forEach((item) => {
@@ -973,16 +1024,15 @@ export async function exportBankTransferExcel(
     { key: 'content', width: 38 },
   ];
 
-  let totalTransferAmount = 0;
+  let totalTransferAmountD = new Decimal(0);
 
   // Điền dữ liệu từng nhân viên
   records.forEach((emp, index) => {
-    // Tìm thông tin ngân hàng trong hồ sơ nhân viên
+    // Tìm thông tin ngân hàng trong hồ sơ nhân viên (khớp theo mã NV / mã chấm công, chỉ fallback tên khi không có mã)
     const empInfo = companyEmployees.find(
       (ce) =>
-        (ce.employee_code && ce.employee_code === emp.employeeCode) ||
-        (ce.attendanceCode && ce.attendanceCode === emp.employeeCode) ||
-        (ce.full_name && ce.full_name.trim().toLowerCase() === emp.fullName.trim().toLowerCase())
+        (ce.employee_code && emp.employeeCode && ce.employee_code.trim().toUpperCase() === emp.employeeCode.trim().toUpperCase()) ||
+        (ce.attendanceCode && emp.employeeCode && ce.attendanceCode.trim().toUpperCase() === emp.employeeCode.trim().toUpperCase())
     );
 
     const bankName = emp.bankName || empInfo?.bank_name || empInfo?.bankName || 'Vietcombank';
@@ -990,7 +1040,7 @@ export async function exportBankTransferExcel(
     const bankAccountName = empInfo?.bank_account_name || empInfo?.bankAccountName || emp.fullName.toUpperCase();
     const isNegative = (emp.finalTakeHome || 0) < 0;
     const finalAmount = isNegative ? 0 : (emp.finalTakeHome || 0);
-    totalTransferAmount += finalAmount;
+    totalTransferAmountD = totalTransferAmountD.plus(finalAmount);
 
     // Nội dung chuyển khoản chuẩn hoặc cảnh báo nợ lương kỳ sau
     const transferNote = isNegative
@@ -1050,7 +1100,7 @@ export async function exportBankTransferExcel(
     '',
     '',
     '',
-    totalTransferAmount,
+    totalTransferAmountD.round().toNumber(),
     '',
   ]);
 

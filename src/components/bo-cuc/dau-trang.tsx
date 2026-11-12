@@ -229,7 +229,7 @@ export default function Header() {
                 }
               />
               <span>Bảng lương</span>
-              {canAccessManagement ? (
+              {canManagePayroll ? (
                 <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded-md">
                   Excel
                 </span>

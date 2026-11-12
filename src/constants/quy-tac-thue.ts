@@ -48,11 +48,11 @@ export const TAX_RULES = {
       total: 0.105,  // 10.5%
     },
     EMPLOYER: {
-      bhxh: 0.175,   // 17.5%
+      bhxh: 0.17,    // 17.0% (14% Hưu trí/Tử tuất + 3% Ốm đau/Thai sản)
       bhyt: 0.03,    // 3.0%
       bhtn: 0.01,    // 1.0%
       bhtnld: 0.005, // 0.5% Quỹ TNLĐ-BNN
-      total: 0.22,   // 22.0%
+      total: 0.215,  // 21.5% chuẩn Luật BHXH Việt Nam
     },
   },
 

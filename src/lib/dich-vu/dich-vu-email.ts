@@ -63,7 +63,13 @@ export function generateTransactionCode(
   date?: Date | string
 ): string {
   const d = date ? new Date(date) : new Date();
-  const dateStr = d.toISOString().slice(0, 10).replace(/-/g, "");
+  const vnDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+  const dateStr = vnDate.replace(/-/g, "");
   const emp = (employeeCode || "NV").trim().toUpperCase();
   return `${prefix}-${dateStr}-${emp}`;
 }

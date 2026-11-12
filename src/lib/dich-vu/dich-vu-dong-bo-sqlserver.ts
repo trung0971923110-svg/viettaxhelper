@@ -484,7 +484,8 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           employee_code = COALESCE(@employee_code, employee_code),
           position = COALESCE(@position, position),
           role = COALESCE(@role, role)
-        WHERE (user_id = @id OR (@employee_code IS NOT NULL AND (employee_code = @employee_code OR user_id = @employee_code)));
+        WHERE (user_id = @id OR (@employee_code IS NOT NULL AND (employee_code = @employee_code OR user_id = @employee_code)))
+          AND (status IS NULL OR status NOT IN ('LOCKED', 'PAID'));
       END;
     `);
     return true;
@@ -935,34 +936,306 @@ export interface EnterprisePayrollSyncPayload {
   month?: string;
   period?: string;
   region?: string;
+  contract_type?: string;
+  tax_calculation_method?: string;
   standard_work_days?: number;
   actual_work_days?: number;
   paid_leave_days?: number;
+  unpaid_leave_days?: number;
+  is_insurance_exempt?: boolean;
   base_salary?: number;
   actual_base_salary?: number;
+  hourly_rate?: number;
   taxable_allowances?: number;
   non_taxable_allowances?: number;
   total_allowances?: number;
+  bonus_amount?: number;
+  other_deductions?: number;
+  allowance_breakdown?: string;
   ot_normal_hours?: number;
   ot_weekend_hours?: number;
   ot_holiday_hours?: number;
   total_ot_hours?: number;
+  ot_normal_amount?: number;
+  ot_weekend_amount?: number;
+  ot_holiday_amount?: number;
   total_ot_amount?: number;
   ot_exempt_amount?: number;
   ot_taxable_amount?: number;
   gross_salary?: number;
+  bhxh_employee?: number;
+  bhyt_employee?: number;
+  bhtn_employee?: number;
   insurance_employee?: number;
+  bhxh_employer?: number;
+  bhyt_employer?: number;
+  bhtn_employer?: number;
+  bhtnld_employer?: number;
   insurance_employer?: number;
   insurance_amount?: number;
+  personal_deduction?: number;
   dependents?: number;
+  dependent_deduction?: number;
   taxable_income?: number;
+  assessable_income?: number;
   tax_amount?: number;
   advance_amount?: number;
   net_salary?: number;
   final_take_home?: number;
+  is_negative_take_home?: boolean;
+  clawback_amount?: number;
+  bank_account_number?: string;
+  bank_name?: string;
+  transaction_code?: string;
+  paid_by?: string;
   calculation_direction?: string;
   status?: string;
   note?: string;
+}
+
+let _payrollSchemaEnsured = false;
+
+export async function ensurePayrollSchemaInSql(pool: sql.ConnectionPool): Promise<void> {
+  if (_payrollSchemaEnsured) return;
+  await pool.request().query(`
+    IF COL_LENGTH('dbo.bang_luong', 'bonus_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bonus_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'other_deductions') IS NULL
+      ALTER TABLE dbo.bang_luong ADD other_deductions DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'is_negative_take_home') IS NULL
+      ALTER TABLE dbo.bang_luong ADD is_negative_take_home BIT NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'clawback_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD clawback_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'contract_type') IS NULL
+      ALTER TABLE dbo.bang_luong ADD contract_type NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'tax_calculation_method') IS NULL
+      ALTER TABLE dbo.bang_luong ADD tax_calculation_method NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'unpaid_leave_days') IS NULL
+      ALTER TABLE dbo.bang_luong ADD unpaid_leave_days DECIMAL(10, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'is_insurance_exempt') IS NULL
+      ALTER TABLE dbo.bang_luong ADD is_insurance_exempt BIT NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'hourly_rate') IS NULL
+      ALTER TABLE dbo.bang_luong ADD hourly_rate DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_normal_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_normal_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_weekend_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_weekend_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_holiday_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_holiday_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhxh_employee') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhxh_employee DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhyt_employee') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhyt_employee DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhtn_employee') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhtn_employee DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhxh_employer') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhxh_employer DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhyt_employer') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhyt_employer DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhtn_employer') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhtn_employer DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bhtnld_employer') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bhtnld_employer DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'personal_deduction') IS NULL
+      ALTER TABLE dbo.bang_luong ADD personal_deduction DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'dependent_deduction') IS NULL
+      ALTER TABLE dbo.bang_luong ADD dependent_deduction DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'assessable_income') IS NULL
+      ALTER TABLE dbo.bang_luong ADD assessable_income DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'allowance_breakdown') IS NULL
+      ALTER TABLE dbo.bang_luong ADD allowance_breakdown NVARCHAR(MAX) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bank_account_number') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bank_account_number NVARCHAR(100) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'bank_name') IS NULL
+      ALTER TABLE dbo.bang_luong ADD bank_name NVARCHAR(255) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'transaction_code') IS NULL
+      ALTER TABLE dbo.bang_luong ADD transaction_code NVARCHAR(100) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'payment_date') IS NULL
+      ALTER TABLE dbo.bang_luong ADD payment_date DATETIME2 NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'paid_by') IS NULL
+      ALTER TABLE dbo.bang_luong ADD paid_by NVARCHAR(255) NULL;
+
+    IF OBJECT_ID('dbo.nhat_ky_bang_luong', 'U') IS NULL
+    CREATE TABLE dbo.nhat_ky_bang_luong (
+      id NVARCHAR(100) NOT NULL PRIMARY KEY,
+      action NVARCHAR(50) NOT NULL,
+      month_key NVARCHAR(50) NOT NULL,
+      performed_by NVARCHAR(255) NULL,
+      role NVARCHAR(50) NULL,
+      reason NVARCHAR(MAX) NULL,
+      record_count INT NULL,
+      created_at DATETIME2 DEFAULT GETDATE()
+    );
+  `);
+  _payrollSchemaEnsured = true;
+}
+
+const PAYROLL_MERGE_SQL = `
+  MERGE INTO bang_luong WITH (HOLDLOCK) AS target
+  USING (SELECT @id AS id) AS source
+  ON target.id = source.id
+  WHEN MATCHED AND ISNULL(target.status, 'DRAFT') <> 'PAID' AND NOT (ISNULL(target.status, 'DRAFT') = 'LOCKED' AND @status = 'DRAFT') THEN
+    UPDATE SET 
+      user_id = COALESCE(@user_id, target.user_id),
+      employee_code = @employee_code,
+      employee_name = @employee_name,
+      department = @department,
+      position = @position,
+      role = @role,
+      month = @month,
+      calculation_direction = @calculation_direction,
+      contract_type = @contract_type,
+      tax_calculation_method = @tax_calculation_method,
+      gross_salary = @gross_salary,
+      net_salary = @net_salary,
+      insurance_amount = @insurance_amount,
+      bhxh_employee = @bhxh_employee,
+      bhyt_employee = @bhyt_employee,
+      bhtn_employee = @bhtn_employee,
+      insurance_employee = @insurance_employee,
+      bhxh_employer = @bhxh_employer,
+      bhyt_employer = @bhyt_employer,
+      bhtn_employer = @bhtn_employer,
+      bhtnld_employer = @bhtnld_employer,
+      insurance_employer = @insurance_employer,
+      tax_amount = @tax_amount,
+      taxable_income = @taxable_income,
+      assessable_income = @assessable_income,
+      personal_deduction = @personal_deduction,
+      dependents = @dependents,
+      dependent_deduction = @dependent_deduction,
+      region = @region,
+      period = @period,
+      standard_work_days = @standard_work_days,
+      actual_work_days = @actual_work_days,
+      paid_leave_days = @paid_leave_days,
+      unpaid_leave_days = @unpaid_leave_days,
+      is_insurance_exempt = @is_insurance_exempt,
+      base_salary = @base_salary,
+      actual_base_salary = @actual_base_salary,
+      hourly_rate = @hourly_rate,
+      taxable_allowances = @taxable_allowances,
+      non_taxable_allowances = @non_taxable_allowances,
+      total_allowances = @total_allowances,
+      bonus_amount = @bonus_amount,
+      other_deductions = @other_deductions,
+      allowance_breakdown = @allowance_breakdown,
+      ot_normal_hours = @ot_normal_hours,
+      ot_weekend_hours = @ot_weekend_hours,
+      ot_holiday_hours = @ot_holiday_hours,
+      total_ot_hours = @total_ot_hours,
+      ot_normal_amount = @ot_normal_amount,
+      ot_weekend_amount = @ot_weekend_amount,
+      ot_holiday_amount = @ot_holiday_amount,
+      total_ot_amount = @total_ot_amount,
+      ot_exempt_amount = @ot_exempt_amount,
+      ot_taxable_amount = @ot_taxable_amount,
+      advance_amount = @advance_amount,
+      final_take_home = @final_take_home,
+      is_negative_take_home = @is_negative_take_home,
+      clawback_amount = @clawback_amount,
+      bank_account_number = @bank_account_number,
+      bank_name = @bank_name,
+      status = @status,
+      note = @note,
+      updated_at = GETDATE()
+  WHEN NOT MATCHED THEN
+    INSERT (
+      id, user_id, employee_code, employee_name, department, position, role, month,
+      calculation_direction, contract_type, tax_calculation_method,
+      gross_salary, net_salary, insurance_amount, bhxh_employee, bhyt_employee, bhtn_employee,
+      insurance_employee, bhxh_employer, bhyt_employer, bhtn_employer, bhtnld_employer, insurance_employer,
+      tax_amount, taxable_income, assessable_income, personal_deduction, dependents, dependent_deduction,
+      region, period, standard_work_days, actual_work_days, paid_leave_days, unpaid_leave_days, is_insurance_exempt,
+      base_salary, actual_base_salary, hourly_rate, taxable_allowances, non_taxable_allowances,
+      total_allowances, bonus_amount, other_deductions, allowance_breakdown,
+      ot_normal_hours, ot_weekend_hours, ot_holiday_hours, total_ot_hours,
+      ot_normal_amount, ot_weekend_amount, ot_holiday_amount, total_ot_amount, ot_exempt_amount, ot_taxable_amount,
+      advance_amount, final_take_home, is_negative_take_home, clawback_amount,
+      bank_account_number, bank_name, status, note, created_at, updated_at
+    ) VALUES (
+      @id, @user_id, @employee_code, @employee_name, @department, @position, @role, @month,
+      @calculation_direction, @contract_type, @tax_calculation_method,
+      @gross_salary, @net_salary, @insurance_amount, @bhxh_employee, @bhyt_employee, @bhtn_employee,
+      @insurance_employee, @bhxh_employer, @bhyt_employer, @bhtn_employer, @bhtnld_employer, @insurance_employer,
+      @tax_amount, @taxable_income, @assessable_income, @personal_deduction, @dependents, @dependent_deduction,
+      @region, @period, @standard_work_days, @actual_work_days, @paid_leave_days, @unpaid_leave_days, @is_insurance_exempt,
+      @base_salary, @actual_base_salary, @hourly_rate, @taxable_allowances, @non_taxable_allowances,
+      @total_allowances, @bonus_amount, @other_deductions, @allowance_breakdown,
+      @ot_normal_hours, @ot_weekend_hours, @ot_holiday_hours, @total_ot_hours,
+      @ot_normal_amount, @ot_weekend_amount, @ot_holiday_amount, @total_ot_amount, @ot_exempt_amount, @ot_taxable_amount,
+      @advance_amount, @final_take_home, @is_negative_take_home, @clawback_amount,
+      @bank_account_number, @bank_name, @status, @note, GETDATE(), GETDATE()
+    );
+`;
+
+function bindPayrollRequestInputs(req: sql.Request, payroll: EnterprisePayrollSyncPayload) {
+  const standardDays = payroll.standard_work_days ?? 26;
+  const finalTakeHome = payroll.final_take_home ?? payroll.net_salary ?? 0;
+
+  req.input("id", sql.NVarChar(100), payroll.id);
+  req.input("user_id", sql.NVarChar(100), payroll.user_id || null);
+  req.input("employee_code", sql.NVarChar(50), payroll.employee_code ? payroll.employee_code.slice(0, 50) : null);
+  req.input("employee_name", sql.NVarChar(255), payroll.employee_name ? payroll.employee_name.slice(0, 255) : null);
+  req.input("department", sql.NVarChar(100), payroll.department ? payroll.department.slice(0, 100) : null);
+  req.input("position", sql.NVarChar(100), payroll.position ? payroll.position.slice(0, 100) : null);
+  req.input("role", sql.NVarChar(50), payroll.role ? payroll.role.slice(0, 50) : null);
+  req.input("month", sql.NVarChar(50), payroll.month || null);
+  req.input("calculation_direction", sql.NVarChar(50), payroll.calculation_direction || "GROSS_TO_NET");
+  req.input("contract_type", sql.NVarChar(50), payroll.contract_type || "OFFICIAL");
+  req.input("tax_calculation_method", sql.NVarChar(50), payroll.tax_calculation_method || "PROGRESSIVE");
+  req.input("gross_salary", sql.Decimal(18, 2), payroll.gross_salary ?? 0);
+  req.input("net_salary", sql.Decimal(18, 2), payroll.net_salary ?? 0);
+  req.input("insurance_amount", sql.Decimal(18, 2), payroll.insurance_amount ?? payroll.insurance_employee ?? 0);
+  req.input("bhxh_employee", sql.Decimal(18, 2), payroll.bhxh_employee ?? 0);
+  req.input("bhyt_employee", sql.Decimal(18, 2), payroll.bhyt_employee ?? 0);
+  req.input("bhtn_employee", sql.Decimal(18, 2), payroll.bhtn_employee ?? 0);
+  req.input("insurance_employee", sql.Decimal(18, 2), payroll.insurance_employee ?? 0);
+  req.input("bhxh_employer", sql.Decimal(18, 2), payroll.bhxh_employer ?? 0);
+  req.input("bhyt_employer", sql.Decimal(18, 2), payroll.bhyt_employer ?? 0);
+  req.input("bhtn_employer", sql.Decimal(18, 2), payroll.bhtn_employer ?? 0);
+  req.input("bhtnld_employer", sql.Decimal(18, 2), payroll.bhtnld_employer ?? 0);
+  req.input("insurance_employer", sql.Decimal(18, 2), payroll.insurance_employer ?? 0);
+  req.input("tax_amount", sql.Decimal(18, 2), payroll.tax_amount ?? 0);
+  req.input("taxable_income", sql.Decimal(18, 2), payroll.taxable_income ?? 0);
+  req.input("assessable_income", sql.Decimal(18, 2), payroll.assessable_income ?? 0);
+  req.input("personal_deduction", sql.Decimal(18, 2), payroll.personal_deduction ?? 0);
+  req.input("dependents", sql.Int, payroll.dependents ?? 0);
+  req.input("dependent_deduction", sql.Decimal(18, 2), payroll.dependent_deduction ?? 0);
+  req.input("region", sql.NVarChar(50), payroll.region || "I");
+  req.input("period", sql.NVarChar(50), payroll.period || "H1_2026");
+  req.input("standard_work_days", sql.Decimal(10, 2), standardDays);
+  req.input("actual_work_days", sql.Decimal(10, 2), payroll.actual_work_days ?? 0);
+  req.input("paid_leave_days", sql.Decimal(10, 2), payroll.paid_leave_days ?? 0);
+  req.input("unpaid_leave_days", sql.Decimal(10, 2), payroll.unpaid_leave_days ?? 0);
+  req.input("is_insurance_exempt", sql.Bit, payroll.is_insurance_exempt ? 1 : 0);
+  req.input("base_salary", sql.Decimal(18, 2), payroll.base_salary ?? 0);
+  req.input("actual_base_salary", sql.Decimal(18, 2), payroll.actual_base_salary ?? 0);
+  req.input("hourly_rate", sql.Decimal(18, 2), payroll.hourly_rate ?? 0);
+  req.input("taxable_allowances", sql.Decimal(18, 2), payroll.taxable_allowances ?? 0);
+  req.input("non_taxable_allowances", sql.Decimal(18, 2), payroll.non_taxable_allowances ?? 0);
+  req.input("total_allowances", sql.Decimal(18, 2), payroll.total_allowances ?? 0);
+  req.input("bonus_amount", sql.Decimal(18, 2), payroll.bonus_amount ?? 0);
+  req.input("other_deductions", sql.Decimal(18, 2), payroll.other_deductions ?? 0);
+  req.input("allowance_breakdown", sql.NVarChar(sql.MAX), payroll.allowance_breakdown || null);
+  req.input("ot_normal_hours", sql.Decimal(10, 2), payroll.ot_normal_hours ?? 0);
+  req.input("ot_weekend_hours", sql.Decimal(10, 2), payroll.ot_weekend_hours ?? 0);
+  req.input("ot_holiday_hours", sql.Decimal(10, 2), payroll.ot_holiday_hours ?? 0);
+  req.input("total_ot_hours", sql.Decimal(10, 2), payroll.total_ot_hours ?? 0);
+  req.input("ot_normal_amount", sql.Decimal(18, 2), payroll.ot_normal_amount ?? 0);
+  req.input("ot_weekend_amount", sql.Decimal(18, 2), payroll.ot_weekend_amount ?? 0);
+  req.input("ot_holiday_amount", sql.Decimal(18, 2), payroll.ot_holiday_amount ?? 0);
+  req.input("total_ot_amount", sql.Decimal(18, 2), payroll.total_ot_amount ?? 0);
+  req.input("ot_exempt_amount", sql.Decimal(18, 2), payroll.ot_exempt_amount ?? 0);
+  req.input("ot_taxable_amount", sql.Decimal(18, 2), payroll.ot_taxable_amount ?? 0);
+  req.input("advance_amount", sql.Decimal(18, 2), payroll.advance_amount ?? 0);
+  req.input("final_take_home", sql.Decimal(18, 2), finalTakeHome);
+  req.input("is_negative_take_home", sql.Bit, payroll.is_negative_take_home ? 1 : 0);
+  req.input("clawback_amount", sql.Decimal(18, 2), payroll.clawback_amount ?? 0);
+  req.input("bank_account_number", sql.NVarChar(100), payroll.bank_account_number ? payroll.bank_account_number.slice(0, 100) : null);
+  req.input("bank_name", sql.NVarChar(255), payroll.bank_name ? payroll.bank_name.slice(0, 255) : null);
+  req.input("status", sql.NVarChar(50), payroll.status || "DRAFT");
+  req.input("note", sql.NVarChar(sql.MAX), payroll.note || null);
 }
 
 /**
@@ -971,118 +1244,215 @@ export interface EnterprisePayrollSyncPayload {
 export async function syncSinglePayrollToSql(payroll: EnterprisePayrollSyncPayload): Promise<boolean> {
   try {
     const pool = await getSqlPool();
+    await ensurePayrollSchemaInSql(pool);
     const req = pool.request();
-    const standardDays = payroll.standard_work_days ?? 26;
-    const finalTakeHome = payroll.final_take_home ?? payroll.net_salary ?? 0;
-
-    req.input("id", sql.NVarChar(100), payroll.id);
-    req.input("user_id", sql.NVarChar(100), payroll.user_id || null);
-    req.input("employee_code", sql.NVarChar(50), payroll.employee_code ? payroll.employee_code.slice(0, 50) : null);
-    req.input("employee_name", sql.NVarChar(255), payroll.employee_name ? payroll.employee_name.slice(0, 255) : null);
-    req.input("department", sql.NVarChar(100), payroll.department ? payroll.department.slice(0, 100) : null);
-    req.input("position", sql.NVarChar(100), payroll.position ? payroll.position.slice(0, 100) : null);
-    req.input("role", sql.NVarChar(50), payroll.role ? payroll.role.slice(0, 50) : null);
-    req.input("month", sql.NVarChar(50), payroll.month || null);
-    req.input("calculation_direction", sql.NVarChar(50), payroll.calculation_direction || "GROSS_TO_NET");
-    req.input("gross_salary", sql.Decimal(18, 2), payroll.gross_salary ?? 0);
-    req.input("net_salary", sql.Decimal(18, 2), payroll.net_salary ?? 0);
-    req.input("insurance_amount", sql.Decimal(18, 2), payroll.insurance_amount ?? payroll.insurance_employee ?? 0);
-    req.input("insurance_employee", sql.Decimal(18, 2), payroll.insurance_employee ?? 0);
-    req.input("insurance_employer", sql.Decimal(18, 2), payroll.insurance_employer ?? 0);
-    req.input("tax_amount", sql.Decimal(18, 2), payroll.tax_amount ?? 0);
-    req.input("taxable_income", sql.Decimal(18, 2), payroll.taxable_income ?? 0);
-    req.input("dependents", sql.Int, payroll.dependents ?? 0);
-    req.input("region", sql.NVarChar(50), payroll.region || "Vùng I");
-    req.input("period", sql.NVarChar(50), payroll.period || "H1_2026");
-    req.input("standard_work_days", sql.Decimal(10, 2), standardDays);
-    req.input("actual_work_days", sql.Decimal(10, 2), payroll.actual_work_days ?? 0);
-    req.input("paid_leave_days", sql.Decimal(10, 2), payroll.paid_leave_days ?? 0);
-    req.input("base_salary", sql.Decimal(18, 2), payroll.base_salary ?? 0);
-    req.input("actual_base_salary", sql.Decimal(18, 2), payroll.actual_base_salary ?? 0);
-    req.input("taxable_allowances", sql.Decimal(18, 2), payroll.taxable_allowances ?? 0);
-    req.input("non_taxable_allowances", sql.Decimal(18, 2), payroll.non_taxable_allowances ?? 0);
-    req.input("total_allowances", sql.Decimal(18, 2), payroll.total_allowances ?? 0);
-    req.input("ot_normal_hours", sql.Decimal(10, 2), payroll.ot_normal_hours ?? 0);
-    req.input("ot_weekend_hours", sql.Decimal(10, 2), payroll.ot_weekend_hours ?? 0);
-    req.input("ot_holiday_hours", sql.Decimal(10, 2), payroll.ot_holiday_hours ?? 0);
-    req.input("total_ot_hours", sql.Decimal(10, 2), payroll.total_ot_hours ?? 0);
-    req.input("total_ot_amount", sql.Decimal(18, 2), payroll.total_ot_amount ?? 0);
-    req.input("ot_exempt_amount", sql.Decimal(18, 2), payroll.ot_exempt_amount ?? 0);
-    req.input("ot_taxable_amount", sql.Decimal(18, 2), payroll.ot_taxable_amount ?? 0);
-    req.input("advance_amount", sql.Decimal(18, 2), payroll.advance_amount ?? 0);
-    req.input("final_take_home", sql.Decimal(18, 2), finalTakeHome);
-    req.input("status", sql.NVarChar(50), payroll.status || "DRAFT");
-    req.input("note", sql.NVarChar(sql.MAX), payroll.note || null);
-
-    await req.query(`
-      MERGE INTO bang_luong WITH (HOLDLOCK) AS target
-      USING (SELECT @id AS id) AS source
-      ON target.id = source.id
-      WHEN MATCHED THEN
-        UPDATE SET 
-          user_id = @user_id,
-          employee_code = @employee_code,
-          employee_name = @employee_name,
-          department = @department,
-          position = @position,
-          role = @role,
-          month = @month,
-          calculation_direction = @calculation_direction,
-          gross_salary = @gross_salary,
-          net_salary = @net_salary,
-          insurance_amount = @insurance_amount,
-          insurance_employee = @insurance_employee,
-          insurance_employer = @insurance_employer,
-          tax_amount = @tax_amount,
-          taxable_income = @taxable_income,
-          dependents = @dependents,
-          region = @region,
-          period = @period,
-          standard_work_days = @standard_work_days,
-          actual_work_days = @actual_work_days,
-          paid_leave_days = @paid_leave_days,
-          base_salary = @base_salary,
-          actual_base_salary = @actual_base_salary,
-          taxable_allowances = @taxable_allowances,
-          non_taxable_allowances = @non_taxable_allowances,
-          total_allowances = @total_allowances,
-          ot_normal_hours = @ot_normal_hours,
-          ot_weekend_hours = @ot_weekend_hours,
-          ot_holiday_hours = @ot_holiday_hours,
-          total_ot_hours = @total_ot_hours,
-          total_ot_amount = @total_ot_amount,
-          ot_exempt_amount = @ot_exempt_amount,
-          ot_taxable_amount = @ot_taxable_amount,
-          advance_amount = @advance_amount,
-          final_take_home = @final_take_home,
-          status = @status,
-          note = @note,
-          updated_at = GETDATE()
-      WHEN NOT MATCHED THEN
-        INSERT (
-          id, user_id, employee_code, employee_name, department, position, role, month,
-          calculation_direction, gross_salary, net_salary, insurance_amount,
-          insurance_employee, insurance_employer, tax_amount, taxable_income,
-          dependents, region, period, standard_work_days, actual_work_days, paid_leave_days,
-          base_salary, actual_base_salary, taxable_allowances, non_taxable_allowances,
-          total_allowances, ot_normal_hours, ot_weekend_hours, ot_holiday_hours,
-          total_ot_hours, total_ot_amount, ot_exempt_amount, ot_taxable_amount,
-          advance_amount, final_take_home, status, note, created_at, updated_at
-        ) VALUES (
-          @id, @user_id, @employee_code, @employee_name, @department, @position, @role, @month,
-          @calculation_direction, @gross_salary, @net_salary, @insurance_amount,
-          @insurance_employee, @insurance_employer, @tax_amount, @taxable_income,
-          @dependents, @region, @period, @standard_work_days, @actual_work_days, @paid_leave_days,
-          @base_salary, @actual_base_salary, @taxable_allowances, @non_taxable_allowances,
-          @total_allowances, @ot_normal_hours, @ot_weekend_hours, @ot_holiday_hours,
-          @total_ot_hours, @total_ot_amount, @ot_exempt_amount, @ot_taxable_amount,
-          @advance_amount, @final_take_home, @status, @note, GETDATE(), GETDATE()
-        );
-    `);
+    bindPayrollRequestInputs(req, payroll);
+    await req.query(PAYROLL_MERGE_SQL);
     return true;
   } catch (err) {
+    _payrollSchemaEnsured = false;
     console.warn("Lỗi đồng bộ bảng lương sang SQL Server:", err);
     return false;
+  }
+}
+
+/**
+ * 2.9B. LƯU / CHỐT BẢNG LƯƠNG HÀNG LOẠT TRONG TRANSACTION ACID & GHI NHẬT KÝ KIỂM TOÁN
+ */
+export async function saveBatchPayrollsToSql(params: {
+  month: string;
+  payrolls: EnterprisePayrollSyncPayload[];
+  status: "DRAFT" | "LOCKED";
+  action: "save" | "lock";
+  actorName: string;
+  actorRole: string;
+  reason?: string;
+}): Promise<{ success: boolean; savedCount: number; error?: string }> {
+  const pool = await getSqlPool();
+  await ensurePayrollSchemaInSql(pool);
+  const tx = new sql.Transaction(pool);
+  let txStarted = false;
+
+  try {
+    await tx.begin();
+    txStarted = true;
+
+    // Xóa những bản ghi DRAFT của kỳ này đã bị xóa khỏi danh sách UI (giữ nguyên LOCKED/PAID/PERSONAL)
+    if (params.payrolls.length > 0) {
+      const keepIdsJson = JSON.stringify(params.payrolls.map((p) => p.id));
+      const cleanupReq = new sql.Request(tx);
+      cleanupReq.input("month", sql.NVarChar(50), params.month);
+      cleanupReq.input("keepIds", sql.NVarChar(sql.MAX), keepIdsJson);
+      await cleanupReq.query(`
+        DELETE FROM bang_luong
+        WHERE month = @month
+          AND status = 'DRAFT'
+          AND id NOT IN (SELECT value FROM OPENJSON(@keepIds));
+      `);
+    }
+
+    let savedCount = 0;
+    for (const p of params.payrolls) {
+      const itemReq = new sql.Request(tx);
+      bindPayrollRequestInputs(itemReq, { ...p, status: params.status });
+      await itemReq.query(PAYROLL_MERGE_SQL);
+      savedCount++;
+    }
+
+    const logReq = new sql.Request(tx);
+    logReq.input("id", sql.NVarChar(100), `audit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    logReq.input("action", sql.NVarChar(50), params.action === "lock" ? "LOCK_PERIOD" : "SAVE_DRAFT");
+    logReq.input("month_key", sql.NVarChar(50), params.month);
+    logReq.input("performed_by", sql.NVarChar(255), params.actorName.slice(0, 255));
+    logReq.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
+    logReq.input(
+      "reason",
+      sql.NVarChar(sql.MAX),
+      params.reason || (params.action === "lock" ? "Chốt số liệu bảng lương và khóa kỳ" : "Lưu nháp bảng lương")
+    );
+    logReq.input("record_count", sql.Int, savedCount);
+    await logReq.query(`
+      INSERT INTO nhat_ky_bang_luong (id, action, month_key, performed_by, role, reason, record_count, created_at)
+      VALUES (@id, @action, @month_key, @performed_by, @role, @reason, @record_count, GETDATE());
+    `);
+
+    await tx.commit();
+    return { success: true, savedCount };
+  } catch (err) {
+    _payrollSchemaEnsured = false;
+    if (txStarted) {
+      try {
+        await tx.rollback();
+      } catch {}
+    }
+    return {
+      success: false,
+      savedCount: 0,
+      error: err instanceof Error ? err.message : "Lỗi transaction SQL Server khi lưu bảng lương.",
+    };
+  }
+}
+
+export async function savePayrollAuditLogInSql(params: {
+  action: string;
+  month: string;
+  actorName: string;
+  actorRole: string;
+  reason?: string;
+  recordCount?: number;
+}): Promise<void> {
+  try {
+    const pool = await getSqlPool();
+    await ensurePayrollSchemaInSql(pool);
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), `audit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    req.input("action", sql.NVarChar(50), params.action.slice(0, 50));
+    req.input("month_key", sql.NVarChar(50), params.month);
+    req.input("performed_by", sql.NVarChar(255), params.actorName.slice(0, 255));
+    req.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
+    req.input("reason", sql.NVarChar(sql.MAX), params.reason || null);
+    req.input("record_count", sql.Int, params.recordCount ?? 0);
+    await req.query(`
+      INSERT INTO nhat_ky_bang_luong (id, action, month_key, performed_by, role, reason, record_count, created_at)
+      VALUES (@id, @action, @month_key, @performed_by, @role, @reason, @record_count, GETDATE());
+    `);
+  } catch (err) {
+    console.warn("Lỗi ghi nhật ký bảng lương:", err);
+  }
+}
+
+export async function getLockedPayrollRecordForDisburse(params: {
+  employeeId: string;
+  employeeCode?: string;
+  month: string;
+}): Promise<{ found: boolean; status?: string; finalTakeHome?: number } | null> {
+  try {
+    const pool = await getSqlPool();
+    await ensurePayrollSchemaInSql(pool);
+    const req = pool.request();
+    req.input("empId", sql.NVarChar(100), params.employeeId);
+    req.input("empCode", sql.NVarChar(50), params.employeeCode || "");
+    req.input("month", sql.NVarChar(50), params.month);
+    const res = await req.query(`
+      SELECT TOP 1 status, final_take_home
+      FROM bang_luong
+      WHERE month = @month
+        AND (user_id = @empId OR (@empCode <> '' AND employee_code = @empCode))
+      ORDER BY CASE status WHEN 'PAID' THEN 0 WHEN 'LOCKED' THEN 1 ELSE 2 END;
+    `);
+    const row = res.recordset?.[0] as { status?: string; final_take_home?: number } | undefined;
+    if (!row) return { found: false };
+    return {
+      found: true,
+      status: String(row.status || ""),
+      finalTakeHome: Number(row.final_take_home ?? 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function markPayrollPaidDetailedInSql(params: {
+  employeeId: string;
+  employeeCode?: string;
+  month: string;
+  transactionCode: string;
+  reviewer: string;
+  note?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const pool = await getSqlPool();
+    await ensurePayrollSchemaInSql(pool);
+
+    const existing = await getLockedPayrollRecordForDisburse({
+      employeeId: params.employeeId,
+      employeeCode: params.employeeCode,
+      month: params.month,
+    });
+    if (existing && !existing.found) {
+      return { ok: false, error: `Chưa lưu/chốt bảng lương tháng ${params.month} của nhân viên này xuống SQL Server.` };
+    }
+    if (existing && existing.status === "PAID") {
+      return { ok: false, error: `Bảng lương tháng ${params.month} của nhân viên này đã được chi trả trước đó (PAID).` };
+    }
+    if (existing && existing.status !== "LOCKED") {
+      return { ok: false, error: `Bảng lương đang ở trạng thái "${existing.status || "DRAFT"}". Cần Chốt & Khóa kỳ trước khi chi trả.` };
+    }
+
+    const req = pool.request();
+    const paidSuffix = `[PAID ${params.transactionCode} bởi ${params.reviewer}] ${params.note || ""}`.trim();
+    req.input("empId", sql.NVarChar(100), params.employeeId);
+    req.input("empCode", sql.NVarChar(50), params.employeeCode || "");
+    req.input("month", sql.NVarChar(50), params.month);
+    req.input("txnCode", sql.NVarChar(100), params.transactionCode.slice(0, 100));
+    req.input("paidBy", sql.NVarChar(255), params.reviewer.slice(0, 255));
+    req.input("paidSuffix", sql.NVarChar(sql.MAX), paidSuffix);
+
+    const res = await req.query(`
+      UPDATE bang_luong
+      SET
+        status = 'PAID',
+        transaction_code = @txnCode,
+        payment_date = GETDATE(),
+        paid_by = @paidBy,
+        note = CASE
+          WHEN note IS NULL OR LTRIM(RTRIM(note)) = '' THEN @paidSuffix
+          ELSE note + ' | ' + @paidSuffix
+        END,
+        updated_at = GETDATE()
+      WHERE month = @month
+        AND status = 'LOCKED'
+        AND (user_id = @empId OR (@empCode <> '' AND employee_code = @empCode));
+    `);
+
+    if ((res.rowsAffected?.[0] ?? 0) === 0) {
+      return { ok: false, error: "Không tìm thấy bản ghi bảng lương ở trạng thái LOCKED để cập nhật PAID." };
+    }
+    return { ok: true };
+  } catch (err) {
+    _payrollSchemaEnsured = false;
+    console.warn("Lỗi cập nhật trạng thái PAID trên bang_luong SQL Server:", err);
+    return { ok: false, error: err instanceof Error ? err.message : "Lỗi SQL Server khi cập nhật trạng thái PAID." };
   }
 }
 
@@ -1094,25 +1464,8 @@ export async function markPayrollPaidInSql(params: {
   reviewer: string;
   note?: string;
 }): Promise<boolean> {
-  try {
-    const pool = await getSqlPool();
-    const req = pool.request();
-    const paidNote = `[PAID ${params.transactionCode} bởi ${params.reviewer}] ${params.note || ""}`.trim();
-    req.input("empId", sql.NVarChar(100), params.employeeId);
-    req.input("empCode", sql.NVarChar(50), params.employeeCode || "");
-    req.input("month", sql.NVarChar(50), params.month);
-    req.input("paidNote", sql.NVarChar(sql.MAX), paidNote);
-
-    await req.query(`
-      UPDATE bang_luong
-      SET status = 'PAID', note = @paidNote, updated_at = GETDATE()
-      WHERE month = @month AND (user_id = @empId OR employee_code = @empCode);
-    `);
-    return true;
-  } catch (err) {
-    console.warn("Lỗi cập nhật trạng thái PAID trên bang_luong SQL Server:", err);
-    return false;
-  }
+  const res = await markPayrollPaidDetailedInSql(params);
+  return res.ok;
 }
 
 /**

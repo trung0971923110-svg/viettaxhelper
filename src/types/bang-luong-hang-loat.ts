@@ -91,11 +91,11 @@ export interface CalculatedEmployeePayroll {
   isInsuranceExemptDueToUnpaidLeave?: boolean; // Miễn đóng BHXH do nghỉ không lương >= 14 ngày (Khoản 3 Điều 85 Luật BHXH)
 
   // Bảo hiểm Doanh nghiệp (NSSLĐ)
-  bhxhEmployer: number; // 17.5%
+  bhxhEmployer: number; // 17.0%
   bhytEmployer: number; // 3%
   bhtnEmployer: number; // 1%
   bhtnldEmployer: number; // 0.5%
-  totalInsuranceEmployer: number; // 22%
+  totalInsuranceEmployer: number; // 21.5%
   totalEmployerCost: number; // Gross + BH Doanh nghiệp
 
   // Giảm trừ gia cảnh
@@ -145,5 +145,6 @@ export interface PayrollBatchSummary {
   totalAdvance: number;
   totalNet: number;
   totalFinalTakeHome: number;
+  totalBankPayout?: number;
   departments: { [dept: string]: number };
 }
