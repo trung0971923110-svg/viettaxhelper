@@ -123,9 +123,7 @@ ${salaryCalc.formattedMarkdown}
 QUY TẮC BẮT BUỘC: Bạn PHẢI sử dụng NGUYÊN VẸN bảng số liệu và các con số trên để giải thích cho người dùng. TUYỆT ĐỐI KHÔNG TỰ TÍNH NHẨM, không thay đổi dù chỉ 1 đồng các con số trên!`;
     }
 
-    const apiKey =
-      process.env.GEMINI_API_KEY ||
-      "AQ.Ab8RN6JKm973tmdYir4q8n4D3eYtchEFhTwEGASHFOU8fbHDmg";
+    const apiKey = process.env.GEMINI_API_KEY || "";
 
     // Nếu có API key, gọi mô hình Gemini kết hợp Google Search Grounding
     if (apiKey && apiKey !== "your_gemini_api_key_here") {

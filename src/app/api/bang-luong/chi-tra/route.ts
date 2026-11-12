@@ -21,30 +21,54 @@ export const POST = authorizeRoles("ACCOUNTANT")(async (request, _context, authU
       const results = [];
       let emailsSent = 0;
       let emailsSkipped = 0;
+      let succeededCount = 0;
+      let failedCount = 0;
 
       for (const emp of employees) {
         const res = await disburseSalaryPayment({
           employeeId: emp.id || emp.employeeId,
           month: selectedMonth,
-          netSalary: emp.netSalary || emp.net,
+          netSalary: emp.netSalary ?? emp.net,
           reviewer: reviewerName,
           note: emp.note || `Chi trả tiền lương kỳ Tháng ${selectedMonth.slice(5)}/${selectedMonth.slice(0, 4)}`,
         });
 
-        if (res.success && res.emailResult?.success && !res.emailResult?.skipped) {
-          emailsSent++;
-        } else if (res.emailResult?.skipped) {
-          emailsSkipped++;
+        if (res.success) {
+          succeededCount++;
+          if (res.emailResult?.success && !res.emailResult?.skipped) {
+            emailsSent++;
+          } else if (res.emailResult?.skipped) {
+            emailsSkipped++;
+          }
+        } else {
+          failedCount++;
         }
 
         results.push(res);
       }
 
+      if (succeededCount === 0 && failedCount > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: results[0]?.error || "Không thể xử lý chi trả lương cho danh sách nhân viên.",
+            summary: { total: results.length, succeededCount, failedCount, emailsSent, emailsSkipped },
+            results,
+          },
+          { status: 500 }
+        );
+      }
+
       return NextResponse.json({
-        success: true,
-        message: `Đã hoàn tất lệnh chuyển lương cho ${results.length} nhân viên (Đã gửi ${emailsSent} email thông báo, bỏ qua ${emailsSkipped} do cài đặt người dùng).`,
+        success: failedCount === 0,
+        message:
+          failedCount > 0
+            ? `Đã chuyển lương ${succeededCount}/${results.length} nhân viên, ${failedCount} nhân viên thất bại.`
+            : `Đã hoàn tất lệnh chuyển lương cho ${results.length} nhân viên (Đã gửi ${emailsSent} email thông báo, bỏ qua ${emailsSkipped} do cài đặt người dùng).`,
         summary: {
           total: results.length,
+          succeededCount,
+          failedCount,
           emailsSent,
           emailsSkipped,
         },

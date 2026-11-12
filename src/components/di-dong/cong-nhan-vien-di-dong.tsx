@@ -108,9 +108,9 @@ export default function MobileEmployeePortal() {
     };
 
     try {
-      const savedShifts = localStorage.getItem("erp_shifts_v2");
-      const savedSchedules = localStorage.getItem("erp_schedules_v2");
-      const savedAssignments = localStorage.getItem("erp_schedule_assignments_v2");
+      const savedShifts = localStorage.getItem("viettax_erp_shifts_v2");
+      const savedSchedules = localStorage.getItem("viettax_erp_schedules_v2");
+      const savedAssignments = localStorage.getItem("viettax_erp_assignments_v2");
       if (savedShifts) {
         resolveDisplayShift(
           JSON.parse(savedShifts),
@@ -127,7 +127,9 @@ export default function MobileEmployeePortal() {
           resolveDisplayShift(data.shifts, data.schedules, data.assignments);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("Lỗi tải ca làm việc trên cổng di động:", err);
+      });
   }, [user]);
 
   // Danh sách các chức năng tiện ích di động cốt lõi

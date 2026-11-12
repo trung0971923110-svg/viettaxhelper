@@ -28,6 +28,13 @@ export async function GET(request: Request) {
       user.username === "admin" ||
       user.employee_code === "ADMIN01";
 
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, message: "Chỉ Quản trị viên mới có quyền truy cập chức năng đồng bộ SQL Server." },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const action = searchParams.get("action") || "pull";
 
@@ -134,17 +141,6 @@ export async function POST(request: Request) {
     };
     const dateStr = body?.date || new Date().toISOString().slice(0, 10);
 
-    if (body?.action === "pull") {
-      const pullResult = await pollRecentSqlPunchesAndAttendance();
-      return NextResponse.json({
-        success: true,
-        action: "pull",
-        message: "Kéo dữ liệu từ SQL Server về dự án hoàn tất!",
-        data: pullResult,
-        timestamp: new Date().toISOString(),
-      });
-    }
-
     const roleUpper = String(user.role || "").toUpperCase();
     const isAdmin =
       roleUpper === "SUPER_ADMIN" ||
@@ -157,6 +153,17 @@ export async function POST(request: Request) {
         { success: false, message: "Chỉ Quản trị viên mới có quyền đồng bộ toàn hệ thống." },
         { status: 403 }
       );
+    }
+
+    if (body?.action === "pull") {
+      const pullResult = await pollRecentSqlPunchesAndAttendance();
+      return NextResponse.json({
+        success: true,
+        action: "pull",
+        message: "Kéo dữ liệu từ SQL Server về dự án hoàn tất!",
+        data: pullResult,
+        timestamp: new Date().toISOString(),
+      });
     }
 
     // Đồng bộ 2 chiều an toàn

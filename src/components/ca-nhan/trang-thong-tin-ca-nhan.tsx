@@ -194,10 +194,10 @@ export default function TrangThongTinCaNhan() {
   const employeeCode =
     user?.employee_code ||
     profile?.employee_code ||
-    (user?.username ? user.username.toUpperCase() : "NV004");
+    (user?.username ? user.username.toUpperCase() : "—");
 
   const departmentDisplay =
-    profile?.department || user?.department || "Phòng Kỹ Thuật";
+    profile?.department || user?.department || "Chưa phân công";
 
   const positionDisplay =
     profile?.position || user?.position || roleDisplay;

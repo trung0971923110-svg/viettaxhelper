@@ -10,27 +10,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Vui lòng chọn ảnh phiếu lương để tải lên" }, { status: 400 });
     }
 
-    const apiKey =
-      process.env.GEMINI_API_KEY ||
-      "AQ.Ab8RN6JKm973tmdYir4q8n4D3eYtchEFhTwEGASHFOU8fbHDmg";
+    const apiKey = process.env.GEMINI_API_KEY || "";
+    if (!apiKey || apiKey === "your_gemini_api_key_here") {
+      return NextResponse.json(
+        { error: "Chưa cấu hình GEMINI_API_KEY trên máy chủ để bóc tách phiếu lương AI." },
+        { status: 503 }
+      );
+    }
 
     let extractedData = {
       employeeName: "Chưa xác định",
       month: new Date().getMonth() + 1,
       year: 2026,
-      baseSalary: 25000000,
-      allowances: 1500000,
-      bonus: 3000000,
-      overtime: 2000000,
-      grossTotal: 31500000,
-      insuranceDeducted: 2600000,
-      taxDeducted: 450000,
-      netReceived: 28450000,
+      baseSalary: 0,
+      allowances: 0,
+      bonus: 0,
+      overtime: 0,
+      grossTotal: 0,
+      insuranceDeducted: 0,
+      taxDeducted: 0,
+      netReceived: 0,
       dependents: 0,
     };
 
-    // Nếu có GEMINI_API_KEY, chuyển ảnh sang base64 và gọi Gemini Multimodal Vision
-    if (apiKey && apiKey !== "your_gemini_api_key_here") {
+    let extractedSuccess = false;
+    if (apiKey) {
       try {
         const buffer = await file.arrayBuffer();
         const base64Data = Buffer.from(buffer).toString("base64");
@@ -62,7 +66,6 @@ Lưu ý: Tất cả số tiền là số nguyên (VND). Chỉ trả về JSON du
           "gemini-flash-lite-latest",
         ];
 
-        let extractedSuccess = false;
         for (const modelName of visionModels) {
           try {
             const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
@@ -106,8 +109,18 @@ Lưu ý: Tất cả số tiền là số nguyên (VND). Chỉ trả về JSON du
           }
         }
       } catch (geminiError) {
-        console.error("Gemini Vision OCR failed, using robust fallback mock extraction:", geminiError);
+        console.error("Gemini Vision OCR failed:", geminiError);
       }
+    }
+
+    if (!extractedSuccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Không thể bóc tách ảnh phiếu lương từ AI Vision lúc này. Vui lòng thử lại với ảnh rõ nét hơn hoặc kiểm tra GEMINI_API_KEY.",
+        },
+        { status: 502 }
+      );
     }
 
     // ĐỐI SOÁT TỰ ĐỘNG BẰNG ENGINE CỦA VIETTAXHELPER

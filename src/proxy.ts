@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/api/auth/me",
   "/api/auth/logout",
   "/api/xac-thuc/dang-nhap",
+  "/api/xac-thuc/dang-ky",
   "/api/xac-thuc/quen-mat-khau",
   "/api/xac-thuc/thong-tin-ca-nhan",
   "/api/xac-thuc/dang-xuat",

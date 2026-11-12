@@ -71,7 +71,10 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const result = await updateDepartmentName(deptId, targetName);
+      const result = await updateDepartmentName(deptId, targetName, {
+        code: typeof code === "string" ? code : undefined,
+        description: typeof description === "string" ? description : undefined,
+      });
       if (result.error) {
         return NextResponse.json({ success: false, message: result.error }, { status: 400 });
       }

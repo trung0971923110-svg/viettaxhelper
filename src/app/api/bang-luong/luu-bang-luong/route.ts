@@ -2,7 +2,11 @@ import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
-import { syncSinglePayrollToSql, EnterprisePayrollSyncPayload } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import {
+  syncSinglePayrollToSql,
+  isSqlServerConfigured,
+  EnterprisePayrollSyncPayload,
+} from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 import { CalculatedEmployeePayroll } from "@/types/bang-luong-hang-loat";
 
 async function getSessionUser() {
@@ -129,7 +133,7 @@ export async function POST(request: Request) {
     // 1. Trường hợp MỞ KHÓA (UNLOCK)
     if (action === "unlock") {
       const req = pool.request();
-      req.input("month", month);
+      req.input("month", sql.NVarChar(50), String(month));
       await req.query("UPDATE bang_luong SET status = 'DRAFT', updated_at = GETDATE() WHERE month = @month");
 
       return NextResponse.json({
@@ -143,6 +147,7 @@ export async function POST(request: Request) {
     // 2. Trường hợp LƯU hoặc CHỐT (SAVE / LOCK)
     const statusVal = action === "lock" ? "LOCKED" : "DRAFT";
     let savedCount = 0;
+    let failedCount = 0;
 
     for (const p of payrolls as CalculatedEmployeePayroll[]) {
       const code = p.employeeCode || "NV";
@@ -159,36 +164,53 @@ export async function POST(request: Request) {
         month,
         period,
         region: p.region || "Vùng I",
-        standard_work_days: p.standardWorkDays || 26,
-        actual_work_days: p.actualWorkDays || 0,
-        paid_leave_days: p.paidLeaveDays || 0,
-        base_salary: p.baseSalary || 0,
-        actual_base_salary: p.actualBaseSalary || p.baseSalary || 0,
-        taxable_allowances: p.taxableAllowances || 0,
-        non_taxable_allowances: p.nonTaxableAllowances || 0,
-        total_allowances: p.totalAllowances || 0,
-        ot_normal_hours: p.otNormalHours || 0,
-        ot_weekend_hours: p.otWeekendHours || 0,
-        ot_holiday_hours: p.otHolidayHours || 0,
-        total_ot_hours: p.totalOTHours || 0,
-        total_ot_amount: p.totalOTAmount || 0,
-        ot_exempt_amount: p.otExemptAmount || 0,
-        ot_taxable_amount: p.otTaxableAmount || 0,
-        gross_salary: p.grossSalary || 0,
-        insurance_employee: p.totalInsuranceEmployee || 0,
-        insurance_employer: p.totalInsuranceEmployer || 0,
-        tax_amount: p.pitAmount || 0,
-        taxable_income: p.taxableIncome || 0,
-        dependents: p.dependentsCount || 0,
-        advance_amount: p.advanceAmount || 0,
-        net_salary: p.netSalary || 0,
-        final_take_home: p.finalTakeHome || p.netSalary || 0,
+        standard_work_days: p.standardWorkDays ?? 26,
+        actual_work_days: p.actualWorkDays ?? 0,
+        paid_leave_days: p.paidLeaveDays ?? 0,
+        base_salary: p.baseSalary ?? 0,
+        actual_base_salary: p.actualBaseSalary ?? p.baseSalary ?? 0,
+        taxable_allowances: p.taxableAllowances ?? 0,
+        non_taxable_allowances: p.nonTaxableAllowances ?? 0,
+        total_allowances: p.totalAllowances ?? 0,
+        ot_normal_hours: p.otNormalHours ?? 0,
+        ot_weekend_hours: p.otWeekendHours ?? 0,
+        ot_holiday_hours: p.otHolidayHours ?? 0,
+        total_ot_hours: p.totalOTHours ?? 0,
+        total_ot_amount: p.totalOTAmount ?? 0,
+        ot_exempt_amount: p.otExemptAmount ?? 0,
+        ot_taxable_amount: p.otTaxableAmount ?? 0,
+        gross_salary: p.grossSalary ?? 0,
+        insurance_employee: p.totalInsuranceEmployee ?? 0,
+        insurance_employer: p.totalInsuranceEmployer ?? 0,
+        tax_amount: p.pitAmount ?? 0,
+        taxable_income: p.taxableIncome ?? 0,
+        dependents: p.dependentsCount ?? 0,
+        advance_amount: p.advanceAmount ?? 0,
+        net_salary: p.netSalary ?? 0,
+        final_take_home: p.finalTakeHome ?? p.netSalary ?? 0,
         status: statusVal,
         note: p.note || (action === "lock" ? `Đã chốt sổ kỳ lương Tháng ${month}` : `Dự thảo bảng lương Tháng ${month}`),
       };
 
       const ok = await syncSinglePayrollToSql(payload);
-      if (ok) savedCount++;
+      if (ok) {
+        savedCount++;
+      } else {
+        failedCount++;
+      }
+    }
+
+    if (failedCount > 0 && isSqlServerConfigured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Lưu SQL Server không trọn vẹn: ${savedCount}/${payrolls.length} thành công, ${failedCount} bản ghi thất bại.`,
+          month,
+          savedCount,
+          failedCount,
+        },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({

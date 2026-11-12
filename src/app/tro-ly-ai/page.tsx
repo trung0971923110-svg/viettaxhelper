@@ -130,8 +130,8 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: query, history }),
       });
-      const data = await res.json();
-      if (data.reply) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) {
         setMessages([
           ...newMsgs,
           {
@@ -144,7 +144,14 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       } else {
         setMessages([
           ...newMsgs,
-          { role: "assistant", content: "Xin lỗi, hiện chưa thể xử lý yêu cầu. Vui lòng thử lại sau." },
+          {
+            role: "assistant",
+            content:
+              data?.reply ||
+              data?.error ||
+              data?.message ||
+              "Xin lỗi, hiện chưa thể xử lý yêu cầu. Vui lòng thử lại sau.",
+          },
         ]);
       }
     } catch (err: unknown) {
@@ -187,9 +194,9 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
         body: formData,
       });
 
-      const data = await res.json();
-      if (data.error) {
-        setScanError(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        setScanError(data.error || data.message || "Không thể phân tích phiếu lương.");
       } else {
         setScanResult(data);
       }

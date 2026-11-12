@@ -1093,7 +1093,12 @@ export async function calculateMonthlyAttendance(
   }
 
   const dayNames = ["CN", "Hai", "Ba", "Tư", "Năm", "Sáu", "Bảy"];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   const processedRows: ProcessedAttendanceDay[] = [];
   let totalWorkDays = 0;

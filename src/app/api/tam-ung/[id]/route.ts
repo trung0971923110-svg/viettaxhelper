@@ -112,7 +112,7 @@ async function handleUpdate(
     const { amount, advance_amount, approved_amount, reason, status, notes } = body;
 
     const finalAmount = amount !== undefined ? Number(amount) : (advance_amount !== undefined ? Number(advance_amount) : undefined);
-    if (finalAmount !== undefined && finalAmount <= 0) {
+    if (finalAmount !== undefined && (!Number.isFinite(finalAmount) || finalAmount <= 0)) {
       return NextResponse.json(
         { success: false, message: "Số tiền tạm ứng phải lớn hơn 0đ." },
         { status: 400 }
@@ -126,19 +126,42 @@ async function handleUpdate(
       );
     }
 
+    const reqStatusLower = status ? String(status).toLowerCase() : "";
+    const isSelfCancel =
+      !isElevated &&
+      isOwner &&
+      existing.status === "pending" &&
+      (reqStatusLower === "rejected" || reqStatusLower === "cancelled");
+
     let normalizedStatus: "pending" | "approved" | "disbursed" | "rejected" | undefined;
     if (status && isElevated) {
-      const s = String(status).toLowerCase();
-      if (s === "pending") normalizedStatus = "pending";
-      else if (s === "approved") normalizedStatus = "approved";
-      else if (s === "disbursed" || s === "paid") normalizedStatus = "disbursed";
-      else if (s === "rejected") normalizedStatus = "rejected";
+      if (reqStatusLower === "pending") normalizedStatus = "pending";
+      else if (reqStatusLower === "approved") normalizedStatus = "approved";
+      else if (reqStatusLower === "disbursed" || reqStatusLower === "paid") normalizedStatus = "disbursed";
+      else if (reqStatusLower === "rejected") normalizedStatus = "rejected";
+    } else if (isSelfCancel) {
+      normalizedStatus = "rejected";
     }
 
     const approvedAmt = isElevated && approved_amount !== undefined ? Number(approved_amount) : finalAmount;
     const targetLimit = Number(existing.max_advance_limit) || 0;
 
-    // Chặn duyệt vượt trần an toàn EWA (70% lương công tích lũy)
+    // Chặn vượt trần an toàn EWA (70% lương công tích lũy) cho cả Admin duyệt lẫn nhân viên tự sửa đơn pending
+    if (
+      targetLimit > 0 &&
+      finalAmount !== undefined &&
+      !isElevated &&
+      finalAmount > targetLimit
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Số tiền tạm ứng (${finalAmount.toLocaleString("vi-VN")} đ) vượt quá trần cho phép (${targetLimit.toLocaleString("vi-VN")} đ).`,
+        },
+        { status: 400 }
+      );
+    }
+
     if (
       isElevated &&
       (normalizedStatus === "approved" || normalizedStatus === "disbursed") &&
@@ -164,10 +187,10 @@ async function handleUpdate(
       amount: finalAmount,
       advance_amount: finalAmount,
       approved_amount: isElevated && approved_amount !== undefined ? Number(approved_amount) : finalAmount,
-      status: isElevated ? normalizedStatus : undefined,
+      status: normalizedStatus,
       reason: reason !== undefined ? String(reason).trim() : undefined,
       notes: isElevated ? (notes || body.audit_note) : undefined,
-      rejection_reason: isElevated ? body.rejection_reason : undefined,
+      rejection_reason: isElevated || isSelfCancel ? body.rejection_reason : undefined,
       recovery_period: body.recovery_period,
       fee_amount: isElevated && body.fee_amount !== undefined ? Number(body.fee_amount) : undefined,
       fee_payer: isElevated ? body.fee_payer : undefined,

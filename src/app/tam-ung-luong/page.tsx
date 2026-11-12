@@ -280,12 +280,12 @@ export default function SalaryAdvanceManagementPage() {
           const map = new Map<string, number>();
           for (const rec of attData.result.records) {
             const empKey = rec.employee_id || rec.employee_code;
-            const currentDays = map.get(empKey) || 0;
             const dayVal = Number(rec.work_day) || 0;
-            map.set(empKey, currentDays + dayVal);
-            if (rec.employee_code) {
-              const codeKey = rec.employee_code;
-              map.set(codeKey, (map.get(codeKey) || 0) + dayVal);
+            if (empKey) {
+              map.set(empKey, (map.get(empKey) || 0) + dayVal);
+            }
+            if (rec.employee_code && rec.employee_code !== empKey) {
+              map.set(rec.employee_code, (map.get(rec.employee_code) || 0) + dayVal);
             }
           }
           setAttendanceMap(map);
@@ -611,11 +611,22 @@ export default function SalaryAdvanceManagementPage() {
       return;
     }
 
-    if (!editReason.trim()) {
+    if (!isElevated && !editReason.trim()) {
       const msg = "Vui lòng nhập lý do tạm ứng.";
       setActionErrorMessage(msg);
       showToast("error", msg);
       return;
+    }
+
+    if (!isElevated) {
+      const maxLimit = new Decimal(editingAdvance.max_advance_limit || 0);
+      const reqDec = new Decimal(editAmount || 0);
+      if (maxLimit.greaterThan(0) && reqDec.greaterThan(maxLimit)) {
+        const msg = `Số tiền tạm ứng (${formatVND(editAmount)}) vượt quá hạn mức cho phép (${formatVND(editingAdvance.max_advance_limit)}).`;
+        setActionErrorMessage(msg);
+        showToast("error", msg);
+        return;
+      }
     }
 
     if (isElevated && (editStatus === "approved" || editStatus === "disbursed") && editApprovedAmount <= 0) {
@@ -647,7 +658,7 @@ export default function SalaryAdvanceManagementPage() {
         amount: editAmount,
         advance_amount: editAmount,
         approved_amount: isElevated ? editApprovedAmount : editAmount,
-        reason: editReason.trim(),
+        reason: editReason.trim() || editingAdvance.reason || "Tạm ứng lương",
         notes: isElevated ? editNotes.trim() : undefined,
         status: isElevated ? editStatus : undefined,
         rejection_reason: isElevated && editStatus === "rejected" ? editRejectionReason : undefined,
@@ -668,8 +679,8 @@ export default function SalaryAdvanceManagementPage() {
         body: JSON.stringify(payload),
       });
 
-      // Fallback về /api/payroll/advances nếu endpoint con lỗi
-      if (!res.ok) {
+      // Chỉ fallback về /api/tam-ung khi route con không tồn tại (404/405)
+      if (res.status === 404 || res.status === 405) {
         res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -715,7 +726,7 @@ export default function SalaryAdvanceManagementPage() {
         }),
       });
 
-      if (!res.ok) {
+      if (res.status === 404 || res.status === 405) {
         res = await fetch("/api/tam-ung", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -2561,7 +2572,7 @@ export default function SalaryAdvanceManagementPage() {
                     {isElevated ? "Tạo Phiếu Tạm Ứng Tiền Lương" : "Nộp Đơn Tạm Ứng Tiền Lương (EWA)"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Kỳ lương tháng {new Date().toISOString().slice(5, 7)}/{new Date().getFullYear()}
+                    Kỳ lương tháng {currentMonthStr.slice(5, 7)}/{currentMonthStr.slice(0, 4)}
                   </p>
                 </div>
               </div>

@@ -357,6 +357,24 @@ export function formatAllowanceInWords(amount: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(amount)} đ/tháng`;
 }
 
+function mapRolePermissionToEnum(roleVal: string): "SUPER_ADMIN" | "ACCOUNTANT" | "DEPARTMENT_HEAD" | "EMPLOYEE" {
+  const normalized = (roleVal || "").trim().toUpperCase();
+  if (normalized === "SUPER_ADMIN" || normalized === "ADMIN") return "SUPER_ADMIN";
+  if (normalized === "ACCOUNTANT" || normalized === "KẾ TOÁN" || normalized === "KE TOAN") return "ACCOUNTANT";
+  if (normalized === "DEPARTMENT_HEAD" || normalized === "TRƯỞNG PHÒNG" || normalized === "TRUONG PHONG" || normalized === "MANAGER") return "DEPARTMENT_HEAD";
+  return "EMPLOYEE";
+}
+
+function normalizeDateStringInput(rawVal: string): string {
+  const trimmed = (rawVal || "").trim();
+  if (!trimmed) return "";
+  const ddmmyyyy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (ddmmyyyy) {
+    return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+  }
+  return trimmed;
+}
+
 const SAMPLE_POSITIONS = [
   "Tổng Giám Đốc",
   "Phó Giám Đốc",
@@ -1215,8 +1233,8 @@ export default function ErpManagementView({
           attendance_code: formBiometricId.trim(),
           idCard: formIdCardNumber.trim(),
           id_card: formIdCardNumber.trim(),
-          idCardDate: formIdCardDate,
-          id_card_date: formIdCardDate,
+          idCardDate: normalizeDateStringInput(formIdCardDate),
+          id_card_date: normalizeDateStringInput(formIdCardDate),
           idCardPlace: formIdCardPlace.trim(),
           id_card_place: formIdCardPlace.trim(),
           address: formAddress.trim(),
@@ -1239,7 +1257,7 @@ export default function ErpManagementView({
           contract_type: formContractType,
           avatarUrl: avatarPreview || undefined,
           avatar_url: avatarPreview || undefined,
-          role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
+          role: mapRolePermissionToEnum(formRolePermission),
         });
         if (savedOk === false) {
           return;
@@ -1384,8 +1402,8 @@ export default function ErpManagementView({
           attendance_code: formBiometricId.trim(),
           idCard: formIdCardNumber.trim(),
           id_card: formIdCardNumber.trim(),
-          idCardDate: formIdCardDate,
-          id_card_date: formIdCardDate,
+          idCardDate: normalizeDateStringInput(formIdCardDate),
+          id_card_date: normalizeDateStringInput(formIdCardDate),
           idCardPlace: formIdCardPlace.trim(),
           id_card_place: formIdCardPlace.trim(),
           address: formAddress.trim(),
@@ -1408,7 +1426,7 @@ export default function ErpManagementView({
           contract_type: formContractType,
           avatarUrl: avatarPreview || undefined,
           avatar_url: avatarPreview || undefined,
-          role: formRolePermission === "Kế toán" || formRolePermission === "ACCOUNTANT" ? "ACCOUNTANT" : formRolePermission === "Trưởng phòng" ? "DEPARTMENT_HEAD" : "EMPLOYEE",
+          role: mapRolePermissionToEnum(formRolePermission),
         });
         if (savedOk === false) {
           return;
@@ -1773,6 +1791,8 @@ export default function ErpManagementView({
             action: "rename",
             deptId: currentDept.id,
             newName: trimmedName,
+            code: trimmedCode,
+            description: deptDescInput.trim(),
           }),
         });
         const data = (await res.json().catch(() => ({}))) as {
@@ -5779,12 +5799,7 @@ export default function ErpManagementView({
                                   position: selectedPosition,
                                   phone: emp.phone,
                                   email: emp.email,
-                                  role:
-                                    emp.rolePermission === "Kế toán" || emp.rolePermission === "ACCOUNTANT"
-                                      ? "ACCOUNTANT"
-                                      : emp.rolePermission === "Trưởng phòng"
-                                      ? "DEPARTMENT_HEAD"
-                                      : "EMPLOYEE",
+                                  role: mapRolePermissionToEnum(emp.rolePermission),
                                 });
                                 if (savedOk === false) {
                                   return;

@@ -340,13 +340,6 @@ async function handleUpdateAdvance(request: Request) {
     user?.username === "admin" ||
     user?.employee_code === "ADMIN01";
 
-  if (!isElevated) {
-    return NextResponse.json(
-      { success: false, message: "Bạn không có quyền chỉnh sửa đơn tạm ứng." },
-      { status: 403 }
-    );
-  }
-
   try {
     const body = await request.json();
     const { id, amount, advance_amount, approved_amount, reason, status, notes } = body;
@@ -354,19 +347,10 @@ async function handleUpdateAdvance(request: Request) {
       return NextResponse.json({ success: false, message: "Thiếu mã phiếu tạm ứng." }, { status: 400 });
     }
 
-    const finalAmount = amount !== undefined ? Number(amount) : (advance_amount !== undefined ? Number(advance_amount) : undefined);
-    if (finalAmount !== undefined && finalAmount <= 0) {
-      return NextResponse.json(
-        { success: false, message: "Số tiền tạm ứng phải lớn hơn 0đ." },
-        { status: 400 }
-      );
-    }
-
-    if (reason !== undefined && !String(reason).trim()) {
-      return NextResponse.json(
-        { success: false, message: "Lý do tạm ứng không được để trống." },
-        { status: 400 }
-      );
+    const advances = await getSalaryAdvances();
+    const existing = advances.find((a) => a.id === id);
+    if (!existing) {
+      return NextResponse.json({ success: false, message: "Không tìm thấy đơn tạm ứng." }, { status: 404 });
     }
 
     let normalizedStatus: "pending" | "approved" | "disbursed" | "rejected" | undefined;
@@ -378,6 +362,65 @@ async function handleUpdateAdvance(request: Request) {
       else if (s === "rejected") normalizedStatus = "rejected";
     }
 
+    const userEmpId = String(user.id || "").trim().toLowerCase();
+    const userEmpCode = String(user.employee_code || "").trim().toUpperCase();
+    const isOwner =
+      (userEmpId && String(existing.employee_id || "").trim().toLowerCase() === userEmpId) ||
+      (userEmpCode && String(existing.employee_code || "").trim().toUpperCase() === userEmpCode);
+
+    if (!isElevated) {
+      const isSelfCancel = isOwner && existing.status === "pending" && normalizedStatus === "rejected";
+      if (!isSelfCancel) {
+        return NextResponse.json(
+          { success: false, message: "Bạn không có quyền chỉnh sửa đơn tạm ứng này." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const finalAmount = amount !== undefined ? Number(amount) : (advance_amount !== undefined ? Number(advance_amount) : undefined);
+    if (finalAmount !== undefined && (!Number.isFinite(finalAmount) || finalAmount <= 0)) {
+      return NextResponse.json(
+        { success: false, message: "Số tiền tạm ứng không hợp lệ (phải > 0đ)." },
+        { status: 400 }
+      );
+    }
+
+    const parsedApproved = approved_amount !== undefined ? Number(approved_amount) : undefined;
+    if (parsedApproved !== undefined && (!Number.isFinite(parsedApproved) || parsedApproved < 0)) {
+      return NextResponse.json(
+        { success: false, message: "Số tiền duyệt không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const parsedFee = body.fee_amount !== undefined ? Number(body.fee_amount) : undefined;
+    if (parsedFee !== undefined && (!Number.isFinite(parsedFee) || parsedFee < 0)) {
+      return NextResponse.json(
+        { success: false, message: "Phí giải ngân không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const effectiveApproved = parsedApproved ?? finalAmount ?? existing.approved_amount ?? existing.advance_amount;
+    if (
+      (normalizedStatus === "approved" || normalizedStatus === "disbursed") &&
+      existing.max_advance_limit > 0 &&
+      effectiveApproved > existing.max_advance_limit
+    ) {
+      return NextResponse.json(
+        { success: false, message: `Số tiền duyệt (${effectiveApproved}) vượt quá hạn mức an toàn EWA (${existing.max_advance_limit}).` },
+        { status: 400 }
+      );
+    }
+
+    if (reason !== undefined && !String(reason).trim()) {
+      return NextResponse.json(
+        { success: false, message: "Lý do tạm ứng không được để trống." },
+        { status: 400 }
+      );
+    }
+
     const reviewerName = body.reviewer || user.full_name || user.username || "Quản trị viên";
     const reviewerRole = roleUpper || "ADMIN";
 
@@ -385,13 +428,13 @@ async function handleUpdateAdvance(request: Request) {
       id,
       amount: finalAmount,
       advance_amount: finalAmount,
-      approved_amount: approved_amount !== undefined ? Number(approved_amount) : finalAmount,
+      approved_amount: parsedApproved !== undefined ? parsedApproved : finalAmount,
       status: normalizedStatus,
       reason: reason !== undefined ? String(reason).trim() : undefined,
       notes: notes || body.audit_note,
       rejection_reason: body.rejection_reason,
       recovery_period: body.recovery_period,
-      fee_amount: body.fee_amount !== undefined ? Number(body.fee_amount) : undefined,
+      fee_amount: parsedFee,
       fee_payer: body.fee_payer,
       payout_method: body.payout_method,
       bank_name: body.bank_name,

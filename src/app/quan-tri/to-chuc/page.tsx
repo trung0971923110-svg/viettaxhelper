@@ -233,8 +233,8 @@ function AdminOrganizationContent() {
         return;
       }
 
-      const deptData = await deptRes.json();
-      const userData = await userRes.json();
+      const deptData = await deptRes.json().catch(() => ({}));
+      const userData = await userRes.json().catch(() => ({}));
 
       if (deptRes.ok && deptData.success) {
         setDepartments(deptData.departments || []);
@@ -875,7 +875,7 @@ function AdminOrganizationContent() {
               <div className="space-y-1 relative" ref={menuContainerRef}>
                 {departments.map((dept) => {
                   const isSelected = selectedDeptId === dept.id || selectedDeptId === dept.name;
-                  const count = deptUserCounts[dept.name] || dept.member_count || 0;
+                  const count = deptUserCounts[dept.name] ?? dept.member_count ?? 0;
                   const isDragTarget = dragOverDeptId === dept.id;
 
                   return (

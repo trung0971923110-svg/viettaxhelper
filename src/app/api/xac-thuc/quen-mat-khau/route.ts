@@ -97,7 +97,6 @@ export async function POST(request: Request) {
           employeeCode: employee.employee_code,
           department: employee.department || "Văn phòng",
           position: employee.position || "Nhân viên",
-          phone: employeePhone,
           phoneMasked: maskedPhone,
         },
       });
@@ -118,7 +117,6 @@ export async function POST(request: Request) {
         message: `Mã OTP xác thực 6 số đã được gửi tới số điện thoại ${maskedPhone}.`,
         phoneMasked: maskedPhone,
         expiresInSeconds: 60,
-        otp: generatedOtp, // Trả về mã để giả lập hiển thị tin nhắn SMS trên giao diện kiểm thử
       });
     }
 
@@ -225,7 +223,13 @@ export async function POST(request: Request) {
       }
 
       if (updateRes.error && !updateRes.data) {
-        console.warn("Cảnh báo updateEmployee:", updateRes.error);
+        return NextResponse.json(
+          {
+            success: false,
+            message: updateRes.error || "Không thể cập nhật mật khẩu mới vào cơ sở dữ liệu.",
+          },
+          { status: 500 }
+        );
       }
 
       return NextResponse.json({

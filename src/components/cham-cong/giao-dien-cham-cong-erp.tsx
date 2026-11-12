@@ -1815,24 +1815,18 @@ export default function ErpAttendanceView({
       if (savedAbsenceRecords) {
         try {
           const parsed = JSON.parse(savedAbsenceRecords);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const cleaned = parsed.filter((ar: ErpAbsenceRecord) => !isLegacyEmp(ar.employeeName));
-            const existingIds = new Set(cleaned.map((r: ErpAbsenceRecord) => r.id));
-            const merged = [...cleaned];
-            for (const defRec of DEFAULT_ABSENCE_RECORDS) {
-              if (!existingIds.has(defRec.id)) {
-                merged.push(defRec);
-              }
-            }
-            loadedAbsences = merged.map((ar: ErpAbsenceRecord) => {
-              let code = ar.absenceTypeCode;
-              let name = ar.absenceTypeName;
-              if (code === "AL") { code = "P"; name = "Nghỉ phép"; }
-              if (code === "BT") { code = "CT"; name = "Nghỉ công tác"; }
-              if (code === "SL") { code = "OM"; name = "Nghỉ ốm"; }
-              if (code === "UP") { code = "R0"; name = "Việc riêng không lương"; }
-              return { ...ar, absenceTypeCode: code, absenceTypeName: name };
-            });
+          if (Array.isArray(parsed)) {
+            loadedAbsences = parsed
+              .filter((ar: ErpAbsenceRecord) => !isLegacyEmp(ar.employeeName))
+              .map((ar: ErpAbsenceRecord) => {
+                let code = ar.absenceTypeCode;
+                let name = ar.absenceTypeName;
+                if (code === "AL") { code = "P"; name = "Nghỉ phép"; }
+                if (code === "BT") { code = "CT"; name = "Nghỉ công tác"; }
+                if (code === "SL") { code = "OM"; name = "Nghỉ ốm"; }
+                if (code === "UP") { code = "R0"; name = "Việc riêng không lương"; }
+                return { ...ar, absenceTypeCode: code, absenceTypeName: name };
+              });
           }
         } catch {}
       }
@@ -1982,10 +1976,10 @@ export default function ErpAttendanceView({
 
       // Tải và đồng bộ dữ liệu mới nhất từ Backend Pipeline
       Promise.all([
-        fetch("/api/cham-cong/nhat-ky-cham-cong").then((r) => r.json()).catch(() => null),
-        fetch("/api/cham-cong/don-nghi-phep").then((r) => r.json()).catch(() => null),
+        fetch("/api/cham-cong/nhat-ky-cham-cong").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/cham-cong/don-nghi-phep").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]).then(([rawRes, leaveRes]) => {
-        if (rawRes?.logs && rawRes.logs.length > 0) {
+        if (rawRes && Array.isArray(rawRes.logs)) {
           const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: ApiPunchLog) => ({
             id: l.id,
             employeeId: l.employee_id,
@@ -2005,7 +1999,7 @@ export default function ErpAttendanceView({
             localStorage.setItem(STORAGE_KEY_RAW_PUNCH_LOGS, JSON.stringify(mappedLogs));
           } catch {}
         }
-        if (leaveRes?.leaves && leaveRes.leaves.length > 0) {
+        if (leaveRes && Array.isArray(leaveRes.leaves)) {
           const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: ApiLeaveRecord) => ({
             id: l.id,
             employeeId: l.employee_id,
@@ -2022,19 +2016,10 @@ export default function ErpAttendanceView({
             reason: l.reason,
             status: normalizeAbsenceStatus(l.status),
           }));
-          setAbsenceRecords((prev) => {
-            const serverMap = new Map(mappedLeaves.map((l: ErpAbsenceRecord) => [l.id, l]));
-            const merged = [...mappedLeaves];
-            for (const localRec of prev) {
-              if (!serverMap.has(localRec.id)) {
-                merged.push(localRec);
-              }
-            }
-            try {
-              localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
+          setAbsenceRecords(mappedLeaves);
+          try {
+            localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(mappedLeaves));
+          } catch {}
         }
       });
     }
@@ -3069,13 +3054,7 @@ export default function ErpAttendanceView({
       status: initialStatus,
     };
 
-    const nextRecords = [newRecord, ...absenceRecords];
-    setAbsenceRecords(nextRecords);
-    try {
-      localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
-    } catch {}
-
-    // Đồng bộ sang backend API
+    // Đồng bộ sang backend API trước khi xác nhận lưu trên giao diện
     try {
       const res = await fetch("/api/cham-cong/don-nghi-phep", {
         method: "POST",
@@ -3097,31 +3076,30 @@ export default function ErpAttendanceView({
           reason: leaveReason.trim() || (isSubmittedByEmployee ? "Đơn xin nghỉ phép" : "Nghỉ theo kế hoạch"),
         }),
       });
-      if (res.ok) {
-        const json = await res.json().catch(() => null);
-        if (json?.leave?.id) {
-          const syncedId = json.leave.id;
-          const mappedStatus = normalizeAbsenceStatus(json.leave.status);
-          setAbsenceRecords((prev) => {
-            const updated = prev.map((r) =>
-              r.id === newRecordId ? { ...r, id: syncedId, status: mappedStatus } : r
-            );
-            try {
-              localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(updated));
-            } catch {}
-            return updated;
-          });
-        }
-        if (onRefreshData) {
-          await onRefreshData();
-        }
-      } else {
+      if (!res.ok) {
         const errJson = await res.json().catch(() => null);
-        showToast(errJson?.error || "Lỗi khi lưu đơn lên máy chủ", "error");
+        showToast(errJson?.error || errJson?.message || "Lỗi khi lưu đơn lên máy chủ", "error");
+        return;
+      }
+
+      const json = await res.json().catch(() => null);
+      const syncedRecord: ErpAbsenceRecord = json?.leave?.id
+        ? { ...newRecord, id: json.leave.id, status: normalizeAbsenceStatus(json.leave.status) }
+        : newRecord;
+
+      const nextRecords = [syncedRecord, ...absenceRecords];
+      setAbsenceRecords(nextRecords);
+      try {
+        localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
+      } catch {}
+
+      if (onRefreshData) {
+        await onRefreshData();
       }
     } catch (e) {
       console.error("Lỗi khi gửi đơn xin nghỉ:", e);
       showToast("Lỗi kết nối khi gửi đơn xin nghỉ", "error");
+      return;
     }
 
     setLeaveReason("");
@@ -5563,11 +5541,11 @@ export default function ErpAttendanceView({
 
       // Tự động kéo lại dữ liệu mới nhất từ 2 màn hình Dữ liệu vào/ra & Chấm công vắng
       const [rawRes, leaveRes] = await Promise.all([
-        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}`).then((r) => r.json()).catch(() => null),
-        fetch(`/api/cham-cong/don-nghi-phep?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`/api/cham-cong/don-nghi-phep?month=${monthStr}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
-      if (rawRes?.logs && Array.isArray(rawRes.logs) && rawRes.logs.length > 0) {
+      if (rawRes && Array.isArray(rawRes.logs)) {
         const mappedLogs: ErpRawPunchLog[] = rawRes.logs.map((l: ApiPunchLog) => ({
           id: l.id,
           employeeId: l.employee_id,
@@ -5588,7 +5566,7 @@ export default function ErpAttendanceView({
         } catch {}
       }
 
-      if (leaveRes?.leaves && Array.isArray(leaveRes.leaves) && leaveRes.leaves.length > 0) {
+      if (leaveRes && Array.isArray(leaveRes.leaves)) {
         const mappedLeaves: ErpAbsenceRecord[] = leaveRes.leaves.map((l: ApiLeaveRecord) => ({
           id: l.id,
           employeeId: l.employee_id,
@@ -5612,16 +5590,17 @@ export default function ErpAttendanceView({
       }
 
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (onRefreshData) onRefreshData();
         showToast(
-          `Đã đồng bộ & tính toán lại công thành công từ Supabase: ${data.result?.total_work_days ?? 0} ngày công cho ${data.result?.total_employees ?? validEmployees.length} nhân sự (Tháng ${monthStr})!`
+          `Đã đồng bộ & tính toán lại công thành công: ${data.result?.total_work_days ?? 0} ngày công cho ${data.result?.total_employees ?? validEmployees.length} nhân sự (Tháng ${monthStr})!`
         );
       } else {
-        showToast("Đã đồng bộ và tính lại công thành công từ Nhật ký vào/ra & Chấm công vắng!");
+        const errJson = await res.json().catch(() => ({}));
+        showToast(errJson?.error || errJson?.message || "Không thể tính lại công tháng từ máy chủ.", "error");
       }
     } catch (err: unknown) {
-      showToast("Đã tính toán lại công trên giao diện: " + ((err instanceof Error ? err.message : undefined) || "Hoàn tất"));
+      showToast("Lỗi khi tính toán lại công: " + ((err instanceof Error ? err.message : undefined) || "Lỗi kết nối"), "error");
     } finally {
       setIsCalculating(false);
     }
@@ -7854,13 +7833,74 @@ export default function ErpAttendanceView({
       });
     }
 
-    // Kích hoạt tính lại công ở backend
-    const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
-    fetch("/api/cham-cong/tinh-toan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ month: monthStr }),
-    }).catch(() => {});
+    // Đồng bộ xuống SQL Server (nhat_ky_quet_the) & kích hoạt tính lại công ở backend
+    try {
+      const syncRequests: Promise<Response>[] = [];
+      if (editTimeIn) {
+        syncRequests.push(
+          fetch("/api/cham-cong/nhat-ky-cham-cong", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              employee_id: empId,
+              employee_code: editingShiftRow.employeeCode,
+              employee_name: editingShiftRow.employeeName,
+              department: editingShiftRow.department || "Văn phòng",
+              date: dateStr,
+              time: editTimeIn.length === 5 ? `${editTimeIn}:00` : editTimeIn,
+              machine_status: "Vào",
+              verify_type: "Quản lý duyệt",
+              source: "manual",
+              note: editManagerNote || "Sửa giờ vào",
+            }),
+          })
+        );
+      }
+      if (editTimeOut) {
+        syncRequests.push(
+          fetch("/api/cham-cong/nhat-ky-cham-cong", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              employee_id: empId,
+              employee_code: editingShiftRow.employeeCode,
+              employee_name: editingShiftRow.employeeName,
+              department: editingShiftRow.department || "Văn phòng",
+              date: dateStr,
+              time: editTimeOut.length === 5 ? `${editTimeOut}:00` : editTimeOut,
+              machine_status: "Ra",
+              verify_type: "Quản lý duyệt",
+              source: "manual",
+              note: editManagerNote || "Sửa giờ ra",
+            }),
+          })
+        );
+      }
+      if (syncRequests.length > 0) {
+        const responses = await Promise.all(syncRequests);
+        const failedRes = responses.find((r) => !r.ok);
+        if (failedRes) {
+          const errJson = await failedRes.json().catch(() => ({}));
+          showToast(errJson?.error || errJson?.message || "Không thể lưu giờ chấm công xuống máy chủ.", "error");
+          return;
+        }
+      } else {
+        const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
+        const calcRes = await fetch("/api/cham-cong/tinh-toan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ month: monthStr }),
+        });
+        if (!calcRes.ok) {
+          const errJson = await calcRes.json().catch(() => ({}));
+          showToast(errJson?.error || errJson?.message || "Không thể cập nhật lại bảng công trên máy chủ.", "error");
+          return;
+        }
+      }
+    } catch {
+      showToast("Lỗi kết nối khi lưu điều chỉnh ca làm lên máy chủ.", "error");
+      return;
+    }
 
     showToast(`Đã sửa đổi ca làm & giờ chấm công cho ${editingShiftRow.employeeName} ngày ${editingShiftRow.dateDisplay}!`);
     setEditingShiftRow(null);

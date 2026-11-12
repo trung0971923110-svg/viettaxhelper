@@ -61,41 +61,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Dự phòng tài khoản Quản trị viên mặc định nếu chưa kịp đồng bộ vào DB
-    if (trimmedUsername === "admin" && (password === "Admin123" || password === "password123" || password === "123456")) {
-      const adminUser = {
-        id: "86046d6b-8d36-4a28-a223-6175b9113bf9",
-        username: "admin",
-        role: "SUPER_ADMIN",
-        full_name: "Quản trị viên Hệ thống (Super Admin)",
-        employee_code: "ADMIN01",
-        department: "Ban Giám Đốc",
-        position: "Tổng Quản Trị Hệ Thống",
-        email: "admin@company.local",
-        permissions: ["ALL", "cham_cong", "xem_luong", "quan_ly_cham_cong", "quan_ly_nhan_su", "tinh_luong_hang_loat", "duyet_tam_ung"],
-        createdAt: new Date().toISOString(),
-      };
-
-      const sessionValue = encodeSessionCookie(adminUser);
-      const response = NextResponse.json({
-        success: true,
-        user: adminUser,
-        message: "Đăng nhập thành công với quyền Quản trị viên tối cao",
-      });
-
-      response.cookies.set({
-        name: "company_session",
-        value: sessionValue,
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 30,
-      });
-
-      return response;
-    }
-
     return NextResponse.json(
       {
         success: false,

@@ -66,7 +66,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
     const isAdmin = Boolean(user) && (
       String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
       String(user?.role || "").toUpperCase() === "ADMIN" ||
@@ -74,9 +73,17 @@ export async function POST(request: Request) {
       user?.employee_code === "ADMIN01"
     );
 
-    const empId = !isAdmin ? user.id : (body.employee_id || body.employeeId);
-    const empCode = !isAdmin ? (user.employee_code || "NV") : (body.employee_code || body.employeeCode || "NV");
-    const empName = !isAdmin ? (user.full_name || "Nhân viên") : (body.employee_name || body.employeeName || "Nhân viên");
+    if (!isAdmin) {
+      return NextResponse.json(
+        { error: "Nhân viên vui lòng chấm công qua quét mã QR; chỉ Quản trị viên mới được ghi log thủ công." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const empId = body.employee_id || body.employeeId;
+    const empCode = body.employee_code || body.employeeCode || "NV";
+    const empName = body.employee_name || body.employeeName || "Nhân viên";
 
     if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });

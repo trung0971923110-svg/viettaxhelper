@@ -719,139 +719,140 @@ export default function BatchPayrollPage() {
   );
 
   // Xử lý Chốt & Khóa kỳ bảng lương (Freeze Period Lock)
-  const handleConfirmLock = useCallback(() => {
+  const handleConfirmLock = useCallback(async () => {
     if (lockedAttendancePeriods.includes(selectedMonth)) {
       setShowLockModal(false);
       return;
     }
-    const nextLocked = [...lockedAttendancePeriods, selectedMonth];
-    setLockedAttendancePeriods(nextLocked);
+
     try {
-      localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
-      window.dispatchEvent(new Event("storage"));
-    } catch (e) {
-      console.error(e);
-    }
-    // Ghi nhật ký kiểm toán (Audit Trail)
-    try {
-      const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
-      const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
-      const newLog = {
-        id: `audit_${Date.now()}`,
-        action: "LOCK_PERIOD",
-        monthKey: selectedMonth,
-        monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
-        performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
-        role: user?.role || "ADMIN",
-        reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
-        timestamp: new Date().toISOString(),
-      };
-      localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
-    } catch (e) {
-      console.error(e);
-    }
-    // Lưu và đóng băng bảng lương bền vững vào CSDL SQL Server 2019 Local
-    fetch("/api/bang-luong/luu-bang-luong", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "lock",
-        month: selectedMonth,
-        period,
-        payrolls: calculatedList,
-        reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const errJson = await res.json().catch(() => ({}));
-          setSyncMessage({
-            type: "error",
-            text: errJson?.message || "Cảnh báo: Không thể lưu khóa bảng lương xuống CSDL SQL Server.",
-          });
-        }
-      })
-      .catch((err) => {
-        console.warn("Lỗi lưu bảng lương xuống SQL Server:", err);
+      const res = await fetch("/api/bang-luong/luu-bang-luong", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "lock",
+          month: selectedMonth,
+          period,
+          payrolls: calculatedList,
+          reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
         setSyncMessage({
           type: "error",
-          text: "Lỗi kết nối khi lưu bảng lương xuống CSDL SQL Server.",
+          text: errJson?.message || "Không thể chốt & khóa bảng lương xuống CSDL SQL Server.",
         });
-      });
+        return;
+      }
 
-    setShowLockModal(false);
-    setSyncMessage({
-      type: "success",
-      text: `Đã CHỐT & KHÓA thành công kỳ lương Tháng ${selectedMonth}! Dữ liệu đã đóng băng, toàn bộ thao tác Thêm, Sửa, Xóa đã bị khóa an toàn và lưu vào CSDL SQL Server.`,
-    });
+      const nextLocked = [...lockedAttendancePeriods, selectedMonth];
+      setLockedAttendancePeriods(nextLocked);
+      try {
+        localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {
+        console.error(e);
+      }
+      // Ghi nhật ký kiểm toán (Audit Trail)
+      try {
+        const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
+        const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
+        const newLog = {
+          id: `audit_${Date.now()}`,
+          action: "LOCK_PERIOD",
+          monthKey: selectedMonth,
+          monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
+          performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
+          role: user?.role || "ADMIN",
+          reason: "Chốt số liệu bảng lương và đóng băng mọi quyền thêm, sửa, xóa dữ liệu",
+          timestamp: new Date().toISOString(),
+        };
+        localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
+      } catch (e) {
+        console.error(e);
+      }
+
+      setShowLockModal(false);
+      setSyncMessage({
+        type: "success",
+        text: `Đã CHỐT & KHÓA thành công kỳ lương Tháng ${selectedMonth}! Dữ liệu đã đóng băng, toàn bộ thao tác Thêm, Sửa, Xóa đã bị khóa an toàn và lưu vào CSDL SQL Server.`,
+      });
+    } catch (err) {
+      console.warn("Lỗi lưu bảng lương xuống SQL Server:", err);
+      setSyncMessage({
+        type: "error",
+        text: "Lỗi kết nối khi lưu bảng lương xuống CSDL SQL Server.",
+      });
+    }
   }, [lockedAttendancePeriods, selectedMonth, period, calculatedList, user]);
 
   // Xử lý Mở khóa kỳ bảng lương
-  const handleConfirmUnlock = useCallback(() => {
+  const handleConfirmUnlock = useCallback(async () => {
     if (!unlockReason.trim()) {
       alert("Vui lòng nhập lý do mở khóa kỳ công để lưu vào biên bản kiểm toán!");
       return;
     }
-    const nextLocked = lockedAttendancePeriods.filter((m) => m !== selectedMonth);
-    setLockedAttendancePeriods(nextLocked);
-    try {
-      localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
-      window.dispatchEvent(new Event("storage"));
-    } catch (e) {
-      console.error(e);
-    }
-    // Ghi nhật ký kiểm toán (Audit Trail)
-    try {
-      const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
-      const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
-      const newLog = {
-        id: `audit_${Date.now()}`,
-        action: "UNLOCK_PERIOD",
-        monthKey: selectedMonth,
-        monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
-        performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
-        role: user?.role || "ADMIN",
-        reason: unlockReason.trim(),
-        timestamp: new Date().toISOString(),
-      };
-      localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
-    } catch (e) {
-      console.error(e);
-    }
 
-    // Mở khóa trên CSDL SQL Server 2019 Local
-    fetch("/api/bang-luong/luu-bang-luong", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "unlock",
-        month: selectedMonth,
-        reason: unlockReason.trim(),
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const errJson = await res.json().catch(() => ({}));
-          setSyncMessage({
-            type: "error",
-            text: errJson?.message || "Cảnh báo: Không thể mở khóa bảng lương trên CSDL SQL Server.",
-          });
-        }
-      })
-      .catch((err) => {
-        console.warn("Lỗi mở khóa bảng lương trên SQL Server:", err);
+    try {
+      const res = await fetch("/api/bang-luong/luu-bang-luong", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "unlock",
+          month: selectedMonth,
+          reason: unlockReason.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
         setSyncMessage({
           type: "error",
-          text: "Lỗi kết nối khi mở khóa bảng lương trên CSDL SQL Server.",
+          text: errJson?.message || "Không thể mở khóa bảng lương trên CSDL SQL Server.",
         });
-      });
+        return;
+      }
 
-    setShowUnlockModal(false);
-    setUnlockReason("");
-    setSyncMessage({
-      type: "success",
-      text: `Đã mở khóa kỳ lương Tháng ${selectedMonth}. Hệ thống đã cấp lại quyền Thêm, Sửa, Xóa dữ liệu và cập nhật CSDL SQL Server.`,
-    });
+      const nextLocked = lockedAttendancePeriods.filter((m) => m !== selectedMonth);
+      setLockedAttendancePeriods(nextLocked);
+      try {
+        localStorage.setItem("erp_attendance_locked_periods", JSON.stringify(nextLocked));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {
+        console.error(e);
+      }
+      // Ghi nhật ký kiểm toán (Audit Trail)
+      try {
+        const logsSaved = localStorage.getItem("erp_attendance_audit_logs");
+        const currentLogs = logsSaved ? JSON.parse(logsSaved) : [];
+        const newLog = {
+          id: `audit_${Date.now()}`,
+          action: "UNLOCK_PERIOD",
+          monthKey: selectedMonth,
+          monthLabel: `Tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}`,
+          performedBy: user?.full_name ? formatFullName(user.full_name) : "Kế toán trưởng (Admin)",
+          role: user?.role || "ADMIN",
+          reason: unlockReason.trim(),
+          timestamp: new Date().toISOString(),
+        };
+        localStorage.setItem("erp_attendance_audit_logs", JSON.stringify([newLog, ...currentLogs]));
+      } catch (e) {
+        console.error(e);
+      }
+
+      setShowUnlockModal(false);
+      setUnlockReason("");
+      setSyncMessage({
+        type: "success",
+        text: `Đã mở khóa kỳ lương Tháng ${selectedMonth}. Hệ thống đã cấp lại quyền Thêm, Sửa, Xóa dữ liệu và cập nhật CSDL SQL Server.`,
+      });
+    } catch (err) {
+      console.warn("Lỗi mở khóa bảng lương trên SQL Server:", err);
+      setSyncMessage({
+        type: "error",
+        text: "Lỗi kết nối khi mở khóa bảng lương trên CSDL SQL Server.",
+      });
+    }
   }, [lockedAttendancePeriods, selectedMonth, unlockReason, user]);
 
   // Xử lý Xóa nhân sự khỏi bảng lương
@@ -1592,22 +1593,27 @@ export default function BatchPayrollPage() {
     if (isElevated && !treeSelectedEmpId && !treeSelectedDept && selectedDept === "all" && !searchTerm) {
       return summary;
     }
-    const totalGross = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.grossSalary, 0);
-    const totalBaseSalary = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.baseSalary, 0);
-    const totalOTAmount = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalOTAmount, 0);
-    const totalOTExempt = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.otExemptAmount, 0);
-    const totalEmployeeInsurance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalInsuranceEmployee, 0);
-    const totalEmployerInsurance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalInsuranceEmployer, 0);
-    const totalPIT = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.pitAmount, 0);
-    const totalNet = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.netSalary, 0);
-    const totalAdvance = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.advanceAmount, 0);
-    const totalFinalTakeHome = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.finalTakeHome, 0);
-    const totalEmployerCost = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.totalEmployerCost, 0);
+    const sumDecimal = (picker: (item: CalculatedEmployeePayroll) => number): number =>
+      filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(picker(item) || 0)), new Decimal(0)).toNumber();
 
-    const totalBonus = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.bonusAmount || 0), 0);
-    const totalOtherDeductions = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.otherDeductions || 0), 0);
-    const totalNegativeClawback = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.isNegativeTakeHome && item.clawbackAmount ? item.clawbackAmount : 0), 0);
-    const totalActualBaseSalary = filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.actualBaseSalary, 0);
+    const totalGross = sumDecimal((item) => item.grossSalary);
+    const totalBaseSalary = sumDecimal((item) => item.baseSalary);
+    const totalOTAmount = sumDecimal((item) => item.totalOTAmount);
+    const totalOTExempt = sumDecimal((item) => item.otExemptAmount);
+    const totalEmployeeInsurance = sumDecimal((item) => item.totalInsuranceEmployee);
+    const totalEmployerInsurance = sumDecimal((item) => item.totalInsuranceEmployer);
+    const totalPIT = sumDecimal((item) => item.pitAmount);
+    const totalNet = sumDecimal((item) => item.netSalary);
+    const totalAdvance = sumDecimal((item) => item.advanceAmount);
+    const totalFinalTakeHome = sumDecimal((item) => item.finalTakeHome);
+    const totalEmployerCost = sumDecimal((item) => item.totalEmployerCost);
+
+    const totalBonus = sumDecimal((item) => item.bonusAmount || 0);
+    const totalOtherDeductions = sumDecimal((item) => item.otherDeductions || 0);
+    const totalNegativeClawback = sumDecimal((item) =>
+      item.isNegativeTakeHome && item.clawbackAmount ? item.clawbackAmount : 0
+    );
+    const totalActualBaseSalary = sumDecimal((item) => item.actualBaseSalary);
 
     const departments: { [dept: string]: number } = {};
     filteredCalculated.forEach((emp) => {
@@ -1623,9 +1629,9 @@ export default function BatchPayrollPage() {
       totalBonus,
       totalOtherDeductions,
       totalNegativeClawback,
-      totalAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + (item.totalAllowances || 0), 0),
-      totalTaxExemptAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.nonTaxableAllowances, 0),
-      totalTaxableAllowances: filteredCalculated.reduce((sum: number, item: CalculatedEmployeePayroll) => sum + item.taxableAllowances, 0),
+      totalAllowances: sumDecimal((item) => item.totalAllowances || 0),
+      totalTaxExemptAllowances: sumDecimal((item) => item.nonTaxableAllowances),
+      totalTaxableAllowances: sumDecimal((item) => item.taxableAllowances),
       totalOTAmount,
       totalOTExempt,
       totalEmployeeInsurance,

@@ -20,45 +20,52 @@ function canManageEmployees(user: { role?: string; permissions?: string[] } | nu
 }
 
 export async function GET(request: Request) {
-  const user = await getSessionUser();
-  const url = new URL(request.url);
-  const includeSuperAdmin = url.searchParams.get("includeSuperAdmin") === "true";
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+    }
 
-  // Nghiệp vụ: SUPER_ADMIN chỉ dùng để quản trị hệ thống và phân quyền, không phải người lao động
-  // Loại bỏ hoàn toàn SUPER_ADMIN khỏi danh sách nhân viên lao động
-  const employees = await getEmployees({ includeSuperAdmin });
-  const nonAdminEmployees = includeSuperAdmin
-    ? employees
-    : employees.filter((emp) => {
-        const role = String(emp.role || "").toUpperCase();
-        return role !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
-      });
+    const isAdmin =
+      String(user.role || "").toUpperCase() === "SUPER_ADMIN" ||
+      String(user.role || "").toUpperCase() === "ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+    const url = new URL(request.url);
+    const includeSuperAdmin = isAdmin && url.searchParams.get("includeSuperAdmin") === "true";
 
-  let targetList = nonAdminEmployees;
-  // Tài khoản từ Admin trở xuống (Nhân sự/NV): BẮT BUỘC chỉ xem được hồ sơ của chính mình
-  if (!isAdmin && user) {
-    targetList = nonAdminEmployees.filter(
-      (emp) =>
-        emp.id === user.id ||
-        (user.employee_code && emp.employee_code === user.employee_code) ||
-        emp.username === user.username
+    const employees = await getEmployees({ includeSuperAdmin });
+    const nonAdminEmployees = includeSuperAdmin
+      ? employees
+      : employees.filter((emp) => {
+          const role = String(emp.role || "").toUpperCase();
+          return role !== "SUPER_ADMIN" && emp.username !== "admin" && emp.employee_code !== "ADMIN01";
+        });
+
+    let targetList = nonAdminEmployees;
+    if (!isAdmin) {
+      targetList = nonAdminEmployees.filter(
+        (emp) =>
+          emp.id === user.id ||
+          (user.employee_code && emp.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
+          emp.username?.toLowerCase() === user.username?.toLowerCase()
+      );
+    }
+
+    const sanitized = targetList.map((emp) => {
+      if (isAdmin) return emp;
+      const { password: _pw, ...rest } = emp;
+      return rest;
+    });
+
+    return NextResponse.json({ employees: sanitized });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: (err instanceof Error ? err.message : undefined) || "Lỗi tải danh sách nhân viên." },
+      { status: 500 }
     );
   }
-
-  const sanitized = targetList.map((emp) => {
-    if (isAdmin) return emp;
-    const { password, ...rest } = emp;
-    return rest;
-  });
-
-  return NextResponse.json({ employees: sanitized });
 }
 
 export async function POST(request: Request) {

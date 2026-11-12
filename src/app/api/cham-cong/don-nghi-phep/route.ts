@@ -87,10 +87,14 @@ export async function POST(request: Request) {
       });
     }
 
-    // Thêm mới đơn chấm công vắng
-    const empId = body.employee_id || body.employeeId || user.id;
-    const empCode = body.employee_code || body.employeeCode || user.employee_code || "NV";
-    const empName = body.employee_name || body.employeeName || user.full_name || user.name || "Nhân viên";
+    // Thêm mới đơn chấm công vắng (chống IDOR cho nhân viên thường)
+    const empId = isAdmin ? (body.employee_id || body.employeeId || user.id) : user.id;
+    const empCode = isAdmin
+      ? (body.employee_code || body.employeeCode || user.employee_code || "NV")
+      : (user.employee_code || "NV");
+    const empName = isAdmin
+      ? (body.employee_name || body.employeeName || user.full_name || user.name || "Nhân viên")
+      : (user.full_name || user.name || user.username || "Nhân viên");
 
     if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
@@ -111,7 +115,7 @@ export async function POST(request: Request) {
         : leaveType === "P" || leaveType === "CT" || leaveType === "OM" || leaveType === "TS";
 
     const newLeave = await saveLeaveRecord({
-      id: body.id,
+      id: isAdmin ? body.id : undefined,
       employee_id: empId,
       employee_code: empCode,
       employee_name: empName,

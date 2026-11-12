@@ -72,13 +72,25 @@ export async function POST(request: Request) {
       user.username === "admin" ||
       user.employee_code === "ADMIN01";
 
-    // Chống IDOR: Nhân viên thường chỉ được phép đăng ký NPT cho chính mã nhân viên của mình
+    if (!item.id || typeof item.id !== "string" || !item.id.trim()) {
+      item.id = `npt-${Date.now()}`;
+    }
+
+    // Chống IDOR: Nhân viên thường chỉ được phép đăng ký/sửa NPT của chính mình, không được ghi đè ID của người khác
     if (!isAdminOrAccountant) {
       const userCode = (user.employee_code || "").trim().toUpperCase();
       const itemCode = (item.employeeCode || "").trim().toUpperCase();
-      if (itemCode !== userCode) {
+      if (!userCode || itemCode !== userCode) {
         return NextResponse.json(
           { success: false, message: "Bạn chỉ có quyền đăng ký người phụ thuộc cho chính hồ sơ của mình." },
+          { status: 403 }
+        );
+      }
+      const existingList = await getDependentsList();
+      const conflictItem = existingList.find((d) => d.id === item.id);
+      if (conflictItem && (conflictItem.employeeCode || "").trim().toUpperCase() !== userCode) {
+        return NextResponse.json(
+          { success: false, message: "Không có quyền cập nhật hồ sơ người phụ thuộc của nhân viên khác." },
           { status: 403 }
         );
       }

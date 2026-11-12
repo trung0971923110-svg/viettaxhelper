@@ -681,6 +681,10 @@ export default function SettingsCenterModal({
       });
       if (res.ok) {
         addToast("info", "Thông báo", nextVal ? "Đã bật gửi phiếu lương qua email." : "Đã tắt gửi email thông báo.");
+      } else {
+        setEmailNotifications(!nextVal);
+        const errJson = await res.json().catch(() => ({}));
+        addToast("error", "Lỗi", errJson?.message || "Không thể cập nhật tùy chọn thông báo.");
       }
     } catch {
       setEmailNotifications(!nextVal);

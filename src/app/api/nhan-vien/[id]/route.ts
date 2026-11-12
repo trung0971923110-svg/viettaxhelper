@@ -59,12 +59,19 @@ export async function DELETE(
     return NextResponse.json({ error: "Chỉ Quản trị viên mới có quyền xóa tài khoản nhân viên." }, { status: 403 });
   }
 
-  const { id } = await params;
-  const result = await deleteEmployee(id);
+  try {
+    const { id } = await params;
+    const result = await deleteEmployee(id);
 
-  if (result.error) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: (err instanceof Error ? err.message : undefined) || "Lỗi xóa nhân viên" },
+      { status: 500 }
+    );
   }
-
-  return NextResponse.json({ success: true });
 }

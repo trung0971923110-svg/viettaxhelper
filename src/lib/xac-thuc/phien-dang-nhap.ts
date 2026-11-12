@@ -80,24 +80,6 @@ export function decodeSessionCookie(cookieValue?: string | null): SessionUserDat
     }
   }
 
-  // 2. Fallback cho legacy base64url không có chữ ký (để không ngắt kết nối session đang chạy)
-  try {
-    const jsonStr = Buffer.from(trimmed, "base64url").toString("utf-8");
-    const parsed = JSON.parse(jsonStr);
-    if (parsed && typeof parsed === "object" && (parsed.id || parsed.username)) {
-      return parsed as SessionUserData;
-    }
-  } catch {}
-
-  // 3. Fallback cho legacy decodeURIComponent + base64 thông thường
-  try {
-    const unescaped = decodeURIComponent(trimmed);
-    const jsonStr = Buffer.from(unescaped, "base64").toString("utf-8");
-    const parsed = JSON.parse(jsonStr);
-    if (parsed && typeof parsed === "object" && (parsed.id || parsed.username)) {
-      return parsed as SessionUserData;
-    }
-  } catch {}
-
+  // Từ chối mọi cookie không có chữ ký HMAC hợp lệ để chống giả mạo phiên
   return null;
 }

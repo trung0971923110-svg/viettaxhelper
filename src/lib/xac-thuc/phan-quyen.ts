@@ -60,20 +60,16 @@ export async function extractUserFromRequest(
     if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
       const token = authHeader.slice(7).trim();
       if (token) {
-        // A. Thử giải mã Token Base64 (nếu truyền session token dạng base64)
-        try {
-          const decoded = Buffer.from(token, "base64").toString("utf-8");
-          const parsed = JSON.parse(decoded);
-          if (parsed && (parsed.id || parsed.username)) {
-            const resolvedRole = normalizeRole(parsed.role);
-            return {
-              ...parsed,
-              role: resolvedRole,
-              name: parsed.full_name || parsed.name || parsed.username,
-            };
-          }
-        } catch {
-          // Token không phải định dạng JSON base64
+        const verified = decodeSessionCookie(token);
+        if (verified && (verified.id || verified.username)) {
+          const resolvedRole = normalizeRole(verified.role);
+          return {
+            ...(verified as Record<string, unknown>),
+            id: String(verified.id || verified.username || ""),
+            username: verified.username,
+            role: resolvedRole,
+            name: verified.full_name || verified.name || verified.username,
+          };
         }
       }
     }

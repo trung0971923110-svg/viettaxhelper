@@ -49,7 +49,7 @@ export async function syncSingleAttendanceToSql(rec: AttendanceRecord): Promise<
     req.input("employee_id", sql.NVarChar(100), rec.employee_id || null);
     req.input("employee_code", sql.NVarChar(50), rec.employee_code || null);
     req.input("employee_name", sql.NVarChar(255), rec.employee_name || null);
-    req.input("department", sql.NVarChar(100), rec.department || null);
+    req.input("department", sql.NVarChar(100), rec.department ? rec.department.slice(0, 100) : null);
     req.input("date", sql.NVarChar(50), rec.date || null);
     req.input("check_in_time", sql.NVarChar(50), rec.check_in_time || null);
     req.input("check_out_time", sql.NVarChar(50), rec.check_out_time || null);
@@ -122,8 +122,8 @@ export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Pro
         id: rec.id,
         employee_id: rec.employee_id || null,
         employee_code: rec.employee_code || null,
-        employee_name: rec.employee_name || null,
-        department: rec.department || null,
+        employee_name: rec.employee_name ? rec.employee_name.slice(0, 255) : null,
+        department: rec.department ? rec.department.slice(0, 100) : null,
         date: rec.date || null,
         check_in_time: rec.check_in_time || null,
         check_out_time: rec.check_out_time || null,
@@ -203,10 +203,12 @@ export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Pro
     return true;
   } catch (err) {
     console.warn("Lỗi syncBatchAttendanceToSql, fallback từng bản ghi:", err);
+    let allOk = true;
     for (const rec of records) {
-      await syncSingleAttendanceToSql(rec);
+      const ok = await syncSingleAttendanceToSql(rec);
+      if (!ok) allOk = false;
     }
-    return true;
+    return allOk;
   }
 }
 
@@ -429,7 +431,7 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           @dependents_count, @contract_type, @is_overtime_eligible, @avatar_url
         );
 
-      IF @full_name IS NOT NULL OR @department IS NOT NULL OR @employee_code IS NOT NULL
+      IF @full_name IS NOT NULL OR @department IS NOT NULL OR @employee_code IS NOT NULL OR @position IS NOT NULL OR @role IS NOT NULL
       BEGIN
         UPDATE cham_cong
         SET 
@@ -456,8 +458,33 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
         SET
           employee_name = COALESCE(@full_name, employee_name),
           department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code),
+          position = COALESCE(@position, position),
+          role = COALESCE(@role, role)
+        WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
+
+        UPDATE nguoi_phu_thuoc
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code)
+        WHERE (@employee_code IS NOT NULL AND (employee_code = @employee_code OR user_id = @employee_code)) OR user_id = @id;
+
+        UPDATE phan_cong_lich_trinh
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
           employee_code = COALESCE(@employee_code, employee_code)
         WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
+
+        UPDATE bang_luong
+        SET
+          employee_name = COALESCE(@full_name, employee_name),
+          department = COALESCE(@department, department),
+          employee_code = COALESCE(@employee_code, employee_code),
+          position = COALESCE(@position, position),
+          role = COALESCE(@role, role)
+        WHERE (user_id = @id OR (@employee_code IS NOT NULL AND (employee_code = @employee_code OR user_id = @employee_code)));
       END;
     `);
     return true;
@@ -551,8 +578,9 @@ export async function cascadeDepartmentRenameInSql(oldName: string, newName: str
   try {
     const pool = await getSqlPool();
     const req = pool.request();
+    const shortNewName = newName.trim().slice(0, 100);
     req.input("oldName", sql.NVarChar(255), oldName);
-    req.input("newName", sql.NVarChar(255), newName);
+    req.input("newName", sql.NVarChar(100), shortNewName);
     await req.query(`
       UPDATE nhan_vien SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
       UPDATE cham_cong SET department = @newName, updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
@@ -575,13 +603,94 @@ export async function cascadeDepartmentDeleteInSql(oldName: string): Promise<boo
     const req = pool.request();
     req.input("oldName", sql.NVarChar(255), oldName);
     await req.query(`
-      UPDATE nhan_vien
-      SET department = N'Chưa phân bổ', updated_at = GETDATE()
-      WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nhan_vien SET department = N'Chưa phân bổ', updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE cham_cong SET department = N'Chưa phân bổ', updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nhat_ky_quet_the SET department = N'Chưa phân bổ' WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nghi_phep SET department = N'Chưa phân bổ' WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE tam_ung_luong SET department = N'Chưa phân bổ', updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE nguoi_phu_thuoc SET department = N'Chưa phân bổ', updated_at = GETDATE() WHERE LOWER(department) = LOWER(@oldName);
+      UPDATE phan_cong_lich_trinh SET department = N'Chưa phân bổ', updated_at = SYSDATETIME() WHERE LOWER(department) = LOWER(@oldName);
     `);
     return true;
   } catch (err) {
     console.warn("Lỗi cascade xóa phòng ban trong SQL Server:", err);
+    return false;
+  }
+}
+
+export async function ensureAdjustmentsTableInSql(pool: sql.ConnectionPool): Promise<void> {
+  await pool.request().query(`
+    IF OBJECT_ID('dbo.giai_trinh_cham_cong', 'U') IS NULL
+    CREATE TABLE dbo.giai_trinh_cham_cong (
+      id NVARCHAR(100) NOT NULL PRIMARY KEY,
+      employee_id NVARCHAR(100) NULL,
+      employee_name NVARCHAR(255) NULL,
+      employee_code NVARCHAR(50) NULL,
+      department NVARCHAR(100) NULL,
+      date NVARCHAR(50) NULL,
+      reason_type NVARCHAR(50) NULL,
+      reason_detail NVARCHAR(MAX) NULL,
+      check_in_proposed NVARCHAR(50) NULL,
+      check_out_proposed NVARCHAR(50) NULL,
+      status NVARCHAR(50) NULL,
+      approved_by NVARCHAR(255) NULL,
+      reviewed_at NVARCHAR(100) NULL,
+      created_at DATETIME2 DEFAULT GETDATE()
+    );
+  `);
+}
+
+export async function syncSingleAdjustmentToSql(item: {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  department: string;
+  date: string;
+  reason_type: string;
+  reason_detail: string;
+  check_in_proposed: string;
+  check_out_proposed: string;
+  status: string;
+  approved_by?: string;
+  reviewed_at?: string;
+}): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAdjustmentsTableInSql(pool);
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), item.id);
+    req.input("employee_id", sql.NVarChar(100), item.employee_id || null);
+    req.input("employee_name", sql.NVarChar(255), item.employee_name || null);
+    req.input("employee_code", sql.NVarChar(50), item.employee_code || null);
+    req.input("department", sql.NVarChar(100), item.department ? item.department.slice(0, 100) : null);
+    req.input("date", sql.NVarChar(50), item.date || null);
+    req.input("reason_type", sql.NVarChar(50), item.reason_type || "forgot_checkin");
+    req.input("reason_detail", sql.NVarChar(sql.MAX), item.reason_detail || "");
+    req.input("check_in_proposed", sql.NVarChar(50), item.check_in_proposed || null);
+    req.input("check_out_proposed", sql.NVarChar(50), item.check_out_proposed || null);
+    req.input("status", sql.NVarChar(50), item.status || "pending");
+    req.input("approved_by", sql.NVarChar(255), item.approved_by || null);
+    req.input("reviewed_at", sql.NVarChar(100), item.reviewed_at || null);
+    await req.query(`
+      MERGE INTO giai_trinh_cham_cong WITH (HOLDLOCK) AS target
+      USING (SELECT @id AS id) AS source
+      ON target.id = source.id
+      WHEN MATCHED THEN
+        UPDATE SET
+          status = @status,
+          approved_by = @approved_by,
+          reviewed_at = @reviewed_at,
+          check_in_proposed = @check_in_proposed,
+          check_out_proposed = @check_out_proposed,
+          reason_detail = @reason_detail
+      WHEN NOT MATCHED THEN
+        INSERT (id, employee_id, employee_name, employee_code, department, date, reason_type, reason_detail, check_in_proposed, check_out_proposed, status, approved_by, reviewed_at, created_at)
+        VALUES (@id, @employee_id, @employee_name, @employee_code, @department, @date, @reason_type, @reason_detail, @check_in_proposed, @check_out_proposed, @status, @approved_by, @reviewed_at, GETDATE());
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi đồng bộ giai_trinh_cham_cong sang SQL Server:", err);
     return false;
   }
 }
@@ -704,34 +813,42 @@ export async function syncSingleAdvanceToSql(adv: SalaryAdvanceRequest): Promise
   try {
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("id", adv.id);
-    req.input("employee_id", adv.employee_id || null);
-    req.input("employee_code", adv.employee_code || null);
-    req.input("employee_name", adv.employee_name || null);
-    req.input("department", adv.department || null);
-    req.input("month", adv.month || null);
-    req.input("accrued_days", adv.accrued_days ?? 0);
-    req.input("accrued_salary", adv.accrued_salary ?? 0);
-    req.input("max_advance_limit", adv.max_advance_limit ?? 0);
-    req.input("advance_amount", adv.advance_amount ?? 0);
-    req.input("approved_amount", adv.approved_amount !== undefined ? adv.approved_amount : null);
-    req.input("fee_amount", adv.fee_amount ?? 0);
-    req.input("fee_payer", adv.fee_payer || "company");
-    req.input("reason", adv.reason || null);
-    req.input("status", adv.status || "pending");
-    req.input("bank_name", adv.bank_name || null);
-    req.input("bank_account_number", adv.bank_account_number || null);
-    req.input("bank_account_name", adv.bank_account_name || null);
-    req.input("payout_method", adv.payout_method || "bank_transfer");
-    req.input("recovery_period", adv.recovery_period || "current_month");
-    req.input("net_disbursed_amount", adv.net_disbursed_amount !== undefined ? adv.net_disbursed_amount : null);
-    req.input("audit_logs", adv.audit_logs ? JSON.stringify(adv.audit_logs) : null);
-    req.input("approved_by", adv.approved_by || null);
-    req.input("reviewed_at", adv.reviewed_at || null);
-    req.input("transaction_code", adv.transaction_code || null);
-    req.input("notes", adv.notes || null);
-    req.input("position", adv.position || null);
-    req.input("role", adv.role || null);
+    const rawReviewedAt: unknown = adv.reviewed_at;
+    const reviewedAtStr =
+      rawReviewedAt instanceof Date
+        ? rawReviewedAt.toISOString()
+        : rawReviewedAt
+        ? String(rawReviewedAt).slice(0, 100)
+        : null;
+
+    req.input("id", sql.NVarChar(100), adv.id);
+    req.input("employee_id", sql.NVarChar(100), adv.employee_id || null);
+    req.input("employee_code", sql.NVarChar(50), adv.employee_code ? adv.employee_code.slice(0, 50) : null);
+    req.input("employee_name", sql.NVarChar(255), adv.employee_name ? adv.employee_name.slice(0, 255) : null);
+    req.input("department", sql.NVarChar(100), adv.department ? adv.department.slice(0, 100) : null);
+    req.input("month", sql.NVarChar(50), adv.month || null);
+    req.input("accrued_days", sql.Decimal(10, 2), adv.accrued_days ?? 0);
+    req.input("accrued_salary", sql.Decimal(18, 2), adv.accrued_salary ?? 0);
+    req.input("max_advance_limit", sql.Decimal(18, 2), adv.max_advance_limit ?? 0);
+    req.input("advance_amount", sql.Decimal(18, 2), adv.advance_amount ?? 0);
+    req.input("approved_amount", sql.Decimal(18, 2), adv.approved_amount ?? null);
+    req.input("fee_amount", sql.Decimal(18, 2), adv.fee_amount ?? 0);
+    req.input("fee_payer", sql.NVarChar(50), adv.fee_payer || "company");
+    req.input("reason", sql.NVarChar(sql.MAX), adv.reason || null);
+    req.input("status", sql.NVarChar(50), adv.status || "pending");
+    req.input("bank_name", sql.NVarChar(100), adv.bank_name ? adv.bank_name.slice(0, 100) : null);
+    req.input("bank_account_number", sql.NVarChar(100), adv.bank_account_number ? adv.bank_account_number.slice(0, 100) : null);
+    req.input("bank_account_name", sql.NVarChar(255), adv.bank_account_name ? adv.bank_account_name.slice(0, 255) : null);
+    req.input("payout_method", sql.NVarChar(50), adv.payout_method || "bank_transfer");
+    req.input("recovery_period", sql.NVarChar(50), adv.recovery_period || "current_month");
+    req.input("net_disbursed_amount", sql.Decimal(18, 2), adv.net_disbursed_amount ?? null);
+    req.input("audit_logs", sql.NVarChar(sql.MAX), adv.audit_logs ? JSON.stringify(adv.audit_logs) : null);
+    req.input("approved_by", sql.NVarChar(255), adv.approved_by ? adv.approved_by.slice(0, 255) : null);
+    req.input("reviewed_at", sql.NVarChar(100), reviewedAtStr);
+    req.input("transaction_code", sql.NVarChar(100), adv.transaction_code ? adv.transaction_code.slice(0, 100) : null);
+    req.input("notes", sql.NVarChar(sql.MAX), adv.notes || null);
+    req.input("position", sql.NVarChar(100), adv.position ? adv.position.slice(0, 100) : null);
+    req.input("role", sql.NVarChar(50), adv.role ? adv.role.slice(0, 50) : null);
 
     await req.query(`
       MERGE INTO tam_ung_luong WITH (HOLDLOCK) AS target
@@ -855,44 +972,47 @@ export async function syncSinglePayrollToSql(payroll: EnterprisePayrollSyncPaylo
   try {
     const pool = await getSqlPool();
     const req = pool.request();
-    req.input("id", payroll.id);
-    req.input("user_id", payroll.user_id || null);
-    req.input("employee_code", payroll.employee_code || null);
-    req.input("employee_name", payroll.employee_name || null);
-    req.input("department", payroll.department || null);
-    req.input("position", payroll.position || null);
-    req.input("role", payroll.role || null);
-    req.input("month", payroll.month || null);
-    req.input("calculation_direction", payroll.calculation_direction || "GROSS_TO_NET");
-    req.input("gross_salary", payroll.gross_salary || 0);
-    req.input("net_salary", payroll.net_salary || 0);
-    req.input("insurance_amount", payroll.insurance_amount || payroll.insurance_employee || 0);
-    req.input("insurance_employee", payroll.insurance_employee || 0);
-    req.input("insurance_employer", payroll.insurance_employer || 0);
-    req.input("tax_amount", payroll.tax_amount || 0);
-    req.input("taxable_income", payroll.taxable_income || 0);
-    req.input("dependents", payroll.dependents || 0);
-    req.input("region", payroll.region || "Vùng I");
-    req.input("period", payroll.period || "H1_2026");
-    req.input("standard_work_days", payroll.standard_work_days || 26);
-    req.input("actual_work_days", payroll.actual_work_days || 0);
-    req.input("paid_leave_days", payroll.paid_leave_days || 0);
-    req.input("base_salary", payroll.base_salary || 0);
-    req.input("actual_base_salary", payroll.actual_base_salary || 0);
-    req.input("taxable_allowances", payroll.taxable_allowances || 0);
-    req.input("non_taxable_allowances", payroll.non_taxable_allowances || 0);
-    req.input("total_allowances", payroll.total_allowances || 0);
-    req.input("ot_normal_hours", payroll.ot_normal_hours || 0);
-    req.input("ot_weekend_hours", payroll.ot_weekend_hours || 0);
-    req.input("ot_holiday_hours", payroll.ot_holiday_hours || 0);
-    req.input("total_ot_hours", payroll.total_ot_hours || 0);
-    req.input("total_ot_amount", payroll.total_ot_amount || 0);
-    req.input("ot_exempt_amount", payroll.ot_exempt_amount || 0);
-    req.input("ot_taxable_amount", payroll.ot_taxable_amount || 0);
-    req.input("advance_amount", payroll.advance_amount || 0);
-    req.input("final_take_home", payroll.final_take_home || payroll.net_salary || 0);
-    req.input("status", payroll.status || "DRAFT");
-    req.input("note", payroll.note || null);
+    const standardDays = payroll.standard_work_days ?? 26;
+    const finalTakeHome = payroll.final_take_home ?? payroll.net_salary ?? 0;
+
+    req.input("id", sql.NVarChar(100), payroll.id);
+    req.input("user_id", sql.NVarChar(100), payroll.user_id || null);
+    req.input("employee_code", sql.NVarChar(50), payroll.employee_code ? payroll.employee_code.slice(0, 50) : null);
+    req.input("employee_name", sql.NVarChar(255), payroll.employee_name ? payroll.employee_name.slice(0, 255) : null);
+    req.input("department", sql.NVarChar(100), payroll.department ? payroll.department.slice(0, 100) : null);
+    req.input("position", sql.NVarChar(100), payroll.position ? payroll.position.slice(0, 100) : null);
+    req.input("role", sql.NVarChar(50), payroll.role ? payroll.role.slice(0, 50) : null);
+    req.input("month", sql.NVarChar(50), payroll.month || null);
+    req.input("calculation_direction", sql.NVarChar(50), payroll.calculation_direction || "GROSS_TO_NET");
+    req.input("gross_salary", sql.Decimal(18, 2), payroll.gross_salary ?? 0);
+    req.input("net_salary", sql.Decimal(18, 2), payroll.net_salary ?? 0);
+    req.input("insurance_amount", sql.Decimal(18, 2), payroll.insurance_amount ?? payroll.insurance_employee ?? 0);
+    req.input("insurance_employee", sql.Decimal(18, 2), payroll.insurance_employee ?? 0);
+    req.input("insurance_employer", sql.Decimal(18, 2), payroll.insurance_employer ?? 0);
+    req.input("tax_amount", sql.Decimal(18, 2), payroll.tax_amount ?? 0);
+    req.input("taxable_income", sql.Decimal(18, 2), payroll.taxable_income ?? 0);
+    req.input("dependents", sql.Int, payroll.dependents ?? 0);
+    req.input("region", sql.NVarChar(50), payroll.region || "Vùng I");
+    req.input("period", sql.NVarChar(50), payroll.period || "H1_2026");
+    req.input("standard_work_days", sql.Decimal(10, 2), standardDays);
+    req.input("actual_work_days", sql.Decimal(10, 2), payroll.actual_work_days ?? 0);
+    req.input("paid_leave_days", sql.Decimal(10, 2), payroll.paid_leave_days ?? 0);
+    req.input("base_salary", sql.Decimal(18, 2), payroll.base_salary ?? 0);
+    req.input("actual_base_salary", sql.Decimal(18, 2), payroll.actual_base_salary ?? 0);
+    req.input("taxable_allowances", sql.Decimal(18, 2), payroll.taxable_allowances ?? 0);
+    req.input("non_taxable_allowances", sql.Decimal(18, 2), payroll.non_taxable_allowances ?? 0);
+    req.input("total_allowances", sql.Decimal(18, 2), payroll.total_allowances ?? 0);
+    req.input("ot_normal_hours", sql.Decimal(10, 2), payroll.ot_normal_hours ?? 0);
+    req.input("ot_weekend_hours", sql.Decimal(10, 2), payroll.ot_weekend_hours ?? 0);
+    req.input("ot_holiday_hours", sql.Decimal(10, 2), payroll.ot_holiday_hours ?? 0);
+    req.input("total_ot_hours", sql.Decimal(10, 2), payroll.total_ot_hours ?? 0);
+    req.input("total_ot_amount", sql.Decimal(18, 2), payroll.total_ot_amount ?? 0);
+    req.input("ot_exempt_amount", sql.Decimal(18, 2), payroll.ot_exempt_amount ?? 0);
+    req.input("ot_taxable_amount", sql.Decimal(18, 2), payroll.ot_taxable_amount ?? 0);
+    req.input("advance_amount", sql.Decimal(18, 2), payroll.advance_amount ?? 0);
+    req.input("final_take_home", sql.Decimal(18, 2), finalTakeHome);
+    req.input("status", sql.NVarChar(50), payroll.status || "DRAFT");
+    req.input("note", sql.NVarChar(sql.MAX), payroll.note || null);
 
     await req.query(`
       MERGE INTO bang_luong WITH (HOLDLOCK) AS target
@@ -962,6 +1082,35 @@ export async function syncSinglePayrollToSql(payroll: EnterprisePayrollSyncPaylo
     return true;
   } catch (err) {
     console.warn("Lỗi đồng bộ bảng lương sang SQL Server:", err);
+    return false;
+  }
+}
+
+export async function markPayrollPaidInSql(params: {
+  employeeId: string;
+  employeeCode?: string;
+  month: string;
+  transactionCode: string;
+  reviewer: string;
+  note?: string;
+}): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    const paidNote = `[PAID ${params.transactionCode} bởi ${params.reviewer}] ${params.note || ""}`.trim();
+    req.input("empId", sql.NVarChar(100), params.employeeId);
+    req.input("empCode", sql.NVarChar(50), params.employeeCode || "");
+    req.input("month", sql.NVarChar(50), params.month);
+    req.input("paidNote", sql.NVarChar(sql.MAX), paidNote);
+
+    await req.query(`
+      UPDATE bang_luong
+      SET status = 'PAID', note = @paidNote, updated_at = GETDATE()
+      WHERE month = @month AND (user_id = @empId OR employee_code = @empCode);
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi cập nhật trạng thái PAID trên bang_luong SQL Server:", err);
     return false;
   }
 }

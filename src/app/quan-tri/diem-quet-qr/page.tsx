@@ -130,8 +130,8 @@ export default function AdminQrKioskPage() {
         cache: "no-store",
       });
       if (res.ok) {
-        const data = await res.json();
-        if (data.token) {
+        const data = await res.json().catch(() => null);
+        if (data?.token) {
           setToken(data.token);
           const refreshSec = data.refreshInterval ? Math.floor(data.refreshInterval / 1000) : 10;
           setRefreshDuration(refreshSec);
@@ -148,6 +148,8 @@ export default function AdminQrKioskPage() {
             prevScansCountRef.current = data.recentScans.length;
           }
         }
+      } else {
+        console.warn("Không thể tải mã QR động:", res.status);
       }
     } catch (err) {
       console.warn("Lỗi tải token QR Kiosk:", err);

@@ -144,7 +144,13 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
           };
         }
       } catch (e: unknown) {
-        console.warn("Lỗi update role trên SQL Server:", e);
+        return NextResponse.json(
+          {
+            success: false,
+            message: e instanceof Error ? e.message : "Lỗi cập nhật vai trò trên SQL Server.",
+          },
+          { status: 500 }
+        );
       }
 
       // 2. Cascade cập nhật vào hệ sinh thái trung tâm (Single Source of Truth)

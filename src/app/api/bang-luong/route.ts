@@ -80,29 +80,31 @@ export async function POST(request: Request) {
     const body = await request.json();
     const pool = await getSqlPool();
     const req = pool.request();
-    const targetUserId = isElevatedRole(user) ? (body.user_id || user.id || null) : (user.id || user.username || null);
+    const elevated = isElevatedRole(user);
+    const targetUserId = elevated ? (body.user_id || user.id || null) : (user.id || user.username || null);
 
     const id = body.id || (typeof crypto !== "undefined" ? crypto.randomUUID() : Date.now().toString());
-    req.input("id", sql.NVarChar(100), id);
-    req.input("user_id", sql.NVarChar(100), targetUserId);
-    req.input("calculation_direction", sql.NVarChar(100), body.calculation_direction || "gross-to-net");
-    req.input("gross_salary", sql.Decimal(18, 2), body.gross_salary || 0);
-    req.input("net_salary", sql.Decimal(18, 2), body.net_salary || 0);
-    req.input("insurance_amount", sql.Decimal(18, 2), body.insurance_amount || 0);
-    req.input("tax_amount", sql.Decimal(18, 2), body.tax_amount || 0);
-    req.input("dependents", sql.Int, body.dependents || 0);
-    req.input("region", sql.NVarChar(100), body.region || "I");
-    req.input("period", sql.NVarChar(100), body.period || "H1_2026");
+    req.input("id", sql.NVarChar(100), String(id).slice(0, 100));
+    req.input("user_id", sql.NVarChar(100), targetUserId ? String(targetUserId).slice(0, 100) : null);
+    req.input("calculation_direction", sql.NVarChar(50), String(body.calculation_direction || "gross-to-net").slice(0, 50));
+    req.input("gross_salary", sql.Decimal(18, 2), body.gross_salary ?? 0);
+    req.input("net_salary", sql.Decimal(18, 2), body.net_salary ?? 0);
+    req.input("insurance_amount", sql.Decimal(18, 2), body.insurance_amount ?? 0);
+    req.input("tax_amount", sql.Decimal(18, 2), body.tax_amount ?? 0);
+    req.input("dependents", sql.Int, body.dependents ?? 0);
+    req.input("region", sql.NVarChar(50), String(body.region || "I").slice(0, 50));
+    req.input("period", sql.NVarChar(50), String(body.period || "H1_2026").slice(0, 50));
+    req.input("status", sql.NVarChar(50), elevated && body.status ? String(body.status).slice(0, 50) : "PERSONAL");
     req.input("note", sql.NVarChar(sql.MAX), body.note || null);
 
     const query = `
       INSERT INTO bang_luong (
         id, user_id, calculation_direction, gross_salary, net_salary, 
-        insurance_amount, tax_amount, dependents, region, period, note, created_at
+        insurance_amount, tax_amount, dependents, region, period, status, note, created_at
       )
       VALUES (
         @id, @user_id, @calculation_direction, @gross_salary, @net_salary, 
-        @insurance_amount, @tax_amount, @dependents, @region, @period, @note, GETDATE()
+        @insurance_amount, @tax_amount, @dependents, @region, @period, @status, @note, GETDATE()
       );
       SELECT TOP 1 * FROM bang_luong WHERE id = @id;
     `;

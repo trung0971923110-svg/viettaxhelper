@@ -14,37 +14,44 @@ async function getSessionUser(request?: Request) {
 }
 
 export async function GET(request: Request) {
-  const user = await getSessionUser(request);
-  if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
-  }
+  try {
+    const user = await getSessionUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
 
-  const { searchParams } = new URL(request.url);
-  let employeeId = searchParams.get("employeeId") || undefined;
-  const date = searchParams.get("date") || undefined;
-  const month = searchParams.get("month") || undefined;
+    const { searchParams } = new URL(request.url);
+    let employeeId = searchParams.get("employeeId") || undefined;
+    const date = searchParams.get("date") || undefined;
+    const month = searchParams.get("month") || undefined;
 
-  const roleUpper = String(user.role || "").toUpperCase();
-  const isAdmin =
-    roleUpper === "ADMIN" ||
-    roleUpper === "SUPER_ADMIN" ||
-    user.username === "admin" ||
-    user.employee_code === "ADMIN01";
+    const roleUpper = String(user.role || "").toUpperCase();
+    const isAdmin =
+      roleUpper === "ADMIN" ||
+      roleUpper === "SUPER_ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
 
-  // Nếu là tài khoản từ Admin trở xuống, chỉ được xem chấm công của chính mình
-  if (!isAdmin) {
-    employeeId = user.id;
-  }
+    // Nếu là tài khoản từ Admin trở xuống, chỉ được xem chấm công của chính mình
+    if (!isAdmin) {
+      employeeId = user.id;
+    }
 
-  let records = await getAttendanceRecords({ employeeId, date, month });
-  if (!isAdmin) {
-    records = records.filter(
-      (r) =>
-        r.employee_id === user.id ||
-        (user.employee_code && r.employee_code === user.employee_code)
+    let records = await getAttendanceRecords({ employeeId, date, month });
+    if (!isAdmin) {
+      records = records.filter(
+        (r) =>
+          r.employee_id === user.id ||
+          (user.employee_code && r.employee_code === user.employee_code)
+      );
+    }
+    return NextResponse.json({ records });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: (err instanceof Error ? err.message : String(err)) || "Lỗi tải dữ liệu chấm công" },
+      { status: 500 }
     );
   }
-  return NextResponse.json({ records });
 }
 
 export async function POST(request: Request) {
@@ -57,8 +64,13 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action, note, employeeId } = body;
 
-    // Kiểm tra tài khoản SUPER_ADMIN
-    const isSuperAdminUser = user.role === "SUPER_ADMIN" || user.role === "admin";
+    // Kiểm tra tài khoản Quản trị (case-insensitive)
+    const roleUpper = String(user.role || "").toUpperCase();
+    const isSuperAdminUser =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
     if (isSuperAdminUser && (!employeeId || employeeId === user.id)) {
       return NextResponse.json(
         { error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." },

@@ -16,7 +16,21 @@ async function getSessionUser() {
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
-    const sourceUser = user?.id && user?.username
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Chưa đăng nhập" },
+        { status: 401 }
+      );
+    }
+
+    const roleUpper = String(user.role || "").toUpperCase();
+    const isAdmin =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ADMIN" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
+
+    const sourceUser = user.id && user.username
       ? {
           id: user.id,
           username: user.username,
@@ -24,7 +38,8 @@ export async function POST(request: Request) {
           full_name: user.full_name || undefined,
         }
       : null;
-    const body = await request.json().catch(() => ({}));
+
+    const body = await request.json();
     const { token, employeeId, employeeCode } = body;
 
     if (!token) {
@@ -36,8 +51,8 @@ export async function POST(request: Request) {
 
     const result = await processQrAttendanceScan({
       token,
-      employeeId,
-      employeeCode,
+      employeeId: isAdmin ? employeeId : user.id,
+      employeeCode: isAdmin ? employeeCode : (user.employee_code || undefined),
       sourceUser,
     });
 

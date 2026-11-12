@@ -72,11 +72,12 @@ export default function AIChatBox() {
   };
 
   const pathname = usePathname();
-  // Không hiển thị Box AI nổi tại trang chat toàn màn hình (/tro-ly-ai), các trang đăng nhập và trang Kiosk QR (/admin/qr-kiosk)
+  // Không hiển thị Box AI nổi tại trang chat toàn màn hình (/tro-ly-ai), các trang đăng nhập và trang Kiosk QR (/quan-tri/diem-quet-qr)
   if (
     pathname === "/tro-ly-ai" ||
     pathname === "/dang-nhap" ||
     pathname === "/login" ||
+    pathname.startsWith("/quan-tri/diem-quet-qr") ||
     pathname.startsWith("/admin/qr-kiosk") ||
     pathname.startsWith("/quan-ly-nhan-su")
   ) {

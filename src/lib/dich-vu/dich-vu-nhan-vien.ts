@@ -2070,7 +2070,8 @@ export async function assignDepartmentHead(
 
 export async function updateDepartmentName(
   deptId: string,
-  newName: string
+  newName: string,
+  updates?: { code?: string; description?: string }
 ): Promise<{ data: Department | null; error: string | null }> {
   const trimmedName = (newName || "").trim();
   if (!trimmedName) {
@@ -2093,9 +2094,14 @@ export async function updateDepartmentName(
     return { data: null, error: `Phòng ban "${trimmedName}" đã tồn tại.` };
   }
 
+  const nextCode = updates?.code !== undefined && updates.code.trim() ? updates.code.trim().toUpperCase() : targetDept.code;
+  const nextDescription = updates?.description !== undefined ? updates.description.trim() : targetDept.description;
+
   const updatedDept: Department = {
     ...targetDept,
     name: trimmedName,
+    code: nextCode,
+    description: nextDescription,
   };
 
   const {
@@ -2292,6 +2298,32 @@ export async function toggleEmployeeLock(
 // 5. NGHIỆP VỤ DUYỆT GIẢI TRÌNH QUÊN QUẸT THẺ
 // ============================================================================
 export async function getAttendanceAdjustments(): Promise<AttendanceAdjustmentRequest[]> {
+  try {
+    const pool = await getSqlPool();
+    const { ensureAdjustmentsTableInSql } = await import("./dich-vu-dong-bo-sqlserver");
+    await ensureAdjustmentsTableInSql(pool);
+    const res = await pool.request().query("SELECT * FROM giai_trinh_cham_cong ORDER BY created_at DESC");
+    if (res.recordset && res.recordset.length > 0) {
+      return res.recordset.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        employee_id: String(r.employee_id || ""),
+        employee_name: String(r.employee_name || ""),
+        employee_code: String(r.employee_code || ""),
+        department: String(r.department || ""),
+        date: String(r.date || ""),
+        reason_type: (r.reason_type as AttendanceAdjustmentRequest["reason_type"]) || "forgot_checkin",
+        reason_detail: String(r.reason_detail || ""),
+        check_in_proposed: String(r.check_in_proposed || ""),
+        check_out_proposed: String(r.check_out_proposed || ""),
+        status: (r.status as AttendanceAdjustmentRequest["status"]) || "pending",
+        approved_by: r.approved_by ? String(r.approved_by) : undefined,
+        reviewed_at: r.reviewed_at ? String(r.reviewed_at) : undefined,
+        created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+      }));
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc giai_trinh_cham_cong từ SQL Server:", err);
+  }
   const store = ensureDataFile();
   return store.adjustments || DEFAULT_ADJUSTMENTS;
 }
@@ -2301,15 +2333,18 @@ export async function updateAttendanceAdjustmentStatus(
   status: "approved" | "rejected",
   reviewer: string = "Admin"
 ): Promise<{ data: AttendanceAdjustmentRequest | null; error: string | null }> {
+  const { syncSingleAttendanceToSql, syncSingleAdjustmentToSql, isSqlServerConfigured } = await import(
+    "./dich-vu-dong-bo-sqlserver"
+  );
   const store = ensureDataFile();
   if (!store.adjustments) store.adjustments = [...DEFAULT_ADJUSTMENTS];
 
-  const idx = store.adjustments.findIndex((a) => a.id === id);
-  if (idx === -1) {
+  const allAdjustments = await getAttendanceAdjustments();
+  const req = allAdjustments.find((a) => a.id === id) || store.adjustments.find((a) => a.id === id);
+  if (!req) {
     return { data: null, error: "Không tìm thấy đơn giải trình chấm công" };
   }
 
-  const req = store.adjustments[idx];
   const updatedReq: AttendanceAdjustmentRequest = {
     ...req,
     status,
@@ -2317,7 +2352,17 @@ export async function updateAttendanceAdjustmentStatus(
     reviewed_at: new Date().toISOString(),
   };
 
-  store.adjustments[idx] = updatedReq;
+  const adjSqlOk = await syncSingleAdjustmentToSql(updatedReq);
+  if (!adjSqlOk && isSqlServerConfigured()) {
+    return { data: null, error: "Không thể lưu trạng thái giải trình chấm công vào SQL Server." };
+  }
+
+  const idx = store.adjustments.findIndex((a) => a.id === id);
+  if (idx !== -1) {
+    store.adjustments[idx] = updatedReq;
+  } else {
+    store.adjustments.unshift(updatedReq);
+  }
 
   // Nếu duyệt thành công -> Tự động thêm / sửa bản ghi chấm công ngày hôm đó thành Đúng Giờ và lưu SQL Server
   if (status === "approved") {
@@ -2359,8 +2404,10 @@ export async function updateAttendanceAdjustmentStatus(
       store.attendance.push(approvedAtt);
     }
 
-    const { syncSingleAttendanceToSql } = await import("./dich-vu-dong-bo-sqlserver");
-    await syncSingleAttendanceToSql(approvedAtt);
+    const attSqlOk = await syncSingleAttendanceToSql(approvedAtt);
+    if (!attSqlOk && isSqlServerConfigured()) {
+      return { data: null, error: "Không thể đồng bộ giờ chấm công đã duyệt vào SQL Server." };
+    }
   }
 
   saveDataFile(store);
@@ -2409,7 +2456,12 @@ function mapSqlAdvanceRow(row: Record<string, unknown>): SalaryAdvanceRequest {
     payout_method: (row.payout_method as SalaryAdvanceRequest["payout_method"]) || "bank_transfer",
     recovery_period: (row.recovery_period as SalaryAdvanceRequest["recovery_period"]) || "current_month",
     approved_by: row.approved_by ? String(row.approved_by) : undefined,
-    reviewed_at: row.reviewed_at ? String(row.reviewed_at) : undefined,
+    reviewed_at:
+      row.reviewed_at instanceof Date
+        ? row.reviewed_at.toISOString()
+        : row.reviewed_at
+        ? String(row.reviewed_at)
+        : undefined,
     transaction_code: row.transaction_code ? String(row.transaction_code) : undefined,
     notes: row.notes ? String(row.notes) : undefined,
     audit_logs: parsedAudit,
@@ -3034,7 +3086,7 @@ export async function disburseSalaryPayment(params: {
   }
 
   const txnCode = generateTransactionCode("SAL");
-  const amount = params.netSalary || 15000000;
+  const amount = params.netSalary ?? 0;
   const reviewer = params.reviewer || "Kế toán trưởng";
   const profileRecord = profile as unknown as Record<string, unknown>;
 
@@ -3061,6 +3113,38 @@ export async function disburseSalaryPayment(params: {
     });
   } catch (err: unknown) {
     console.error("[EmployeeService] Lỗi khi gửi email chi trả lương:", err);
+  }
+
+  // Ghi nhận trạng thái PAID và mã giao dịch xuống bảng bang_luong trong SQL Server
+  try {
+    const { markPayrollPaidInSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+    const dbUpdated = await markPayrollPaidInSql({
+      employeeId: profile.id,
+      employeeCode: profile.employee_code || undefined,
+      month: params.month,
+      transactionCode: txnCode,
+      reviewer,
+      note: params.note,
+    });
+    if (!dbUpdated && isSqlServerConfigured()) {
+      return {
+        success: false,
+        transactionCode: txnCode,
+        emailResult,
+        employeeName: profile.full_name,
+        amount,
+        error: "Không thể cập nhật trạng thái chi trả lương (PAID) vào SQL Server.",
+      };
+    }
+  } catch (dbErr: unknown) {
+    return {
+      success: false,
+      transactionCode: txnCode,
+      emailResult,
+      employeeName: profile.full_name,
+      amount,
+      error: dbErr instanceof Error ? dbErr.message : "Lỗi SQL Server khi xác nhận chi trả lương.",
+    };
   }
 
   return {
@@ -3581,7 +3665,7 @@ export async function getDependentsList(): Promise<DependentItem[]> {
       return res.recordset.map((row: Record<string, unknown>) => ({
         id: String(row.id),
         employeeCode: (row.employee_code as string) || (row.employeeCode as string) || "",
-        employeeName: (row.employee_name as string) || (row.employeeName as string) || (row.full_name as string) || "",
+        employeeName: (row.employee_name as string) || (row.employeeName as string) || "",
         department: (row.department as string) || "",
         dependentName: (row.dependent_name as string) || (row.full_name as string) || "",
         relationship: (row.relationship as DependentItem["relationship"]) || "Khác",
@@ -3773,7 +3857,6 @@ export async function getCompanyShifts(): Promise<ErpShift[]> {
         inOutStatus: r.in_out_status || "Vào - Ra",
         workType: r.work_type || "Ngày làm việc",
         pairingMode: r.pairing_mode || "Tự động nhận diện",
-        leaveTypeRef: r.leave_type_ref || undefined,
         firstHalfStart: r.first_half_start || "07:30",
         firstHalfEnd: r.first_half_end || "11:30",
         firstHalfMinutes: r.first_half_minutes ?? 240,
@@ -3791,7 +3874,7 @@ export async function getCompanyShifts(): Promise<ErpShift[]> {
         minOtBeforeShift: r.min_ot_before_shift ?? 0,
         minOtAfterShift: r.min_ot_after_shift ?? 30,
         addBreakToWorkTime: false,
-        singlePunchCounted: false,
+        singlePunchCounted: r.category !== "LEAVE",
         compensateOtToWorkTime: false,
         allowOutNoDeduction: false,
         isActive: r.is_active !== false,
@@ -3866,13 +3949,15 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
       req.input("min_ot_after_shift", sql.Int, s.minOtAfterShift ?? 30);
       req.input("is_active", sql.Bit, s.isActive !== false ? 1 : 0);
       req.input("work_hours", sql.Decimal(5, 2), s.workHours ?? 8);
+      req.input("work_coefficient", sql.Decimal(5, 2), s.workCoefficient ?? 1);
 
       await req.query(`
         MERGE ca_lam_viec WITH (HOLDLOCK) AS target
         USING (SELECT @id AS id) AS src
-        ON (target.id = src.id OR target.code = @code)
+        ON target.id = src.id
         WHEN MATCHED THEN
           UPDATE SET
+            code = @code,
             name = @name,
             category = @category,
             shift_type = @shift_type,
@@ -3898,6 +3983,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             min_ot_after_shift = @min_ot_after_shift,
             is_active = @is_active,
             work_hours = @work_hours,
+            work_coefficient = @work_coefficient,
             updated_at = SYSDATETIME()
         WHEN NOT MATCHED THEN
           INSERT (
@@ -3906,7 +3992,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             second_half_minutes, total_work_minutes, ot_start_time_after_shift, detect_start,
             detect_end, allow_late_minutes, allow_early_minutes, attendance_unit_minutes,
             ot_unit_minutes, break_total_minutes, min_ot_before_shift, min_ot_after_shift,
-            is_active, work_hours, created_at, updated_at
+            is_active, work_hours, work_coefficient, created_at, updated_at
           )
           VALUES (
             @id, @code, @name, @category, @shift_type, @in_out_status, @work_type, @pairing_mode,
@@ -3914,7 +4000,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             @second_half_minutes, @total_work_minutes, @ot_start_time_after_shift, @detect_start,
             @detect_end, @allow_late_minutes, @allow_early_minutes, @attendance_unit_minutes,
             @ot_unit_minutes, @break_total_minutes, @min_ot_before_shift, @min_ot_after_shift,
-            @is_active, @work_hours, SYSDATETIME(), SYSDATETIME()
+            @is_active, @work_hours, @work_coefficient, SYSDATETIME(), SYSDATETIME()
           );
       `);
     }

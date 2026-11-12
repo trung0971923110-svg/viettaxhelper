@@ -278,7 +278,7 @@ export default function TaxOptimizationPage() {
         const res = await fetch("/api/nguoi-phu-thuoc", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data.dependents) && data.dependents.length > 0 && isMounted) {
+          if (Array.isArray(data.dependents) && isMounted) {
             setDependents(data.dependents);
           }
         }
@@ -333,9 +333,9 @@ export default function TaxOptimizationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(nextItem),
       });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; message?: string };
       if (!res.ok || json.success === false) {
-        alert(json.error || "Không thể cập nhật trạng thái hồ sơ người phụ thuộc.");
+        alert(json.message || json.error || "Không thể cập nhật trạng thái hồ sơ người phụ thuộc.");
         return;
       }
     } catch (err) {
@@ -362,9 +362,9 @@ export default function TaxOptimizationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(nextItem),
       });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; message?: string };
       if (!res.ok || json.success === false) {
-        alert(json.error || "Không thể phê duyệt hồ sơ người phụ thuộc.");
+        alert(json.message || json.error || "Không thể phê duyệt hồ sơ người phụ thuộc.");
         return;
       }
     } catch (err) {
@@ -389,9 +389,9 @@ export default function TaxOptimizationPage() {
       const res = await fetch(`/api/nguoi-phu-thuoc?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; message?: string };
       if (!res.ok || json.success === false) {
-        alert(json.error || "Không thể xóa người phụ thuộc khỏi hệ thống.");
+        alert(json.message || json.error || "Không thể xóa người phụ thuộc khỏi hệ thống.");
         return;
       }
     } catch (err) {
@@ -470,13 +470,15 @@ export default function TaxOptimizationPage() {
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         error?: string;
+        message?: string;
         data?: DependentItem;
+        dependent?: DependentItem;
       };
       if (!res.ok || json.success === false) {
-        setFormError(json.error || "Không thể lưu người phụ thuộc lên máy chủ.");
+        setFormError(json.message || json.error || "Không thể lưu người phụ thuộc lên máy chủ.");
         return;
       }
-      const savedItem: DependentItem = json.data || newDep;
+      const savedItem: DependentItem = json.dependent || json.data || newDep;
       setDependents((prev) => [savedItem, ...prev.filter((item) => item.id !== savedItem.id)]);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Lỗi kết nối khi lưu người phụ thuộc.");
