@@ -51,23 +51,23 @@ interface PayrollPayslipModalProps {
 function renderAllowanceMicroIcon(code: string) {
   switch (code.toUpperCase()) {
     case "MEAL":
-      return <ForkKnife size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <ForkKnife size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "TRANSPORT":
-      return <Car size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <Car size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "PHONE":
-      return <PhoneCall size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <PhoneCall size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "UNIFORM":
-      return <TShirt size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <TShirt size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "HOUSING":
-      return <HouseLine size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <HouseLine size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "ATTENDANCE":
-      return <Target size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Target size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "RESPONSIBILITY":
-      return <Briefcase size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Briefcase size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "SENIORITY":
-      return <Medal size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Medal size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "CHILD_CARE":
-      return <Baby size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Baby size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     default:
       return <Sparkles size={13} className="shrink-0 text-slate-400" />;
   }
@@ -142,7 +142,7 @@ export default function PayrollPayslipModal({
         {/* Modal Header */}
         <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:pb-2">
           <div className="flex items-center gap-3">
-            <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl shadow-xs">
+            <span className="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 rounded-2xl shadow-xs">
               <FileText size={24} weight="duotone" />
             </span>
             <div>
@@ -150,7 +150,7 @@ export default function PayrollPayslipModal({
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                   Phiếu Lương Chi Tiết Gross - Net
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   Tháng {selectedMonth.includes("-") ? `${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]}` : selectedMonth}
                 </span>
               </div>
@@ -161,16 +161,16 @@ export default function PayrollPayslipModal({
                 <span>• {employee.department}</span>
                 <span>• {employee.position || "Nhân viên"}</span>
                 {isProbation ? (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
                     Thử việc / Vãng lai (10%)
                   </span>
                 ) : (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                     HĐ chính thức
                   </span>
                 )}
                 {employee.isInsuranceExemptDueToUnpaidLeave && (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                     Nghỉ ≥14d (Miễn BH)
                   </span>
                 )}
@@ -192,7 +192,7 @@ export default function PayrollPayslipModal({
           <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:rounded-xl print:bg-white">
             <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1.5 print:pb-1">
               <span>I. TỔNG THU NHẬP GROSS</span>
-              <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {formatVND(employee.grossSalary)}
               </span>
             </div>
@@ -204,7 +204,7 @@ export default function PayrollPayslipModal({
                   Tổng giờ làm việc
                 </span>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <Clock size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                  <Clock size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                   <span className="text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">
                     {totalWorkHours} <span className="text-xs font-normal text-slate-500">giờ</span>
                   </span>
@@ -219,8 +219,8 @@ export default function PayrollPayslipModal({
                   Số giờ tăng ca (OT)
                 </span>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <Timer size={16} className={totalOTHours > 0 ? "text-amber-500 shrink-0" : "text-slate-400 shrink-0"} />
-                  <span className={`text-sm font-bold font-mono tabular-nums ${totalOTHours > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-700 dark:text-slate-300"}`}>
+                  <Timer size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     {totalOTHours} <span className="text-xs font-normal text-slate-500">giờ</span>
                   </span>
                 </div>
@@ -236,7 +236,7 @@ export default function PayrollPayslipModal({
                   Đơn giá lương giờ
                 </span>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <Coins size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <Coins size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                   <span className="text-sm font-bold text-slate-900 dark:text-white font-mono tabular-nums">
                     {formatVND(employee.hourlyRate)}
                   </span>
@@ -254,8 +254,8 @@ export default function PayrollPayslipModal({
                   <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">{formatVND(actualBaseSalary)}</span>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pl-2 mt-0.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-medium text-[10px]">
-                    <CalendarCheck size={12} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium text-[10px]">
+                    <CalendarCheck size={12} className="shrink-0 text-slate-500" />
                     {paidLeaveDays > 0 ? (
                       <>Tổng {totalPaidDays}/{standardWorkDays} công tính lương ({actualWorkDays} thực tế + {paidLeaveDays} phép năm)</>
                     ) : (
@@ -263,7 +263,7 @@ export default function PayrollPayslipModal({
                     )}
                   </span>
                   {unpaidLeaveDays > 0 && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-medium text-[10px]">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-medium text-[10px]">
                       {unpaidLeaveDays} nghỉ không lương
                     </span>
                   )}
@@ -277,19 +277,19 @@ export default function PayrollPayslipModal({
               <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-2">
                 <div className="flex justify-between items-baseline font-bold text-slate-900 dark:text-white">
                   <span>2. Phụ cấp &amp; Hỗ trợ (Tổng cộng):</span>
-                  <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     {formatVND(employee.totalAllowances ?? new Decimal(employee.taxableAllowances || 0).plus(employee.nonTaxableAllowances || 0).round().toNumber())}
                   </span>
                 </div>
 
                 {/* Nhóm 1: Miễn thuế */}
                 <div className={`pl-2 space-y-1 ${employee.nonTaxableAllowances === 0 ? "print:hidden" : ""}`}>
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold text-[11px]">
+                  <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                       <span>Nhóm 1: Phụ cấp miễn thuế TNCN (Ăn trưa, ĐT, Trang phục, Xăng xe, Nhà ở...):</span>
                     </span>
-                    <span className="font-mono tabular-nums">{formatVND(employee.nonTaxableAllowances)}</span>
+                    <span className="font-mono tabular-nums text-slate-900 dark:text-white font-semibold">{formatVND(employee.nonTaxableAllowances)}</span>
                   </div>
 
                   <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -308,7 +308,7 @@ export default function PayrollPayslipModal({
                               canEditAllowances ? "cursor-pointer" : ""
                             } ${
                               isChecked
-                                ? "bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200/90 dark:border-emerald-800/60 shadow-2xs print:p-1"
+                                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-2xs print:p-1"
                                 : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
                             } ${!isChecked ? "print:hidden" : ""}`}
                           >
@@ -319,7 +319,7 @@ export default function PayrollPayslipModal({
                                   checked={isChecked}
                                   disabled={!canEditAllowances}
                                   onChange={(e) => onToggleAllowance(employee.employeeCode, item.code, e.target.checked)}
-                                  className="w-3.5 h-3.5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-emerald-600 shrink-0 print:hidden"
+                                  className="w-3.5 h-3.5 mt-0.5 rounded text-slate-900 focus:ring-slate-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-slate-900 dark:accent-white shrink-0 print:hidden"
                                 />
                               )}
                               <div className="mt-0.5">{renderAllowanceMicroIcon(item.code)}</div>
@@ -344,7 +344,7 @@ export default function PayrollPayslipModal({
                               )}
                               <div className="font-mono tabular-nums text-right pl-1">
                                 {isChecked ? (
-                                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatVND(currentAmount)}</span>
+                                  <span className="font-bold text-slate-500 dark:text-slate-400">{formatVND(currentAmount)}</span>
                                 ) : (
                                   <span className="text-slate-400 dark:text-slate-500 italic">Định mức: {formatVND(item.defaultAmount)}</span>
                                 )}
@@ -358,12 +358,12 @@ export default function PayrollPayslipModal({
 
                 {/* Nhóm 2: Chịu thuế */}
                 <div className={`pl-2 space-y-1 pt-1 ${employee.taxableAllowances === 0 ? "print:hidden" : ""}`}>
-                  <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold text-[11px]">
+                  <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                       <span>Nhóm 2: Phụ cấp hiệu suất &amp; phúc lợi (Chịu thuế TNCN):</span>
                     </span>
-                    <span className="font-mono tabular-nums">{formatVND(employee.taxableAllowances)}</span>
+                    <span className="font-mono tabular-nums text-slate-900 dark:text-white font-semibold">{formatVND(employee.taxableAllowances)}</span>
                   </div>
 
                   <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -382,7 +382,7 @@ export default function PayrollPayslipModal({
                               canEditAllowances ? "cursor-pointer" : ""
                             } ${
                               isChecked
-                                ? "bg-purple-50/60 dark:bg-purple-950/25 border-purple-200/90 dark:border-purple-800/60 shadow-2xs print:p-1"
+                                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-2xs print:p-1"
                                 : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
                             } ${!isChecked ? "print:hidden" : ""}`}
                           >
@@ -393,7 +393,7 @@ export default function PayrollPayslipModal({
                                   checked={isChecked}
                                   disabled={!canEditAllowances}
                                   onChange={(e) => onToggleAllowance(employee.employeeCode, item.code, e.target.checked)}
-                                  className="w-3.5 h-3.5 mt-0.5 rounded text-purple-600 focus:ring-purple-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-purple-600 shrink-0 print:hidden"
+                                  className="w-3.5 h-3.5 mt-0.5 rounded text-slate-900 focus:ring-slate-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-slate-900 dark:accent-white shrink-0 print:hidden"
                                 />
                               )}
                               <div className="mt-0.5">{renderAllowanceMicroIcon(item.code)}</div>
@@ -408,7 +408,7 @@ export default function PayrollPayslipModal({
 
                             <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
                               {isInsurance ? (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                   Đóng BHXH
                                 </span>
                               ) : (
@@ -416,7 +416,7 @@ export default function PayrollPayslipModal({
                               )}
                               <div className="font-mono tabular-nums text-right pl-1">
                                 {isChecked ? (
-                                  <span className="font-bold text-purple-600 dark:text-purple-400">{formatVND(currentAmount)}</span>
+                                  <span className="font-bold text-slate-500 dark:text-slate-400">{formatVND(currentAmount)}</span>
                                 ) : (
                                   <span className="text-slate-400 dark:text-slate-500 italic">Định mức: {formatVND(item.defaultAmount)}</span>
                                 )}
@@ -433,9 +433,9 @@ export default function PayrollPayslipModal({
               <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
                 <div className="flex justify-between font-bold text-slate-900 dark:text-white">
                   <span className="flex items-center gap-1.5">
-                    <Timer size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                    <Timer size={14} className="text-slate-500 shrink-0" />
                     <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%, 200%, 300%):</span>
-                    <span className="ml-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                    <span className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       {totalOTHours} giờ tăng ca
                     </span>
                   </span>
@@ -444,24 +444,24 @@ export default function PayrollPayslipModal({
 
                 {employee.totalOTAmount > 0 || totalOTHours > 0 ? (
                   <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/50 text-[10px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
                       <div>
                         <span className="text-slate-500">Ngày thường (150%): </span>
-                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otNormalHours} giờ</strong>
+                        <strong className="font-mono text-slate-900 dark:text-white">{otNormalHours} giờ</strong>
                         {employee.otNormalAmount > 0 && (
                           <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNormalAmount)}</div>
                         )}
                       </div>
                       <div>
                         <span className="text-slate-500">Ngày nghỉ (200%): </span>
-                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otWeekendHours} giờ</strong>
+                        <strong className="font-mono text-slate-900 dark:text-white">{otWeekendHours} giờ</strong>
                         {employee.otWeekendAmount > 0 && (
                           <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otWeekendAmount)}</div>
                         )}
                       </div>
                       <div>
                         <span className="text-slate-500">Ngày lễ (300%): </span>
-                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otHolidayHours} giờ</strong>
+                        <strong className="font-mono text-slate-900 dark:text-white">{otHolidayHours} giờ</strong>
                         {employee.otHolidayAmount > 0 && (
                           <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otHolidayAmount)}</div>
                         )}
@@ -472,7 +472,7 @@ export default function PayrollPayslipModal({
                       <span>• Phần trả theo giờ bình thường (chịu thuế TNCN):</span>
                       <span className="font-mono tabular-nums">{formatVND(employee.otTaxableAmount)}</span>
                     </div>
-                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                    <div className="flex justify-between text-slate-500 dark:text-slate-400 font-medium">
                       <span>• Phần trả cao hơn do làm thêm giờ (MIỄN THUẾ TNCN theo Điều 9 TT 111/2013):</span>
                       <span className="font-mono tabular-nums">{formatDeductionVND(employee.otExemptAmount)}</span>
                     </div>
@@ -496,7 +496,7 @@ export default function PayrollPayslipModal({
                       <span>4. Thưởng hiệu quả / KPI / Dự án:</span>
                       <span className="text-[10px] font-normal text-slate-500">(Tính thuế TNCN, không trích BHXH)</span>
                     </span>
-                    <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 font-bold">
                       {formatVND(employee.bonusAmount)}
                     </span>
                   </div>
@@ -509,7 +509,7 @@ export default function PayrollPayslipModal({
           <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:rounded-xl print:bg-white">
             <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1 print:pb-1">
               <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
-              <span className="font-mono tabular-nums text-purple-600 dark:text-purple-400">
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {formatDeductionVND(new Decimal(employee.totalInsuranceEmployee || 0).plus(employee.pitAmount || 0).round().toNumber())}
               </span>
             </div>
@@ -527,7 +527,7 @@ export default function PayrollPayslipModal({
             )}
 
             <div className="space-y-1.5 text-slate-600 dark:text-slate-300 print:space-y-1">
-              <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold">
                 <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
                 <span className="font-mono tabular-nums">
                   {isInsuranceExempt ? "0 đ (Miễn đóng BH)" : formatDeductionVND(employee.totalInsuranceEmployee)}
@@ -584,7 +584,7 @@ export default function PayrollPayslipModal({
                 <span className="font-mono tabular-nums font-medium">{formatVND(employee.assessableIncome)}</span>
               </div>
 
-              <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold">
                 <span>
                   {isProbation
                     ? "Thuế TNCN khấu trừ 10% tại nguồn (Điều 25 TT 111/2013):"
@@ -603,9 +603,9 @@ export default function PayrollPayslipModal({
             </div>
 
             <div className="space-y-1.5 text-slate-700 dark:text-slate-300 print:space-y-1">
-              <div className="flex justify-between text-red-600 dark:text-red-400">
+              <div className="flex justify-between text-slate-700 dark:text-slate-300">
                 <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
-                <span className="font-mono tabular-nums font-medium">{formatDeductionVND(employee.advanceAmount)}</span>
+                <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">{formatDeductionVND(employee.advanceAmount)}</span>
               </div>
               {employee.otherDeductions !== undefined && employee.otherDeductions > 0 && (
                 <div className="flex justify-between text-rose-600 dark:text-rose-400">
@@ -650,14 +650,14 @@ export default function PayrollPayslipModal({
                 </div>
               </div>
             ) : (
-              <div className="mt-3 p-3 bg-emerald-600 text-white rounded-xl flex justify-between items-center shadow-md print:mt-1.5 print:p-2">
+              <div className="mt-3 p-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl flex justify-between items-center shadow-xs border border-slate-800 dark:border-slate-100 print:mt-1.5 print:p-2.5">
                 <div>
-                  <span className="text-xs font-bold block uppercase tracking-wide">
+                  <span className="text-xs font-bold block uppercase tracking-wider text-slate-300 dark:text-slate-600">
                     {employee.bankAccountNumber ? "THỰC LĨNH CHUYỂN KHOẢN" : "THỰC LĨNH CHI TIỀN MẶT"}
                   </span>
-                  <span className="text-[10px] text-emerald-100 font-medium">(Net trừ Tạm ứng &amp; Khấu trừ kỳ này)</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">(Net trừ Tạm ứng &amp; Khấu trừ kỳ này)</span>
                 </div>
-                <span className="text-2xl font-extrabold tabular-nums tracking-tight font-mono">
+                <span className="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight font-mono text-white dark:text-slate-900">
                   {formatVND(employee.finalTakeHome)}
                 </span>
               </div>
@@ -666,7 +666,7 @@ export default function PayrollPayslipModal({
             <div className="mt-2.5 px-3 py-2 bg-white/80 dark:bg-slate-900/80 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between border border-blue-200/60 dark:border-blue-900/50 print:mt-1.5 print:px-2.5 print:py-1">
               <span className="flex items-center gap-1.5 font-medium">
                 {employee.bankAccountNumber ? (
-                  <Bank size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <Bank size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
                 ) : (
                   <HandCoins size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
                 )}
@@ -743,7 +743,7 @@ export default function PayrollPayslipModal({
           <button
             type="button"
             onClick={onPrint}
-            className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer active:scale-95"
+            className="flex items-center gap-1.5 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 active:bg-black text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 border border-slate-900 dark:border-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer active:scale-95"
           >
             <Printer size={15} />
             <span>In Phiếu Lương / Xuất PDF</span>

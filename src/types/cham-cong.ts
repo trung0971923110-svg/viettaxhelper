@@ -65,6 +65,9 @@ export interface CompanyEmployee {
   is_overtime_eligible?: boolean;
   avatarUrl?: string | null;
   avatar_url?: string | null;
+  face_data?: string | null;
+  face_enrolled_at?: string | null;
+  face_verified_at?: string | null;
   permissions: EmployeePermission[] | string[];
   status: "active" | "inactive" | "locked";
   created_at: string;
@@ -97,6 +100,8 @@ export interface UserProfile {
   bank_account_name?: string | null;
   email_notifications?: boolean;
   sms_notifications?: boolean;
+  face_data?: string | null;
+  face_enrolled_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -369,3 +374,35 @@ export interface ErpScheduleAssignment {
   scheduleName: string;
   effectiveDate: string;
 }
+
+// -------------------------------------------------------------
+// SINH TRẮC HỌC & XÁC THỰC KHUÔN MẶT CHỐNG CHẤM CÔNG HỘ (FACEID)
+// -------------------------------------------------------------
+
+export type LivenessChallengeType = "BLINK" | "CENTER_LOOK" | "NOD";
+
+export interface FaceChallengeSession {
+  sessionId: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department?: string;
+  kioskId: string;
+  qrNonce: string;
+  challengeType: LivenessChallengeType;
+  challengeInstruction: string;
+  token: string;
+  expiresAt: number;
+  hasEnrolledFace: boolean;
+}
+
+export interface FaceVerificationResult {
+  success: boolean;
+  matchConfidence: number; // Tỷ lệ tương đồng % (0 - 100)
+  isLivenessVerified: boolean;
+  isEnrolledFirstTime?: boolean;
+  error?: string;
+  message?: string;
+  attendanceResult?: unknown;
+}
+

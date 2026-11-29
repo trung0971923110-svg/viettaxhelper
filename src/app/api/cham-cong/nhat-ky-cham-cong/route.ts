@@ -1,53 +1,121 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { extractUserFromRequest } from "@/lib/xac-thuc/phan-quyen";
-import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
+import { z } from "zod";
+import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import {
   getRawPunchLogs,
+  getRawPunchLogById,
   saveRawPunchLog,
   deleteRawPunchLog,
   updateRawPunchLogNote,
   calculateMonthlyAttendance,
   adjustDayPunches,
 } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
+import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 
-async function getSessionUser(request?: Request) {
-  const user = await extractUserFromRequest(request);
-  if (user) return user;
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  return decodeSessionCookie(sessionCookie.value);
+const DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+
+const CreatePunchSchema = z.object({
+  id: z.string().trim().min(1).max(100).optional(),
+  employee_id: z.string().trim().min(1).optional(),
+  employeeId: z.string().trim().min(1).optional(),
+  employee_code: z.string().trim().max(50).optional(),
+  employeeCode: z.string().trim().max(50).optional(),
+  employee_name: z.string().trim().max(255).optional(),
+  employeeName: z.string().trim().max(255).optional(),
+  department: z.string().trim().max(100).optional(),
+  date: z.string().regex(DATE_REGEX, "Ngày quẹt thẻ phải có định dạng YYYY-MM-DD"),
+  time: z.string().regex(TIME_REGEX, "Giờ quẹt thẻ phải có định dạng HH:mm hoặc HH:mm:ss"),
+  device: z.string().trim().max(100).optional(),
+  machine_status: z.enum(["Vào", "Ra", "Tự động"]).optional(),
+  machineStatus: z.enum(["Vào", "Ra", "Tự động"]).optional(),
+  verify_type: z.string().trim().max(100).optional(),
+  verifyType: z.string().trim().max(100).optional(),
+  source: z.enum(["machine", "manual", "web"]).optional(),
+  note: z.string().max(1000).optional(),
+  allowMultiPunch: z.boolean().optional(),
+});
+
+const PatchPunchNoteSchema = z.object({
+  id: z.string().trim().min(1, "Thiếu ID lượt quẹt thẻ"),
+  note: z.string().max(1000).optional(),
+});
+
+const AdjustDayPunchesSchema = z.object({
+  employeeId: z.string().trim().min(1).optional(),
+  employeeCode: z.string().trim().max(50).optional(),
+  employeeName: z.string().trim().max(255).optional(),
+  department: z.string().trim().max(100).optional(),
+  date: z.string().regex(DATE_REGEX, "Ngày điều chỉnh phải có định dạng YYYY-MM-DD"),
+  inTime: z.union([z.string().regex(TIME_REGEX), z.null()]).optional(),
+  outTime: z.union([z.string().regex(TIME_REGEX), z.null()]).optional(),
+  note: z.string().max(1000).optional(),
+});
+
+function hasFullCompanyReadAccess(user: { role?: string | null; username?: string | null; employee_code?: string | null }): boolean {
+  const roleUpper = normalizeRole(user.role);
+  return (
+    roleUpper === "SUPER_ADMIN" ||
+    roleUpper === "ACCOUNTANT" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01"
+  );
+}
+
+function hasAdminMutationAccess(user: { role?: string | null; username?: string | null; employee_code?: string | null }): boolean {
+  const roleUpper = normalizeRole(user.role);
+  return (
+    roleUpper === "SUPER_ADMIN" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01"
+  );
 }
 
 export async function GET(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+  const roleUpper = normalizeRole(user.role);
+  const canReadAll = hasFullCompanyReadAccess(user);
+  const isDeptHead = roleUpper === "DEPARTMENT_HEAD";
 
   const { searchParams } = new URL(request.url);
-  // Nếu là tài khoản dưới Admin, BẮT BUỘC chỉ được lấy nhật ký của chính mình
-  const targetEmployeeId = (isAdmin ? searchParams.get("employeeId") : (user.id || user.employee_code)) || undefined;
-  const fromDate = searchParams.get("fromDate") || undefined;
-  const toDate = searchParams.get("toDate") || undefined;
-  const month = searchParams.get("month") || undefined;
-  const department = isAdmin ? searchParams.get("department") || undefined : undefined;
+  const rawFrom = searchParams.get("fromDate") || undefined;
+  const rawTo = searchParams.get("toDate") || undefined;
+  const rawMonth = searchParams.get("month") || undefined;
+  const preserveAll = searchParams.get("preserveAll") === "true";
+
+  const targetEmployeeId =
+    canReadAll || isDeptHead
+      ? searchParams.get("employeeId") || undefined
+      : user.id || user.employee_code || undefined;
+
+  const department = canReadAll
+    ? searchParams.get("department") || undefined
+    : isDeptHead
+    ? user.department || undefined
+    : undefined;
 
   try {
-    let logs = await getRawPunchLogs({ employeeId: targetEmployeeId, fromDate, toDate, month, department });
-    if (!isAdmin) {
+    let logs = await getRawPunchLogs({
+      employeeId: targetEmployeeId,
+      fromDate: rawFrom,
+      toDate: rawTo,
+      month: rawMonth,
+      department,
+      preserveAllPunches: preserveAll,
+    });
+
+    if (isDeptHead && !canReadAll && user.department) {
+      const myDept = user.department.trim().toLowerCase();
+      logs = logs.filter((l) => (l.department || "").trim().toLowerCase() === myDept);
+    } else if (!canReadAll && !isDeptHead) {
       logs = logs.filter(
         (l) =>
           l.employee_id === user.id ||
-          (user.employee_code && l.employee_code === user.employee_code)
+          (user.employee_code && l.employee_code?.toLowerCase() === user.employee_code.toLowerCase())
       );
     }
     return NextResponse.json({ success: true, count: logs.length, logs });
@@ -60,27 +128,29 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
+  }
+
+  if (!hasAdminMutationAccess(user)) {
+    return NextResponse.json(
+      { error: "Nhân viên vui lòng chấm công qua quét mã QR; chỉ Quản trị viên mới được ghi log thủ công." },
+      { status: 403 }
+    );
   }
 
   try {
-    const isAdmin = Boolean(user) && (
-      String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-      String(user?.role || "").toUpperCase() === "ADMIN" ||
-      user?.username === "admin" ||
-      user?.employee_code === "ADMIN01"
-    );
-
-    if (!isAdmin) {
+    const rawBody = await request.json().catch(() => null);
+    const parsed = CreatePunchSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Nhân viên vui lòng chấm công qua quét mã QR; chỉ Quản trị viên mới được ghi log thủ công." },
-        { status: 403 }
+        { error: parsed.error.issues[0]?.message || "Dữ liệu quẹt thẻ không hợp lệ" },
+        { status: 400 }
       );
     }
 
-    const body = await request.json();
+    const body = parsed.data;
     const empId = body.employee_id || body.employeeId;
     const empCode = body.employee_code || body.employeeCode || "NV";
     const empName = body.employee_name || body.employeeName || "Nhân viên";
@@ -88,27 +158,32 @@ export async function POST(request: Request) {
     if (!empId) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
     }
-    if (!body.date || !body.time) {
-      return NextResponse.json({ error: "Thiếu ngày hoặc giờ quẹt thẻ (date, time)" }, { status: 400 });
+
+    const month = body.date.slice(0, 7);
+    const lockState = await isPeriodLockedInSql(month);
+    if (lockState.locked) {
+      return NextResponse.json({ error: lockState.reason || `Kỳ ${month} đã bị khóa.` }, { status: 423 });
     }
 
-    const newLog = await saveRawPunchLog({
-      id: body.id,
-      employee_id: empId,
-      employee_code: empCode,
-      employee_name: empName,
-      department: body.department || "Văn phòng",
-      date: body.date,
-      time: body.time,
-      device: (body.device && body.device !== "Kiosk QR Lễ Tân" && body.device !== "Camera Quét QR") ? body.device : "QR Chấm Công",
-      machine_status: body.machine_status || body.machineStatus || "Tự động",
-      verify_type: body.verify_type || body.verifyType || "Mã QR Động",
-      source: body.source || "manual",
-      note: body.note,
-    });
+    const formattedTime = body.time.length === 5 ? `${body.time}:00` : body.time;
+    const newLog = await saveRawPunchLog(
+      {
+        id: body.id,
+        employee_id: empId,
+        employee_code: empCode,
+        employee_name: empName,
+        department: body.department || "Văn phòng",
+        date: body.date,
+        time: formattedTime,
+        device: (body.device && body.device !== "Kiosk QR Lễ Tân" && body.device !== "Camera Quét QR") ? body.device : "Chấm công thủ công",
+        machine_status: body.machine_status || body.machineStatus || "Vào",
+        verify_type: body.verify_type || body.verifyType || "Admin hiệu chỉnh",
+        source: body.source || "manual",
+        note: body.note,
+      },
+      { allowMultiPunch: body.allowMultiPunch }
+    );
 
-    // Tự động kích hoạt tính lại bảng tổng hợp công của tháng này
-    const month = body.date.slice(0, 7);
     await calculateMonthlyAttendance(month);
 
     return NextResponse.json({
@@ -125,42 +200,51 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
-
-  if (!isAdmin) {
+  if (!hasAdminMutationAccess(user)) {
     return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền xóa lượt quẹt thẻ chấm công." }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  const reason = searchParams.get("reason") || undefined;
+  const id = searchParams.get("id")?.trim();
+  const reason = searchParams.get("reason")?.trim() || undefined;
   if (!id) {
     return NextResponse.json({ error: "Thiếu ID lượt quẹt thẻ cần xóa" }, { status: 400 });
   }
+  if (!reason || reason.length < 3) {
+    return NextResponse.json({ error: "Vui lòng nhập lý do xóa tối thiểu 3 ký tự để lưu vết kiểm toán." }, { status: 400 });
+  }
 
   try {
-    const operator = user.username || user.employee_code || user.full_name || "Admin";
-    const deleted = await deleteRawPunchLog(id, reason, operator);
+    const existingLog = await getRawPunchLogById(id);
+    if (!existingLog) {
+      return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để xóa" }, { status: 404 });
+    }
+
+    const logMonth = existingLog.date.slice(0, 7);
+    const lockState = await isPeriodLockedInSql(logMonth);
+    if (lockState.locked) {
+      return NextResponse.json({ error: lockState.reason || `Kỳ ${logMonth} đã bị khóa.` }, { status: 423 });
+    }
+
+    const operator = user.full_name || user.username || user.employee_code || "Admin";
+    const deleted = await deleteRawPunchLog(id, reason, operator, normalizeRole(user.role));
     if (!deleted) {
       return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để xóa" }, { status: 404 });
     }
 
-    const now = new Date();
-    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    await calculateMonthlyAttendance(currentMonthStr);
+    // Tính lại ĐÚNG tháng của lượt quẹt thẻ vừa xóa (không phải luôn tính tháng hiện tại)
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(logMonth)) {
+      await calculateMonthlyAttendance(logMonth);
+    }
 
     return NextResponse.json({
       success: true,
+      deletedMonth: logMonth,
       message: "Đã xóa lượt quẹt thẻ thô và ghi nhận vào nhật ký kiểm toán (Audit Trail)",
     });
   } catch (err: unknown) {
@@ -172,27 +256,33 @@ export async function DELETE(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
-
-  if (!isAdmin) {
+  if (!hasAdminMutationAccess(user)) {
     return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền cập nhật ghi chú lượt quẹt thẻ." }, { status: 403 });
   }
 
   try {
-    const body = await request.json();
-    const { id, note } = body;
-    if (!id) {
-      return NextResponse.json({ error: "Thiếu ID lượt quẹt thẻ cần ghi chú" }, { status: 400 });
+    const rawBody = await request.json().catch(() => null);
+    const parsed = PatchPunchNoteSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Thiếu ID lượt quẹt thẻ cần ghi chú" },
+        { status: 400 }
+      );
+    }
+
+    const { id, note } = parsed.data;
+    const existingLog = await getRawPunchLogById(id);
+    if (!existingLog) {
+      return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để cập nhật" }, { status: 404 });
+    }
+    const lockState = await isPeriodLockedInSql(existingLog.date.slice(0, 7));
+    if (lockState.locked) {
+      return NextResponse.json({ error: lockState.reason || "Kỳ đã bị khóa." }, { status: 423 });
     }
 
     const updated = await updateRawPunchLogNote(id, String(note || ""));
@@ -214,19 +304,12 @@ export async function PATCH(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
-
-  if (!isAdmin) {
+  if (!hasAdminMutationAccess(user)) {
     return NextResponse.json(
       { error: "Chỉ Quản trị viên (Admin) mới có quyền điều chỉnh giờ chấm công vào/ra." },
       { status: 403 }
@@ -234,19 +317,30 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const { employeeId, employeeCode, employeeName, department, date, inTime, outTime, note } = body;
+    const rawBody = await request.json().catch(() => null);
+    const parsed = AdjustDayPunchesSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Dữ liệu điều chỉnh giờ công không hợp lệ" },
+        { status: 400 }
+      );
+    }
+
+    const { employeeId, employeeCode, employeeName, department, date, inTime, outTime, note } = parsed.data;
 
     if (!employeeId && !employeeCode) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên" }, { status: 400 });
     }
-    if (!date) {
-      return NextResponse.json({ error: "Thiếu ngày cần điều chỉnh giờ công" }, { status: 400 });
+
+    const month = date.slice(0, 7);
+    const lockState = await isPeriodLockedInSql(month);
+    if (lockState.locked) {
+      return NextResponse.json({ error: lockState.reason || `Kỳ ${month} đã bị khóa.` }, { status: 423 });
     }
 
-    const operator = user.username || user.employee_code || user.full_name || "Admin";
+    const operator = user.full_name || user.username || user.employee_code || "Admin";
     const result = await adjustDayPunches({
-      employee_id: employeeId || employeeCode,
+      employee_id: employeeId || employeeCode || "",
       employee_code: employeeCode,
       employee_name: employeeName,
       department: department,

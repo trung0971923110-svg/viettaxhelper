@@ -446,8 +446,8 @@ export default function TaxForecastPage() {
       {/* 1. Header Trang & Thẻ Điều Hướng */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 text-xs font-bold border border-purple-200/80 dark:border-purple-800/80 mb-2">
-            <Scales size={15} weight="bold" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 mb-2">
+            <Scales size={15} weight="bold" className="text-slate-600 dark:text-slate-400" />
             <span>Mô phỏng Quyết toán Thuế TNCN cả năm</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -485,7 +485,7 @@ export default function TaxForecastPage() {
               type="button"
               onClick={() => syncFromPayrollForCode(selectedEmployeeCode)}
               disabled={isSyncing}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 active:scale-95 text-white text-xs md:text-sm font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 active:scale-95 text-xs md:text-sm font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
               title="Kéo dữ liệu bảng lương thực tế từ hệ thống chấm công & bảng lương"
             >
               <ArrowsClockwise size={16} weight="bold" className={isSyncing ? "animate-spin" : ""} />
@@ -496,10 +496,10 @@ export default function TaxForecastPage() {
           <button
             type="button"
             onClick={() => setShowQuickForecast((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
             title="Mở bảng thiết lập dự phóng nhanh 12 tháng"
           >
-            <Lightning size={15} weight="bold" />
+            <Lightning size={15} weight="bold" className="text-slate-600 dark:text-slate-400" />
             <span>Dự phóng nhanh</span>
           </button>
 
@@ -509,14 +509,14 @@ export default function TaxForecastPage() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95"
             title="Nạp bảng số liệu mẫu (28Tr/tháng)"
           >
-            <FileText size={15} weight="bold" className="text-amber-500" />
+            <FileText size={15} weight="bold" className="text-slate-500" />
             <span>Mẫu thử 2026</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 active:scale-95 text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
             <Printer size={16} weight="bold" />
             <span>In Báo cáo</span>
@@ -534,17 +534,17 @@ export default function TaxForecastPage() {
 
       {/* Banner Đề xuất theo Hồ sơ Nhân viên Đăng nhập */}
       {employeeProfile && (
-        <div className="mb-4 p-3 rounded-2xl bg-purple-50/90 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs animate-in fade-in">
+        <div className="mb-4 p-3 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs animate-in fade-in">
           <div className="flex items-center gap-2.5">
-            <span className="p-1.5 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
+            <span className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-300">
               <UserCheck size={18} weight="bold" />
             </span>
             <div>
-              <span className="font-bold text-purple-900 dark:text-purple-200 block text-xs md:text-sm">
+              <span className="font-bold text-slate-900 dark:text-slate-100 block text-xs md:text-sm">
                 Hồ sơ dự toán năm 2026: [{employeeProfile.code}] {employeeProfile.name}
               </span>
-              <span className="text-[11px] text-purple-700 dark:text-purple-300 font-mono">
-                Lương HĐLĐ: <strong>{formatVND(employeeProfile.contractSalary)}</strong> • Giảm trừ {dependents} người phụ thuộc • Vùng {employeeProfile.region}
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                Lương HĐLĐ: <strong className="text-slate-700 dark:text-slate-300">{formatVND(employeeProfile.contractSalary)}</strong> • Giảm trừ {dependents} người phụ thuộc • Vùng {employeeProfile.region}
               </span>
             </div>
           </div>
@@ -553,10 +553,10 @@ export default function TaxForecastPage() {
 
       {/* Thanh Dự phóng Nhanh cả năm (Smart Forecast Form) */}
       {showQuickForecast && (
-        <div className="mb-6 p-4 rounded-2xl bg-white dark:bg-slate-850 border border-purple-200 dark:border-purple-900 shadow-sm animate-in fade-in duration-200">
+        <div className="mb-6 p-4 rounded-2xl bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 shadow-sm animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <Lightning size={18} weight="fill" className="text-purple-600" />
+              <Lightning size={18} weight="fill" className="text-slate-700 dark:text-slate-300" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
                 Dự phóng nhanh cả năm (Dàn trải tự động không cần nhập 60 ô)
               </h3>
@@ -605,7 +605,7 @@ export default function TaxForecastPage() {
             <button
               type="button"
               onClick={handleApplyQuickForecast}
-              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
             >
               Áp dụng vào bảng 12 tháng
             </button>
@@ -630,7 +630,7 @@ export default function TaxForecastPage() {
                 Số người phụ thuộc (NPT):
               </label>
               {dependents > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/80">
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80">
                   -{formatVND(dependents * TAX_RULES.DEPENDENT_DEDUCTION)}/tháng
                 </span>
               )}
@@ -644,7 +644,7 @@ export default function TaxForecastPage() {
                   onClick={() => setDependents(num)}
                   className={`h-10 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer border ${
                     dependents === num
-                      ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs"
                       : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                   }`}
                 >
@@ -661,7 +661,7 @@ export default function TaxForecastPage() {
                   onChange={(e) => setDependents(Math.max(0, parseInt(e.target.value, 10) || 0))}
                   className={`w-full h-10 px-1 text-center text-xs font-mono font-bold rounded-xl border transition-all ${
                     dependents >= 3
-                      ? "bg-purple-600 text-white border-purple-600 shadow-xs placeholder-white/80"
+                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs placeholder-white/80"
                       : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400"
                   }`}
                   title="Nhập 3 người phụ thuộc trở lên"
@@ -725,15 +725,15 @@ export default function TaxForecastPage() {
               <span className="text-[10px] text-slate-400 block mt-0.5">Tổng số tạm nộp qua lương</span>
             </div>
 
-            <div className="bg-emerald-50/80 dark:bg-emerald-950/40 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 shadow-xs">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-300 uppercase tracking-wide font-bold flex items-center gap-1.5">
+            <div className="bg-white dark:bg-slate-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <span className="text-[11px] text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
                 <Wallet size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>Thực nhận Net cả năm</span>
               </span>
-              <span className="text-xl font-extrabold font-mono text-emerald-700 dark:text-emerald-400 mt-1 block">
+              <span className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
                 {formatVND(totalNet)}
               </span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block mt-0.5">Sau khi trừ BH &amp; Thuế quyết toán</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">Sau khi trừ BH &amp; Thuế quyết toán</span>
             </div>
           </div>
 
@@ -741,22 +741,22 @@ export default function TaxForecastPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* THẺ QUYẾT TOÁN CUỐI NĂM: ĐƯỢC HOÀN HAY PHẢI NỘP THÊM */}
             <div
-              className={`lg:col-span-5 p-6 rounded-3xl border flex flex-col justify-between shadow-md ${
+              className={`lg:col-span-5 p-6 rounded-3xl border flex flex-col justify-between shadow-xs ${
                 result.taxDifference > 0
-                  ? "bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900"
+                  ? "bg-rose-50/70 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-900/60"
                   : result.taxDifference < 0
-                  ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
+                  ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60"
                   : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800"
               }`}
             >
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   {result.taxDifference > 0 ? (
-                    <AlertTriangle size={24} weight="duotone" className="text-rose-600" />
+                    <AlertTriangle size={24} weight="duotone" className="text-rose-600 dark:text-rose-400" />
                   ) : result.taxDifference < 0 ? (
-                    <CheckCircle size={24} weight="duotone" className="text-emerald-600" />
+                    <CheckCircle size={24} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <Info size={24} weight="duotone" className="text-slate-500" />
+                    <Info size={24} weight="duotone" className="text-slate-500 dark:text-slate-400" />
                   )}
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     Kết quả Quyết toán Thuế cuối năm
@@ -873,12 +873,12 @@ export default function TaxForecastPage() {
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide flex items-center gap-2">
                   {chartView === "stacked_bar" ? (
                     <>
-                      <ChartBar size={16} className="text-purple-600" />
+                      <ChartBar size={16} className="text-slate-700 dark:text-slate-300" />
                       Cơ cấu Thu nhập &amp; Thuế 12 Tháng
                     </>
                   ) : (
                     <>
-                      <TrendUp size={16} className="text-purple-600" />
+                      <TrendUp size={16} className="text-slate-700 dark:text-slate-300" />
                       Diễn biến Lũy kế Thu nhập &amp; Thuế
                     </>
                   )}
@@ -891,7 +891,7 @@ export default function TaxForecastPage() {
                     onClick={() => setChartView("stacked_bar")}
                     className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
                       chartView === "stacked_bar"
-                        ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 font-bold shadow-2xs"
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                     }`}
                   >
@@ -902,7 +902,7 @@ export default function TaxForecastPage() {
                     onClick={() => setChartView("cumulative_line")}
                     className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
                       chartView === "cumulative_line"
-                        ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 font-bold shadow-2xs"
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                     }`}
                   >
@@ -935,7 +935,7 @@ export default function TaxForecastPage() {
                       <Legend wrapperStyle={{ fontSize: "11px" }} />
                       <Bar dataKey="Thực nhận Net" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
                       <Bar dataKey="Bảo hiểm 10.5%" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="Thuế TNCN" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Thuế TNCN" stackId="a" fill="#f43f5e" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   ) : (
                     <LineChart data={cumulativeChartData} margin={{ top: 10, right: 15, left: 0, bottom: 5 }}>
@@ -959,7 +959,7 @@ export default function TaxForecastPage() {
                       <Legend wrapperStyle={{ fontSize: "11px" }} />
                       <Line type="monotone" dataKey="Thu nhập lũy kế" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} />
                       <Line type="monotone" dataKey="Thực nhận lũy kế" stroke="#0284c7" strokeWidth={2} strokeDasharray="3 3" dot={{ r: 2 }} />
-                      <Line type="monotone" dataKey="Thuế lũy kế" stroke="#ef4444" strokeWidth={2} dot={{ r: 2 }} />
+                      <Line type="monotone" dataKey="Thuế lũy kế" stroke="#f43f5e" strokeWidth={2} dot={{ r: 2 }} />
                     </LineChart>
                   )}
                 </ResponsiveContainer>
@@ -982,7 +982,7 @@ export default function TaxForecastPage() {
       <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Table size={16} className="text-purple-600" weight="bold" />
+            <Table size={16} className="text-slate-700 dark:text-slate-300" weight="bold" />
             <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
               Bảng Kê Khai Thu Nhập 12 Tháng Chi Tiết (Đối soát Quyết toán)
             </h3>
@@ -991,7 +991,7 @@ export default function TaxForecastPage() {
             <button
               type="button"
               onClick={handleRestoreUserContract}
-              className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-bold shadow-2xs transition-all active:scale-95 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer"
               title="Khôi phục lại số liệu lương & chấm công thực tế của bạn"
             >
               ↺ Khôi phục thực tế
@@ -1016,8 +1016,8 @@ export default function TaxForecastPage() {
         </div>
 
         {/* Chỉ dẫn cuộn ngang cho điện thoại */}
-        <div className="px-4 py-1.5 bg-purple-50/60 dark:bg-purple-950/30 text-[11px] text-purple-700 dark:text-purple-300 font-medium sm:hidden flex items-center gap-1.5 border-b border-purple-100 dark:border-purple-900/40">
-          <ArrowsHorizontal size={14} className="text-purple-600 dark:text-purple-400 shrink-0" weight="bold" />
+        <div className="px-4 py-1.5 bg-slate-100/70 dark:bg-slate-800/60 text-[11px] text-slate-600 dark:text-slate-400 font-medium sm:hidden flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700">
+          <ArrowsHorizontal size={14} className="text-slate-500 shrink-0" weight="bold" />
           <span>Vuốt sang phải để xem đầy đủ 11 cột đối chiếu</span>
         </div>
 
@@ -1042,7 +1042,7 @@ export default function TaxForecastPage() {
                 <th className="px-3 py-2.5 min-w-[110px] text-right font-bold text-amber-600 dark:text-amber-400 border-b border-slate-200 dark:border-slate-700">
                   Bảo hiểm (10.5%)
                 </th>
-                <th className="px-3 py-2.5 min-w-[105px] text-right font-bold text-purple-600 dark:text-purple-400 border-b border-slate-200 dark:border-slate-700">
+                <th className="px-3 py-2.5 min-w-[105px] text-right font-bold text-rose-600 dark:text-rose-400 border-b border-slate-200 dark:border-slate-700">
                   Thuế tạm tính
                 </th>
                 <th className="px-3 py-2.5 min-w-[115px] text-right font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-200 dark:border-slate-700">
@@ -1110,7 +1110,7 @@ export default function TaxForecastPage() {
                     <td className="px-3 py-2 text-right font-mono font-semibold text-amber-600 dark:text-amber-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
                       {formatVND(monthInsurance)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
+                    <td className="px-3 py-2 text-right font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
                       {formatVND(monthTax)}
                     </td>
                     <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums border-b border-slate-100 dark:border-slate-800/60">
@@ -1122,7 +1122,7 @@ export default function TaxForecastPage() {
                           type="button"
                           onClick={() => copyFromPrevious(idx)}
                           title="Sao chép từ tháng trước"
-                          className="p-1 rounded text-slate-400 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer transition-colors"
+                          className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                         >
                           <Copy size={14} />
                         </button>
@@ -1141,7 +1141,7 @@ export default function TaxForecastPage() {
                 <td className="px-2 py-3 font-mono text-slate-900 dark:text-white tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
                   {formatVND(totalBaseSalary)}
                 </td>
-                <td className="px-2 py-3 font-mono text-purple-700 dark:text-purple-300 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                <td className="px-2 py-3 font-mono text-slate-900 dark:text-white tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
                   {formatVND(totalBonus)}
                 </td>
                 <td className="px-2 py-3 font-mono text-emerald-700 dark:text-emerald-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
@@ -1159,7 +1159,7 @@ export default function TaxForecastPage() {
                 <td className="px-3 py-3 text-right font-mono font-black text-amber-600 dark:text-amber-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
                   {formatVND(result?.totalInsurance ?? 0)}
                 </td>
-                <td className="px-3 py-3 text-right font-mono font-black text-purple-600 dark:text-purple-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
+                <td className="px-3 py-3 text-right font-mono font-black text-rose-600 dark:text-rose-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">
                   {formatVND(result?.totalMonthlyTaxPaid ?? 0)}
                 </td>
                 <td className="px-3 py-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 tabular-nums border-t-2 border-slate-300 dark:border-slate-700">

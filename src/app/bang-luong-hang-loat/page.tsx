@@ -280,23 +280,23 @@ export const FULL_ALLOWANCE_OPTIONS: FullAllowanceOption[] = [
 export function getAllowanceMicroIcon(code: string) {
   switch (code.toUpperCase()) {
     case "MEAL":
-      return <ForkKnife size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <ForkKnife size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "TRANSPORT":
-      return <Car size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <Car size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "PHONE":
-      return <PhoneCall size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <PhoneCall size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "UNIFORM":
-      return <TShirt size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <TShirt size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "HOUSING":
-      return <HouseLine size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />;
+      return <HouseLine size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "ATTENDANCE":
-      return <Target size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Target size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "RESPONSIBILITY":
-      return <Briefcase size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Briefcase size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "SENIORITY":
-      return <Medal size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Medal size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     case "CHILD_CARE":
-      return <Baby size={13} className="shrink-0 text-purple-600 dark:text-purple-400" />;
+      return <Baby size={13} className="shrink-0 text-slate-500 dark:text-slate-400" />;
     default:
       return <Sparkles size={13} className="shrink-0 text-slate-400" />;
   }
@@ -1820,6 +1820,36 @@ export default function BatchPayrollPage() {
     };
   }, [dataSource, isAutoSyncEnabled, fetchPayrollFromERP]);
 
+  // Làm mới nhanh bảng lương theo thời gian thực (không cần Shift + F5)
+  const handleQuickRefresh = useCallback(async () => {
+    try {
+      setIsSyncingERP(true);
+      setSyncMessage({
+        type: "success",
+        text: "Đang làm mới dữ liệu từ Chấm công, Tạm ứng & Nhân sự...",
+      });
+      // 1. Tải lại danh sách nhân sự công ty mới nhất
+      await fetchCompanyEmployees();
+      // 2. Tải lại kỳ lương:
+      if (isCurrentMonthAttendanceLocked || isDbPeriodLocked) {
+        // Nếu kỳ đã chốt/khóa, tải lại bản lưu chính thức từ SQL Server
+        await fetchPayrollFromERP(false, false);
+      } else {
+        // Nếu kỳ đang mở, tính toán tự động lại từ Chấm công + Tạm ứng EWA + Nhân sự
+        setDataSource("system");
+        await fetchPayrollFromERP(false, true);
+      }
+    } catch (err) {
+      console.error("Lỗi làm mới nhanh bảng lương:", err);
+      setSyncMessage({
+        type: "error",
+        text: "Không thể làm mới dữ liệu bảng lương. Vui lòng thử lại!",
+      });
+    } finally {
+      setIsSyncingERP(false);
+    }
+  }, [fetchCompanyEmployees, isCurrentMonthAttendanceLocked, isDbPeriodLocked, fetchPayrollFromERP]);
+
   const handleExtractFromAttendanceAndAdvances = () => {
     if (isCurrentMonthAttendanceLocked) {
       alert(`Kỳ lương Tháng ${selectedMonth} đã được CHỐT & KHÓA AN TOÀN. Toàn bộ dữ liệu lương đã đóng băng, không thể đồng bộ lại hoặc ghi đè!`);
@@ -2348,7 +2378,7 @@ export default function BatchPayrollPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="p-2 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-xl shrink-0">
+              <span className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 rounded-xl shrink-0">
                 <FileText size={24} weight="duotone" />
               </span>
               <div>
@@ -3482,7 +3512,7 @@ export default function BatchPayrollPage() {
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-5 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-start justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
+                  <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs">
                     <BookOpen size={22} weight="duotone" />
                   </div>
                   <div>
@@ -3681,7 +3711,7 @@ export default function BatchPayrollPage() {
           <button
             type="button"
             onClick={() => setIsPolicyGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
             title="Xem hướng dẫn quy chế bóc tách OT, trích nộp bảo hiểm, khấu trừ tạm ứng và quyết toán thuế"
           >
             <BookOpen size={16} weight="bold" />
@@ -3698,10 +3728,10 @@ export default function BatchPayrollPage() {
           </label>
           <div className="h-[38px] flex items-center">
             <div
-              className="w-full h-full px-3 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/90 dark:border-emerald-800/80 rounded-xl flex items-center gap-2 text-xs font-bold shadow-2xs select-all"
+              className="w-full h-full px-3 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center gap-2 text-xs font-semibold shadow-2xs select-all"
               title={`Đơn vị chi trả thu nhập: ${companyName}`}
             >
-              <Building2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Building2 size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
               <span className="truncate">
                 {companyName}
               </span>
@@ -3729,7 +3759,7 @@ export default function BatchPayrollPage() {
                     ? "bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-400 cursor-not-allowed opacity-80"
                     : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-50"
                   : period === "H1_2026"
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm cursor-pointer"
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs font-semibold cursor-pointer"
                   : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               }`}
             >
@@ -3750,7 +3780,7 @@ export default function BatchPayrollPage() {
                     ? "bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-400 cursor-not-allowed opacity-80"
                     : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-50"
                   : period === "H2_2026"
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm cursor-pointer"
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-xs font-semibold cursor-pointer"
                   : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               }`}
             >
@@ -3796,16 +3826,16 @@ export default function BatchPayrollPage() {
           <button
             type="button"
             onClick={() => setIsExcelDropdownOpen((prev) => !prev)}
-            className="w-full h-[38px] flex items-center justify-between gap-1.5 py-2 px-3 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/80 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
+            className="w-full h-[38px] flex items-center justify-between gap-1.5 py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap"
             aria-expanded={isExcelDropdownOpen}
           >
             <div className="flex items-center gap-1.5 min-w-0">
-              <FileSpreadsheet size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <FileSpreadsheet size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
               <span className="truncate">Thao tác Excel</span>
             </div>
             <CaretDown
               size={13}
-              className={`shrink-0 transition-transform duration-200 text-emerald-600 dark:text-emerald-400 ${
+              className={`shrink-0 transition-transform duration-200 text-slate-400 ${
                 isExcelDropdownOpen ? "rotate-180" : ""
               }`}
             />
@@ -3823,11 +3853,11 @@ export default function BatchPayrollPage() {
                 }}
                 className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-emerald-100/70 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 group-hover:bg-emerald-200/70 shrink-0 mt-0.5">
+                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
                   <FileSpreadsheet size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white">
                     Tải mẫu Excel trống
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
@@ -3845,11 +3875,11 @@ export default function BatchPayrollPage() {
                 }}
                 className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group"
               >
-                <div className="p-2 rounded-lg bg-blue-100/70 dark:bg-blue-950/70 text-blue-700 dark:text-blue-400 group-hover:bg-blue-200/70 shrink-0 mt-0.5">
+                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0 mt-0.5">
                   <Upload size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white">
                     Tải file Excel khác
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
@@ -3870,11 +3900,11 @@ export default function BatchPayrollPage() {
                 disabled={calculatedList.length === 0}
                 className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <div className="p-2 rounded-lg bg-emerald-600 text-white group-hover:bg-emerald-700 shrink-0 mt-0.5 shadow-xs">
+                <div className="p-2 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 shrink-0 mt-0.5 shadow-xs">
                   <FileDown size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white">
                     Xuất file báo cáo (.xlsx)
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
@@ -3893,11 +3923,11 @@ export default function BatchPayrollPage() {
                 disabled={calculatedList.length === 0}
                 className="w-full flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer group disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <div className="p-2 rounded-lg bg-blue-600 text-white group-hover:bg-blue-700 shrink-0 mt-0.5 shadow-xs">
+                <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 mt-0.5 shadow-xs">
                   <Bank size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white">
                     Xuất bảng kê Ngân hàng (.xlsx)
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
@@ -3956,20 +3986,20 @@ export default function BatchPayrollPage() {
         <div className="flex-1 min-w-0 space-y-6 w-full min-h-[calc(100vh-180px)] print:min-h-0 print:space-y-0 print:w-full print:block">
           {/* BANNER PHẠM VI LỌC (NẾU ĐANG CHỌN PHÒNG BAN HOẶC NHÂN VIÊN TỪ CÂY) */}
           {isElevated && (treeSelectedDept || treeSelectedEmp) && (
-            <div className="flex items-center justify-between gap-3 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs print:hidden">
+            <div className="flex items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs print:hidden">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
                   Đang lọc bảng lương theo:
                 </span>
                 {treeSelectedDept && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
-                    <Folder size={14} weight="duotone" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-semibold">
+                    <Folder size={14} weight="duotone" className="shrink-0 text-slate-500" />
                     {treeSelectedDept}
                   </span>
                 )}
                 {treeSelectedEmp && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold">
-                    <User size={14} weight="bold" className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-semibold">
+                    <User size={14} weight="bold" className="shrink-0 text-slate-500" />
                     {treeSelectedEmp.employee_code} - {formatFullName(treeSelectedEmp.full_name)}
                   </span>
                 )}
@@ -3980,7 +4010,7 @@ export default function BatchPayrollPage() {
               <button
                 type="button"
                 onClick={handleSelectAllTree}
-                className="px-3 py-1 bg-white dark:bg-slate-900 hover:bg-emerald-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-300 dark:border-emerald-700 rounded-lg transition-colors cursor-pointer shrink-0"
+                className="px-3 py-1 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 Bỏ lọc cây (Xem tất cả)
               </button>
@@ -3988,7 +4018,7 @@ export default function BatchPayrollPage() {
           )}
 
           {/* DẢI TRẠNG THÁI HỢP NHẤT: LIVE ERP / NGUỒN DỮ LIỆU + KIỂM TRA DỮ LIỆU (GỘP TẦNG 3 & TẦNG 5) */}
-          <div className="bg-gradient-to-r from-emerald-50/70 via-teal-50/50 to-emerald-50/70 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-emerald-950/30 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 p-3 shadow-xs text-xs print:hidden">
+          <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 shadow-xs text-xs print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Bên trái: Trạng thái Live ERP & Nguồn dữ liệu & Thời gian đồng bộ */}
               <div className="flex items-center gap-2.5 flex-wrap min-w-0">
@@ -4003,6 +4033,16 @@ export default function BatchPayrollPage() {
                 {dataSource === "system" ? (
                   <>
                     {/* Nội dung kết quả đồng bộ hoặc thời gian */}
+                    <button
+                      type="button"
+                      disabled={isSyncingERP}
+                      onClick={handleQuickRefresh}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 shrink-0"
+                      title="Làm mới nhanh bảng lương (không cần Shift + F5)"
+                    >
+                      <RefreshCw size={12} weight="bold" className={isSyncingERP ? "animate-spin text-slate-900 dark:text-white" : "text-slate-500"} />
+                      <span>{isSyncingERP ? "Đang tải..." : "Làm mới"}</span>
+                    </button>
                     {syncMessage ? (
                       <span className={`inline-flex items-center gap-1 font-medium ${syncMessage.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-800 dark:text-emerald-300"}`}>
                         {syncMessage.type === "error" ? (
@@ -4061,21 +4101,21 @@ export default function BatchPayrollPage() {
                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-0.5 hidden sm:inline">
                   Kiểm tra dữ liệu:
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 shadow-2xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
                   <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
                   <span>Hợp lệ: {Math.max(0, rawEmployees.length - totalErrors)}</span>
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 shadow-2xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-2xs">
                   <AlertTriangle size={13} className="text-amber-500" />
                   <span>Cảnh báo: {totalWarnings}</span>
                 </span>
                 {totalErrors > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/80 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white dark:bg-slate-900 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 shadow-2xs">
                     <XCircle size={13} className="text-red-500" />
                     <span>Lỗi: {totalErrors}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold font-mono tabular-nums bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-2xs">
                     <XCircle size={13} className="text-slate-400 dark:text-slate-500" />
                     <span>Lỗi: 0</span>
                   </span>
@@ -4168,9 +4208,9 @@ export default function BatchPayrollPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <BarChart3 className="size-5 text-emerald-600 dark:text-emerald-400" />
+                <BarChart3 className="size-5 text-slate-700 dark:text-slate-300" />
                 <span>{isElevated ? "Tổng hợp Quỹ Lương & Thuế Toàn Doanh Nghiệp" : "Tổng hợp Thu Nhập & Thuế Cá Nhân"}</span>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {activeSummary.totalEmployees} nhân sự {treeSelectedDept || treeSelectedEmp ? `(Đã lọc / ${calculatedList.length})` : ""}
                 </span>
               </h2>
@@ -4261,7 +4301,7 @@ export default function BatchPayrollPage() {
           {isKpiExpanded && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-3">
             {/* 1. Tổng Gross */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[10px] font-semibold text-slate-400 truncate">
                   1. TỔNG QUỸ GROSS
@@ -4277,71 +4317,71 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* 2. Tổng BH NLĐ */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 truncate">
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                   2. BH NLĐ (10.5%)
                 </span>
-                <ShieldCheck size={15} className="text-amber-500 shrink-0" weight="duotone" />
+                <ShieldCheck size={15} className="text-slate-400 shrink-0" weight="duotone" />
               </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-amber-700 dark:text-amber-300 truncate my-1">
+              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
                 {formatVND(activeSummary.totalEmployeeInsurance)}
               </p>
               <span className="text-[10px] text-slate-400 truncate block">Trích nộp BHXH/YT/TN</span>
             </div>
 
             {/* 3. Tổng Thuế TNCN */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 truncate">
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                   3. THUẾ TNCN
                 </span>
-                <Scales size={15} className="text-purple-500 shrink-0" weight="duotone" />
+                <Scales size={15} className="text-slate-400 shrink-0" weight="duotone" />
               </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-purple-700 dark:text-purple-300 truncate my-1">
+              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
                 {formatVND(activeSummary.totalPIT)}
               </p>
               <span className="text-[10px] text-slate-400 truncate block">Nộp Ngân sách NN</span>
             </div>
 
             {/* 4. Tổng Lương NET (Gross - BH - Thuế) */}
-            <div className="p-3.5 pb-3.5 bg-blue-50/80 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 truncate">
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                   4. TỔNG LƯƠNG NET
                 </span>
-                <CheckCircle2 size={15} className="text-blue-600 dark:text-blue-400 shrink-0" weight="duotone" />
+                <CheckCircle2 size={15} className="text-slate-400 shrink-0" weight="duotone" />
               </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-blue-800 dark:text-blue-300 truncate my-1">
+              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
                 {formatVND(activeSummary.totalNet)}
               </p>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 truncate block">Gross - BH - Thuế</span>
+              <span className="text-[10px] text-slate-400 truncate block">Gross - BH - Thuế</span>
             </div>
 
             {/* 5. Tổng Tạm Ứng */}
-            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 truncate">
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                   5. TẠM ỨNG (EWA)
                 </span>
-                <TrendingDown size={15} className="text-red-500 shrink-0" weight="bold" />
+                <TrendingDown size={15} className="text-slate-400 shrink-0" weight="bold" />
               </div>
-              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-red-700 dark:text-red-400 truncate my-1">
+              <p className="text-lg font-bold tracking-tight font-mono tabular-nums text-slate-900 dark:text-white truncate my-1">
                 {formatVND(activeSummary.totalAdvance)}
               </p>
               <span className="text-[10px] text-slate-400 truncate block">Đã chi giữa kỳ</span>
             </div>
 
             {/* 6. Tổng Thực Lĩnh (Net - Tạm ứng) */}
-            <div className="p-3.5 pb-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-300 dark:border-emerald-800 shadow-sm hover:shadow-md hover:border-emerald-400 dark:hover:border-emerald-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
+            <div className="p-3.5 pb-3.5 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-300 dark:border-slate-700 shadow-2xs hover:border-slate-400 dark:hover:border-slate-600 transition-all duration-200 min-w-0 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate">
                   6. THỰC LĨNH CK
                 </span>
                 <Sparkles size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" weight="fill" />
               </div>
               <p
-                className="text-lg font-bold tracking-tight font-mono tabular-nums text-emerald-800 dark:text-emerald-300 truncate my-1"
+                className="text-lg font-bold tracking-tight font-mono tabular-nums text-emerald-600 dark:text-emerald-400 truncate my-1"
                 title={
                   activeSummary.totalNegativeClawback > 0
                     ? `Tổng lệnh chuyển khoản ngân hàng thực tế (>= 0): ${formatVND(activeSummary.totalBankPayout ?? activeSummary.totalFinalTakeHome)} | Số dư bù trừ ròng: ${formatVND(activeSummary.totalFinalTakeHome)}`
@@ -4377,7 +4417,7 @@ export default function BatchPayrollPage() {
                 .round()
                 .toNumber();
               return (
-                <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1 2xl:col-span-1 p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 min-w-0 flex flex-col justify-between">
+                <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1 2xl:col-span-1 p-3.5 pb-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 min-w-0 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate" title="Chi phí trích theo lương gồm 21.5% BHXH/BHYT/BHTN/TNLĐ + 2% Kinh phí công đoàn theo NĐ 191/2013/NĐ-CP">
                       7. CHI PHÍ DN (23.5%)
@@ -4399,28 +4439,28 @@ export default function BatchPayrollPage() {
           {/* BƯỚC 3.5: CẤU HÌNH CHÍNH SÁCH PHỤ CẤP & PHÚC LỢI DOANH NGHIỆP (KHÚC GIỮA) */}
           {!isAllowanceConfigExpanded ? (
             /* THANH TÓM TẮT CHÍNH SÁCH PHỤ CẤP (DẠNG THU GỌN - MẶC ĐỊNH) */
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:px-4 shadow-xs transition-all hover:border-emerald-300 dark:hover:border-emerald-700/80">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:px-4 shadow-xs transition-all hover:border-slate-300 dark:hover:border-slate-700">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div 
                   className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none flex-1"
                   onClick={() => setIsAllowanceConfigExpanded(true)}
                   title="Bấm để mở rộng tùy chỉnh chính sách phụ cấp"
                 >
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/80 flex items-center justify-center shrink-0 shadow-2xs">
+                  <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs">
                     <Sliders size={16} weight="bold" />
                   </div>
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
                       Chính sách phụ cấp:
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                       Đang áp dụng {companyAllowances.filter((a) => a.enabled).length}/{companyAllowances.length} mục
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       ({companyAllowances.filter((a) => a.enabled).map((a) => a.shortName.split("/")[0].trim()).join(", ")})
                     </span>
                     <span className="hidden md:inline-block text-xs text-slate-400 dark:text-slate-500">•</span>
-                    <span className="hidden md:inline-block text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="hidden md:inline-block text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
                       Tổng ~{formatVND(companyAllowances.filter((a) => a.enabled).reduce((s, a) => s + (a.amount || 0), 0))}/người
                     </span>
                   </div>
@@ -4441,7 +4481,7 @@ export default function BatchPayrollPage() {
                   <button
                     type="button"
                     onClick={() => setIsAllowanceConfigExpanded(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
                   >
                     <Sliders size={14} weight="bold" />
                     <span>Tùy chỉnh phụ cấp</span>
@@ -4718,31 +4758,22 @@ export default function BatchPayrollPage() {
                 <span>
                   Hiển thị <strong>{filteredCalculated.length}</strong> / {calculatedList.length} nhân sự
                 </span>
+                <button
+                  type="button"
+                  disabled={isSyncingERP}
+                  onClick={handleQuickRefresh}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
+                  title="Làm mới nhanh dữ liệu từ Chấm công, Tạm ứng EWA &amp; Nhân sự (không cần Shift + F5)"
+                >
+                  <RefreshCw
+                    size={14}
+                    weight="bold"
+                    className={isSyncingERP ? "animate-spin text-slate-900 dark:text-white" : "text-slate-500"}
+                  />
+                  <span>{isSyncingERP ? "Đang làm mới..." : "Làm mới"}</span>
+                </button>
                 {isElevated && (
                   <>
-                    {!isCurrentMonthAttendanceLocked && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddModalOpen(true)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all cursor-pointer active:scale-95"
-                          title="Thêm nhân sự mới vào bảng lương kỳ này"
-                        >
-                          <Plus size={14} weight="bold" />
-                          <span>Thêm NV</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isSavingDraft || calculatedList.length === 0}
-                          onClick={handleSaveDraft}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-2xs transition-all cursor-pointer active:scale-95"
-                          title={isDirty ? "Có thay đổi chưa lưu xuống SQL Server" : "Lưu bảng lương bản nháp xuống SQL Server"}
-                        >
-                          <Database size={14} weight="bold" />
-                          <span>{isSavingDraft ? "Đang lưu..." : isDirty ? "Lưu Nháp*" : "Lưu Nháp"}</span>
-                        </button>
-                      </>
-                    )}
                     {isCurrentMonthAttendanceLocked && !isPeriodPaid && (
                       <button
                         type="button"
@@ -4767,7 +4798,7 @@ export default function BatchPayrollPage() {
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 border ${
                         isCurrentMonthAttendanceLocked
                           ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100"
-                          : "bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white border-amber-600 shadow-amber-500/20"
+                          : "bg-slate-900 hover:bg-slate-800 active:bg-black text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 border-slate-900 dark:border-white shadow-xs font-semibold"
                       }`}
                       title={
                         isCurrentMonthAttendanceLocked
@@ -4812,7 +4843,7 @@ export default function BatchPayrollPage() {
 
                     {/* CỤM CỘT PHỤ CẤP & HỖ TRỢ (3 NHÓM CHUẨN THUẾ) */}
                     {!isAllowanceColumnExpanded ? (
-                      <th className="px-2.5 py-2.5 text-right pr-3 min-w-[145px] border-b border-slate-200 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20">
+                      <th className="px-2.5 py-2.5 text-right pr-3 min-w-[145px] border-b border-slate-200 dark:border-slate-700">
                         <div className="flex items-center justify-end gap-1.5">
                           <span title="Phụ cấp & Hỗ trợ (Ăn trưa, ĐT, Chuyên cần, Trách nhiệm...)">Phụ Cấp &amp; Hỗ Trợ</span>
                           <button
@@ -4830,7 +4861,7 @@ export default function BatchPayrollPage() {
                       </th>
                     ) : (
                       <>
-                        <th className="px-2.5 py-2.5 text-right pr-3 min-w-[135px] border-b border-slate-200 dark:border-slate-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
+                        <th className="px-2.5 py-2.5 text-right pr-3 min-w-[135px] border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                           <div className="flex items-center justify-end gap-1">
                             <span title="Nhóm 1: Ăn trưa ≤730k, Điện thoại, Trang phục...">PC Miễn Thuế</span>
                             <button
@@ -4846,27 +4877,27 @@ export default function BatchPayrollPage() {
                             </button>
                           </div>
                         </th>
-                        <th className="px-2.5 py-2.5 text-right pr-3 min-w-[135px] border-b border-slate-200 dark:border-slate-700 bg-purple-50/70 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300">
+                        <th className="px-2.5 py-2.5 text-right pr-3 min-w-[135px] border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                           <span title="Nhóm 2: Chuyên cần, Trách nhiệm/Chức vụ, Thâm niên...">PC Chịu Thuế</span>
                         </th>
                       </>
                     )}
 
                     <th className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Tiền OT</th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 min-w-[115px] border-b border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400">Thưởng / KPI</th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-slate-900 dark:text-white bg-slate-100/70 dark:bg-slate-800/70 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
+                    <th className="px-2.5 py-2.5 text-right pr-3 min-w-[115px] border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">Thưởng / KPI</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-semibold text-slate-700 dark:text-slate-300 min-w-[125px] border-b border-slate-200 dark:border-slate-700">
                       Tổng Gross
                     </th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 text-amber-600 dark:text-amber-400 min-w-[130px] border-b border-slate-200 dark:border-slate-700">BH NLĐ (10.5%)</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 text-slate-600 dark:text-slate-300 min-w-[130px] border-b border-slate-200 dark:border-slate-700">BH NLĐ (10.5%)</th>
                     <th className="px-1.5 py-2.5 text-center w-16 min-w-16 border-b border-slate-200 dark:border-slate-700">NPT</th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 text-purple-600 dark:text-purple-400 font-bold min-w-[125px] border-b border-slate-200 dark:border-slate-700">Thuế TNCN</th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-blue-700 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/60 min-w-[125px] border-b border-slate-200 dark:border-slate-700" title="Lương NET = Tổng Gross - BH NLĐ (10.5%) - Thuế TNCN">
+                    <th className="px-2.5 py-2.5 text-right pr-3 text-slate-600 dark:text-slate-300 min-w-[125px] border-b border-slate-200 dark:border-slate-700">Thuế TNCN</th>
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-semibold text-slate-700 dark:text-slate-300 min-w-[125px] border-b border-slate-200 dark:border-slate-700" title="Lương NET = Tổng Gross - BH NLĐ (10.5%) - Thuế TNCN">
                       Lương NET
                     </th>
-                    <th className="px-2.5 py-2.5 text-right pr-3 font-bold text-red-600 dark:text-red-400 bg-red-100/70 dark:bg-red-950/60 min-w-[130px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Các khoản tạm ứng lương đã giải ngân trong kỳ (khấu trừ vào lương thực lĩnh)">
+                    <th className="px-2.5 py-2.5 text-right pr-3 font-semibold text-slate-700 dark:text-slate-300 min-w-[130px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Các khoản tạm ứng lương đã giải ngân trong kỳ (khấu trừ vào lương thực lĩnh)">
                       Tạm Ứng
                     </th>
-                    <th className="px-3 py-2.5 text-right pr-3 font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950 sticky right-0 z-30 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[135px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Thực lĩnh chuyển khoản = Lương NET - Tạm ứng kỳ này">
+                    <th className="px-3 py-2.5 text-right pr-3 font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 sticky right-0 z-30 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] min-w-[135px] whitespace-nowrap border-b border-slate-200 dark:border-slate-700" title="Thực lĩnh chuyển khoản = Lương NET - Tạm ứng kỳ này">
                       Thực Lĩnh
                     </th>
                   </tr>
@@ -5065,10 +5096,10 @@ export default function BatchPayrollPage() {
                             <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-semibold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.grossSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] font-mono tabular-nums text-amber-600 dark:text-amber-400 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] font-mono tabular-nums text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.isInsuranceExemptDueToUnpaidLeave ? (
                             <span
                               className="inline-flex flex-col items-end cursor-help"
@@ -5094,7 +5125,7 @@ export default function BatchPayrollPage() {
                         <td className="px-1.5 py-2.5 text-center w-16 min-w-16 text-slate-700 dark:text-slate-300 font-mono tabular-nums border-b border-slate-100 dark:border-slate-800/80">
                           {emp.dependentsCount}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-purple-600 dark:text-purple-400 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.pitAmount > 0 ? (
                             <div>
                               <span>{formatVND(emp.pitAmount)}</span>
@@ -5118,10 +5149,10 @@ export default function BatchPayrollPage() {
                             <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                           {formatVND(emp.netSalary)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-bold text-red-600 dark:text-red-400 bg-red-50/40 dark:bg-red-950/20 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.advanceAmount > 0 ? (
                             <div>
                               <div>{formatVND(emp.advanceAmount)}</div>
@@ -5158,10 +5189,10 @@ export default function BatchPayrollPage() {
                           )}
                         </td>
                         <td 
-                          className={`px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] font-mono tabular-nums font-extrabold whitespace-nowrap min-w-[135px] border-b border-slate-100 dark:border-slate-800/80 cursor-help ${
+                          className={`px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] font-mono tabular-nums font-bold whitespace-nowrap min-w-[135px] border-b border-slate-100 dark:border-slate-800/80 cursor-help ${
                             emp.isNegativeTakeHome
-                              ? "bg-red-50 dark:bg-red-950/40 group-hover:bg-red-100 dark:group-hover:bg-red-950/60 text-red-600 dark:text-red-400"
-                              : "bg-emerald-50 dark:bg-emerald-950/60 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400"
+                              ? "bg-rose-50/80 dark:bg-rose-950/40 group-hover:bg-rose-100/80 dark:group-hover:bg-rose-900/50 text-rose-600 dark:text-rose-400"
+                              : "bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 text-emerald-600 dark:text-emerald-400"
                           }`}
                           title={`Quy tắc chốt: Lương NET ${formatVND(emp.netSalary)} - Tạm ứng ${formatVND(emp.advanceAmount)} = Thực lĩnh ${formatVND(emp.finalTakeHome)}`}
                         >
@@ -5202,7 +5233,7 @@ export default function BatchPayrollPage() {
                       </td>
 
                       {!isAllowanceColumnExpanded ? (
-                        <td className="px-2.5 py-3 text-right pr-3 min-w-[145px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20">
+                        <td className="px-2.5 py-3 text-right pr-3 min-w-[145px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                           {formatVND(activeSummary.totalAllowances)}
                         </td>
                       ) : (
@@ -5225,22 +5256,22 @@ export default function BatchPayrollPage() {
                       <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
                         {formatVND(activeSummary.totalGross)}
                       </td>
-                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 border-t-2 border-slate-300 dark:border-slate-700 bg-amber-50/40 dark:bg-amber-950/20">
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalEmployeeInsurance)}
                       </td>
                       <td className="px-1.5 py-3 text-center w-16 min-w-16 font-mono font-bold text-slate-700 dark:text-slate-300 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {filteredCalculated.reduce((acc, item) => acc.plus(new Decimal(item.dependentsCount || 0)), new Decimal(0)).toNumber()}
                       </td>
-                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-purple-700 dark:text-purple-400 border-t-2 border-slate-300 dark:border-slate-700 bg-purple-50/40 dark:bg-purple-950/20">
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalPIT)}
                       </td>
-                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-extrabold text-blue-800 dark:text-blue-300 border-t-2 border-slate-300 dark:border-slate-700 bg-blue-100/70 dark:bg-blue-950/60">
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalNet)}
                       </td>
-                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-extrabold text-red-600 dark:text-red-400 border-t-2 border-slate-300 dark:border-slate-700 bg-red-100/70 dark:bg-red-950/60">
+                      <td className="px-2.5 py-3 text-right pr-3 min-w-[130px] whitespace-nowrap font-mono tabular-nums font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalAdvance)}
                       </td>
-                      <td className="px-3 py-3 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] bg-emerald-100 dark:bg-emerald-950 font-mono tabular-nums font-extrabold text-emerald-800 dark:text-emerald-300 whitespace-nowrap min-w-[135px] border-t-2 border-emerald-400 dark:border-emerald-600">
+                      <td className="px-3 py-3 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] bg-slate-100 dark:bg-slate-800 font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap min-w-[135px] border-t-2 border-slate-300 dark:border-slate-700">
                         {formatVND(activeSummary.totalFinalTakeHome)}
                       </td>
                     </tr>
@@ -5257,7 +5288,7 @@ export default function BatchPayrollPage() {
                 {/* Modal Header */}
                 <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:pb-2">
                   <div className="flex items-center gap-3">
-                    <span className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 rounded-2xl shadow-xs">
+                    <span className="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 rounded-2xl shadow-xs">
                       <FileText size={24} weight="duotone" />
                     </span>
                     <div>
@@ -5276,16 +5307,16 @@ export default function BatchPayrollPage() {
                         <span>• {selectedEmployeeForPayslip.department}</span>
                         <span>• {selectedEmployeeForPayslip.position || "Nhân viên"}</span>
                         {selectedEmployeeForPayslip.contractType === 'PROBATION' || selectedEmployeeForPayslip.taxCalculationMethod === 'FLAT_10' ? (
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
                             Thử việc / Vãng lai (10%)
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                             HĐ chính thức
                           </span>
                         )}
                         {selectedEmployeeForPayslip.isInsuranceExemptDueToUnpaidLeave && (
-                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                             Nghỉ ≥14d (Miễn BH)
                           </span>
                         )}
@@ -5323,7 +5354,7 @@ export default function BatchPayrollPage() {
                       <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:rounded-xl print:bg-white">
                         <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1.5 print:pb-1">
                           <span>I. TỔNG THU NHẬP GROSS</span>
-                          <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono font-bold text-slate-900 dark:text-white">
                             {formatVND(selectedEmployeeForPayslip.grossSalary)}
                           </span>
                         </div>
@@ -5335,7 +5366,7 @@ export default function BatchPayrollPage() {
                               Tổng giờ làm việc
                             </span>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <Clock size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                              <Clock size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                               <span className="text-sm font-bold text-slate-900 dark:text-white font-mono">
                                 {totalWorkHours} <span className="text-xs font-normal text-slate-500">giờ</span>
                               </span>
@@ -5350,8 +5381,8 @@ export default function BatchPayrollPage() {
                               Số giờ tăng ca (OT)
                             </span>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <Timer size={16} className={totalOTHours > 0 ? "text-amber-500 shrink-0" : "text-slate-400 shrink-0"} />
-                              <span className={`text-sm font-bold font-mono ${totalOTHours > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-700 dark:text-slate-300"}`}>
+                              <Timer size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                              <span className="text-sm font-bold font-mono text-slate-900 dark:text-white">
                                 {totalOTHours} <span className="text-xs font-normal text-slate-500">giờ</span>
                               </span>
                             </div>
@@ -5365,7 +5396,7 @@ export default function BatchPayrollPage() {
                               Đơn giá lương giờ
                             </span>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <Coins size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <Coins size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
                               <span className="text-sm font-bold text-slate-900 dark:text-white font-mono">
                                 {formatVND(selectedEmployeeForPayslip.hourlyRate)}
                               </span>
@@ -5383,8 +5414,8 @@ export default function BatchPayrollPage() {
                               <span className="font-mono font-bold text-slate-900 dark:text-white">{formatVND(actualBaseSalary)}</span>
                             </div>
                             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 pl-2 mt-0.5 flex-wrap">
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 font-medium text-[10px]">
-                                <CalendarCheck size={12} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium text-[10px]">
+                                <CalendarCheck size={12} className="shrink-0 text-slate-500" />
                                 {paidLeaveDays > 0 ? (
                                   <>Tổng {totalPaidDays}/{standardWorkDays} công tính lương ({actualWorkDays} thực tế + {paidLeaveDays} phép năm)</>
                                 ) : (
@@ -5392,7 +5423,7 @@ export default function BatchPayrollPage() {
                                 )}
                               </span>
                               {unpaidLeaveDays > 0 && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-medium text-[10px]">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-medium text-[10px]">
                                   {unpaidLeaveDays} nghỉ không lương
                                 </span>
                               )}
@@ -5407,7 +5438,7 @@ export default function BatchPayrollPage() {
                                 <span>2. Phụ cấp &amp; Hỗ trợ (Tổng cộng):</span>
                                 
                               </div>
-                              <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">
                                 {formatVND(selectedEmployeeForPayslip.totalAllowances ?? (selectedEmployeeForPayslip.taxableAllowances + selectedEmployeeForPayslip.nonTaxableAllowances))}
                               </span>
                             </div>
@@ -5446,12 +5477,12 @@ export default function BatchPayrollPage() {
                                 <>
                                   {/* NHÓM 1: CÁC PHỤ CẤP MIỄN THUẾ TNCN */}
                                   <div className={`pl-2 space-y-1 ${selectedEmployeeForPayslip.nonTaxableAllowances === 0 ? "print:hidden" : ""}`}>
-                                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold text-[11px]">
+                                    <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
                                       <span className="flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                                         <span>Nhóm 1: Phụ cấp miễn thuế TNCN (Ăn trưa, ĐT, Trang phục, Xăng xe, Nhà ở...):</span>
                                       </span>
-                                      <span className="font-mono">{formatVND(selectedEmployeeForPayslip.nonTaxableAllowances)}</span>
+                                      <span className="font-mono font-semibold text-slate-900 dark:text-white">{formatVND(selectedEmployeeForPayslip.nonTaxableAllowances)}</span>
                                     </div>
 
                                     <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -5468,7 +5499,7 @@ export default function BatchPayrollPage() {
                                             key={item.code}
                                             className={`flex flex-col justify-between p-1.5 px-2 rounded-xl border transition-all cursor-pointer select-none ${
                                               isChecked
-                                                ? "bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200/90 dark:border-emerald-800/60 shadow-2xs print:p-1"
+                                                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-2xs print:p-1"
                                                 : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
                                             } ${!isChecked ? "print:hidden" : ""}`}
                                           >
@@ -5485,7 +5516,7 @@ export default function BatchPayrollPage() {
                                                     e.target.checked
                                                   )
                                                 }
-                                                className="w-3.5 h-3.5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-emerald-600 shrink-0 print:hidden"
+                                                className="w-3.5 h-3.5 mt-0.5 rounded text-slate-900 focus:ring-slate-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-slate-900 dark:accent-white shrink-0 print:hidden"
                                               />
                                               <div className="mt-0.5">{getAllowanceMicroIcon(item.code)}</div>
                                               <span
@@ -5514,7 +5545,7 @@ export default function BatchPayrollPage() {
                                               )}
                                               <div className="font-mono text-right pl-1">
                                                 {isChecked ? (
-                                                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                                  <span className="font-bold text-slate-900 dark:text-white">
                                                     {formatVND(currentAmount)}
                                                   </span>
                                                 ) : (
@@ -5532,12 +5563,12 @@ export default function BatchPayrollPage() {
 
                                   {/* NHÓM 2: PHỤ CẤP THEO HIỆU SUẤT & PHÚC LỢI (CHỊU THUẾ TNCN) */}
                                   <div className={`pl-2 space-y-1 pt-1 ${selectedEmployeeForPayslip.taxableAllowances === 0 ? "print:hidden" : ""}`}>
-                                    <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold text-[11px]">
+                                    <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
                                       <span className="flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                                         <span>Nhóm 2: Phụ cấp hiệu suất &amp; phúc lợi (Chịu thuế TNCN):</span>
                                       </span>
-                                      <span className="font-mono">{formatVND(selectedEmployeeForPayslip.taxableAllowances)}</span>
+                                      <span className="font-mono font-semibold text-slate-900 dark:text-white">{formatVND(selectedEmployeeForPayslip.taxableAllowances)}</span>
                                     </div>
 
                                     <div className="pl-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -5554,7 +5585,7 @@ export default function BatchPayrollPage() {
                                             key={item.code}
                                             className={`flex flex-col justify-between p-1.5 px-2 rounded-xl border transition-all cursor-pointer select-none ${
                                               isChecked
-                                                ? "bg-purple-50/60 dark:bg-purple-950/25 border-purple-200/90 dark:border-purple-800/60 shadow-2xs print:p-1"
+                                                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-2xs print:p-1"
                                                 : "bg-slate-50/50 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800/60 opacity-70 hover:opacity-100 hover:bg-slate-100/60 print:hidden"
                                             } ${!isChecked ? "print:hidden" : ""}`}
                                           >
@@ -5571,7 +5602,7 @@ export default function BatchPayrollPage() {
                                                     e.target.checked
                                                   )
                                                 }
-                                                className="w-3.5 h-3.5 mt-0.5 rounded text-purple-600 focus:ring-purple-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-purple-600 shrink-0 print:hidden"
+                                                className="w-3.5 h-3.5 mt-0.5 rounded text-slate-900 focus:ring-slate-500 border-slate-300 dark:border-slate-600 cursor-pointer accent-slate-900 dark:accent-white shrink-0 print:hidden"
                                               />
                                               <div className="mt-0.5">{getAllowanceMicroIcon(item.code)}</div>
                                               <span
@@ -5588,7 +5619,7 @@ export default function BatchPayrollPage() {
                                             {/* Hàng 2: Badge Đóng BHXH / Phân loại & Số tiền */}
                                             <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
                                               {isInsurance ? (
-                                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                                <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                                   Đóng BHXH
                                                 </span>
                                               ) : (
@@ -5596,7 +5627,7 @@ export default function BatchPayrollPage() {
                                               )}
                                               <div className="font-mono text-right pl-1">
                                                 {isChecked ? (
-                                                  <span className="font-bold text-purple-600 dark:text-purple-400">
+                                                  <span className="font-bold text-slate-900 dark:text-white">
                                                     {formatVND(currentAmount)}
                                                   </span>
                                                 ) : (
@@ -5620,9 +5651,9 @@ export default function BatchPayrollPage() {
                           <div className="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
                             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
                               <span className="flex items-center gap-1.5">
-                                <Timer size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                                <Timer size={14} className="text-slate-500 shrink-0" />
                                 <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%, 200%, 300%):</span>
-                                <span className="ml-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                <span className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                   {totalOTHours > 0 ? `${totalOTHours} giờ tăng ca` : `0 giờ tăng ca`}
                                 </span>
                               </span>
@@ -5632,7 +5663,7 @@ export default function BatchPayrollPage() {
                             {selectedEmployeeForPayslip.totalOTAmount > 0 || totalOTHours > 0 ? (
                               <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5">
                                 {/* Khối bóc tách chi tiết số giờ tăng ca theo quy định */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/50 text-[10px]">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
                                   <div>
                                     <span className="text-slate-500">Ngày thường (150%): </span>
                                     <strong className="font-mono text-amber-900 dark:text-amber-300">{otNormalHours} giờ</strong>
@@ -5701,7 +5732,7 @@ export default function BatchPayrollPage() {
                       <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700/60 print:p-2.5 print:border-slate-300 print:break-inside-avoid print-break-inside-avoid print:rounded-xl print:bg-white">
                         <div className="flex justify-between items-center font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 pb-2 border-b border-slate-200 dark:border-slate-700 print:mb-1 print:pb-1">
                           <span>II. BẢO HIỂM NLĐ &amp; NGHĨA VỤ THUẾ TNCN</span>
-                          <span className="font-mono text-purple-600 dark:text-purple-400">
+                          <span className="font-mono font-bold text-slate-900 dark:text-white">
                             {formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee + selectedEmployeeForPayslip.pitAmount)}
                           </span>
                         </div>
@@ -5719,7 +5750,7 @@ export default function BatchPayrollPage() {
                         )}
 
                         <div className="space-y-1.5 text-slate-600 dark:text-slate-300 print:space-y-1">
-                          <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
+                          <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold">
                             <span>Tổng bảo hiểm bắt buộc NLĐ đóng (10.5%):</span>
                             <span className="font-mono">
                               {isInsuranceExempt ? "0 đ (Miễn đóng BH)" : formatDeductionVND(selectedEmployeeForPayslip.totalInsuranceEmployee)}
@@ -5776,7 +5807,7 @@ export default function BatchPayrollPage() {
                             <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.assessableIncome)}</span>
                           </div>
 
-                          <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
+                          <div className="flex justify-between text-slate-700 dark:text-slate-300 font-semibold">
                             <span>
                               {isProbation
                                 ? "Thuế TNCN khấu trừ 10% tại nguồn (Điều 25 TT 111/2013):"
@@ -5795,9 +5826,9 @@ export default function BatchPayrollPage() {
                         </div>
 
                         <div className="space-y-1.5 text-slate-700 dark:text-slate-300 print:space-y-1">
-                          <div className="flex justify-between text-red-600 dark:text-red-400">
+                          <div className="flex justify-between text-slate-700 dark:text-slate-300">
                             <span>Khấu trừ tạm ứng lương trong kỳ (EWA / Advance):</span>
-                            <span className="font-mono font-medium">{formatDeductionVND(selectedEmployeeForPayslip.advanceAmount)}</span>
+                            <span className="font-mono font-medium text-slate-900 dark:text-white">{formatDeductionVND(selectedEmployeeForPayslip.advanceAmount)}</span>
                           </div>
                           {selectedEmployeeForPayslip.otherDeductions !== undefined && selectedEmployeeForPayslip.otherDeductions > 0 && (
                             <div className="flex justify-between text-rose-600 dark:text-rose-400">
@@ -5840,26 +5871,26 @@ export default function BatchPayrollPage() {
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-3 p-3 bg-emerald-600 text-white rounded-xl flex justify-between items-center shadow-md print:mt-1.5 print:p-2">
+                          <div className="mt-3 p-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl flex justify-between items-center shadow-xs border border-slate-800 dark:border-slate-100 print:mt-1.5 print:p-2.5">
                             <div>
-                              <span className="text-xs font-bold block uppercase tracking-wide">
+                              <span className="text-xs font-bold block uppercase tracking-wider text-slate-300 dark:text-slate-600">
                                 {selectedEmployeeForPayslip.bankAccountNumber ? "THỰC LĨNH CHUYỂN KHOẢN" : "THỰC LĨNH CHI TIỀN MẶT"}
                               </span>
-                              <span className="text-[10px] text-emerald-100 font-medium">(Net trừ Tạm ứng &amp; Khấu trừ kỳ này)</span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">(Net trừ Tạm ứng &amp; Khấu trừ kỳ này)</span>
                             </div>
-                            <span className="text-2xl font-extrabold tabular-nums tracking-tight font-mono">
+                            <span className="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight font-mono text-white dark:text-slate-900">
                               {formatVND(selectedEmployeeForPayslip.finalTakeHome)}
                             </span>
                           </div>
                         )}
 
                         {/* Thông tin tài khoản ngân hàng chi trả / Phương thức thanh toán */}
-                        <div className="mt-2.5 px-3 py-2 bg-white/80 dark:bg-slate-900/80 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between border border-blue-200/60 dark:border-blue-900/50 print:mt-1.5 print:px-2.5 print:py-1">
+                        <div className="mt-2.5 px-3 py-2 bg-white dark:bg-slate-900 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between border border-slate-200 dark:border-slate-700 shadow-2xs print:mt-1.5 print:px-2.5 print:py-1">
                           <span className="flex items-center gap-1.5 font-medium">
                             {selectedEmployeeForPayslip.bankAccountNumber ? (
-                              <Bank size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <Bank size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
                             ) : (
-                              <HandCoins size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                              <HandCoins size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
                             )}
                             <span>Hình thức chi trả: <strong>{selectedEmployeeForPayslip.bankAccountNumber ? (selectedEmployeeForPayslip.bankName || "Chuyển khoản ngân hàng") : "Chi tiền mặt tại quỹ"}</strong></span>
                           </span>
@@ -5929,7 +5960,7 @@ export default function BatchPayrollPage() {
                   <button
                     type="button"
                     onClick={handlePrintPayslip}
-                    className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer active:scale-95"
+                    className="flex items-center gap-1.5 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 active:bg-black text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 border border-slate-900 dark:border-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer active:scale-95"
                   >
                     <Printer size={15} />
                     <span>In Phiếu Lương / Xuất PDF</span>

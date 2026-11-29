@@ -22,6 +22,7 @@ import { CompanyAnnouncement } from "@/lib/dich-vu/dich-vu-thong-bao";
 import fs from "fs";
 import path from "path";
 import { Decimal } from "decimal.js";
+import { getVnDateParts, toVnIsoTimestamp } from "@/lib/tien-ich/thoi-gian-vn";
 
 // File lưu dữ liệu dự phòng khi chưa cấu hình Supabase hoặc chạy offline
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "company-data.json");
@@ -861,6 +862,9 @@ function mapSqlEmployeeRow(row: Record<string, unknown>): CompanyEmployee {
     is_overtime_eligible: otEligibleVal,
     avatarUrl: avatarUrlVal,
     avatar_url: avatarUrlVal,
+    face_data: (row.face_data as string) || (row.faceData as string) || undefined,
+    face_enrolled_at: (row.face_enrolled_at as string) || (row.faceEnrolledAt as string) || undefined,
+    face_verified_at: (row.face_verified_at as string) || (row.faceVerifiedAt as string) || undefined,
   } as CompanyEmployee;
 }
 
@@ -1051,6 +1055,15 @@ export async function createEmployee(payload: Partial<CompanyEmployee>): Promise
     const dupEmail = liveEmployees.find((e) => e.email && e.email.trim().toLowerCase() === email);
     if (dupEmail) {
       return { data: null, error: `Email "${email}" đã được sử dụng.` };
+    }
+  }
+  if (attendanceCode && attendanceCode.trim()) {
+    const cleanAttCode = attendanceCode.trim().toUpperCase();
+    const dupAtt = liveEmployees.find(
+      (e) => e.attendance_code && e.attendance_code.trim().toUpperCase() === cleanAttCode
+    );
+    if (dupAtt) {
+      return { data: null, error: `Mã chấm công "${cleanAttCode}" đã được gán cho nhân viên ${dupAtt.full_name}.` };
     }
   }
 
@@ -1278,6 +1291,18 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
       : payload.avatarUrl !== undefined
       ? payload.avatarUrl
       : currentEmp.avatar_url;
+  const resolvedFaceData =
+    payload.face_data !== undefined
+      ? payload.face_data
+      : currentEmp.face_data;
+  const resolvedFaceEnrolledAt =
+    payload.face_enrolled_at !== undefined
+      ? payload.face_enrolled_at
+      : currentEmp.face_enrolled_at;
+  const resolvedFaceVerifiedAt =
+    payload.face_verified_at !== undefined
+      ? payload.face_verified_at
+      : currentEmp.face_verified_at;
 
   const updated: CompanyEmployee = {
     ...currentEmp,
@@ -1319,6 +1344,9 @@ export async function updateEmployee(id: string, payload: Partial<CompanyEmploye
     isOvertimeEligible: resolvedOtEligible,
     avatar_url: resolvedAvatar,
     avatarUrl: resolvedAvatar,
+    face_data: resolvedFaceData,
+    face_enrolled_at: resolvedFaceEnrolledAt,
+    face_verified_at: resolvedFaceVerifiedAt,
     updated_at: new Date().toISOString(),
   } as CompanyEmployee;
 
@@ -1651,8 +1679,9 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
   }
 
   const resolvedEmpId = emp?.id || employeeId;
-  const today = new Date().toISOString().split("T")[0];
-  const nowTime = new Date().toTimeString().split(" ")[0];
+  const vnNow = getVnDateParts();
+  const today = vnNow.dateStr;
+  const nowTime = vnNow.timeStr;
 
   const todayRecords = await getAttendanceRecords({ employeeId: resolvedEmpId, date: today });
   const existingRecord = todayRecords.find((r) => r.check_in_time);
@@ -1664,8 +1693,9 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
   }
 
   const [h, m] = nowTime.split(":").map(Number);
-  const isLate = h > 8 || (h === 8 && m > 30);
+  const isLate = h > 7 || (h === 7 && m > 45);
   const status = isLate ? "late" : "on_time";
+  const nowVnIso = toVnIsoTimestamp(today, nowTime);
 
   const newRecord: AttendanceRecord = {
     id: `att-${resolvedEmpId}-${today}`,
@@ -1680,14 +1710,35 @@ export async function checkIn(employeeId: string, note?: string): Promise<{ data
     work_hours: 0,
     ot_hours: 0,
     note: note || (isLate ? "Đi muộn" : undefined),
-    created_at: new Date().toISOString(),
+    created_at: nowVnIso,
   };
 
-  const { syncSingleAttendanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const { syncSingleAttendanceToSql, syncSinglePunchLogToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
   const sqlSaved = await syncSingleAttendanceToSql(newRecord);
   if (!sqlSaved && isSqlServerConfigured()) {
     return { data: null, error: "Không thể lưu dữ liệu chấm công vào SQL Server." };
   }
+
+  // Đồng bộ 2 chiều sang nhat_ky_quet_the để calculateMonthlyAttendance không ghi đè mất
+  const punchLog: RawPunchLog = {
+    id: `raw-web-in-${resolvedEmpId}-${today}`,
+    employee_id: resolvedEmpId,
+    employee_code: emp?.employee_code || "NV",
+    employee_name: emp?.full_name || "Nhân viên",
+    department: emp?.department || "Văn phòng",
+    date: today,
+    time: nowTime,
+    device: "Web Terminal",
+    machine_status: "Vào",
+    verify_type: "Web Check-in",
+    source: "web",
+    note: note || undefined,
+    timestamp: nowVnIso,
+    created_at: nowVnIso,
+  };
+  if (!store.raw_punch_logs) store.raw_punch_logs = [];
+  store.raw_punch_logs = [punchLog, ...store.raw_punch_logs.filter((l) => l.id !== punchLog.id)];
+  await syncSinglePunchLogToSql(punchLog);
 
   const existingIdx = store.attendance.findIndex((r) => r.employee_id === resolvedEmpId && r.date === today);
   if (existingIdx !== -1) {
@@ -1717,8 +1768,9 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
   }
 
   const resolvedEmpId = emp?.id || employeeId;
-  const today = new Date().toISOString().split("T")[0];
-  const nowTime = new Date().toTimeString().split(" ")[0];
+  const vnNow = getVnDateParts();
+  const today = vnNow.dateStr;
+  const nowTime = vnNow.timeStr;
 
   const todayRecords = await getAttendanceRecords({ employeeId: resolvedEmpId, date: today });
   const existing = todayRecords.find((r) => r.check_in_time);
@@ -1737,27 +1789,50 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
     const outMinutes = outParts[0] * 60 + outParts[1];
 
     let diff = outMinutes - inMinutes;
-    if (diff > 240) diff -= 60;
+    if (diff < 0) diff += 24 * 60;
+    if (diff > 300) diff -= 90;
 
     const calculatedHours = Math.max(0, Math.round((diff / 60) * 10) / 10);
     workHours = Math.min(8, calculatedHours);
     otHours = Math.max(0, Math.round((calculatedHours - 8) * 10) / 10);
   } catch {}
 
+  const nowVnIso = toVnIsoTimestamp(today, nowTime);
   const updated: AttendanceRecord = {
     ...existing,
     check_out_time: nowTime,
     work_hours: workHours,
     ot_hours: otHours,
     note: note || existing.note,
-    updated_at: new Date().toISOString(),
+    updated_at: nowVnIso,
   };
 
-  const { syncSingleAttendanceToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const { syncSingleAttendanceToSql, syncSinglePunchLogToSql, isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
   const sqlSaved = await syncSingleAttendanceToSql(updated);
   if (!sqlSaved && isSqlServerConfigured()) {
     return { data: null, error: "Không thể cập nhật chấm công ra lên SQL Server." };
   }
+
+  // Đồng bộ 2 chiều sang nhat_ky_quet_the
+  const punchLogOut: RawPunchLog = {
+    id: `raw-web-out-${resolvedEmpId}-${today}`,
+    employee_id: resolvedEmpId,
+    employee_code: emp?.employee_code || "NV",
+    employee_name: emp?.full_name || "Nhân viên",
+    department: emp?.department || "Văn phòng",
+    date: today,
+    time: nowTime,
+    device: "Web Terminal",
+    machine_status: "Ra",
+    verify_type: "Web Check-out",
+    source: "web",
+    note: note || undefined,
+    timestamp: nowVnIso,
+    created_at: nowVnIso,
+  };
+  if (!store.raw_punch_logs) store.raw_punch_logs = [];
+  store.raw_punch_logs = [punchLogOut, ...store.raw_punch_logs.filter((l) => l.id !== punchLogOut.id)];
+  await syncSinglePunchLogToSql(punchLogOut);
 
   const recordIdx = store.attendance.findIndex((r) => r.id === existing.id || (r.employee_id === resolvedEmpId && r.date === today));
   if (recordIdx !== -1) store.attendance[recordIdx] = updated;
@@ -1817,9 +1892,24 @@ export async function adminUpdateAttendance(id: string, payload: Partial<Attenda
     return { data: null, error: "Không tìm thấy bản ghi chấm công cần cập nhật" };
   }
 
+  // Whitelist các trường cho phép Admin cập nhật (chống Mass Assignment)
+  const sanitizedPayload: Partial<AttendanceRecord> = {};
+  if (payload.check_in_time !== undefined) sanitizedPayload.check_in_time = payload.check_in_time;
+  if (payload.check_out_time !== undefined) sanitizedPayload.check_out_time = payload.check_out_time;
+  if (payload.status !== undefined) sanitizedPayload.status = payload.status;
+  if (payload.work_hours !== undefined && Number(payload.work_hours) >= 0) sanitizedPayload.work_hours = Number(payload.work_hours);
+  if (payload.work_day !== undefined && Number(payload.work_day) >= 0) sanitizedPayload.work_day = Number(payload.work_day);
+  if (payload.ot_hours !== undefined && Number(payload.ot_hours) >= 0) sanitizedPayload.ot_hours = Number(payload.ot_hours);
+  if (payload.shift_code !== undefined) sanitizedPayload.shift_code = payload.shift_code;
+  if (payload.leave_type !== undefined) sanitizedPayload.leave_type = payload.leave_type;
+  if (payload.is_paid_leave !== undefined) sanitizedPayload.is_paid_leave = Boolean(payload.is_paid_leave);
+  if (payload.late_minutes !== undefined && Number(payload.late_minutes) >= 0) sanitizedPayload.late_minutes = Number(payload.late_minutes);
+  if (payload.early_minutes !== undefined && Number(payload.early_minutes) >= 0) sanitizedPayload.early_minutes = Number(payload.early_minutes);
+  if (payload.note !== undefined) sanitizedPayload.note = payload.note;
+
   const updated: AttendanceRecord = {
     ...existing,
-    ...payload,
+    ...sanitizedPayload,
     id: existing.id,
     updated_at: new Date().toISOString(),
   };
@@ -1836,7 +1926,7 @@ export async function adminUpdateAttendance(id: string, payload: Partial<Attenda
 
   if (isSupabaseConfigured) {
     try {
-      await supabase.from("attendance_records").update(payload).eq("id", id);
+      await supabase.from("attendance_records").update(sanitizedPayload).eq("id", id);
     } catch {}
   }
 
@@ -2364,14 +2454,15 @@ export async function updateAttendanceAdjustmentStatus(
     store.adjustments.unshift(updatedReq);
   }
 
-  // Nếu duyệt thành công -> Tự động thêm / sửa bản ghi chấm công ngày hôm đó thành Đúng Giờ và lưu SQL Server
+  // Nếu duyệt thành công -> Đồng bộ 2 chiều sang cả cham_cong lẫn nhat_ky_quet_the (tránh tính lại tháng bị ghi đè mất)
   if (status === "approved") {
     const existingIdx = store.attendance.findIndex(
       (a) => a.employee_id === req.employee_id && a.date === req.date
     );
 
-    const checkIn = req.check_in_proposed || "08:30:00";
-    const checkOut = req.check_out_proposed || "17:30:00";
+    const checkIn = req.check_in_proposed || "07:30:00";
+    const checkOut = req.check_out_proposed || "17:00:00";
+    const nowVn = toVnIsoTimestamp(req.date, checkIn);
 
     let approvedAtt: AttendanceRecord;
     if (existingIdx !== -1) {
@@ -2381,6 +2472,7 @@ export async function updateAttendanceAdjustmentStatus(
         check_out_time: checkOut,
         status: "on_time",
         work_hours: 8,
+        work_day: 1.0,
         note: `Đã duyệt giải trình: ${req.reason_detail}`,
         updated_at: new Date().toISOString(),
       };
@@ -2397,9 +2489,10 @@ export async function updateAttendanceAdjustmentStatus(
         check_out_time: checkOut,
         status: "on_time",
         work_hours: 8,
+        work_day: 1.0,
         ot_hours: 0,
         note: `Bổ sung theo giải trình đã duyệt: ${req.reason_detail}`,
-        created_at: new Date().toISOString(),
+        created_at: nowVn,
       };
       store.attendance.push(approvedAtt);
     }
@@ -2408,6 +2501,38 @@ export async function updateAttendanceAdjustmentStatus(
     if (!attSqlOk && isSqlServerConfigured()) {
       return { data: null, error: "Không thể đồng bộ giờ chấm công đã duyệt vào SQL Server." };
     }
+
+    const { syncSinglePunchLogToSql } = await import("./dich-vu-dong-bo-sqlserver");
+    const punchIn: RawPunchLog = {
+      id: `raw-adj-in-${req.employee_id}-${req.date}`,
+      employee_id: req.employee_id,
+      employee_code: req.employee_code || "NV",
+      employee_name: req.employee_name || "Nhân viên",
+      department: req.department || "Văn phòng",
+      date: req.date,
+      time: checkIn.length === 5 ? `${checkIn}:00` : checkIn,
+      device: "Giải trình được duyệt",
+      machine_status: "Vào",
+      verify_type: "Giải trình bổ sung công",
+      source: "manual",
+      note: `Giải trình đã duyệt: ${req.reason_detail}`,
+      timestamp: toVnIsoTimestamp(req.date, checkIn),
+      created_at: new Date().toISOString(),
+    };
+    const punchOut: RawPunchLog = {
+      ...punchIn,
+      id: `raw-adj-out-${req.employee_id}-${req.date}`,
+      time: checkOut.length === 5 ? `${checkOut}:00` : checkOut,
+      machine_status: "Ra",
+      timestamp: toVnIsoTimestamp(req.date, checkOut),
+    };
+    if (!store.raw_punch_logs) store.raw_punch_logs = [];
+    store.raw_punch_logs = [
+      punchOut,
+      punchIn,
+      ...store.raw_punch_logs.filter((l) => l.id !== punchIn.id && l.id !== punchOut.id),
+    ];
+    await Promise.all([syncSinglePunchLogToSql(punchIn), syncSinglePunchLogToSql(punchOut)]);
   }
 
   saveDataFile(store);
@@ -3291,6 +3416,8 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
         email_notifications: row.email_notifications !== false,
         smsNotifications: Boolean(row.sms_notifications),
         sms_notifications: Boolean(row.sms_notifications),
+        face_data: (row.face_data as string) || null,
+        face_enrolled_at: row.face_enrolled_at ? new Date(row.face_enrolled_at as string | number | Date).toISOString() : null,
         created_at: row.created_at ? new Date(row.created_at as string | number | Date).toISOString() : new Date().toISOString(),
         updated_at: row.updated_at ? new Date(row.updated_at as string | number | Date).toISOString() : undefined,
       };
@@ -3336,6 +3463,8 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           bank_account_name: u.bank_account_name ?? null,
           email_notifications: typeof u.email_notifications === "boolean" ? u.email_notifications : true,
           sms_notifications: typeof u.sms_notifications === "boolean" ? u.sms_notifications : false,
+          face_data: typeof (u as Record<string, unknown>).face_data === "string" ? ((u as Record<string, unknown>).face_data as string) : null,
+          face_enrolled_at: typeof (u as Record<string, unknown>).face_enrolled_at === "string" ? ((u as Record<string, unknown>).face_enrolled_at as string) : null,
           created_at: u.created_at || new Date().toISOString(),
           updated_at: u.updated_at,
         };
@@ -3374,6 +3503,8 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
           bank_account_name: emp.bank_account_name ?? null,
           email_notifications: typeof emp.email_notifications === "boolean" ? emp.email_notifications : true,
           sms_notifications: typeof emp.sms_notifications === "boolean" ? emp.sms_notifications : false,
+          face_data: typeof (emp as Record<string, unknown>).face_data === "string" ? ((emp as Record<string, unknown>).face_data as string) : null,
+          face_enrolled_at: typeof (emp as Record<string, unknown>).face_enrolled_at === "string" ? ((emp as Record<string, unknown>).face_enrolled_at as string) : null,
           created_at: emp.created_at || new Date().toISOString(),
           updated_at: emp.updated_at,
         };
@@ -3422,6 +3553,8 @@ export async function getUserProfile(userIdOrUsername: string): Promise<UserProf
     bank_account_name: localEmp.bank_account_name ?? localEmp.bankAccountName ?? null,
     email_notifications: typeof localEmp.email_notifications === "boolean" ? localEmp.email_notifications : (typeof localEmp.emailNotifications === "boolean" ? localEmp.emailNotifications : true),
     sms_notifications: typeof localEmp.sms_notifications === "boolean" ? localEmp.sms_notifications : (typeof localEmp.smsNotifications === "boolean" ? localEmp.smsNotifications : false),
+    face_data: localEmp.face_data ?? null,
+    face_enrolled_at: localEmp.face_enrolled_at ?? null,
     created_at: localEmp.created_at,
     updated_at: localEmp.updated_at,
   };
@@ -3903,6 +4036,8 @@ export async function deleteDependentItem(id: string): Promise<boolean> {
 export async function getCompanyShifts(): Promise<ErpShift[]> {
   try {
     const pool = await getSqlPool();
+    const { ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
+    await ensureAttendanceSchemaInSql(pool);
     const res = await pool.request().query("SELECT * FROM ca_lam_viec ORDER BY code ASC");
     if (res.recordset && res.recordset.length > 0) {
       return res.recordset.map((r) => ({
@@ -3920,20 +4055,20 @@ export async function getCompanyShifts(): Promise<ErpShift[]> {
         secondHalfStart: r.second_half_start || "13:00",
         secondHalfEnd: r.second_half_end || "17:00",
         secondHalfMinutes: r.second_half_minutes ?? 240,
-        otStartTimeAfterShift: r.ot_start_time_after_shift || "17:30",
+        otStartTimeAfterShift: r.ot_start_time_after_shift || "17:00",
         detectStart: r.detect_start || "06:00",
         detectEnd: r.detect_end || "19:00",
         allowLateMinutes: r.allow_late_minutes ?? 15,
         allowEarlyMinutes: r.allow_early_minutes ?? 15,
         attendanceUnitMinutes: r.attendance_unit_minutes ?? 30,
         otUnitMinutes: r.ot_unit_minutes ?? 30,
-        breakTotalMinutes: r.break_total_minutes ?? 90,
+        breakTotalMinutes: r.break_total_minutes ?? 60,
         minOtBeforeShift: r.min_ot_before_shift ?? 0,
         minOtAfterShift: r.min_ot_after_shift ?? 30,
-        addBreakToWorkTime: false,
-        singlePunchCounted: r.category !== "LEAVE",
-        compensateOtToWorkTime: false,
-        allowOutNoDeduction: false,
+        addBreakToWorkTime: Boolean(r.add_break_to_work_time),
+        singlePunchCounted: r.single_punch_counted !== undefined && r.single_punch_counted !== null ? Boolean(r.single_punch_counted) : r.category !== "LEAVE",
+        compensateOtToWorkTime: Boolean(r.compensate_ot_to_work_time),
+        allowOutNoDeduction: Boolean(r.allow_out_no_deduction),
         isActive: r.is_active !== false,
         workHours: r.work_hours ?? 8,
         workCoefficient: r.work_coefficient ? Number(r.work_coefficient) : 1,
@@ -3951,10 +4086,11 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
   store.shifts = shifts;
   saveDataFile(store);
 
-  const { isSqlServerConfigured } = await import("./dich-vu-dong-bo-sqlserver");
+  const { isSqlServerConfigured, ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
   let tx: sql.Transaction | null = null;
   try {
     const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
     tx = new sql.Transaction(pool);
     await tx.begin();
 
@@ -3994,16 +4130,20 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
       req.input("second_half_end", sql.NVarChar(20), s.secondHalfEnd || "17:00");
       req.input("second_half_minutes", sql.Int, s.secondHalfMinutes ?? 240);
       req.input("total_work_minutes", sql.Int, (s.firstHalfMinutes || 0) + (s.secondHalfMinutes || 0));
-      req.input("ot_start_time_after_shift", sql.NVarChar(20), s.otStartTimeAfterShift || "17:30");
+      req.input("ot_start_time_after_shift", sql.NVarChar(20), s.otStartTimeAfterShift || "17:00");
       req.input("detect_start", sql.NVarChar(20), s.detectStart || "06:00");
       req.input("detect_end", sql.NVarChar(20), s.detectEnd || "19:00");
       req.input("allow_late_minutes", sql.Int, s.allowLateMinutes ?? 15);
       req.input("allow_early_minutes", sql.Int, s.allowEarlyMinutes ?? 15);
       req.input("attendance_unit_minutes", sql.Int, s.attendanceUnitMinutes ?? 30);
       req.input("ot_unit_minutes", sql.Int, s.otUnitMinutes ?? 30);
-      req.input("break_total_minutes", sql.Int, s.breakTotalMinutes ?? 90);
+      req.input("break_total_minutes", sql.Int, s.breakTotalMinutes ?? 60);
       req.input("min_ot_before_shift", sql.Int, s.minOtBeforeShift ?? 0);
       req.input("min_ot_after_shift", sql.Int, s.minOtAfterShift ?? 30);
+      req.input("add_break_to_work_time", sql.Bit, s.addBreakToWorkTime ? 1 : 0);
+      req.input("single_punch_counted", sql.Bit, s.singlePunchCounted !== false ? 1 : 0);
+      req.input("compensate_ot_to_work_time", sql.Bit, s.compensateOtToWorkTime ? 1 : 0);
+      req.input("allow_out_no_deduction", sql.Bit, s.allowOutNoDeduction ? 1 : 0);
       req.input("is_active", sql.Bit, s.isActive !== false ? 1 : 0);
       req.input("work_hours", sql.Decimal(5, 2), s.workHours ?? 8);
       req.input("work_coefficient", sql.Decimal(5, 2), s.workCoefficient ?? 1);
@@ -4038,6 +4178,10 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             break_total_minutes = @break_total_minutes,
             min_ot_before_shift = @min_ot_before_shift,
             min_ot_after_shift = @min_ot_after_shift,
+            add_break_to_work_time = @add_break_to_work_time,
+            single_punch_counted = @single_punch_counted,
+            compensate_ot_to_work_time = @compensate_ot_to_work_time,
+            allow_out_no_deduction = @allow_out_no_deduction,
             is_active = @is_active,
             work_hours = @work_hours,
             work_coefficient = @work_coefficient,
@@ -4049,6 +4193,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             second_half_minutes, total_work_minutes, ot_start_time_after_shift, detect_start,
             detect_end, allow_late_minutes, allow_early_minutes, attendance_unit_minutes,
             ot_unit_minutes, break_total_minutes, min_ot_before_shift, min_ot_after_shift,
+            add_break_to_work_time, single_punch_counted, compensate_ot_to_work_time, allow_out_no_deduction,
             is_active, work_hours, work_coefficient, created_at, updated_at
           )
           VALUES (
@@ -4057,6 +4202,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             @second_half_minutes, @total_work_minutes, @ot_start_time_after_shift, @detect_start,
             @detect_end, @allow_late_minutes, @allow_early_minutes, @attendance_unit_minutes,
             @ot_unit_minutes, @break_total_minutes, @min_ot_before_shift, @min_ot_after_shift,
+            @add_break_to_work_time, @single_punch_counted, @compensate_ot_to_work_time, @allow_out_no_deduction,
             @is_active, @work_hours, @work_coefficient, SYSDATETIME(), SYSDATETIME()
           );
       `);

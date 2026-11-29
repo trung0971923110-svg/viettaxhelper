@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  allowedDevOrigins: [
+    "viettaxhelper.website",
+    "www.viettaxhelper.website",
+    "*.viettaxhelper.website",
+  ],
+  serverExternalPackages: ["mssql", "tedious"],
   async rewrites() {
     return [
       { source: "/api/departments/:path*", destination: "/api/phong-ban/:path*" },
@@ -21,6 +27,8 @@ const nextConfig: NextConfig = {
       { source: "/api/tax-news", destination: "/api/tin-tuc-thue" },
       { source: "/api/user/:path*", destination: "/api/nguoi-dung/:path*" },
       { source: "/admin/:path*", destination: "/quan-tri/:path*" },
+      { source: "/bang-luong", destination: "/bang-luong-hang-loat" },
+      { source: "/phieu-luong", destination: "/bang-luong-hang-loat" },
       { source: "/settings", destination: "/cai-dat" },
     ];
   },

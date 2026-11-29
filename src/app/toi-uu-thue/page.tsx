@@ -1050,7 +1050,7 @@ export default function TaxOptimizationPage() {
           )}
 
           {/* Banner phân quyền RBAC */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-slate-50 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-slate-900 border border-emerald-200/60 dark:border-emerald-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-4 sm:p-5 rounded-3xl bg-slate-50 dark:bg-slate-850 border border-slate-200/90 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="size-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
                 <UsersThree size={22} />
@@ -1072,7 +1072,7 @@ export default function TaxOptimizationPage() {
                     {isAdminOrAccountant ? "Quản trị viên / Kế toán" : "Cá nhân"}
                   </span>
                 </div>
-                </div>
+              </div>
             </div>
             <button
               type="button"
@@ -1094,8 +1094,8 @@ export default function TaxOptimizationPage() {
                 <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
                   {totalNpt} <span className="text-xs font-normal text-slate-500">người</span>
                 </p>
-                </div>
-              <div className="size-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              </div>
+              <div className="size-11 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-teal-600 dark:text-teal-400 flex items-center justify-center">
                 <UsersThree size={22} />
               </div>
             </div>
@@ -1112,7 +1112,7 @@ export default function TaxOptimizationPage() {
                   Đã nộp đủ chứng từ
                 </p>
               </div>
-              <div className="size-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <div className="size-11 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <CheckCircle size={22} />
               </div>
             </div>
@@ -1137,10 +1137,10 @@ export default function TaxOptimizationPage() {
                   {pendingNpt > 0 ? "Cần nộp giấy tờ xác minh" : "Hồ sơ đã đầy đủ"}
                 </p>
               </div>
-              <div className={`size-11 rounded-2xl flex items-center justify-center ${
+              <div className={`size-11 rounded-2xl flex items-center justify-center border border-slate-200/80 dark:border-slate-700/80 ${
                 pendingNpt > 0
-                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"
-                  : "bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400"
+                  ? "bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-400"
               }`}>
                 {pendingNpt > 0 ? <AlertCircle size={22} /> : <CheckCircle size={22} />}
               </div>
@@ -1158,7 +1158,7 @@ export default function TaxOptimizationPage() {
                   4.400.000 đ/người/tháng
                 </p>
               </div>
-              <div className="size-11 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="size-11 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <ShieldCheck size={22} weight="bold" />
               </div>
             </div>
@@ -1214,11 +1214,11 @@ export default function TaxOptimizationPage() {
             {/* Bố cục 2 nửa: Bên trái (Tổng tiền tiết kiệm) & Bên phải (Thước đo lũy tiến 7 bậc) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               {/* NỬA TRÁI: Thẻ hiển thị Tổng tiền thuế tiết kiệm (Focal Point: Số to, in đậm, nổi bật) */}
-              <div className="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-50/90 via-teal-50/60 to-white dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-slate-800/80 border border-emerald-200/90 dark:border-emerald-800/80 flex flex-col justify-between shadow-xs">
+              <div className="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-xs">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
-                      <TrendUp size={14} weight="bold" />
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                      <TrendUp size={14} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
                       TỔNG TIỀN THUẾ TIẾT KIỆM
                     </span>
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -1232,7 +1232,7 @@ export default function TaxOptimizationPage() {
                       Tiết kiệm mỗi tháng:
                     </p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-3xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums font-mono tracking-tight">
+                      <span className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums font-mono tracking-tight">
                         {formatVND(meterMonthlySavings)}
                       </span>
                       <span className="text-sm font-bold text-emerald-600/90">/tháng</span>
@@ -1244,20 +1244,20 @@ export default function TaxOptimizationPage() {
                 </div>
 
                 {/* Tích lũy cả năm */}
-                <div className="p-4 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-emerald-100 dark:border-emerald-900/50 shadow-xs">
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 shadow-xs">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
                       Tích lũy cả năm (12 tháng):
                     </p>
-                    <span className="text-xs font-semibold text-teal-600/90 dark:text-teal-400 font-mono">
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 font-mono">
                       +12 tháng
                     </span>
                   </div>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-2xl sm:text-3xl font-black text-teal-700 dark:text-teal-300 tabular-nums font-mono tracking-tight">
+                    <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums font-mono tracking-tight">
                       {formatVND(meterYearlySavings)}
                     </span>
-                    <span className="text-xs font-bold text-teal-600/80">/năm</span>
+                    <span className="text-xs font-bold text-slate-500">/năm</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                     Khoản tiền tích lũy trực tiếp vào thực nhận hàng năm của người lao động.
@@ -1330,7 +1330,7 @@ export default function TaxOptimizationPage() {
                   </div>
                   <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
                     <div
-                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2.5 rounded-full transition-all duration-300"
+                      className="bg-slate-900 dark:bg-slate-100 h-2.5 rounded-full transition-all duration-300"
                       style={{ width: `${savingsPercentage}%` }}
                     />
                   </div>
@@ -2109,7 +2109,7 @@ export default function TaxOptimizationPage() {
           <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full border border-slate-200 dark:border-slate-700 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <div className="size-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                   <FileText size={20} />
                 </div>
                 <div>
@@ -2789,7 +2789,7 @@ export default function TaxOptimizationPage() {
                     <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400" />
                     <span>2. Phúc Lợi, Phụ Cấp & Thu Nhập Miễn Thuế</span>
                   </h2>
-                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-md border border-emerald-200/50 dark:border-emerald-800/40">
+                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200/80 dark:border-slate-700/80">
                     Được trừ trước thuế
                   </span>
                 </div>
@@ -3093,19 +3093,18 @@ export default function TaxOptimizationPage() {
           {/* HÀNG DƯỚI: KHỐI KẾT QUẢ SO SÁNH & BÓC TÁCH PHÚC LỢI (FULL WIDTH) */}
           <div className="flex flex-col gap-6 w-full">
             {/* THẺ TỔNG TIẾT KIỆM NỔI BẬT */}
-            <div className="bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-              <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-white/10 rounded-full blur-2xl" />
+            <div className="bg-slate-900 dark:bg-slate-950 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-md relative overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 {resResult.totalGrossIncome === 0 ? (
                   <div>
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
-                      <Sparkles className="size-3.5" />
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs font-bold mb-2">
+                      <Sparkles className="size-3.5 text-slate-300" />
                       <span>SẴN SÀNG MÔ PHỎNG</span>
                     </span>
                     <h3 className="text-2xl sm:text-3xl font-black font-mono">
                       Nhập lương để bắt đầu
                     </h3>
-                    <p className="text-xs sm:text-sm text-emerald-100 mt-1">
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1">
                       Hệ thống sẽ tự động bóc tách các khoản phụ cấp miễn thuế và tính số tiền tiết kiệm được.
                     </p>
                   </div>
@@ -3113,27 +3112,27 @@ export default function TaxOptimizationPage() {
                   <div>
                     {actualNetGain > 0 ? (
                       <>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
-                          <TrendUp size={14} weight="bold" />
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs font-bold mb-2">
+                          <TrendUp size={14} weight="bold" className="text-emerald-400" />
                           <span>TĂNG THỰC NHẬN NET +{formatVND(actualNetGain)} / THÁNG</span>
                         </span>
-                        <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums">
+                        <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-white">
                           Thực nhận tăng +{formatVND(actualNetGain * 12)} / năm
                         </h3>
-                        <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl leading-relaxed">
                           Dù thuế TNCN = <strong>0 đ</strong> (nhờ {resInput.dependents} NPT), việc bóc tách phụ cấp theo TT 59/2015/TT-BLĐTBXH giúp không phải trích đóng 10.5% BHXH cho phần phụ cấp, đưa số tiền thực nhận hàng tháng từ <strong>{formatVND(resResult.netIncomeBefore)}</strong> lên <strong>{formatVND(resResult.netIncomeAfter)}</strong> (+{formatVND(actualNetGain)} đ/tháng)!
                         </p>
                       </>
                     ) : (
                       <>
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
-                          <ShieldCheck className="size-3.5" />
+                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs font-bold mb-2">
+                          <ShieldCheck className="size-3.5 text-slate-300" />
                           <span>HIỆU QUẢ BẢO HỘ THUẾ 100%</span>
                         </span>
                         <h3 className="text-2xl sm:text-3xl font-black font-mono">
                           Miễn 100% Thuế TNCN Hàng Tháng
                         </h3>
-                        <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
+                        <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl leading-relaxed">
                           Lương thực tế ({formatVND(resResult.totalGrossIncome)}) sau khi trừ gia cảnh bản thân (11Tr) và {resInput.dependents} NPT ({formatVND(resInput.dependents * 4400000)}) đã đưa thu nhập tính thuế về 0đ. Mô hình bóc tách phúc lợi này sẽ phát huy tối đa hiệu quả bảo vệ thu nhập khi bạn tăng lương hoặc nhận thưởng Tết.
                         </p>
                       </>
@@ -3141,33 +3140,33 @@ export default function TaxOptimizationPage() {
                   </div>
                 ) : (
                   <div>
-                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold mb-2">
-                      <Sparkles className="size-3.5" />
+                    <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs font-bold mb-2">
+                      <Sparkles className="size-3.5 text-slate-300" />
                       <span>KẾT QUẢ TỐI ƯU HÓA</span>
                     </span>
-                    <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums">
+                    <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-emerald-400">
                       Tiết kiệm {formatVND(resResult.annualSavings)} / năm
                     </h3>
-                    <p className="text-xs sm:text-sm text-emerald-100 mt-1">
-                      Tương đương bạn giữ lại thêm ~ <span className="font-mono tabular-nums font-semibold">{formatVND(resResult.monthlySavings)}</span> vào tài khoản mỗi tháng
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                      Tương đương bạn giữ lại thêm ~ <span className="font-mono tabular-nums font-semibold text-emerald-400">{formatVND(resResult.monthlySavings)}</span> vào tài khoản mỗi tháng
                     </p>
                   </div>
                 )}
-                <div className="sm:border-l sm:border-white/20 sm:pl-6 shrink-0 flex flex-col sm:items-end w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-white/15">
+                <div className="sm:border-l sm:border-slate-800 sm:pl-6 shrink-0 flex flex-col sm:items-end w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-800">
                   <div className="flex sm:flex-col justify-between items-center sm:items-end w-full">
                     <div>
-                      <p className="text-xs text-emerald-200 font-medium text-left sm:text-right">Thuế suất thực tế</p>
-                      <span className="text-[10px] text-emerald-200/80 block sm:hidden">
+                      <p className="text-xs text-slate-400 font-medium text-left sm:text-right">Thuế suất thực tế</p>
+                      <span className="text-[10px] text-slate-500 block sm:hidden">
                         {resResult.taxAmountBefore === 0 ? "(Tiền thuế / Thu nhập chịu thuế)" : "Thuế suất thực tế giảm"}
                       </span>
                     </div>
                     <div className="text-right">
-                      <p className="text-2xl sm:text-3xl font-black mt-0.5 font-mono tabular-nums">
+                      <p className="text-2xl sm:text-3xl font-black mt-0.5 font-mono tabular-nums text-white">
                         {resResult.taxAmountBefore === 0
                           ? "0.00%"
                           : `${resResult.effectiveTaxRateBefore}% → ${resResult.effectiveTaxRateAfter}%`}
                       </p>
-                      <span className="text-[10px] text-emerald-200/80 hidden sm:block mb-2">
+                      <span className="text-[10px] text-slate-400 hidden sm:block mb-2">
                         {resResult.taxAmountBefore === 0 ? "(Tiền thuế / Thu nhập chịu thuế)" : "Thuế suất thực tế giảm"}
                       </span>
                     </div>
@@ -3894,7 +3893,7 @@ export default function TaxOptimizationPage() {
             {/* FORM NHẬP LƯƠNG CHỒNG VÀ VỢ */}
             <div className="grid md:grid-cols-3 gap-6 mt-6">
               {/* Thu nhập Chồng / Bạn */}
-              <div className="p-4 bg-blue-50/50 dark:bg-slate-900/60 rounded-2xl border border-blue-200 dark:border-slate-700">
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200/90 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
                     {!isAdminOrAccountant ? (
@@ -3945,7 +3944,7 @@ export default function TaxOptimizationPage() {
               </div>
 
               {/* Thu nhập Vợ / Phối ngẫu */}
-              <div className="p-4 bg-purple-50/40 dark:bg-slate-900/60 rounded-2xl border border-dashed border-purple-300 dark:border-purple-800/80">
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-purple-700 dark:text-purple-400 flex items-center gap-1.5">
                     <UsersThree size={14} className="text-purple-600 dark:text-purple-400" weight="bold" />
@@ -3990,7 +3989,7 @@ export default function TaxOptimizationPage() {
               </div>
 
               {/* Số Người phụ thuộc */}
-              <div className="p-4 bg-emerald-50/50 dark:bg-slate-900/60 rounded-2xl border border-emerald-200 dark:border-slate-700 flex flex-col justify-between">
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
@@ -4073,18 +4072,18 @@ export default function TaxOptimizationPage() {
           </div>
 
           {/* KẾT QUẢ KHUYẾN NGHỊ PHÂN BỔ TỐI ƯU */}
-          <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+          <div className="bg-slate-900 dark:bg-slate-950 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-md relative overflow-hidden">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 flex-1">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold">
-                  <Sparkles size={13} className="text-amber-300" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs font-bold">
+                  <Sparkles size={13} className="text-slate-300" />
                   <span>PHƯƠNG ÁN KHUYẾN NGHỊ TỐI ƯU NHẤT</span>
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums">
+                <h3 className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-white">
                   {!isAdminOrAccountant ? "Bạn" : "Chồng"} đăng ký: {famResult.optimalScenario.husbandDependents} NPT | {!isAdminOrAccountant ? "Vợ / Chồng" : "Vợ"} đăng ký:{" "}
                   {famResult.optimalScenario.wifeDependents} NPT
                 </h3>
-                <p className="text-xs sm:text-sm text-emerald-100 max-w-2xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
                   {!isAdminOrAccountant
                     ? famResult.optimalScenario.husbandDependents === 0 && famResult.optimalScenario.husbandTax === 0
                       ? `Lương của bạn (12Tr) sau khi trừ BHXH và giảm trừ bản thân đã được miễn 100% thuế TNCN. Đăng ký 2 con cho Vợ/Chồng sẽ triệt tiêu toàn bộ tiền thuế bị khấu trừ của Vợ/Chồng, tránh để mức giảm trừ 8,8Tr bị lãng phí vô ích.`
@@ -4094,18 +4093,18 @@ export default function TaxOptimizationPage() {
               </div>
 
               {/* Hộp số tiền tiết kiệm tối đa */}
-              <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5 text-center shrink-0 w-full lg:w-auto">
-                <p className="text-xs text-emerald-100 font-medium">
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-4 sm:p-5 text-center shrink-0 w-full lg:w-auto">
+                <p className="text-xs text-slate-300 font-medium">
                   {famResult.maxAnnualSavings > 0
                     ? "Tiết kiệm tối đa cho gia đình"
                     : "Mức thuế phải nộp của gia đình"}
                 </p>
-                <p className="text-2xl sm:text-3xl font-black text-amber-300 font-mono tabular-nums my-0.5">
+                <p className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono tabular-nums my-0.5">
                   {famResult.maxAnnualSavings > 0
                     ? `${formatVND(famResult.maxAnnualSavings)} / năm`
                     : "0 đ / tháng"}
                 </p>
-                <p className="text-[11px] text-emerald-200">
+                <p className="text-[11px] text-slate-400">
                   {famResult.maxAnnualSavings > 0
                     ? "So với kịch bản phân bổ kém nhất"
                     : "Bảo hộ thuế trọn vẹn 100%"}
@@ -5066,36 +5065,34 @@ export default function TaxOptimizationPage() {
           {/* KHỐI 2: KẾT QUẢ DỰ PHÓNG QUYẾT TOÁN (ĐƯA KẾT QUẢ XUỐNG DƯỚI) */}
           <div className="space-y-6">
             {/* THẺ HOÀN THUẾ / PHẢI NỘP THÊM NỔI BẬT */}
-            <div
-              className={`rounded-3xl p-6 sm:p-8 text-white shadow-xl transition-all duration-300 ${
-                eqResult.taxRefundOrDue === 0
-                  ? "bg-gradient-to-br from-emerald-600 to-teal-700"
-                  : eqResult.isRefund
-                  ? "bg-gradient-to-br from-emerald-600 via-teal-600 to-teal-700"
-                  : "bg-gradient-to-br from-rose-600 via-rose-700 to-amber-700"
-              }`}
-            >
+            <div className="rounded-3xl p-6 sm:p-8 text-white shadow-md border border-slate-800 bg-slate-900 dark:bg-slate-950 transition-all duration-300">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur rounded-lg text-xs font-bold">
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border ${
+                  eqResult.taxRefundOrDue === 0
+                    ? "bg-white/10 text-slate-200 border-white/15"
+                    : eqResult.isRefund
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/30"
+                }`}>
                   {eqResult.taxRefundOrDue === 0 ? (
                     <>
-                      <CheckCircle size={14} className="text-emerald-200" />
+                      <CheckCircle size={14} className="text-slate-300" />
                       <span>CÂN BẰNG 100% — KHỚP NGHĨA VỤ THUẾ</span>
                     </>
                   ) : eqResult.isRefund ? (
                     <>
-                      <TrendUp size={14} className="text-emerald-200" weight="bold" />
+                      <TrendUp size={14} className="text-emerald-300" weight="bold" />
                       <span>DỰ KIẾN ĐƯỢC HOÀN THUẾ</span>
                     </>
                   ) : (
                     <>
-                      <AlertTriangle size={14} className="text-rose-200" weight="bold" />
+                      <AlertTriangle size={14} className="text-rose-300" weight="bold" />
                       <span>DỰ KIẾN PHẢI NỘP THÊM</span>
                     </>
                   )}
                 </span>
 
-                <span className="text-[11px] font-semibold text-white/90 px-2.5 py-0.5 rounded-md bg-black/20 shadow-2xs">
+                <span className="text-[11px] font-semibold text-slate-300 px-2.5 py-0.5 rounded-md bg-white/10 border border-white/10 shadow-2xs">
                   {eqResult.taxRefundOrDue === 0
                     ? "Không phát sinh chênh lệch thuế"
                     : eqResult.isRefund
@@ -5109,18 +5106,20 @@ export default function TaxOptimizationPage() {
               </div>
 
               <div className="mt-3 flex items-baseline gap-2">
-                <h3 className="text-3xl sm:text-4xl font-black font-mono tabular-nums tracking-tight">
+                <h3 className={`text-3xl sm:text-4xl font-black font-mono tabular-nums tracking-tight ${
+                  eqResult.taxRefundOrDue === 0
+                    ? "text-white"
+                    : eqResult.isRefund
+                    ? "text-emerald-400"
+                    : "text-rose-400"
+                }`}>
                   {eqResult.taxRefundOrDue === 0
                     ? "0 ₫"
                     : `${eqResult.isRefund ? "+" : "-"}${formatVND(eqResult.taxRefundOrDue)}`}
                 </h3>
               </div>
 
-              <p className={`text-xs sm:text-sm mt-2 leading-relaxed pr-10 sm:pr-0 ${
-                eqResult.taxRefundOrDue === 0 || eqResult.isRefund
-                  ? "text-emerald-100"
-                  : "text-rose-100"
-              }`}>
+              <p className="text-xs sm:text-sm mt-2 leading-relaxed pr-10 sm:pr-0 text-slate-300">
                 {eqResult.advice}
                 {eqResult.isRefund && (eqInput.secondaryIncome || 0) === 0 && (
                   <span className="block mt-1.5 font-semibold text-white/95 flex items-start gap-1">
@@ -5407,7 +5406,7 @@ export default function TaxOptimizationPage() {
                               >
                                 {isBonus ? (
                                   <div
-                                    className="w-full rounded-t-lg bg-gradient-to-t from-amber-500 via-orange-500 to-amber-400 shadow-md shadow-amber-500/30 ring-2 ring-amber-400 dark:ring-amber-500 transition-all duration-300"
+                                    className="w-full rounded-t-lg bg-amber-500 dark:bg-amber-600 transition-all duration-300"
                                     style={{ height: `${taxHeightPercent}%` }}
                                   />
                                 ) : tax > 0 ? (

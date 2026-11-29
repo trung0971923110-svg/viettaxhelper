@@ -1776,3 +1776,22 @@
         6. *Chuyển đổi Bảng Chấm công sang Mobile Card Feed (`md:hidden`)*: Hiển thị trọn vẹn Ngày, Ca, Giờ Vào ➔ Giờ Ra, Giờ công, OT, Trạng thái và nút Xem chi tiết mà không cần cuộn ngang màn hình.
         7. *Tinh chỉnh vị trí nút nổi Trợ lý AI*: Đặt `bottom-20 md:bottom-4` trong `src/components/dung-chung/hop-chat-ai.tsx`.
       - **Nghiệm thu**: `npx tsc --noEmit` exit 0, `npm test` 55/55 passed (100%), route `/cham-cong` HTTP 200 OK.
+
+
+    - **Phiên 275: Điều Chỉnh Luồng Quét QR Di Động (Auto Quét Không Nút Đáy & Chuyển Trang Chờ Kèm Nút Quét Lại Màu Xanh)**:
+      - **Yêu cầu của người dùng**: "sủa lại giúp tôi 1 xíu nhé, nhấn vào icon quét mã này thì chuyển đến page quét mã trên điện thoại, lúc này sẽ là auto quét (không có nút quét mã ở dưới ) , khi quét xong hoặc khi quét thất bại sẽ chuyển sang page chờ , khoogn hiển thị camera (có nút quét mã màu xanh ở dưới, bắt buộc phải nhấn vào thì mới dc quét lại )".
+      - **Giải pháp & Kỹ thuật triển khai**:
+        1. *Chế độ Auto Quét hoàn toàn (Không có nút bấm ở đáy)*:
+           - Khi bấm icon quét mã QR trên cổng nhân viên di động, hệ thống mở giao diện quét toàn màn hình.
+           - Bỏ hoàn toàn nút bấm thủ công "Quét mã QR" ở dưới đáy màn hình quét camera.
+           - Hệ thống tự động kích hoạt bộ giải mã 3 tầng (GPU BarcodeDetector + CPU jsQR + ZXing HybridBinarizer) tự động nhận diện thời gian thực liên tục ngay khi mã QR vào khung ngắm.
+        2. *Tắt camera và chuyển ngay sang Page Chờ khi quét xong hoặc quét thất bại*:
+           - Khi quét xong (thành công) hoặc quét thất bại (mã QR không hợp lệ, hết hạn, ngoài bán kính GPS, lỗi mạng): Ngay lập tức gọi `stopCamera()` để giải phóng camera phần cứng và tắt toàn bộ hiển thị video camera.
+           - Chuyển trạng thái sang `FACE_RESULT` (Page Chờ / Kết quả).
+           - Loại bỏ cơ chế tự động đếm ngược 2.5s thử lại để tránh việc camera tự động mở quét lại ngoài ý muốn.
+        3. *Nút Quét mã màu xanh lá ở đáy (Bắt buộc nhấn vào mới được quét lại)*:
+           - Tại Page Chờ (cả khi Thành công lẫn Thất bại), bố trí nút bấm màu xanh lá nhận diện thương hiệu (`bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md shadow-emerald-600/25 min-h-[44px]`): **"Quét lại"** / **"Quét tiếp"**.
+           - Người dùng bắt buộc phải chủ động nhấn vào nút này thì hệ thống mới kích hoạt lại camera (`startCamera("environment")`) và chuyển về màn hình auto quét.
+      - **Nghiệm thu Kỹ thuật (Verification Before Completion)**:
+        - `npx tsc --noEmit`: Exit code 0 (Zero errors, Zero `any`).
+        - `vitest run`: 13 test files passed 100% (120/120 unit tests).

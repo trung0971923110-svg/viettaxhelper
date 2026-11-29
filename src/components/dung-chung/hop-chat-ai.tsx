@@ -91,17 +91,16 @@ export default function AIChatBox() {
         <div className="ai-chat-fab print:hidden fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-40 animate-in fade-in zoom-in duration-200 opacity-95 hover:opacity-100 transition-opacity">
           <button
             onClick={openChat}
-            className="group flex items-center justify-center sm:gap-2 w-11 h-11 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white rounded-full shadow-lg shadow-emerald-600/30 hover:shadow-emerald-500/40 hover:scale-105 active:scale-95 transition-all duration-200 border border-emerald-400/40 select-none cursor-pointer"
+            className="group flex items-center justify-center sm:gap-2 w-11 h-11 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-full shadow-lg border border-slate-900 dark:border-white select-none cursor-pointer transition-all duration-200"
             title="Mở Trợ lý Pháp lý & Thuế AI VietTax"
             aria-label="Mở Trợ lý Pháp lý & Thuế AI VietTax"
           >
             <div className="relative flex items-center justify-center">
-              <Sparkles size={18} className="animate-pulse text-amber-300 sm:w-4 sm:h-4" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-emerald-700 sm:w-2 sm:h-2 sm:border"></span>
+              <Sparkles size={16} className="text-slate-200 dark:text-slate-700 sm:w-4 sm:h-4" />
             </div>
             <div className="hidden sm:flex items-center gap-1.5 text-left">
-              <span className="text-xs font-bold tracking-wide">Trợ lý AI</span>
-              <span className="px-1.5 py-0.2 text-[8px] font-extrabold bg-white/20 text-white rounded-full">
+              <span className="text-xs font-semibold tracking-wide">Trợ lý AI</span>
+              <span className="px-1.5 py-0.2 text-[8px] font-bold bg-slate-800 dark:bg-slate-200 text-slate-200 dark:text-slate-800 rounded-full">
                 Gemini
               </span>
             </div>
@@ -119,24 +118,24 @@ export default function AIChatBox() {
           }`}
         >
           {/* HEADER CHAT BOX */}
-          <div className="px-4 py-3 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white flex items-center justify-between shrink-0 select-none shadow-sm">
+          <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0 select-none shadow-xs border-b border-slate-800">
             <div
               className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0"
               onClick={toggleMinimize}
             >
-              <div className="relative p-1.5 bg-white/15 rounded-xl border border-white/20">
+              <div className="relative p-1.5 bg-slate-800 rounded-xl border border-slate-700">
                 <Bot size={18} className="text-white" />
-                <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-300 rounded-full border border-emerald-700"></span>
+                <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-400 rounded-full border border-slate-900"></span>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-xs sm:text-sm font-bold truncate">Trợ lý Tư Duy Thuế AI</h3>
-                  <span className="px-1.5 py-0.2 text-[9px] font-extrabold bg-amber-400 text-slate-900 rounded-full">
+                  <span className="px-1.5 py-0.2 text-[9px] font-bold bg-slate-800 text-slate-200 rounded-full border border-slate-700">
                     Studio
                   </span>
                 </div>
-                <p className="text-[10px] text-emerald-100 truncate flex items-center gap-1">
-                  <Sparkles size={10} className="text-amber-300 shrink-0" />
+                <p className="text-[10px] text-slate-400 truncate flex items-center gap-1">
+                  <Sparkles size={10} className="text-slate-400 shrink-0" />
                   Gemini Studio · Tư duy pháp lý chuyên sâu
                 </p>
               </div>
@@ -149,7 +148,7 @@ export default function AIChatBox() {
                 type="button"
                 onClick={clearChat}
                 title="Làm mới cuộc trò chuyện"
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors"
+                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer"
               >
                 <RotateCcw size={14} />
               </button>
@@ -159,7 +158,7 @@ export default function AIChatBox() {
                 href="/tro-ly-ai"
                 onClick={closeChat}
                 title="Mở trang quét phiếu lương OCR toàn màn hình"
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors"
+                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer"
               >
                 <ExternalLink size={14} />
               </Link>
@@ -169,7 +168,7 @@ export default function AIChatBox() {
                 type="button"
                 onClick={toggleMinimize}
                 title={isMinimized ? "Mở rộng" : "Thu nhỏ"}
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors"
+                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer"
               >
                 {isMinimized ? <ChevronUp size={16} /> : <Minus size={16} />}
               </button>
@@ -179,7 +178,7 @@ export default function AIChatBox() {
                 type="button"
                 onClick={closeChat}
                 title="Đóng box chat"
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors"
+                className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -199,7 +198,7 @@ export default function AIChatBox() {
                       className={`flex gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}
                     >
                       {!isUser && (
-                        <div className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                        <div className="w-7 h-7 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs border border-slate-700">
                           <Bot size={15} />
                         </div>
                       )}
@@ -207,7 +206,7 @@ export default function AIChatBox() {
                       <div
                         className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
                           isUser
-                            ? "bg-emerald-600 text-white rounded-tr-xs"
+                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-tr-xs"
                             : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 rounded-tl-xs"
                         }`}
                       >
@@ -215,14 +214,14 @@ export default function AIChatBox() {
                         
                         <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-slate-100 dark:border-slate-700/60">
                           {!isUser && (
-                            <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                              <Sparkles size={11} className="text-amber-500" />
+                            <div className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400 font-medium">
+                              <Sparkles size={11} className="text-slate-400" />
                               <span>{msg.source === "gemini-studio" ? "Gemini Studio · Tư duy sâu" : "VietTax Tax Engine"}</span>
                             </div>
                           )}
                           <span
                             className={`block text-[10px] ml-auto ${
-                              isUser ? "text-emerald-100/80" : "text-slate-400 dark:text-slate-500"
+                              isUser ? "text-slate-300 dark:text-slate-600" : "text-slate-400 dark:text-slate-500"
                             }`}
                           >
                             {msg.timestamp}
@@ -236,11 +235,11 @@ export default function AIChatBox() {
                 {/* Loading indicator */}
                 {isLoading && (
                   <div className="flex gap-2.5 items-center">
-                    <div className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="w-7 h-7 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0 shadow-xs border border-slate-700">
                       <Bot size={15} />
                     </div>
                     <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-xs px-4 py-2.5 shadow-xs flex items-center gap-2">
-                      <Loader2 size={14} className="animate-spin text-emerald-600 dark:text-emerald-400" />
+                      <Loader2 size={14} className="animate-spin text-slate-600 dark:text-slate-400" />
                       <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                         Gemini đang tư duy sâu & đối chiếu luật thuế...
                       </span>
@@ -260,7 +259,7 @@ export default function AIChatBox() {
                       type="button"
                       disabled={isLoading}
                       onClick={() => sendMessage(prompt)}
-                      className="whitespace-nowrap px-2.5 py-1 rounded-xl bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-600 border border-slate-200/80 dark:border-slate-600 transition-all font-medium disabled:opacity-50"
+                      className="whitespace-nowrap px-2.5 py-1 rounded-xl bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200/80 dark:border-slate-600 transition-all font-medium disabled:opacity-50 cursor-pointer"
                     >
                       💡 {prompt}
                     </button>
@@ -279,13 +278,13 @@ export default function AIChatBox() {
                     onKeyDown={handleKeyDown}
                     disabled={isLoading}
                     placeholder="Hỏi về thuế TNCN, người phụ thuộc, OT..."
-                    className="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all disabled:opacity-60"
+                    className="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500 transition-all disabled:opacity-60"
                   />
                   <button
                     type="button"
                     onClick={() => sendMessage()}
                     disabled={!inputQuestion.trim() || isLoading}
-                    className="p-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-xs shrink-0 flex items-center justify-center"
+                    className="p-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-xs shrink-0 flex items-center justify-center cursor-pointer border border-slate-900 dark:border-white"
                     title="Gửi câu hỏi"
                   >
                     <Send size={15} />
@@ -298,7 +297,7 @@ export default function AIChatBox() {
                   <Link
                     href="/tro-ly-ai"
                     onClick={closeChat}
-                    className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-medium"
+                    className="text-[10px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:underline flex items-center gap-1 font-medium"
                   >
                     Quét phiếu lương OCR
                   </Link>

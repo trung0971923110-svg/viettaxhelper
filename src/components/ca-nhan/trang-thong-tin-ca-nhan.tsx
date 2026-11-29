@@ -11,8 +11,13 @@ import {
   CircleNotch,
   CheckCircle,
   WarningCircle,
+  Fingerprint,
+  UserFocus,
+  ArrowsClockwise,
+  Camera,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/dung-xac-thuc";
+import HopThoaiDangKyFaceId from "./hop-thoai-dang-ky-faceid";
 
 interface UserProfileData {
   id?: string;
@@ -28,6 +33,8 @@ interface UserProfileData {
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankAccountName?: string | null;
+  face_data?: string | null;
+  face_enrolled_at?: string | null;
 }
 
 export default function TrangThongTinCaNhan() {
@@ -41,6 +48,8 @@ export default function TrangThongTinCaNhan() {
   const [fetching, setFetching] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [deletingPhone, setDeletingPhone] = useState(false);
+  const [resettingFace, setResettingFace] = useState(false);
+  const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
 
   const [toast, setToast] = useState<{
     type: "success" | "error" | "info";
@@ -174,6 +183,36 @@ export default function TrangThongTinCaNhan() {
       showToast("error", "Lỗi kết nối khi gỡ số điện thoại.");
     } finally {
       setDeletingPhone(false);
+    }
+  };
+
+  // Đặt lại khuôn mặt FaceID để thu thập lại
+  const handleResetFaceId = async () => {
+    if (
+      !confirm(
+        "Bạn có chắc chắn muốn đặt lại mẫu khuôn mặt FaceID? Lần chấm công QR tiếp theo bạn sẽ cần chụp lại khuôn mặt chính chủ để hệ thống lưu trữ nhận diện mới."
+      )
+    ) {
+      return;
+    }
+    try {
+      setResettingFace(true);
+      const res = await fetch("/api/cham-cong/dang-ky-khuon-mat", {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast("success", data.message || "Đã đặt lại FaceID thành công.");
+        setProfile((prev) =>
+          prev ? { ...prev, face_data: null, face_enrolled_at: null } : null
+        );
+      } else {
+        showToast("error", data.error || "Không thể đặt lại dữ liệu FaceID.");
+      }
+    } catch {
+      showToast("error", "Lỗi kết nối khi gửi yêu cầu đặt lại FaceID.");
+    } finally {
+      setResettingFace(false);
     }
   };
 
@@ -430,6 +469,138 @@ export default function TrangThongTinCaNhan() {
           </div>
         </div>
       </div>
+
+      {/* 5. KHỐI BẢO MẬT SINH TRẮC HỌC FACEID (ZERO-TRUST CHỐNG CHẤM CÔNG HỘ) */}
+      <div className="space-y-2 pt-1">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Fingerprint size={16} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+              Bảo mật Sinh trắc học &amp; FaceID Chấm công
+            </h4>
+          </div>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+            Zero-Trust Biometrics
+          </span>
+        </div>
+
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 space-y-3 text-xs shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  profile?.face_data
+                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                }`}
+              >
+                <UserFocus size={22} weight="duotone" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                    {profile?.face_data ? "Mẫu khuôn mặt chính chủ (FaceID)" : "Chưa đăng ký FaceID chính chủ"}
+                  </span>
+                  {profile?.face_data ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle size={12} weight="fill" />
+                      Đã kích hoạt
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                      <WarningCircle size={12} weight="fill" />
+                      Chờ thu thập
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  {profile?.face_data
+                    ? `Mỗi tài khoản sở hữu 1 FaceID duy nhất. Đã mã hóa mẫu sinh trắc học lúc: ${
+                        profile.face_enrolled_at
+                          ? new Date(profile.face_enrolled_at).toLocaleString("vi-VN")
+                          : "Hôm nay"
+                      }. Hệ thống tự động ngăn chặn trùng lặp FaceID giữa các tài khoản nhân viên.`
+                    : "Mỗi tài khoản chỉ sở hữu 1 FaceID duy nhất (không thể dùng chung giữa các nhân viên). Bấm \"Thêm FaceID ngay\" để đăng ký khuôn mặt chính chủ."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+              {profile?.face_data ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsFaceModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer transition-all active:scale-95 shrink-0 min-h-[40px]"
+                    title="Chụp lại để cập nhật mẫu FaceID mới"
+                  >
+                    <Camera size={15} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Cập nhật FaceID</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetFaceId}
+                    disabled={resettingFace}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-semibold cursor-pointer transition-all active:scale-95 disabled:opacity-50 shrink-0 min-h-[40px]"
+                    title="Xóa mẫu khuôn mặt hiện tại"
+                  >
+                    {resettingFace ? (
+                      <CircleNotch size={14} className="animate-spin" />
+                    ) : (
+                      <ArrowsClockwise size={14} weight="bold" />
+                    )}
+                    <span>Đặt lại</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsFaceModalOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all shrink-0 min-h-[40px]"
+                  title="Mở camera để đăng ký khuôn mặt FaceID ngay"
+                >
+                  <Camera size={16} weight="bold" />
+                  <span>Thêm FaceID ngay</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Ghi chú bảo mật & Tuân thủ pháp lý */}
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span>1 Tài khoản = 1 FaceID • Chống trùng lặp 1:N &amp; ngăn chặn chấm công hộ</span>
+            </span>
+            <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-500 shrink-0 self-start sm:self-auto">
+              Chuẩn Nghị định 13/2023/NĐ-CP
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* MODAL ĐĂNG KÝ FACEID TRỰC TIẾP */}
+      <HopThoaiDangKyFaceId
+        isOpen={isFaceModalOpen}
+        onClose={() => setIsFaceModalOpen(false)}
+        employeeName={fullNameInput || profile?.full_name || user?.full_name || ""}
+        employeeCode={employeeCode}
+        employeeId={profile?.id || user?.id}
+        isUpdate={Boolean(profile?.face_data)}
+        onSuccess={(enrolledAt) => {
+          showToast(
+            "success",
+            profile?.face_data
+              ? "Đã cập nhật mẫu khuôn mặt FaceID thành công!"
+              : "Đã thêm mẫu khuôn mặt FaceID thành công!"
+          );
+          setProfile((prev) =>
+            prev
+              ? { ...prev, face_data: "ENROLLED", face_enrolled_at: enrolledAt }
+              : null
+          );
+        }}
+      />
     </div>
   );
 }

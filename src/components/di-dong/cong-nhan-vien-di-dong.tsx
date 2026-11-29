@@ -19,6 +19,7 @@ import {
   UsersThree,
   HouseLine,
   Coins,
+  UserFocus,
   type Icon,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/hooks/dung-xac-thuc";
@@ -135,100 +136,92 @@ export default function MobileEmployeePortal() {
   // Danh sách các chức năng tiện ích di động cốt lõi
   const PORTAL_ITEMS: PortalItem[] = [
     {
-      id: "payslip",
-      name: "Bảng lương",
-      href: "/bang-luong-hang-loat",
-      icon: Receipt,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
-    },
-    {
-      id: "attendance",
-      name: "Chấm công",
-      href: "/cham-cong?tab=du-lieu-vao-ra",
-      icon: Clock,
-      color: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-50 dark:bg-blue-950/50",
-    },
-    {
       id: "leave",
       name: "Đơn xin nghỉ",
       href: "/cham-cong?tab=cham-cong-vang",
       icon: CalendarPlus,
-      color: "text-amber-600 dark:text-amber-400",
-      bgColor: "bg-amber-50 dark:bg-amber-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
+    },
+    {
+      id: "faceid",
+      name: "FaceID Chấm công",
+      href: "/quan-ly-nhan-su?tab=ca-nhan",
+      icon: UserFocus,
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "advance",
       name: "Tạm ứng lương",
       href: "/tam-ung-luong",
       icon: Wallet,
-      color: "text-teal-600 dark:text-teal-400",
-      bgColor: "bg-teal-50 dark:bg-teal-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "gross-net",
       name: "Tính Gross ⇄ Net",
       href: "/tinh-thue-tncn",
       icon: Calculator,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "income",
       name: "Nhật ký thu nhập",
       href: "/nhat-ky-thu-nhap",
       icon: ChartBar,
-      color: "text-purple-600 dark:text-purple-400",
-      bgColor: "bg-purple-50 dark:bg-purple-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "dependents",
       name: "Người phụ thuộc",
       href: "/toi-uu-thue?tab=dependents",
       icon: UsersThree,
-      color: "text-indigo-600 dark:text-indigo-400",
-      bgColor: "bg-indigo-50 dark:bg-indigo-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "restructure",
       name: "Thu nhập miễn thuế",
       href: "/toi-uu-thue?tab=restructure",
       icon: ShieldCheck,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "family",
       name: "Thuế gia đình",
       href: "/toi-uu-thue?tab=family",
       icon: HouseLine,
-      color: "text-rose-600 dark:text-rose-400",
-      bgColor: "bg-rose-50 dark:bg-rose-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "equalizer",
       name: "Cân bằng thuế",
       href: "/toi-uu-thue?tab=equalizer",
       icon: Scales,
-      color: "text-purple-600 dark:text-purple-400",
-      bgColor: "bg-purple-50 dark:bg-purple-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "tax-reserve",
       name: "Dự phòng thuế",
       href: "/du-phong-thue",
       icon: PiggyBank,
-      color: "text-pink-600 dark:text-pink-400",
-      bgColor: "bg-pink-50 dark:bg-pink-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "settlement",
       name: "Quyết toán & Hoàn thuế",
       href: "/huong-dan/quyet-toan",
       icon: Coins,
-      color: "text-amber-600 dark:text-amber-400",
-      bgColor: "bg-amber-50 dark:bg-amber-950/50",
+      color: "text-slate-700 dark:text-slate-300",
+      bgColor: "bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80",
     },
   ];
 
@@ -239,7 +232,7 @@ export default function MobileEmployeePortal() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* Avatar tròn với chữ cái đầu */}
-            <div className="size-11 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-500 text-white flex items-center justify-center font-bold text-base shadow-sm shadow-blue-500/25 shrink-0">
+            <div className="size-11 rounded-full bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-base shadow-xs border border-slate-800 dark:border-slate-700 shrink-0">
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : "N"}
             </div>
             <div className="min-w-0">
@@ -247,7 +240,7 @@ export default function MobileEmployeePortal() {
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[200px]">
                   {user?.full_name || "Nguyễn Thành Trung"}
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                   {user?.role === "ACCOUNTANT"
                     ? "Kế toán"
                     : user?.role === "DEPARTMENT_HEAD"
@@ -281,16 +274,16 @@ export default function MobileEmployeePortal() {
         </div>
 
         {/* Thẻ trạng thái ca làm việc & Quẹt thẻ nhanh */}
-        <div className="mt-3 p-3 rounded-2xl bg-gradient-to-r from-blue-50/80 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 border border-blue-100 dark:border-blue-900/40 flex items-center justify-between gap-2 shadow-2xs">
+        <div className="mt-3 p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2 shadow-2xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="size-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className="size-9 rounded-xl bg-slate-800 dark:bg-slate-700 text-white flex items-center justify-center shrink-0 shadow-xs">
               <Clock size={18} weight="bold" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                 {shiftTimeStr}
               </p>
-              <p className="text-[10px] sm:text-[11px] text-blue-600 dark:text-blue-400 font-medium truncate mt-0.5">
+              <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
                 {currentDateStr || "Hôm nay"}
               </p>
             </div>
@@ -298,11 +291,11 @@ export default function MobileEmployeePortal() {
           <button
             type="button"
             onClick={() => setIsQrScannerOpen(true)}
-            className="size-11 sm:size-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-500 hover:from-blue-700 hover:to-indigo-700 active:scale-90 text-white flex items-center justify-center shadow-md shadow-blue-600/35 border border-white/20 transition-all cursor-pointer shrink-0"
+            className="size-11 sm:size-12 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 flex items-center justify-center shadow-xs border border-slate-900 dark:border-white transition-all cursor-pointer shrink-0"
             title="Quét mã QR Chấm công"
             aria-label="Quét mã QR Chấm công"
           >
-            <QrCode size={24} weight="bold" className="text-white drop-shadow-xs" />
+            <QrCode size={24} weight="bold" />
           </button>
         </div>
       </div>
@@ -348,7 +341,7 @@ export default function MobileEmployeePortal() {
             href="/huong-dan"
             className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-850 active:scale-95 transition-all group"
           >
-            <div className="size-8 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="size-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Compass size={18} weight="duotone" />
             </div>
             <div className="min-w-0">

@@ -22,25 +22,25 @@ export default function Footer() {
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:order-2">
             <Link
               href="/huong-dan"
-              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+              className="text-xs sm:text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors font-medium"
             >
               Hướng dẫn & FAQ
             </Link>
             <Link
               href="/huong-dan/dang-ky-npt"
-              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+              className="text-xs sm:text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors font-medium"
             >
               Đăng ký NPT
             </Link>
             <Link
               href="/huong-dan/quyet-toan"
-              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+              className="text-xs sm:text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors font-medium"
             >
               Quyết toán Thuế
             </Link>
             <Link
               href="/nhat-ky-thu-nhap"
-              className="text-xs sm:text-sm text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors font-medium"
+              className="text-xs sm:text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors font-medium"
             >
               Nhật ký Thu nhập
             </Link>

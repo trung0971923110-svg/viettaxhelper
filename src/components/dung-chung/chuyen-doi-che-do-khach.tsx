@@ -116,7 +116,7 @@ export default function GuestModeToggle() {
     return (
       <Link
         href="/dang-nhap"
-        className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-sm"
+        className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs transition-all border border-slate-900 dark:border-white shadow-xs"
       >
         <LogIn size={15} />
         <span>Đăng nhập</span>
@@ -144,21 +144,9 @@ export default function GuestModeToggle() {
     ? "Trưởng phòng"
     : "Nhân viên";
 
-  const roleAvatarBg = isSuperAdmin
-    ? "bg-purple-600"
-    : isAccountant
-    ? "bg-blue-600"
-    : isDeptHead
-    ? "bg-amber-500"
-    : "bg-emerald-600";
+  const roleAvatarBg = "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900";
 
-  const roleBadgeStyle = isSuperAdmin
-    ? "bg-purple-50 dark:bg-purple-950/40 border-purple-200/60 dark:border-purple-800/60 text-purple-700 dark:text-purple-300"
-    : isAccountant
-    ? "bg-blue-50 dark:bg-blue-950/40 border-blue-200/60 dark:border-blue-800/60 text-blue-700 dark:text-blue-300"
-    : isDeptHead
-    ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200/60 dark:border-amber-800/60 text-amber-700 dark:text-amber-300"
-    : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300";
+  const roleBadgeStyle = "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300";
 
   const roleDescription = isSuperAdmin
     ? "Toàn quyền quản trị hệ thống"
@@ -181,23 +169,15 @@ export default function GuestModeToggle() {
             setShowUserMenu(next);
             if (next) loadProfile();
           }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold shadow-sm border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all text-xs cursor-pointer select-none"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold shadow-xs border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 transition-all text-xs cursor-pointer select-none"
           aria-expanded={showUserMenu}
         >
-          <div className={`w-6 h-6 rounded-lg text-white flex items-center justify-center font-bold text-[10px] ${roleAvatarBg}`}>
+          <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-[10px] shadow-2xs ${roleAvatarBg}`}>
             {initials}
           </div>
           <div className="flex flex-col items-start leading-tight">
             <span className="font-bold text-xs max-w-[80px] truncate">{user.username}</span>
-            <span className={`text-[10px] font-extrabold ${
-              isSuperAdmin
-                ? "text-purple-600 dark:text-purple-400"
-                : isAccountant
-                ? "text-blue-600 dark:text-blue-400"
-                : isDeptHead
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-emerald-600 dark:text-emerald-400"
-            }`}>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
               {roleLabel}
             </span>
           </div>
@@ -247,17 +227,9 @@ export default function GuestModeToggle() {
               {/* Mở toàn bộ cài đặt chung */}
               <div
                 onClick={() => openSettingsWithTab("general")}
-                className={`flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors select-none ${
-                  isSuperAdmin
-                    ? "hover:bg-purple-50/70 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300"
-                    : "hover:bg-blue-50/70 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-                }`}
+                className="flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors select-none hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
               >
-                <div className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  isSuperAdmin
-                    ? "bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400"
-                    : "bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400"
-                }`}>
+                <div className="size-8 rounded-xl flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   <Gear size={16} weight="duotone" />
                 </div>
                 <div className="flex-1 min-w-0">

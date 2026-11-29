@@ -43,7 +43,10 @@ import {
   Moon,
   UserCheck,
   SignOut,
+  UserFocus,
+  Camera,
 } from "@phosphor-icons/react";
+import HopThoaiDangKyFaceId from "@/components/ca-nhan/hop-thoai-dang-ky-faceid";
 import { useAuth } from "@/hooks/dung-xac-thuc";
 import { UserProfile } from "@/types/cham-cong";
 
@@ -156,6 +159,8 @@ export default function SettingsCenterModal({
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [resettingFace, setResettingFace] = useState(false);
+  const [isFaceEnrollOpen, setIsFaceEnrollOpen] = useState(false);
 
   // Form states - Ngân hàng
   const [bankName, setBankName] = useState("");
@@ -595,6 +600,25 @@ export default function SettingsCenterModal({
     }
   };
 
+  // Reset FaceID
+  const handleResetFaceId = async () => {
+    if (!confirm("Bạn có chắc chắn muốn đặt lại mẫu khuôn mặt FaceID?")) return;
+    try {
+      setResettingFace(true);
+      const res = await fetch("/api/cham-cong/dang-ky-khuon-mat", { method: "DELETE" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        addToast("success", "Đã đặt lại FaceID", data.message || "Đã hủy dữ liệu FaceID thành công.");
+        setProfile((prev) => (prev ? { ...prev, face_data: null, face_enrolled_at: null } : null));
+      } else {
+        addToast("error", "Lỗi", data.error || "Không thể đặt lại FaceID.");
+      }
+    } catch {
+      addToast("error", "Lỗi kết nối", "Không thể gửi yêu cầu đặt lại FaceID.");
+    } finally {
+      setResettingFace(false);
+    }
+  };
 
   // Save Bank
   const handleSaveBank = async (e?: React.FormEvent) => {
@@ -761,7 +785,7 @@ export default function SettingsCenterModal({
       description: "Ngôn ngữ hiển thị, thiết bị & dữ liệu máy",
       icon: <Gear size={18} weight={activeTab === "general" ? "fill" : "regular"} />,
       iconColorClass: "text-blue-600 dark:text-blue-400",
-      iconBgClass: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400",
+      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "profile",
@@ -770,7 +794,7 @@ export default function SettingsCenterModal({
       description: "Họ tên, mã nhân sự, phòng ban & chức vụ",
       icon: <User size={18} weight={activeTab === "profile" ? "fill" : "regular"} />,
       iconColorClass: "text-purple-600 dark:text-purple-400",
-      iconBgClass: "bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400",
+      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-purple-600 dark:text-purple-400 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "security",
@@ -779,7 +803,7 @@ export default function SettingsCenterModal({
       description: "Đổi mật khẩu, mã OTP và bảo mật đăng nhập",
       icon: <LockKey size={18} weight={activeTab === "security" ? "fill" : "regular"} />,
       iconColorClass: "text-sky-600 dark:text-sky-400",
-      iconBgClass: "bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400",
+      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-sky-600 dark:text-sky-400 border border-slate-200/80 dark:border-slate-700/80",
     },
     // Quản trị viên (Super Admin) không phải đối tượng nhận lương nhân viên -> ẩn mục Tài khoản ngân hàng
     ...(!isSuperAdmin
@@ -791,7 +815,7 @@ export default function SettingsCenterModal({
             description: "Số tài khoản nhận tiền lương & hoàn thuế",
             icon: <Bank size={18} weight={activeTab === "bank" ? "fill" : "regular"} />,
             iconColorClass: "text-emerald-600 dark:text-emerald-400",
-            iconBgClass: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400",
+            iconBgClass: "bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-slate-200/80 dark:border-slate-700/80",
           },
         ]
       : []),
@@ -802,7 +826,7 @@ export default function SettingsCenterModal({
       description: "Nhắc nhở chấm công, email và chuông âm thanh",
       icon: <Bell size={18} weight={activeTab === "notifications" ? "fill" : "regular"} />,
       iconColorClass: "text-amber-600 dark:text-amber-400",
-      iconBgClass: "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400",
+      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 border border-slate-200/80 dark:border-slate-700/80",
     },
     {
       id: "appearance",
@@ -811,7 +835,7 @@ export default function SettingsCenterModal({
       description: "Chế độ Sáng / Tối, mật độ bảng tính và font số",
       icon: <Sun size={18} weight={activeTab === "appearance" ? "fill" : "regular"} />,
       iconColorClass: "text-slate-600 dark:text-slate-400",
-      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400",
+      iconBgClass: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/80",
     },
   ];
 
@@ -876,20 +900,16 @@ export default function SettingsCenterModal({
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all text-left cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] transition-all text-left cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
-                        ? isSuperAdmin
-                          ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold shadow-2xs"
-                          : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold shadow-2xs"
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200"
+                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold border border-slate-200/90 dark:border-slate-700 shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200 font-medium"
                     }`}
                   >
                     <span className={`shrink-0 ${
                       isActive
-                        ? isSuperAdmin
-                          ? "text-purple-600 dark:text-purple-400"
-                          : "text-blue-600 dark:text-blue-400"
-                        : "text-slate-500"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : "text-slate-400 dark:text-slate-500"
                     }`}>
                       {tab.icon}
                     </span>
@@ -1143,9 +1163,7 @@ export default function SettingsCenterModal({
                           onClick={handleToggleRememberLogin}
                           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                             rememberLogin
-                              ? isSuperAdmin
-                                ? "bg-purple-600"
-                                : "bg-blue-600"
+                              ? "bg-blue-600"
                               : "bg-slate-200 dark:bg-slate-700"
                           }`}
                         >
@@ -1177,7 +1195,7 @@ export default function SettingsCenterModal({
                           aria-checked={autoLockSession}
                           onClick={handleToggleAutoLockSession}
                           className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                            autoLockSession ? "bg-purple-600" : "bg-slate-200 dark:bg-slate-700"
+                            autoLockSession ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700"
                           }`}
                         >
                           <span
@@ -1249,11 +1267,7 @@ export default function SettingsCenterModal({
                           </span>
                         </p>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${
-                        isSuperAdmin
-                          ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800"
-                          : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800"
-                      }`}>
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
                         Hoạt động tốt
                       </span>
                     </div>
@@ -1274,7 +1288,7 @@ export default function SettingsCenterModal({
                             type="button"
                             onClick={handleClearCache}
                             disabled={clearingCache}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-2xs active:scale-[0.98]"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-2xs active:scale-[0.98]"
                           >
                             <ArrowsClockwise size={13} className={clearingCache ? "animate-spin" : ""} />
                             <span>Đồng bộ ngay</span>
@@ -1301,7 +1315,7 @@ export default function SettingsCenterModal({
                             type="button"
                             onClick={handleClearCache}
                             disabled={clearingCache}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 shrink-0"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-2xs active:scale-[0.98]"
                           >
                             <ArrowsClockwise size={13} className={clearingCache ? "animate-spin" : ""} />
                             <span>Làm mới cache</span>
@@ -1673,6 +1687,58 @@ export default function SettingsCenterModal({
                   <span>
                     <strong>Lưu ý:</strong> Không chia sẻ mật khẩu cho bất kỳ ai. Mật khẩu nên gồm chữ hoa, thường và số. {isSuperAdmin ? "Quên mật khẩu Super Admin cần liên hệ DevOps/IT Support can thiệp CSDL an toàn." : "Quên mật khẩu vui lòng liên hệ Admin cấp lại."}
                   </span>
+                </div>
+
+                {/* KHỐI BẢO MẬT SINH TRẮC HỌC FACEID */}
+                <div className="py-2.5 px-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
+                      <UserFocus size={18} weight="duotone" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">FaceID Sinh trắc học</p>
+                        {profile?.face_data ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle size={11} weight="fill" />
+                            Đã kích hoạt
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
+                            <WarningCircle size={11} weight="fill" />
+                            Chưa có
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {profile?.face_data
+                          ? "Khuôn mặt đối chiếu chống chấm công hộ khi quét QR"
+                          : "Đăng ký khuôn mặt chính chủ để chấm công an toàn"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsFaceEnrollOpen(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer"
+                    >
+                      <Camera size={14} weight="bold" />
+                      <span>{profile?.face_data ? "Cập nhật" : "Thêm FaceID"}</span>
+                    </button>
+                    {profile?.face_data && (
+                      <button
+                        type="button"
+                        onClick={handleResetFaceId}
+                        disabled={resettingFace}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer active:scale-95 disabled:opacity-50"
+                        title="Đặt lại khuôn mặt FaceID"
+                      >
+                        {resettingFace ? <CircleNotch size={13} className="animate-spin" /> : <ArrowsClockwise size={13} weight="bold" />}
+                        <span>Đặt lại</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* THÔNG TIN BẢO MẬT & PHIÊN ĐĂNG NHẬP */}
@@ -2472,6 +2538,28 @@ export default function SettingsCenterModal({
           </div>
         ))}
       </div>
+
+      {/* MODAL ĐĂNG KÝ FACEID TRỰC TIẾP */}
+      <HopThoaiDangKyFaceId
+        isOpen={isFaceEnrollOpen}
+        onClose={() => setIsFaceEnrollOpen(false)}
+        employeeName={currentFullName}
+        employeeCode={employeeCode}
+        employeeId={profile?.id || user?.id}
+        isUpdate={Boolean(profile?.face_data)}
+        onSuccess={(enrolledAt) => {
+          addToast(
+            "success",
+            profile?.face_data ? "Đã cập nhật FaceID" : "Đã thêm FaceID",
+            profile?.face_data
+              ? "Cập nhật mẫu khuôn mặt FaceID thành công!"
+              : "Đăng ký mẫu khuôn mặt FaceID thành công!"
+          );
+          setProfile((prev) =>
+            prev ? { ...prev, face_data: "ENROLLED", face_enrolled_at: enrolledAt } : null
+          );
+        }}
+      />
     </div>,
     document.body
   );

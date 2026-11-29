@@ -17,6 +17,7 @@
     "@zxing/library": "^0.21.3",
     "crypto-js": "^4.2.0",
     "decimal.js": "^10.6.0",
+    "docx": "^9.16.0",
     "exceljs": "^4.4.0",
     "framer-motion": "^13.4.0",
     "html5-qrcode": "^2.3.8",

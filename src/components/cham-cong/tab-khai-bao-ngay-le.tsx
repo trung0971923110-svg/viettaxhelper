@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   CalendarPlus,
   Flag,
@@ -20,6 +20,43 @@ import {
   getHolidayDateRangeDisplay,
   calcHolidayDaysBetween,
 } from "@/components/quan-ly/giao-dien-quan-ly-erp";
+
+interface SqlHolidayRow {
+  id: string;
+  date: string;
+  name: string;
+  workCoefficient: number;
+  isPaid: boolean;
+  note?: string;
+}
+
+function parseDdMmYyyyToIso(raw: string): string {
+  const s = String(raw || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parts = s.split(/[/-]/);
+  if (parts.length === 3 && parts[2].length === 4) {
+    return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+  }
+  return s;
+}
+
+function formatIsoToDdMmYyyy(raw: string): string {
+  const s = String(raw || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const [y, m, d] = s.split("-");
+    return `${d}/${m}/${y}`;
+  }
+  return s;
+}
+
+function extractCoefficientFromRate(rateStr: string): number {
+  const match = String(rateStr || "").match(/(\d+(?:\.\d+)?)\s*%/);
+  if (match) {
+    const pct = Number(match[1]);
+    if (pct >= 100 && pct <= 500) return Number((pct / 100).toFixed(2));
+  }
+  return 3.0;
+}
 
 interface TabKhaiBaoNgayLeProps {
   onShowToast?: (message: string, type?: "success" | "error") => void;
@@ -61,11 +98,81 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
   const [formRate, setFormRate] = useState("300% (Ngày lễ)");
   const [formType, setFormType] = useState<"Luật định" | "Nghỉ bù" | "Quy chế DN">("Luật định");
 
-  const showToast = (msg: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((msg: string, type: "success" | "error" = "success") => {
     if (onShowToast) {
       onShowToast(msg, type);
     }
-  };
+  }, [onShowToast]);
+
+  const mapSqlRowsToUi = useCallback((rows: SqlHolidayRow[]): HolidayItem[] => {
+    return rows.map((row) => {
+      let meta: Partial<HolidayItem> = {};
+      if (row.note && row.note.startsWith("{")) {
+        try {
+          meta = JSON.parse(row.note) as Partial<HolidayItem>;
+        } catch {}
+      }
+      return {
+        id: row.id,
+        code: meta.code || row.name.slice(0, 6).toUpperCase(),
+        name: row.name,
+        date: meta.date || formatIsoToDdMmYyyy(row.date),
+        endDate: meta.endDate,
+        days: meta.days || 1,
+        rate: meta.rate || `${Math.round((row.workCoefficient || 3) * 100)}% (Ngày lễ)`,
+        type: meta.type || "Luật định",
+      };
+    });
+  }, []);
+
+  const persistHolidayToSql = useCallback(async (item: HolidayItem): Promise<boolean> => {
+    const isoDate = parseDdMmYyyyToIso(item.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
+    try {
+      const res = await fetch("/api/cham-cong/ngay-le", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          date: isoDate,
+          name: item.name,
+          workCoefficient: extractCoefficientFromRate(item.rate),
+          isPaid: true,
+          note: JSON.stringify({
+            code: item.code,
+            date: item.date,
+            endDate: item.endDate,
+            days: item.days,
+            rate: item.rate,
+            type: item.type,
+          }).slice(0, 480),
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/cham-cong/ngay-le", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.holidays)) return;
+        if (data.holidays.length > 0) {
+          const mapped = mapSqlRowsToUi(data.holidays as SqlHolidayRow[]);
+          setHolidays(mapped);
+          try {
+            localStorage.setItem("erp_holidays_2026", JSON.stringify(mapped));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [mapSqlRowsToUi]);
 
   const saveHolidays = (items: HolidayItem[]) => {
     setHolidays(items);
@@ -114,7 +221,7 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
     setIsAdding(true);
   };
 
-  const handleSave = (e?: React.FormEvent) => {
+  const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!formName.trim()) {
       showToast("Vui lòng nhập tên ngày lễ!", "error");
@@ -129,22 +236,25 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
     const safeEndDate = formEndDate.trim() || undefined;
 
     if (editingItem) {
-      const updated = holidays.map((h) =>
-        h.id === editingItem.id
-          ? {
-              ...h,
-              code: safeCode,
-              name: formName.trim(),
-              date: formDate.trim(),
-              endDate: safeEndDate,
-              days: Number(formDays) || 1,
-              rate: formRate,
-              type: formType,
-            }
-          : h
-      );
+      const updatedItem: HolidayItem = {
+        ...editingItem,
+        code: safeCode,
+        name: formName.trim(),
+        date: formDate.trim(),
+        endDate: safeEndDate,
+        days: Number(formDays) || 1,
+        rate: formRate,
+        type: formType,
+      };
+      const updated = holidays.map((h) => (h.id === editingItem.id ? updatedItem : h));
       saveHolidays(updated);
-      showToast(`Đã cập nhật ngày lễ "${formName.trim()}"!`, "success");
+      const synced = await persistHolidayToSql(updatedItem);
+      showToast(
+        synced
+          ? `Đã cập nhật ngày lễ "${formName.trim()}" và đồng bộ SQL Server!`
+          : `Đã cập nhật ngày lễ "${formName.trim()}"!`,
+        "success"
+      );
     } else {
       const newItem: HolidayItem = {
         id: `h-${Date.now()}`,
@@ -157,31 +267,39 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
         type: formType,
       };
       saveHolidays([...holidays, newItem]);
-      showToast(`Đã thêm mới ngày lễ "${formName.trim()}"!`, "success");
+      const synced = await persistHolidayToSql(newItem);
+      showToast(
+        synced
+          ? `Đã thêm mới ngày lễ "${formName.trim()}" và lưu SQL Server!`
+          : `Đã thêm mới ngày lễ "${formName.trim()}"!`,
+        "success"
+      );
     }
 
     setIsAdding(false);
     setEditingItem(null);
   };
 
-  const handleDelete = (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Bạn có chắc chắn muốn xóa ngày lễ "${name}" khỏi danh mục hệ thống?`)) {
       const filtered = holidays.filter((h) => h.id !== id);
       saveHolidays(filtered);
+      await fetch(`/api/cham-cong/ngay-le?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
       showToast(`Đã xóa ngày lễ "${name}"!`, "success");
     }
   };
 
-  const handleResetNationalHolidays = () => {
+  const handleResetNationalHolidays = async () => {
     if (
       window.confirm(
         "Khôi phục danh sách các ngày lễ luật định của Quốc Gia năm 2026 (bao gồm ngày nghỉ bù theo Điều 112 Bộ luật Lao động 2019)?"
       )
     ) {
       saveHolidays(DEFAULT_HOLIDAYS_2026);
+      await Promise.all(DEFAULT_HOLIDAYS_2026.map((item) => persistHolidayToSql(item)));
       setIsAdding(false);
       setEditingItem(null);
-      showToast("Đã khôi phục danh mục Ngày Lễ Quốc Gia 2026!", "success");
+      showToast("Đã khôi phục & đồng bộ danh mục Ngày Lễ Quốc Gia 2026!", "success");
     }
   };
 
@@ -206,15 +324,15 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
       {/* 1. HEADER KHAI BÁO NGÀY LỄ */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200/90 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs border border-emerald-200/60 dark:border-emerald-800/60">
+          <div className="size-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs border border-slate-200/80 dark:border-slate-700/80">
             <CalendarPlus size={22} weight="duotone" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                Khai Báo Danh Mục Ngày Lễ & Nghỉ Bù (Năm 2026)
+                Khai Báo Danh Mục Ngày Lễ &amp; Nghỉ Bù (Năm 2026)
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-700">
+              <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80">
                 {holidays.length} dịp lễ • {totalDaysOff} ngày nghỉ
               </span>
             </div>
@@ -229,7 +347,7 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
           <button
             type="button"
             onClick={handleResetNationalHolidays}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-[0.98]"
             title="Khôi phục danh sách các ngày lễ luật định của Quốc Gia năm 2026 (Bao gồm ngày nghỉ bù)"
           >
             <Flag size={15} weight="duotone" className="text-amber-600 dark:text-amber-400" />
@@ -252,12 +370,12 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
       {isAdding && (
         <form
           onSubmit={handleSave}
-          className="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 animate-in fade-in duration-200 space-y-3"
+          className="p-4 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 animate-in fade-in duration-200 space-y-3"
         >
-          <div className="flex items-center justify-between pb-2 border-b border-emerald-200/60 dark:border-emerald-800/60">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-750">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
+              <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                 {editingItem ? `Chỉnh sửa ngày lễ: ${editingItem.name}` : "Khai báo ngày lễ mới năm 2026"}
               </span>
             </div>

@@ -1018,13 +1018,13 @@ export default function SalaryAdvanceManagementPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="p-2.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 rounded-2xl border border-emerald-200 dark:border-emerald-800">
-              <Wallet size={26} weight="bold" />
+            <span className="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl border border-slate-200 dark:border-slate-700">
+              <Wallet size={24} weight="duotone" />
             </span>
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <span>{isElevated ? "Quản Lý Tạm Ứng Tiền Lương (EWA 24/7)" : "Tạm Ứng Tiền Lương (EWA 24/7)"}</span>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   {isElevated ? "Quản Trị Doanh Nghiệp" : "Cá Nhân Nhân Viên"}
                 </span>
               </h1>
@@ -1033,7 +1033,6 @@ export default function SalaryAdvanceManagementPage() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-
           <button
             type="button"
             disabled={!isElevated && kpiStats.myRemainingAdvance <= 0}
@@ -1052,8 +1051,8 @@ export default function SalaryAdvanceManagementPage() {
             }
             className={
               !isElevated && kpiStats.myRemainingAdvance <= 0
-                ? "flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed opacity-75"
-                : "flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition-all cursor-pointer"
+                ? "flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-semibold cursor-not-allowed border border-slate-200 dark:border-slate-700"
+                : "flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 text-xs font-semibold shadow-xs transition-all cursor-pointer border border-slate-900 dark:border-white"
             }
           >
             <Plus size={16} weight="bold" />
@@ -1064,9 +1063,9 @@ export default function SalaryAdvanceManagementPage() {
 
       {/* THÔNG BÁO PHẢN HỒI HÀNH ĐỘNG */}
       {actionSuccessMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in duration-200">
+        <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
-            <CheckCircle size={18} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle size={16} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-semibold">{actionSuccessMessage}</span>
           </div>
           <button onClick={() => setActionSuccessMessage(null)} className="p-1 hover:text-emerald-600 cursor-pointer">
@@ -1076,9 +1075,9 @@ export default function SalaryAdvanceManagementPage() {
       )}
 
       {actionErrorMessage && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in duration-200">
+        <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 text-xs flex items-center justify-between gap-2 shadow-2xs animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={18} weight="fill" className="text-rose-600 dark:text-rose-400 shrink-0" />
+            <AlertTriangle size={16} weight="fill" className="text-rose-600 dark:text-rose-400 shrink-0" />
             <span className="font-semibold">{actionErrorMessage}</span>
           </div>
           <button onClick={() => setActionErrorMessage(null)} className="p-1 hover:text-rose-600 cursor-pointer">
@@ -1092,17 +1091,17 @@ export default function SalaryAdvanceManagementPage() {
         {isElevated ? (
           <>
             {/* KPI ADMIN 1: Tổng hạn mức an toàn */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Tổng trần hạn mức EWA
                 </span>
-                <span className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
                   <ShieldCheck size={18} weight="bold" />
                 </span>
               </div>
               <div className="mt-3">
-                <div className="text-xl sm:text-2xl font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
                   {formatVND(kpiStats.totalEligible)}
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5">70% Lương ngày công tích lũy toàn công ty</p>
@@ -1110,17 +1109,17 @@ export default function SalaryAdvanceManagementPage() {
             </div>
 
             {/* KPI ADMIN 2: Đã duyệt & Giải ngân */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Tổng tiền đã duyệt
                 </span>
-                <span className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
                   <Receipt size={18} weight="bold" />
                 </span>
               </div>
               <div className="mt-3">
-                <div className="text-xl sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
                   {formatVND(kpiStats.totalApproved)}
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5">
@@ -1131,13 +1130,13 @@ export default function SalaryAdvanceManagementPage() {
                       : 0;
                     return (
                       <>
-                        <strong className={ratio >= 70 ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-emerald-600 dark:text-emerald-400"}>
+                        <strong className={ratio >= 70 ? "text-amber-700 dark:text-amber-400 font-bold" : "text-slate-700 dark:text-slate-300 font-semibold"}>
                           {ratio}%
                         </strong>{" "}
                         trần quỹ
                         {ratio >= 70 && (
-                          <span className="ml-1 text-[9px] px-1 py-0.2 rounded-xs bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-0.5">
-                            <AlertTriangle size={10} weight="fill" />
+                          <span className="ml-1 text-[9px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold inline-flex items-center gap-0.5">
+                            <AlertTriangle size={10} weight="fill" className="text-amber-500" />
                             <span>Áp lực cao</span>
                           </span>
                         )}
@@ -1150,17 +1149,17 @@ export default function SalaryAdvanceManagementPage() {
             </div>
 
             {/* KPI ADMIN 3: Đã giải ngân chuyển khoản */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Đã giải ngân (Paid)
                 </span>
-                <span className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400">
+                <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
                   <Bank size={18} weight="bold" />
                 </span>
               </div>
               <div className="mt-3">
-                <div className="text-xl sm:text-2xl font-black font-mono text-teal-600 dark:text-teal-400 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
                   {formatVND(kpiStats.totalDisbursed)}
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5">Đã chuyển khoản VietQR thành công</p>
@@ -1168,18 +1167,20 @@ export default function SalaryAdvanceManagementPage() {
             </div>
 
             {/* KPI ADMIN 4: Đơn chờ duyệt */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Đơn chờ phê duyệt
                 </span>
-                <span className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+                <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
                   <Clock size={18} weight="bold" />
                 </span>
               </div>
               <div className="mt-3">
-                <div className="text-xl sm:text-2xl font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums flex items-baseline gap-2">
-                  <span>{kpiStats.pendingCount}</span>
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white tabular-nums flex items-baseline gap-2">
+                  <span className={kpiStats.pendingCount > 0 ? "text-amber-700 dark:text-amber-400" : "text-slate-900 dark:text-white"}>
+                    {kpiStats.pendingCount}
+                  </span>
                   <span className="text-xs font-semibold text-slate-400">yêu cầu</span>
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5">Cần Kế toán / Admin đối soát</p>
@@ -1189,51 +1190,51 @@ export default function SalaryAdvanceManagementPage() {
         ) : (
           <>
             {/* KPI NHÂN VIÊN 1: Lương tích lũy */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                     Lương công tích lũy
                   </span>
                   <Link
                     href="/cham-cong"
-                    className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-bold hover:underline cursor-pointer py-0.5 px-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold hover:underline cursor-pointer py-0.5 px-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     title="Chuyển sang phân hệ Chấm công để xem chi tiết ngày công"
                   >
                     <CalendarCheck size={13} weight="bold" />
                     <span>Xem bảng công</span>
                   </Link>
                 </div>
-                <div className="text-xl sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-2 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2 tabular-nums">
                   {formatVND(kpiStats.myAccruedSalary)}
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 mt-2">
-                Đã tích lũy: <strong className="text-emerald-600 dark:text-emerald-400">{kpiStats.myAccruedDays} ngày công</strong>
+                Đã tích lũy: <strong className="text-slate-700 dark:text-slate-300 font-semibold">{kpiStats.myAccruedDays} ngày công</strong>
               </p>
             </div>
 
             {/* KPI NHÂN VIÊN 2: Hạn mức tối đa 70% */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                 Hạn mức EWA an toàn (70%)
               </span>
-              <div className="text-xl sm:text-2xl font-black font-mono text-blue-600 dark:text-blue-400 mt-2 tabular-nums">
+              <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2 tabular-nums">
                 {formatVND(kpiStats.myMaxLimit)}
               </div>
               <p className="text-[10px] text-slate-400 mt-0.5">Chống thâm hụt lương cuối tháng</p>
             </div>
 
             {/* KPI NHÂN VIÊN 3: Đã tạm ứng trong tháng */}
-            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+            <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                 Đã tạm ứng trong kỳ
               </span>
-              <div className="text-xl sm:text-2xl font-black font-mono text-amber-600 dark:text-amber-400 mt-2 tabular-nums">
+              <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white mt-2 tabular-nums">
                 {formatVND(kpiStats.myAlreadyAdvanced)}
               </div>
               {kpiStats.myAlreadyAdvanced > kpiStats.myMaxLimit && kpiStats.myMaxLimit > 0 ? (
-                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 flex items-center gap-1">
+                <p className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold mt-0.5 flex items-center gap-1">
                   <AlertTriangle size={12} weight="fill" className="shrink-0 text-amber-500" />
                   <span>Vượt trần an toàn ({formatVND(kpiStats.myMaxLimit)})</span>
                 </p>
@@ -1242,12 +1243,12 @@ export default function SalaryAdvanceManagementPage() {
               )}
             </div>
 
-            {/* KPI NHÂN VIÊN 4: Còn có thể ứng ngay */}
+            {/* KPI NHÂN VIÊN 4: Còn có thể ứng ngay - Enterprise Dark Hero Card */}
             {kpiStats.myRemainingAdvance >= 50000 ? (
-              <div className="p-4 rounded-3xl bg-emerald-600 text-white shadow-md shadow-emerald-600/25 flex flex-col justify-between">
+              <div className="p-4 rounded-3xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 border border-slate-900 dark:border-white shadow-xs flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider block">
+                    <span className="text-[11px] font-semibold text-slate-300 dark:text-slate-600 uppercase tracking-wider block">
                       Có thể tạm ứng ngay
                     </span>
                     <button
@@ -1257,28 +1258,28 @@ export default function SalaryAdvanceManagementPage() {
                         setActionSuccessMessage(null);
                         setActionErrorMessage(null);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white text-slate-900 hover:bg-slate-100 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 text-xs font-semibold shadow-2xs active:scale-95 transition-all cursor-pointer"
                       title="Nộp đơn tạm ứng khoản tiền này ngay"
                     >
                       <Plus size={13} weight="bold" />
                       <span>Ứng ngay</span>
                     </button>
                   </div>
-                  <div className="text-xl sm:text-2xl font-black font-mono mt-2 tabular-nums">
+                  <div className="text-xl sm:text-2xl font-bold font-mono mt-2 tabular-nums text-white dark:text-slate-900">
                     {formatVND(kpiStats.myRemainingAdvance)}
                   </div>
                 </div>
-                <p className="text-[10px] text-emerald-100/90 mt-2">Giải ngân VietQR tự động 24/7</p>
+                <p className="text-[10px] text-slate-300 dark:text-slate-600 mt-2">Giải ngân VietQR tự động 24/7</p>
               </div>
             ) : (
-              <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+              <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Có thể tạm ứng ngay
                 </span>
-                <div className="text-xl sm:text-2xl font-black font-mono text-slate-400 dark:text-slate-500 mt-2 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-slate-400 dark:text-slate-500 mt-2 tabular-nums">
                   {formatVND(0)}
                 </div>
-                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 flex items-center gap-1">
+                <p className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold mt-0.5 flex items-center gap-1">
                   <AlertTriangle size={12} weight="fill" className="shrink-0 text-amber-500" />
                   <span>Đã hết hạn mức ứng kỳ này • Phục hồi khi có thêm công</span>
                 </p>
@@ -1289,7 +1290,7 @@ export default function SalaryAdvanceManagementPage() {
       </div>
 
       {/* 3. BỘ LỌC TÌM KIẾM & PHÒNG BAN */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         {/* TABS TRẠNG THÁI */}
         <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {[
@@ -1303,21 +1304,21 @@ export default function SalaryAdvanceManagementPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 statusFilter === tab.id
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-bold"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
               <span>{tab.label}</span>
               {typeof tab.count === "number" && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                     tab.isPending && tab.count > 0
-                      ? "bg-amber-500 text-white"
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
                       : statusFilter === tab.id
-                      ? "bg-slate-700 text-slate-200 dark:bg-slate-300 dark:text-slate-800"
-                      : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                      ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700"
                   }`}
                 >
                   {tab.count}
@@ -1334,7 +1335,7 @@ export default function SalaryAdvanceManagementPage() {
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-1 focus:ring-slate-400/30 focus:border-slate-500 cursor-pointer shadow-2xs"
               title="Lọc theo phòng ban"
             >
               <option value="all">Tất cả phòng ban</option>
@@ -1350,7 +1351,7 @@ export default function SalaryAdvanceManagementPage() {
           <select
             value={monthFilter}
             onChange={(e) => handleMonthChange(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-1 focus:ring-slate-400/30 focus:border-slate-500 cursor-pointer shadow-2xs"
             title="Lọc theo kỳ lương tháng"
           >
             <option value="all">Tất cả các tháng</option>
@@ -1368,7 +1369,7 @@ export default function SalaryAdvanceManagementPage() {
               type="date"
               value={dateFilter}
               onChange={(e) => handleDateChange(e.target.value)}
-              className="pl-7 pr-7 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              className="pl-7 pr-7 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-hidden focus:ring-1 focus:ring-slate-400/30 focus:border-slate-500 cursor-pointer shadow-2xs"
               title="Lọc theo ngày tạo đơn"
             />
             {dateFilter && (
@@ -1386,12 +1387,12 @@ export default function SalaryAdvanceManagementPage() {
       </div>
 
       {/* 4. BẢNG DANH SÁCH YÊU CẦU TẠM ỨNG LƯƠNG */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[220px]">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden min-h-[220px]">
         {/* VIEW 1: TRÊN MÁY TÍNH (Bảng Table đa cột) */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 <th className="py-3 px-4">Mã Đơn / GD</th>
                 <th className="py-3 px-4">{isElevated ? "Nhân Viên" : "Mục Đích / Lý Do Ứng"}</th>
                 <th className="py-3 px-4">Công Tích Lũy &amp; Hạn Mức</th>
@@ -1406,7 +1407,7 @@ export default function SalaryAdvanceManagementPage() {
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">
-                    <RefreshCw size={24} className="animate-spin mx-auto text-emerald-600 mb-2" />
+                    <RefreshCw size={24} className="animate-spin mx-auto text-slate-500 mb-2" />
                     <span>Đang nạp danh sách tạm ứng EWA...</span>
                   </td>
                 </tr>
@@ -1436,8 +1437,8 @@ export default function SalaryAdvanceManagementPage() {
                       }
                       className={
                         !isElevated && kpiStats.myRemainingAdvance <= 0
-                          ? "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-bold text-xs cursor-not-allowed opacity-75"
-                          : "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+                          ? "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-semibold text-xs cursor-not-allowed border border-slate-200 dark:border-slate-700"
+                          : "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs transition-all shadow-xs cursor-pointer border border-slate-900 dark:border-white"
                       }
                     >
                       <Plus size={14} weight="bold" />
@@ -1459,7 +1460,7 @@ export default function SalaryAdvanceManagementPage() {
                     >
                       {/* Mã đơn & Ngày gửi */}
                       <td className="py-3.5 px-4">
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200 block">
+                        <span className="font-mono font-bold text-slate-900 dark:text-white block tabular-nums">
                           {formatAdvanceTxnCode(adv)}
                         </span>
                         <span className="text-[10px] text-slate-400">
@@ -1471,14 +1472,14 @@ export default function SalaryAdvanceManagementPage() {
                       <td className="py-3.5 px-4">
                         {isElevated ? (
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-xs shrink-0 border border-slate-200/80 dark:border-slate-700">
                               {adv.employee_name.charAt(0)}
                             </div>
                             <div className="min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-white block truncate">
+                              <span className="font-semibold text-slate-900 dark:text-white block truncate">
                                 {adv.employee_name}
                               </span>
-                              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate font-mono">
                                 {adv.employee_code} • {adv.department}
                               </span>
                               <span className="text-[10px] text-slate-400 dark:text-slate-500 italic block truncate mt-0.5" title={adv.reason}>
@@ -1488,7 +1489,7 @@ export default function SalaryAdvanceManagementPage() {
                           </div>
                         ) : (
                           <div className="min-w-0 max-w-[240px]">
-                            <span className="font-bold text-slate-800 dark:text-slate-200 block truncate text-xs" title={adv.reason}>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 block truncate text-xs" title={adv.reason}>
                               {adv.reason || "Chi phí sinh hoạt phát sinh"}
                             </span>
                             <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate mt-0.5">
@@ -1501,9 +1502,9 @@ export default function SalaryAdvanceManagementPage() {
                       {/* Công tích lũy & Hạn mức */}
                       <td className="py-3.5 px-4">
                         <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                          Công: <strong className="text-emerald-600 dark:text-emerald-400">{adv.accrued_days} ngày</strong>
+                          Công: <strong className="text-slate-900 dark:text-white font-mono">{adv.accrued_days} ngày</strong>
                         </span>
-                        <span className="text-[11px] text-slate-400 font-mono">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           Trần EWA: {formatVND(adv.max_advance_limit)}
                         </span>
                       </td>
@@ -1511,7 +1512,7 @@ export default function SalaryAdvanceManagementPage() {
                       {/* Số tiền yêu cầu & Số tiền duyệt */}
                       <td className="py-3.5 px-4">
                         <div className="font-mono">
-                          <span className="font-extrabold text-sm text-slate-900 dark:text-white block">
+                          <span className="font-bold text-sm text-slate-900 dark:text-white block tabular-nums">
                             {formatVND(adv.approved_amount ?? adv.advance_amount)}
                           </span>
                           {adv.approved_amount !== undefined &&
@@ -1524,25 +1525,25 @@ export default function SalaryAdvanceManagementPage() {
                           {adv.max_advance_limit > 0 ? (
                             (adv.approved_amount ?? adv.advance_amount) > adv.max_advance_limit ? (
                               <span
-                                className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 px-1.5 py-0.5 rounded-xs mt-0.5"
+                                className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-1.5 py-0.5 rounded-sm mt-0.5"
                                 title="Cảnh báo: Khoản tạm ứng vượt trần 70% công tích lũy, có nguy cơ nợ khó đòi!"
                               >
-                                <AlertTriangle size={10} weight="fill" className="shrink-0" />
+                                <AlertTriangle size={10} weight="fill" className="shrink-0 text-rose-500" />
                                 <span>Vượt trần 70%</span>
                               </span>
                             ) : (adv.approved_amount ?? adv.advance_amount) === adv.max_advance_limit ? (
                               <span
-                                className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded-xs mt-0.5"
+                                className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded-sm mt-0.5"
                                 title="Khoản tạm ứng đã chạm trần tối đa 70% của ngày công tích lũy"
                               >
-                                <Clock size={10} weight="bold" className="shrink-0" />
+                                <Clock size={10} weight="bold" className="shrink-0 text-amber-500" />
                                 <span>Chạm trần (70%)</span>
                               </span>
                             ) : (
                               <span
-                                className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded-xs mt-0.5"
+                                className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-sm mt-0.5"
                               >
-                                <CheckCircle size={10} weight="fill" className="shrink-0" />
+                                <CheckCircle size={10} weight="fill" className="shrink-0 text-slate-500 dark:text-slate-400" />
                                 <span>An toàn (&le; 70%)</span>
                               </span>
                             )
@@ -1552,17 +1553,17 @@ export default function SalaryAdvanceManagementPage() {
 
                       {/* Kỳ khấu trừ & Phí */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 mb-0.5">
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 mb-0.5 border border-slate-200/80 dark:border-slate-700">
                           {adv.recovery_period === "two_months" ? "Chia 2 kỳ liên tiếp" : `Trừ Tháng ${adv.month.slice(5)}/${adv.month.slice(0, 4)}`}
                         </span>
-                        <span className="block text-[10px] text-slate-400">
+                        <span className="block text-[10px] text-slate-400 font-mono">
                           Phí: {adv.fee_amount ? `${formatVND(adv.fee_amount)} (${adv.fee_payer === "employee" ? "Trừ NV" : "Cty chịu"})` : "Miễn phí"}
                         </span>
                       </td>
 
                       {/* Tài khoản thụ hưởng (Đồng bộ thời gian thực với Tài khoản nhân viên) */}
                       <td className="py-3.5 px-4">
-                        <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 block">
                           {getEffectiveEmployeeBank(adv).bankName}
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400 text-[11px] block">
@@ -1576,20 +1577,20 @@ export default function SalaryAdvanceManagementPage() {
                       {/* Trạng thái */}
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide border ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide border ${
                             isPending
-                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                               : isApproved
-                              ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                              ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                               : isDisbursed
-                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                              : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                              ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 font-bold"
+                              : "bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800"
                           }`}
                         >
-                          {isPending && <Clock size={12} weight="bold" />}
-                          {isApproved && <Check size={12} weight="bold" />}
-                          {isDisbursed && <CheckCircle size={12} weight="fill" />}
-                          {isRejected && <X size={12} weight="bold" />}
+                          {isPending && <Clock size={11} weight="bold" className="text-amber-600" />}
+                          {isApproved && <Check size={11} weight="bold" className="text-slate-600 dark:text-slate-300" />}
+                          {isDisbursed && <CheckCircle size={11} weight="fill" className="text-slate-600 dark:text-slate-300" />}
+                          {isRejected && <X size={11} weight="bold" className="text-rose-600" />}
                           <span>
                             {isPending
                               ? "Chờ duyệt"
@@ -1613,7 +1614,7 @@ export default function SalaryAdvanceManagementPage() {
                                 type="button"
                                 onClick={() => setQrModalAdvance(adv)}
                                 title="Bắn tiền / Chi trả VietQR 3 giây cho nhân viên"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold text-xs shadow-xs shadow-emerald-600/25 transition-all cursor-pointer min-h-[34px] shrink-0"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs shadow-xs transition-all cursor-pointer min-h-[34px] shrink-0 border border-slate-900 dark:border-white"
                               >
                                 <QrCode size={15} weight="bold" />
                                 <span>Chi trả VietQR</span>
@@ -1645,7 +1646,7 @@ export default function SalaryAdvanceManagementPage() {
                                 type="button"
                                 onClick={() => handleOpenEditModal(adv)}
                                 title={isElevated ? "Phê duyệt đơn tạm ứng" : "Chỉnh sửa đơn tạm ứng"}
-                                className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer min-h-[34px]"
+                                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs transition-all shadow-xs flex items-center gap-1.5 cursor-pointer min-h-[34px] border border-slate-900 dark:border-white"
                               >
                                 {isElevated ? <CheckCircle size={15} weight="bold" /> : <PencilSimple size={14} weight="bold" />}
                                 <span>{isElevated ? "Duyệt đơn" : "Sửa"}</span>
@@ -1658,7 +1659,7 @@ export default function SalaryAdvanceManagementPage() {
                                 type="button"
                                 onClick={() => setQrModalAdvance(adv)}
                                 title="Xem lại mã VietQR / Hóa đơn đã giải ngân"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-all cursor-pointer min-h-[34px]"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-750 transition-all cursor-pointer min-h-[34px] shadow-2xs"
                               >
                                 <QrCode size={14} weight="bold" />
                                 <span>Xem QR</span>
@@ -1679,7 +1680,7 @@ export default function SalaryAdvanceManagementPage() {
                               type="button"
                               onClick={() => handleOpenEditModal(adv)}
                               title="Xem chi tiết đơn tạm ứng"
-                              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer min-h-[34px]"
+                              className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer min-h-[34px] shadow-2xs"
                             >
                               <Eye size={14} weight="bold" />
                               <span>Chi tiết</span>
@@ -1695,7 +1696,7 @@ export default function SalaryAdvanceManagementPage() {
                                 setEditStatus("rejected");
                               }}
                               title="Từ chối yêu cầu tạm ứng này (Lưu vết kiểm toán)"
-                              className="px-2 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 min-h-[34px]"
+                              className="px-2 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 min-h-[34px]"
                             >
                               <X size={14} weight="bold" />
                               <span>Từ chối</span>
@@ -1706,7 +1707,7 @@ export default function SalaryAdvanceManagementPage() {
                                 type="button"
                                 onClick={() => setDeletingAdvance(adv)}
                                 title="Xóa bỏ yêu cầu tạm ứng này"
-                                className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 hover:text-rose-700 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
+                                className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 hover:text-rose-800 transition-all cursor-pointer inline-flex items-center justify-center min-w-[34px] min-h-[34px]"
                               >
                                 <Trash size={15} weight="bold" />
                               </button>
@@ -1726,7 +1727,7 @@ export default function SalaryAdvanceManagementPage() {
         <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800 p-3 space-y-3">
           {loading ? (
             <div className="py-12 text-center text-slate-400">
-              <RefreshCw size={24} className="animate-spin mx-auto text-emerald-600 mb-2" />
+              <RefreshCw size={24} className="animate-spin mx-auto text-slate-500 mb-2" />
               <span>Đang nạp danh sách tạm ứng EWA...</span>
             </div>
           ) : filteredAdvances.length === 0 ? (
@@ -1747,8 +1748,8 @@ export default function SalaryAdvanceManagementPage() {
                 }}
                 className={
                   !isElevated && kpiStats.myRemainingAdvance <= 0
-                    ? "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-bold text-xs cursor-not-allowed opacity-75"
-                    : "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+                    ? "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 font-semibold text-xs cursor-not-allowed border border-slate-200 dark:border-slate-700"
+                    : "mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs transition-all shadow-xs cursor-pointer border border-slate-900 dark:border-white"
                 }
               >
                 <Plus size={14} weight="bold" />
@@ -1774,7 +1775,7 @@ export default function SalaryAdvanceManagementPage() {
                   {/* Header thẻ: Ngày tạo + Trạng thái */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200 truncate">
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-white truncate tabular-nums">
                         {formatAdvanceTxnCode(adv)}
                       </span>
                       <span className="text-[10px] text-slate-400 font-medium shrink-0">
@@ -1783,20 +1784,20 @@ export default function SalaryAdvanceManagementPage() {
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide border shrink-0 ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide border shrink-0 ${
                         isPending
-                          ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                          ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                           : isApproved
-                          ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                          ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                           : isDisbursed
-                          ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                          : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                          ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 font-bold"
+                          : "bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800"
                       }`}
                     >
-                      {isPending && <Clock size={11} weight="bold" />}
-                      {isApproved && <Check size={11} weight="bold" />}
-                      {isDisbursed && <CheckCircle size={11} weight="fill" />}
-                      {isRejected && <X size={11} weight="bold" />}
+                      {isPending && <Clock size={11} weight="bold" className="text-amber-600" />}
+                      {isApproved && <Check size={11} weight="bold" className="text-slate-600 dark:text-slate-300" />}
+                      {isDisbursed && <CheckCircle size={11} weight="fill" className="text-slate-600 dark:text-slate-300" />}
+                      {isRejected && <X size={11} weight="bold" className="text-rose-600" />}
                       <span>
                         {isPending
                           ? "Chờ duyệt"
@@ -1816,7 +1817,7 @@ export default function SalaryAdvanceManagementPage() {
                         Số tiền tạm ứng:
                       </span>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-lg font-black font-mono text-slate-900 dark:text-white tabular-nums">
+                        <span className="text-lg font-bold font-mono text-slate-900 dark:text-white tabular-nums">
                           {formatVND(approvedAmt)}
                         </span>
                         {adv.approved_amount !== undefined &&
@@ -1831,18 +1832,18 @@ export default function SalaryAdvanceManagementPage() {
 
                     <div className="text-right">
                       {isOverLimit ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-lg">
-                          <AlertTriangle size={11} weight="fill" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-lg">
+                          <AlertTriangle size={11} weight="fill" className="text-rose-500" />
                           <span>Vượt trần 70%</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-lg">
-                          <CheckCircle size={11} weight="fill" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg">
+                          <CheckCircle size={11} weight="fill" className="text-slate-500 dark:text-slate-400" />
                           <span>An toàn</span>
                         </span>
                       )}
                       <span className="text-[10px] text-slate-400 block font-mono mt-0.5">
-                        Công: <strong className="text-emerald-600 dark:text-emerald-400">{adv.accrued_days} ngày</strong> (Trần: {formatVND(adv.max_advance_limit)})
+                        Công: <strong className="text-slate-700 dark:text-slate-300 font-semibold">{adv.accrued_days} ngày</strong> (Trần: {formatVND(adv.max_advance_limit)})
                       </span>
                     </div>
                   </div>
@@ -1858,7 +1859,7 @@ export default function SalaryAdvanceManagementPage() {
 
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/50 dark:border-slate-800/50">
                       <span className="text-slate-500 dark:text-slate-400 text-[11px] flex items-center gap-1 shrink-0">
-                        <Bank size={13} className="text-emerald-600 dark:text-emerald-400" />
+                        <Bank size={13} className="text-slate-500 dark:text-slate-400" />
                         <span>Nhận về:</span>
                       </span>
                       <span className="font-mono text-slate-800 dark:text-slate-200 font-bold truncate text-[11px]">
@@ -1872,7 +1873,7 @@ export default function SalaryAdvanceManagementPage() {
                     <span>
                       {adv.recovery_period === "two_months" ? "Chia 2 kỳ liên tiếp" : `Trừ lương T${adv.month.slice(5)}/${adv.month.slice(0, 4)}`} • {adv.fee_amount ? `${formatVND(adv.fee_amount)}` : "Miễn phí"}
                     </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                       <span>Xem chi tiết</span>
                       <CaretRight size={12} weight="bold" />
                     </span>
@@ -1886,7 +1887,7 @@ export default function SalaryAdvanceManagementPage() {
         {/* Thanh ghi chú chân bảng chuẩn nghiệp vụ đối soát */}
         <div className="py-2.5 px-4 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck size={14} weight="bold" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <ShieldCheck size={14} weight="bold" className="text-slate-500 dark:text-slate-400 shrink-0" />
             <span>Khoản tạm ứng EWA được tự động đối soát và khấu trừ vào kỳ lương Tháng {currentMonthStr.slice(5)}/{currentMonthStr.slice(0, 4)}.</span>
           </div>
           <span className="text-[10px] text-slate-400 font-medium">Hệ thống Quản trị &amp; Đối soát TAS-ERP</span>
@@ -1903,7 +1904,7 @@ export default function SalaryAdvanceManagementPage() {
             {/* MODAL HEADER */}
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/80">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
+                <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center border border-slate-200 dark:border-slate-700">
                   <Wallet size={22} weight="bold" />
                 </div>
                 <div>
@@ -1936,12 +1937,12 @@ export default function SalaryAdvanceManagementPage() {
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
                 <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-700 gap-2 sm:gap-0 text-slate-800 dark:text-slate-200 font-semibold">
                   <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:pr-4">
-                    <CalendarCheck size={16} className="text-emerald-600 shrink-0" />
+                    <CalendarCheck size={16} className="text-slate-600 dark:text-slate-400 shrink-0" />
                     <span>Công tích lũy: <strong>{editingAdvance.accrued_days} ngày</strong></span>
                   </div>
                   <div className="flex items-center justify-center sm:justify-end gap-1.5 sm:pl-4 pt-1 sm:pt-0">
-                    <ShieldCheck size={16} className="text-blue-600 shrink-0" />
-                    <span>Hạn mức khả dụng: <strong className="font-mono text-emerald-700 dark:text-emerald-400">{formatVND(editingAdvance.max_advance_limit)}</strong></span>
+                    <ShieldCheck size={16} className="text-slate-600 dark:text-slate-400 shrink-0" />
+                    <span>Hạn mức khả dụng: <strong className="font-mono font-bold text-slate-900 dark:text-white">{formatVND(editingAdvance.max_advance_limit)}</strong></span>
                   </div>
                 </div>
               </div>
@@ -1961,7 +1962,7 @@ export default function SalaryAdvanceManagementPage() {
                         disabled={!isElevated && editingAdvance.status !== "pending"}
                         value={editAmount === 0 ? "0" : formatDotNumber(editAmount)}
                         onChange={(e) => setEditAmount(parseDotNumber(e.target.value))}
-                        className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-bold text-sm text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                        className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-bold text-sm text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 font-mono">
                         đ
@@ -1982,8 +1983,8 @@ export default function SalaryAdvanceManagementPage() {
                             <span>Vượt trần 70%</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-lg">
-                            <CheckCircle size={11} weight="fill" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-lg">
+                            <CheckCircle size={11} weight="bold" className="text-slate-500 dark:text-slate-400" />
                             <span>An toàn (&le; 70%)</span>
                           </span>
                         )
@@ -1996,7 +1997,7 @@ export default function SalaryAdvanceManagementPage() {
                         disabled={!isElevated}
                         value={editApprovedAmount === 0 ? "0" : formatDotNumber(editApprovedAmount)}
                         onChange={(e) => setEditApprovedAmount(parseDotNumber(e.target.value))}
-                        className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-black text-sm text-emerald-600 dark:text-emerald-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                        className="w-full py-2 px-3 pr-8 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono font-bold text-sm text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 font-mono">
                         đ
@@ -2016,7 +2017,7 @@ export default function SalaryAdvanceManagementPage() {
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}
                     placeholder="Nhập lý do tạm ứng..."
-                    className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/80 disabled:cursor-not-allowed disabled:text-slate-500"
+                    className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/80 disabled:cursor-not-allowed disabled:text-slate-500"
                   />
                 </div>
 
@@ -2031,7 +2032,7 @@ export default function SalaryAdvanceManagementPage() {
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       placeholder="Ghi chú thêm về điều kiện hoàn ứng, chứng từ đính kèm hoặc đối soát..."
-                      className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 resize-none"
+                      className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500 resize-none"
                     />
                   </div>
                 )}
@@ -2042,26 +2043,26 @@ export default function SalaryAdvanceManagementPage() {
                     Kỳ khấu trừ lương:
                   </label>
                   <div className="flex items-center gap-6">
-                    <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200">
                       <input
                         type="radio"
                         name="recovery"
                         disabled={!isElevated && editingAdvance.status !== "pending"}
                         checked={editRecoveryPeriod === "current_month"}
                         onChange={() => setEditRecoveryPeriod("current_month")}
-                        className="text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        className="accent-slate-900 text-slate-900 focus:ring-slate-500 cursor-pointer"
                       />
                       <span>Tháng {editingAdvance.month.slice(5)}/{editingAdvance.month.slice(0, 4)} (Toàn bộ)</span>
                     </label>
 
-                    <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800 dark:text-slate-200">
                       <input
                         type="radio"
                         name="recovery"
                         disabled={!isElevated && editingAdvance.status !== "pending"}
                         checked={editRecoveryPeriod === "two_months"}
                         onChange={() => setEditRecoveryPeriod("two_months")}
-                        className="text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        className="accent-slate-900 text-slate-900 focus:ring-slate-500 cursor-pointer"
                       />
                       <span>Chia 2 kỳ liên tiếp (Mỗi kỳ 50%)</span>
                     </label>
@@ -2070,7 +2071,7 @@ export default function SalaryAdvanceManagementPage() {
               </div>
 
               {/* KHỐI 3: THÔNG TIN GIẢI NGÂN & VIETQR */}
-              <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
@@ -2088,32 +2089,32 @@ export default function SalaryAdvanceManagementPage() {
                     <button
                       type="button"
                       onClick={() => setQrModalAdvance(editingAdvance)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-50 shadow-2xs transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-semibold text-xs border border-slate-900 dark:border-white shadow-xs transition-all cursor-pointer"
                     >
                       <QrCode size={16} weight="bold" />
                       <span>Tạo mã VietQR chuyển khoản</span>
                     </button>
                   ) : (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold">
                       {editingAdvance.status === "disbursed" ? (
                         <>
-                          <CheckCircle size={15} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <CheckCircle size={15} weight="bold" className="text-slate-600 dark:text-slate-300 shrink-0" />
                           <span>Đã giải ngân VietQR thành công</span>
                         </>
                       ) : editingAdvance.status === "approved" ? (
                         <>
-                          <Clock size={15} weight="bold" className="text-blue-600 dark:text-blue-400 shrink-0" />
+                          <Clock size={15} weight="bold" className="text-slate-600 dark:text-slate-300 shrink-0" />
                           <span>Chờ Kế toán chuyển khoản VietQR 24/7</span>
                         </>
                       ) : editingAdvance.status === "pending" ? (
                         <>
-                          <Clock size={15} weight="bold" className="text-amber-600 dark:text-amber-400 shrink-0" />
-                          <span>Đang chờ Kế toán / Ban giám đốc duyệt</span>
+                          <Clock size={15} weight="bold" className="text-amber-700 dark:text-amber-400 shrink-0" />
+                          <span className="text-amber-800 dark:text-amber-300">Đang chờ Kế toán / Ban giám đốc duyệt</span>
                         </>
                       ) : (
                         <>
                           <X size={15} weight="bold" className="text-rose-600 dark:text-rose-400 shrink-0" />
-                          <span>Đơn không được phê duyệt</span>
+                          <span className="text-rose-700 dark:text-rose-300">Đơn không được phê duyệt</span>
                         </>
                       )}
                     </div>
@@ -2122,7 +2123,7 @@ export default function SalaryAdvanceManagementPage() {
 
                 {/* Phí xử lý giao dịch */}
                 {isElevated && (
-                  <div className="pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 grid sm:grid-cols-2 gap-3">
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-700 grid sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                         Phí xử lý giao dịch EWA:
@@ -2132,7 +2133,7 @@ export default function SalaryAdvanceManagementPage() {
                         inputMode="numeric"
                         value={editFeeAmount === 0 ? "0" : formatDotNumber(editFeeAmount)}
                         onChange={(e) => setEditFeeAmount(parseDotNumber(e.target.value))}
-                        className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono text-xs"
+                        className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-mono text-xs focus:ring-slate-400/30 focus:border-slate-500"
                       />
                     </div>
                     <div>
@@ -2142,7 +2143,7 @@ export default function SalaryAdvanceManagementPage() {
                       <select
                         value={editFeePayer}
                         onChange={(e) => setEditFeePayer(e.target.value as "company" | "employee")}
-                        className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs cursor-pointer"
+                        className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs cursor-pointer focus:ring-slate-400/30 focus:border-slate-500"
                       >
                         <option value="company">Công ty chịu phí</option>
                         <option value="employee">Trừ vào tiền nhận của nhân viên</option>
@@ -2153,7 +2154,7 @@ export default function SalaryAdvanceManagementPage() {
 
                 <div className="flex justify-between items-center text-xs font-bold text-slate-700 dark:text-slate-200 pt-1">
                   <span>Số tiền thực chuyển khoản (Net Disbursed):</span>
-                  <span className="font-mono text-base text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono text-base font-bold text-slate-900 dark:text-white">
                     {formatVND(computedNetDisbursed)}
                   </span>
                 </div>
@@ -2169,7 +2170,7 @@ export default function SalaryAdvanceManagementPage() {
                     <select
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value as "pending" | "approved" | "disbursed" | "rejected")}
-                      className="py-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-bold text-xs text-slate-800 dark:text-slate-100 cursor-pointer focus:ring-2 focus:ring-emerald-500"
+                      className="py-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-bold text-xs text-slate-800 dark:text-slate-100 cursor-pointer focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500"
                     >
                       <option value="pending">Chờ duyệt (Pending)</option>
                       <option value="approved">Đã duyệt (Approved)</option>
@@ -2247,7 +2248,7 @@ export default function SalaryAdvanceManagementPage() {
                       return (
                         <div key={log.id} className="pb-1.5 border-b border-slate-200/60 dark:border-slate-700/60 last:border-b-0 last:pb-0">
                           <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="font-bold text-slate-900 dark:text-white">
                               [{roleDisplay}] {log.user_name}
                             </span>
                             <span className="text-[10px] text-slate-400 font-mono">
@@ -2275,7 +2276,7 @@ export default function SalaryAdvanceManagementPage() {
                 <button
                   type="button"
                   onClick={() => setEditingAdvance(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -2287,7 +2288,7 @@ export default function SalaryAdvanceManagementPage() {
                       setEditingAdvance(null);
                       setDeletingAdvance(target);
                     }}
-                    className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <Trash size={14} weight="bold" />
                     <span>Hủy / Xóa đơn này</span>
@@ -2300,7 +2301,7 @@ export default function SalaryAdvanceManagementPage() {
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={savingEdit}
-                  className="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 text-xs font-semibold border border-slate-900 dark:border-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {savingEdit ? (
                     <RefreshCw size={14} className="animate-spin" />
@@ -2322,7 +2323,7 @@ export default function SalaryAdvanceManagementPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-800 shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-200 dark:border-rose-800 shrink-0">
                 <Trash size={24} weight="bold" />
               </div>
               <div>
@@ -2344,7 +2345,7 @@ export default function SalaryAdvanceManagementPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Số tiền tạm ứng:</span>
-                <span className="font-black font-mono text-rose-600 dark:text-rose-400">
+                <span className="font-bold font-mono text-rose-600 dark:text-rose-400">
                   {formatVND(deletingAdvance.advance_amount)}
                 </span>
               </div>
@@ -2356,7 +2357,7 @@ export default function SalaryAdvanceManagementPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Trạng thái hiện tại:</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">
+                <span className="font-bold text-amber-700 dark:text-amber-400">
                   {deletingAdvance.status === "pending" ? "Chờ duyệt" : deletingAdvance.status === "approved" ? "Đã duyệt" : deletingAdvance.status === "disbursed" ? "Đã giải ngân" : "Từ chối"}
                 </span>
               </div>
@@ -2368,7 +2369,7 @@ export default function SalaryAdvanceManagementPage() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => handleCancelAdvance(deletingAdvance)}
-                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-300/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 font-semibold text-xs shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <X size={16} weight="bold" />
                 <span>Hủy bỏ yêu cầu này (Chuyển sang Từ chối)</span>
@@ -2379,7 +2380,7 @@ export default function SalaryAdvanceManagementPage() {
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs border border-rose-700 shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? (
                   <RefreshCw size={15} className="animate-spin" />
@@ -2395,7 +2396,7 @@ export default function SalaryAdvanceManagementPage() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingAdvance(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-all cursor-pointer"
               >
                 Đóng (Quay lại)
               </button>
@@ -2418,7 +2419,7 @@ export default function SalaryAdvanceManagementPage() {
             </button>
 
             <div className="space-y-1">
-              <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 VietQR Chuẩn NAPAS 247
               </span>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white pt-1">
@@ -2430,7 +2431,7 @@ export default function SalaryAdvanceManagementPage() {
             </div>
 
             {/* HÌNH ẢNH MÃ VIETQR TỰ ĐỘNG SINH */}
-            <div className="p-3 bg-white rounded-2xl border-2 border-emerald-500/30 shadow-inner flex flex-col items-center justify-center max-w-[280px] mx-auto">
+            <div className="p-3 bg-white rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs flex flex-col items-center justify-center max-w-[280px] mx-auto">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={generateVietQrUrl(qrModalAdvance)}
@@ -2454,7 +2455,7 @@ export default function SalaryAdvanceManagementPage() {
                   </span>
                   <button
                     onClick={() => handleCopyText(getEffectiveEmployeeBank(qrModalAdvance).bankAccountNumber, "Số tài khoản")}
-                    className="p-1 hover:text-emerald-600 text-slate-400 cursor-pointer"
+                    className="p-1 hover:text-slate-700 dark:hover:text-slate-200 text-slate-400 cursor-pointer"
                   >
                     <Copy size={13} />
                   </button>
@@ -2471,7 +2472,7 @@ export default function SalaryAdvanceManagementPage() {
               <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-700">
                 <span className="text-slate-400">Số tiền chuyển:</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono font-bold text-base text-slate-900 dark:text-white">
                     {formatVND(qrModalAdvance.net_disbursed_amount || qrModalAdvance.approved_amount || qrModalAdvance.advance_amount)}
                   </span>
                   <button
@@ -2481,7 +2482,7 @@ export default function SalaryAdvanceManagementPage() {
                         "Số tiền"
                       )
                     }
-                    className="p-1 hover:text-emerald-600 text-slate-400 cursor-pointer"
+                    className="p-1 hover:text-slate-700 dark:hover:text-slate-200 text-slate-400 cursor-pointer"
                   >
                     <Copy size={13} />
                   </button>
@@ -2501,7 +2502,7 @@ export default function SalaryAdvanceManagementPage() {
                         "Nội dung chuyển khoản"
                       )
                     }
-                    className="p-1 hover:text-emerald-600 text-slate-400 cursor-pointer"
+                    className="p-1 hover:text-slate-700 dark:hover:text-slate-200 text-slate-400 cursor-pointer"
                   >
                     <Copy size={13} />
                   </button>
@@ -2510,7 +2511,7 @@ export default function SalaryAdvanceManagementPage() {
             </div>
 
             {copyFeedback && (
-              <p className="text-xs text-emerald-600 font-bold animate-in fade-in">
+              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium animate-in fade-in">
                 {copyFeedback}
               </p>
             )}
@@ -2520,7 +2521,7 @@ export default function SalaryAdvanceManagementPage() {
                 <button
                   type="button"
                   onClick={() => setQrModalAdvance(null)}
-                  className="w-full sm:w-1/3 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                  className="w-full sm:w-1/3 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -2528,7 +2529,7 @@ export default function SalaryAdvanceManagementPage() {
                   type="button"
                   disabled={isDisbursing}
                   onClick={() => handleConfirmDisbursement(qrModalAdvance)}
-                  className="w-full sm:w-2/3 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  className="w-full sm:w-2/3 py-2.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-xl text-xs font-semibold border border-slate-900 dark:border-white shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                 >
                   {isDisbursing ? (
                     <>
@@ -2537,7 +2538,7 @@ export default function SalaryAdvanceManagementPage() {
                     </>
                   ) : (
                     <>
-                      <CheckCircle size={16} weight="fill" />
+                      <CheckCircle size={16} weight="bold" />
                       <span>Xác nhận Đã giải ngân (Paid)</span>
                     </>
                   )}
@@ -2547,7 +2548,7 @@ export default function SalaryAdvanceManagementPage() {
               <button
                 type="button"
                 onClick={() => setQrModalAdvance(null)}
-                className="w-full py-2.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                className="w-full py-2.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-xs font-semibold transition-all cursor-pointer"
               >
                 Đóng cửa sổ VietQR
               </button>
@@ -2564,7 +2565,7 @@ export default function SalaryAdvanceManagementPage() {
           <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600">
+                <span className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                   <Plus size={20} weight="bold" />
                 </span>
                 <div>
@@ -2595,7 +2596,7 @@ export default function SalaryAdvanceManagementPage() {
                 <select
                   value={selectedCreateEmpId}
                   onChange={(e) => setSelectedCreateEmpId(e.target.value)}
-                  className="w-full py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:ring-2 focus:ring-emerald-500"
+                  className="w-full py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500"
                 >
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -2607,7 +2608,7 @@ export default function SalaryAdvanceManagementPage() {
             )}
 
             {/* Hạn mức an toàn tham chiếu (Đồng bộ trực tiếp từ Chấm công & Hồ sơ nhân sự) */}
-            <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 text-xs space-y-1.5">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-750 text-xs space-y-1.5">
               <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
                 <span>Nhân sự:</span>
                 <strong className="font-bold text-slate-900 dark:text-white">
@@ -2622,31 +2623,31 @@ export default function SalaryAdvanceManagementPage() {
               </div>
               <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
                 <span>Công tích lũy (Đồng bộ chấm công):</span>
-                <strong className="text-emerald-700 dark:text-emerald-300 font-bold">
+                <strong className="text-slate-900 dark:text-white font-mono font-bold">
                   {kpiStats.myAccruedDays} / 26 ngày
                 </strong>
               </div>
               <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
                 <span>Lương tích lũy đã làm ra:</span>
-                <strong className="font-mono text-slate-800 dark:text-slate-200">
+                <strong className="font-mono font-bold text-slate-900 dark:text-white">
                   {formatVND(kpiStats.myAccruedSalary)}
                 </strong>
               </div>
-              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300 border-t border-emerald-200/60 dark:border-emerald-800/40 pt-1.5">
+              <div className="flex justify-between items-center text-slate-600 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700/60 pt-1.5">
                 <span>Hạn mức tối đa an toàn EWA (70%):</span>
-                <strong className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                <strong className="font-mono font-bold text-slate-900 dark:text-white">
                   {formatVND(kpiStats.myMaxLimit)}
                 </strong>
               </div>
               <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
                 <span>Đã tạm ứng trong tháng {currentMonthStr.slice(5)}/{currentMonthStr.slice(0, 4)}:</span>
-                <strong className="font-mono text-amber-600 dark:text-amber-400">
+                <strong className="font-mono font-bold text-amber-700 dark:text-amber-400">
                   {formatVND(kpiStats.myAlreadyAdvanced)}
                 </strong>
               </div>
-              <div className="flex justify-between items-center text-slate-700 dark:text-slate-200 font-bold border-t border-emerald-200/60 dark:border-emerald-800/40 pt-1.5">
+              <div className="flex justify-between items-center text-slate-700 dark:text-slate-200 font-bold border-t border-slate-200 dark:border-slate-700/60 pt-1.5">
                 <span>Hạn mức còn lại có thể ứng:</span>
-                <strong className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
+                <strong className="font-mono font-bold text-sm text-slate-900 dark:text-white">
                   {formatVND(kpiStats.myRemainingAdvance)}
                 </strong>
               </div>
@@ -2666,7 +2667,7 @@ export default function SalaryAdvanceManagementPage() {
                   className={`w-full py-2.5 px-3.5 pr-8 rounded-xl border bg-white dark:bg-slate-800 font-mono font-bold text-base focus:outline-hidden focus:ring-2 ${
                     createAmount > kpiStats.myRemainingAdvance
                       ? "border-rose-400 dark:border-rose-700 text-rose-600 focus:ring-rose-500"
-                      : "border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
+                      : "border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white focus:ring-slate-400/30 focus:border-slate-500"
                   }`}
                 />
                 <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 font-mono">
@@ -2680,7 +2681,7 @@ export default function SalaryAdvanceManagementPage() {
                   type="button"
                   onClick={() => setCreateAmount(kpiStats.myRemainingAdvance)}
                   disabled={kpiStats.myRemainingAdvance <= 0}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/80 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Tối đa 70% công tích lũy ({formatVND(kpiStats.myRemainingAdvance)})
                 </button>
@@ -2688,7 +2689,7 @@ export default function SalaryAdvanceManagementPage() {
                   type="button"
                   onClick={() => setCreateAmount(Math.min(kpiStats.myRemainingAdvance, Math.round(kpiStats.myAccruedSalary * 0.5)))}
                   disabled={kpiStats.myRemainingAdvance <= 0}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Mức an toàn 50% ({formatVND(Math.round(kpiStats.myAccruedSalary * 0.5))})
                 </button>
@@ -2712,7 +2713,7 @@ export default function SalaryAdvanceManagementPage() {
                 value={createReason}
                 onChange={(e) => setCreateReason(e.target.value)}
                 placeholder="Ví dụ: Chi phí y tế phát sinh, việc gia đình đột xuất..."
-                className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                className="w-full py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs focus:outline-hidden focus:ring-2 focus:ring-slate-400/30 focus:border-slate-500"
               />
             </div>
 
@@ -2728,7 +2729,7 @@ export default function SalaryAdvanceManagementPage() {
                     name="createRecovery"
                     checked={createRecoveryPeriod === "current_month"}
                     onChange={() => setCreateRecoveryPeriod("current_month")}
-                    className="text-emerald-600"
+                    className="accent-slate-900 text-slate-900 focus:ring-slate-500"
                   />
                   <span>Trừ toàn bộ kỳ này</span>
                 </label>
@@ -2738,7 +2739,7 @@ export default function SalaryAdvanceManagementPage() {
                     name="createRecovery"
                     checked={createRecoveryPeriod === "two_months"}
                     onChange={() => setCreateRecoveryPeriod("two_months")}
-                    className="text-emerald-600"
+                    className="accent-slate-900 text-slate-900 focus:ring-slate-500"
                   />
                   <span>Chia đều 2 kỳ</span>
                 </label>
@@ -2766,7 +2767,7 @@ export default function SalaryAdvanceManagementPage() {
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -2776,8 +2777,8 @@ export default function SalaryAdvanceManagementPage() {
                 disabled={creating || createAmount > kpiStats.myRemainingAdvance || createAmount <= 0 || kpiStats.myRemainingAdvance <= 0}
                 className={
                   createAmount > kpiStats.myRemainingAdvance || kpiStats.myRemainingAdvance <= 0
-                    ? "px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed flex items-center gap-1.5"
-                    : "px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition-all flex items-center gap-1.5 cursor-pointer"
+                    ? "px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-semibold cursor-not-allowed flex items-center gap-1.5"
+                    : "px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 text-xs font-semibold border border-slate-900 dark:border-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                 }
               >
                 {creating ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} weight="bold" />}
@@ -2794,15 +2795,15 @@ export default function SalaryAdvanceManagementPage() {
       {toastNotification && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 animate-in slide-in-from-bottom-5 duration-300">
           {toastNotification.type === "success" && (
-            <CheckCircle size={22} weight="fill" className="text-emerald-500 shrink-0" />
+            <CheckCircle size={22} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
           )}
           {toastNotification.type === "error" && (
-            <AlertTriangle size={22} weight="fill" className="text-rose-500 shrink-0" />
+            <AlertTriangle size={22} weight="fill" className="text-rose-600 dark:text-rose-400 shrink-0" />
           )}
           {toastNotification.type === "info" && (
-            <Info size={22} weight="fill" className="text-blue-500 shrink-0" />
+            <Info size={22} weight="fill" className="text-slate-600 dark:text-slate-400 shrink-0" />
           )}
-          <div className="text-xs font-bold text-slate-800 dark:text-slate-100 pr-2">
+          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 pr-2">
             {toastNotification.message}
           </div>
           <button

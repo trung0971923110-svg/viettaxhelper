@@ -1,23 +1,21 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { extractUserFromRequest } from "@/lib/xac-thuc/phan-quyen";
-import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
+import { z } from "zod";
+import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import { getAttendanceRecords, checkIn, checkOut } from "@/lib/dich-vu/dich-vu-nhan-vien";
+import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
 
-async function getSessionUser(request?: Request) {
-  const user = await extractUserFromRequest(request);
-  if (user) return user;
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("company_session");
-  if (!sessionCookie?.value) return null;
-  return decodeSessionCookie(sessionCookie.value);
-}
+const AttendanceActionSchema = z.object({
+  action: z.enum(["check_in", "check_out"]),
+  note: z.string().max(1000).optional(),
+  employeeId: z.string().trim().min(1).optional(),
+});
 
 export async function GET(request: Request) {
   try {
-    const user = await getSessionUser(request);
+    const user = await extractUserFromRequest(request);
     if (!user) {
-      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+      return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -25,24 +23,27 @@ export async function GET(request: Request) {
     const date = searchParams.get("date") || undefined;
     const month = searchParams.get("month") || undefined;
 
-    const roleUpper = String(user.role || "").toUpperCase();
-    const isAdmin =
-      roleUpper === "ADMIN" ||
+    const roleUpper = normalizeRole(user.role);
+    const isFullReader =
       roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ACCOUNTANT" ||
       user.username === "admin" ||
       user.employee_code === "ADMIN01";
+    const isDeptHead = roleUpper === "DEPARTMENT_HEAD";
 
-    // Nếu là tài khoản từ Admin trở xuống, chỉ được xem chấm công của chính mình
-    if (!isAdmin) {
+    if (!isFullReader && !isDeptHead) {
       employeeId = user.id;
     }
 
     let records = await getAttendanceRecords({ employeeId, date, month });
-    if (!isAdmin) {
+    if (isDeptHead && !isFullReader && user.department) {
+      const myDept = user.department.trim().toLowerCase();
+      records = records.filter((r) => (r.department || "").trim().toLowerCase() === myDept);
+    } else if (!isFullReader && !isDeptHead) {
       records = records.filter(
         (r) =>
           r.employee_id === user.id ||
-          (user.employee_code && r.employee_code === user.employee_code)
+          (user.employee_code && r.employee_code?.toLowerCase() === user.employee_code.toLowerCase())
       );
     }
     return NextResponse.json({ records });
@@ -55,47 +56,66 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser(request);
+  const user = await extractUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa" }, { status: 401 });
   }
 
   try {
-    const body = await request.json();
-    const { action, note, employeeId } = body;
-
-    // Kiểm tra tài khoản Quản trị (case-insensitive)
-    const roleUpper = String(user.role || "").toUpperCase();
-    const isSuperAdminUser =
+    const roleUpper = normalizeRole(user.role);
+    const isAdminUser =
       roleUpper === "SUPER_ADMIN" ||
-      roleUpper === "ADMIN" ||
       user.username === "admin" ||
       user.employee_code === "ADMIN01";
-    if (isSuperAdminUser && (!employeeId || employeeId === user.id)) {
+
+    // Ngăn nhân viên gọi thẳng POST /api/cham-cong để bypass Dynamic QR
+    if (!isAdminUser) {
       return NextResponse.json(
-        { error: "Tài khoản Quản trị viên (Super Admin) không thuộc đối tượng người lao động chấm công." },
+        { error: "Vui lòng thực hiện chấm công bằng tính năng Quét mã QR tại Kiosk công ty." },
+        { status: 403 }
+      );
+    }
+
+    const rawBody = await request.json().catch(() => null);
+    const parsed = AttendanceActionSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Hành động chấm công không hợp lệ" },
         { status: 400 }
       );
     }
 
-    // Nhân viên chỉ được chấm công cho bản thân
-    const targetEmployeeId = isSuperAdminUser && employeeId ? employeeId : user.id;
+    const { action, note, employeeId } = parsed.data;
+    if (!employeeId || employeeId === user.id) {
+      return NextResponse.json(
+        { error: "Tài khoản Quản trị viên vui lòng chọn mã nhân viên cần ghi nhận chấm công hộ." },
+        { status: 400 }
+      );
+    }
+
+    const vnMonth = getVnMonthString();
+    const lockState = await isPeriodLockedInSql(vnMonth);
+    if (lockState.locked) {
+      return NextResponse.json({ error: lockState.reason || `Kỳ ${vnMonth} đã khóa.` }, { status: 423 });
+    }
+
+    const proxyNote = note
+      ? `${note} (Ghi nhận bởi ${user.full_name || user.username})`
+      : `Ghi nhận bởi ${user.full_name || user.username}`;
 
     if (action === "check_in") {
-      const result = await checkIn(targetEmployeeId, note);
+      const result = await checkIn(employeeId, proxyNote);
       if (result.error && !result.data) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
       return NextResponse.json({ success: true, record: result.data, message: result.error || "Chấm công vào thành công!" });
-    } else if (action === "check_out") {
-      const result = await checkOut(targetEmployeeId, note);
-      if (result.error) {
-        return NextResponse.json({ error: result.error }, { status: 400 });
-      }
-      return NextResponse.json({ success: true, record: result.data, message: "Chấm công ra thành công!" });
     }
 
-    return NextResponse.json({ error: "Hành động không hợp lệ (hỗ trợ check_in hoặc check_out)" }, { status: 400 });
+    const result = await checkOut(employeeId, proxyNote);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+    return NextResponse.json({ success: true, record: result.data, message: "Chấm công ra thành công!" });
   } catch (err: unknown) {
     return NextResponse.json({ error: (err instanceof Error ? err.message : String(err)) || "Lỗi xử lý chấm công" }, { status: 500 });
   }

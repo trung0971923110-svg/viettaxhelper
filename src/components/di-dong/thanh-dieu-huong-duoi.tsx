@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   House,
+  CalendarCheck,
+  Receipt,
+  Wallet,
   Bell,
   User,
 } from "@phosphor-icons/react";
@@ -38,6 +41,23 @@ export default function MobileBottomNav() {
       active: pathname === "/",
     },
     {
+      id: "attendance",
+      label: "Chấm công",
+      href: "/cham-cong",
+      icon: CalendarCheck,
+      active: pathname.startsWith("/cham-cong"),
+    },
+    {
+      id: "payroll",
+      label: "Bảng lương",
+      href: "/bang-luong-hang-loat",
+      icon: Receipt,
+      active:
+        pathname.startsWith("/bang-luong") ||
+        pathname.startsWith("/phieu-luong") ||
+        pathname.startsWith("/payroll"),
+    },
+    {
       id: "announcements",
       label: "Thông báo",
       href: "/thong-bao",
@@ -68,9 +88,9 @@ export default function MobileBottomNav() {
               key={item.id}
               href={item.href}
               aria-current={item.active ? "page" : undefined}
-              className={`flex-1 flex flex-col items-center justify-center py-0.5 sm:py-1 min-h-[44px] min-w-0 rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500 outline-none transition-all active:scale-95 ${
+              className={`flex-1 flex flex-col items-center justify-center py-0.5 sm:py-1 min-h-[44px] min-w-0 rounded-xl focus-visible:ring-2 focus-visible:ring-slate-400 outline-none transition-all active:scale-95 ${
                 item.active
-                  ? "text-blue-600 dark:text-blue-400 font-bold"
+                  ? "text-slate-900 dark:text-white font-bold"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium"
               }`}
             >
@@ -81,7 +101,7 @@ export default function MobileBottomNav() {
                   className={item.active ? "scale-110 transition-transform" : ""}
                 />
                 {item.badge && (
-                  <span className="absolute -top-1 -right-2 px-1 py-0.2 rounded-full text-[7px] min-[360px]:text-[8px] font-bold bg-rose-500 text-white shadow-xs">
+                  <span className="absolute -top-1 -right-2 px-1 py-0.2 rounded-full text-[7px] min-[360px]:text-[8px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs">
                     {item.badge}
                   </span>
                 )}

@@ -6,9 +6,16 @@
 
 import crypto from "crypto";
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  "vtax_enterprise_hmac_secret_key_2026_secured_compliance_owasp_p1";
+function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (secret && secret.trim().length >= 16) {
+    return secret.trim();
+  }
+  if (process.env.NODE_ENV === "production") {
+    console.warn("[SECURITY] Thiếu SESSION_SECRET trong biến môi trường production!");
+  }
+  return "vtax_enterprise_hmac_secret_key_2026_secured_compliance_owasp_p1";
+}
 
 export interface SessionUserData {
   id?: string;
@@ -33,7 +40,7 @@ export function encodeSessionCookie(user: SessionUserData): string {
   const jsonStr = JSON.stringify(user);
   const dataB64 = Buffer.from(jsonStr, "utf-8").toString("base64url");
   const signature = crypto
-    .createHmac("sha256", SESSION_SECRET)
+    .createHmac("sha256", getSessionSecret())
     .update(dataB64)
     .digest("base64url");
   return `${dataB64}.${signature}`;
@@ -56,7 +63,7 @@ export function decodeSessionCookie(cookieValue?: string | null): SessionUserDat
     if (parts.length === 2) {
       const [dataB64, signature] = parts;
       const expectedSig = crypto
-        .createHmac("sha256", SESSION_SECRET)
+        .createHmac("sha256", getSessionSecret())
         .update(dataB64)
         .digest("base64url");
 

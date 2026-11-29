@@ -1,0 +1,694 @@
+import Decimal from "decimal.js";
+import { shiftVnDateString } from "@/lib/tien-ich/thoi-gian-vn";
+
+export type PairingMode =
+  | "Vào đầu - Ra cuối"
+  | "Theo từng cặp vào ra"
+  | "Lần đầu trong ngày";
+
+export interface ShiftRuleConfig {
+  code?: string;
+  name?: string;
+  pairingMode?: PairingMode | string;
+  firstHalfStart?: string;
+  firstHalfEnd?: string;
+  secondHalfStart?: string;
+  secondHalfEnd?: string;
+  breakTotalMinutes?: number;
+  allowLateMinutes?: number;
+  allowEarlyMinutes?: number;
+  workHours?: number;
+  workCoefficient?: number;
+  otStartTimeAfterShift?: string;
+  minOtAfterShift?: number;
+  singlePunchCounted?: boolean;
+  attendanceUnitMinutes?: number;
+  otUnitMinutes?: number;
+  addBreakToWorkTime?: boolean;
+  allowOutNoDeduction?: boolean;
+}
+
+export interface UnifiedPunchRecord {
+  id: string;
+  employee_id?: string | null;
+  employee_code?: string | null;
+  attendance_code?: string | null;
+  employee_name?: string | null;
+  date: string;
+  time: string;
+  machine_status?: string | null;
+}
+
+export interface EmployeeMatchTarget {
+  id?: string | null;
+  employee_code?: string | null;
+  attendance_code?: string | null;
+  username?: string | null;
+}
+
+export interface PairedPunchGroup<T extends UnifiedPunchRecord> {
+  pairs: Array<{ inLog: T; outLog?: T }>;
+  effectiveIn?: T;
+  effectiveOut?: T;
+  hasMissingIn: boolean;
+  hasMissingOut: boolean;
+  isNightShiftCrossDay: boolean;
+}
+
+export interface CalculatedAttendanceMetrics {
+  standardMinutes: number;
+  otMinutes: number;
+  totalWorkMinutes: number;
+  workHours: number;
+  otHours: number;
+  workDay: number;
+  lateMinutes: number;
+  earlyMinutes: number;
+  isUnscheduledOt: boolean;
+}
+
+export function parseTimeStrToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr) return null;
+  const parts = timeStr.trim().split(":").map(Number);
+  if (parts.length < 2 || Number.isNaN(parts[0])) return null;
+  return parts[0] * 60 + (parts[1] || 0);
+}
+
+export function parseTimeStrToSeconds(timeStr?: string | null): number | null {
+  if (!timeStr) return null;
+  const [h = 0, m = 0, s = 0] = timeStr.trim().split(":").map(Number);
+  if (Number.isNaN(h)) return null;
+  return h * 3600 + m * 60 + s;
+}
+
+/**
+ * Đối chiếu nhân viên chuẩn xác theo định danh (KHÔNG bao giờ dùng `.includes()` theo tên).
+ */
+export function doesEmployeeMatchPunch(
+  emp: EmployeeMatchTarget,
+  punch: {
+    employee_id?: string | null;
+    employee_code?: string | null;
+    attendance_code?: string | null;
+    employee_name?: string | null;
+  }
+): boolean {
+  const empId = (emp.id || "").trim();
+  const empCode = (emp.employee_code || "").trim().toLowerCase();
+  const empAttCode = (emp.attendance_code || "").trim().toLowerCase();
+  const pId = (punch.employee_id || "").trim();
+  const pCode = (punch.employee_code || "").trim().toLowerCase();
+  const pAtt = (punch.attendance_code || "").trim().toLowerCase();
+
+  if (empId && pId && empId === pId) return true;
+  if (empCode && pCode && empCode === pCode) return true;
+  if (empCode && pId && empCode === pId.toLowerCase()) return true;
+  if (empAttCode && pAtt && empAttCode === pAtt) return true;
+  if (empAttCode && pCode && empAttCode === pCode) return true;
+  return false;
+}
+
+/**
+ * Chuẩn hóa phút qua 24h cho ca tối/ca đêm (ví dụ 22:00 - 06:00).
+ */
+export function normalizeOvernightMinute(
+  mins: number,
+  shiftStartMins: number,
+  shiftEndMins: number
+): number {
+  if (shiftEndMins > 24 * 60 && mins < Math.min(12 * 60, shiftStartMins - 120)) {
+    return mins + 24 * 60;
+  }
+  return mins;
+}
+
+/**
+ * Tính số phút nghỉ trưa/giữa ca cần khấu trừ dựa trên giao cắt thực tế với [inM, outM].
+ * Tránh lỗi làm nửa buổi sáng (VD: 07:30-11:30 = 240p) bị trừ cứng 60p khiến công bị 0.
+ */
+export function computeApplicableBreakMinutes(
+  inMins: number,
+  outMins: number,
+  shift: ShiftRuleConfig
+): number {
+  if (shift.addBreakToWorkTime) return 0;
+  const configuredBreak = Math.max(0, shift.breakTotalMinutes ?? 0);
+  if (configuredBreak <= 0) return 0;
+
+  const sStart = parseTimeStrToMinutes(shift.firstHalfStart) ?? 7 * 60 + 30;
+  const breakStartRaw = parseTimeStrToMinutes(shift.firstHalfEnd);
+  const breakEndRaw = parseTimeStrToMinutes(shift.secondHalfStart);
+
+  if (breakStartRaw !== null && breakEndRaw !== null && breakEndRaw > breakStartRaw) {
+    let bStart = breakStartRaw;
+    let bEnd = breakEndRaw;
+    if (bStart < sStart) {
+      bStart += 24 * 60;
+      bEnd += 24 * 60;
+    }
+    const overlapStart = Math.max(inMins, bStart);
+    const overlapEnd = Math.min(outMins, bEnd);
+    const overlap = Math.max(0, overlapEnd - overlapStart);
+    if (overlap <= 0) return 0;
+    return Math.min(configuredBreak, overlap);
+  }
+
+  // Fallback nếu ca không khai báo khung giờ nghỉ cụ thể: chỉ trừ nếu tổng thời gian > 5 tiếng
+  return outMins - inMins >= 300 ? configuredBreak : 0;
+}
+
+/**
+ * Khử các lần quét trùng liên tiếp quá sát nhau (< minGapSeconds) cùng trạng thái hoặc nhầm thiết bị.
+ */
+export function filterRapidDuplicatePunches<T extends UnifiedPunchRecord>(
+  sortedPunches: T[],
+  minGapSeconds: number = 60
+): T[] {
+  const result: T[] = [];
+  for (const p of sortedPunches) {
+    if (result.length === 0) {
+      result.push(p);
+      continue;
+    }
+    const prev = result[result.length - 1];
+    if (prev.date === p.date) {
+      const sPrev = parseTimeStrToSeconds(prev.time) ?? (parseTimeStrToMinutes(prev.time) ?? 0) * 60;
+      const sCurr = parseTimeStrToSeconds(p.time) ?? (parseTimeStrToMinutes(p.time) ?? 0) * 60;
+      if (Math.abs(sCurr - sPrev) < minGapSeconds) {
+        continue;
+      }
+    }
+    result.push(p);
+  }
+  return result;
+}
+
+/**
+ * Ghép các lần quẹt trong ngày (và mượn lần "Ra" sáng hôm sau nếu là ca đêm xuyên 24h)
+ * hỗ trợ đầy đủ 3 chế độ pairingMode.
+ */
+export function pairPunchesForDay<T extends UnifiedPunchRecord>(
+  dayPunches: T[],
+  nextDayPunches: T[] = [],
+  options?: {
+    pairingMode?: PairingMode | string;
+    isNightShift?: boolean;
+    dedupSameSpotSeconds?: number;
+  }
+): PairedPunchGroup<T> {
+  const mode = options?.pairingMode || "Vào đầu - Ra cuối";
+  const dedupGap = options?.dedupSameSpotSeconds ?? 900;
+
+  const sortedDay = filterRapidDuplicatePunches(
+    [...dayPunches].sort((a, b) => a.time.localeCompare(b.time)),
+    60
+  );
+
+  // Phát hiện ca qua đêm: nếu hôm nay chỉ có punch Vào muộn (>= 17:00) hoặc thuộc ca đêm
+  // và sáng ngày mai (<= 10:00) có punch "Ra" đứng đơn độc (hoặc trước punch "Vào" ngày mai)
+  let overnightOut: T | undefined;
+  let isNightShiftCrossDay = false;
+  if (sortedDay.length > 0 && nextDayPunches.length > 0) {
+    const hasOutToday = sortedDay.some((l) => l.machine_status === "Ra");
+    const firstToday = sortedDay[0];
+    const firstTodayMin = parseTimeStrToMinutes(firstToday.time) ?? 0;
+    const looksLikeNightIn = options?.isNightShift || firstTodayMin >= 17 * 60;
+
+    if (!hasOutToday && looksLikeNightIn) {
+      const nextSorted = [...nextDayPunches].sort((a, b) => a.time.localeCompare(b.time));
+      const candidateOut = nextSorted[0];
+      const candMin = parseTimeStrToMinutes(candidateOut.time) ?? 24 * 60;
+      if (candMin <= 10 * 60 && (candidateOut.machine_status === "Ra" || candidateOut.machine_status === "Tự động")) {
+        overnightOut = candidateOut;
+        isNightShiftCrossDay = true;
+      }
+    }
+  }
+
+  if (sortedDay.length === 0) {
+    return {
+      pairs: [],
+      effectiveIn: undefined,
+      effectiveOut: undefined,
+      hasMissingIn: false,
+      hasMissingOut: false,
+      isNightShiftCrossDay: false,
+    };
+  }
+
+  // CHẾ ĐỘ 2: THEO TỪNG CẶP VÀO RA (hỗ trợ multi-punch / ca gãy trong ngày)
+  if (mode === "Theo từng cặp vào ra") {
+    const working = [...sortedDay];
+    if (overnightOut) working.push(overnightOut);
+
+    const pairs: Array<{ inLog: T; outLog?: T }> = [];
+    let pendingIn: T | null = null;
+    let hasMissingIn = false;
+
+    for (const punch of working) {
+      const status = punch.machine_status || "Tự động";
+      if (status === "Vào") {
+        if (pendingIn) {
+          pairs.push({ inLog: pendingIn });
+        }
+        pendingIn = punch;
+      } else if (status === "Ra") {
+        if (pendingIn) {
+          const sIn = parseTimeStrToSeconds(pendingIn.time) ?? 0;
+          const sOut = parseTimeStrToSeconds(punch.time) ?? 0;
+          const adjOut = punch.date !== pendingIn.date ? sOut + 86400 : sOut;
+          if (adjOut - sIn >= 60) {
+            pairs.push({ inLog: pendingIn, outLog: punch });
+            pendingIn = null;
+          }
+        } else {
+          hasMissingIn = true;
+        }
+      } else {
+        // Tự động: chẵn là Vào, lẻ là Ra
+        if (!pendingIn) {
+          pendingIn = punch;
+        } else {
+          const sIn = parseTimeStrToSeconds(pendingIn.time) ?? 0;
+          const sOut = parseTimeStrToSeconds(punch.time) ?? 0;
+          const adjOut = punch.date !== pendingIn.date ? sOut + 86400 : sOut;
+          if (adjOut - sIn >= 60) {
+            pairs.push({ inLog: pendingIn, outLog: punch });
+            pendingIn = null;
+          }
+        }
+      }
+    }
+    if (pendingIn) {
+      pairs.push({ inLog: pendingIn });
+    }
+
+    const firstPair = pairs[0];
+    const lastPairedOut = [...pairs].reverse().find((p) => p.outLog)?.outLog;
+    const effectiveIn = firstPair?.inLog;
+    const effectiveOut = lastPairedOut;
+
+    return {
+      pairs,
+      effectiveIn,
+      effectiveOut,
+      hasMissingIn,
+      hasMissingOut: Boolean(pendingIn) && !effectiveOut,
+      isNightShiftCrossDay,
+    };
+  }
+
+  // CHẾ ĐỘ 3: LẦN ĐẦU TRONG NGÀY (chỉ lấy Vào đầu + Ra đầu hợp lệ cách >= dedupGap)
+  if (mode === "Lần đầu trong ngày") {
+    const inLogs = sortedDay.filter((l) => l.machine_status === "Vào");
+    const firstIn = inLogs.length > 0 ? inLogs[0] : (sortedDay[0].machine_status !== "Ra" ? sortedDay[0] : undefined);
+    const allOutPool = overnightOut ? [...sortedDay, overnightOut] : sortedDay;
+    const outLogs = allOutPool.filter((l) => l.machine_status === "Ra");
+
+    if (!firstIn) {
+      const onlyOut = outLogs[0] || sortedDay[0];
+      return {
+        pairs: [],
+        effectiveIn: undefined,
+        effectiveOut: onlyOut,
+        hasMissingIn: true,
+        hasMissingOut: false,
+        isNightShiftCrossDay,
+      };
+    }
+
+    const sIn = parseTimeStrToSeconds(firstIn.time) ?? 0;
+    const firstValidOut = outLogs.find((o) => {
+      if (o.id === firstIn.id) return false;
+      const sOut = parseTimeStrToSeconds(o.time) ?? 0;
+      const adj = o.date !== firstIn.date ? sOut + 86400 : sOut;
+      return adj - sIn >= dedupGap;
+    }) || (allOutPool.length >= 2 && allOutPool[1].id !== firstIn.id && Math.abs((parseTimeStrToSeconds(allOutPool[1].time) ?? 0) - sIn) >= dedupGap ? allOutPool[1] : undefined);
+
+    return {
+      pairs: [{ inLog: firstIn, outLog: firstValidOut }],
+      effectiveIn: firstIn,
+      effectiveOut: firstValidOut,
+      hasMissingIn: false,
+      hasMissingOut: !firstValidOut,
+      isNightShiftCrossDay: Boolean(overnightOut && firstValidOut?.id === overnightOut.id),
+    };
+  }
+
+  // CHẾ ĐỘ 1 (MẶC ĐỊNH): VÀO ĐẦU - RA CUỐI
+  const inLogs = sortedDay.filter((l) => l.machine_status === "Vào");
+  const outLogs = sortedDay.filter((l) => l.machine_status === "Ra");
+
+  // Nếu chỉ có punch "Ra" mà không có punch "Vào" nào (do nhập sai hoặc ca đêm ngày trước rớt sang)
+  if (inLogs.length === 0 && outLogs.length === sortedDay.length && !overnightOut) {
+    return {
+      pairs: [],
+      effectiveIn: undefined,
+      effectiveOut: outLogs[outLogs.length - 1],
+      hasMissingIn: true,
+      hasMissingOut: false,
+      isNightShiftCrossDay: false,
+    };
+  }
+
+  const firstIn = inLogs.length > 0 ? inLogs[0] : sortedDay[0];
+  let lastOut: T | undefined = overnightOut
+    ? overnightOut
+    : outLogs.length > 0
+    ? outLogs[outLogs.length - 1]
+    : undefined;
+
+  if (!lastOut && sortedDay.length > 1) {
+    const candidate = sortedDay[sortedDay.length - 1];
+    if (candidate.id !== firstIn.id) {
+      lastOut = candidate;
+    }
+  }
+
+  if (lastOut && lastOut.id !== firstIn.id) {
+    const sIn = parseTimeStrToSeconds(firstIn.time) ?? 0;
+    const sOut = parseTimeStrToSeconds(lastOut.time) ?? 0;
+    const adjOut = lastOut.date !== firstIn.date ? sOut + 86400 : sOut;
+    if (adjOut - sIn < dedupGap) {
+      lastOut = undefined;
+    }
+  } else if (lastOut?.id === firstIn.id) {
+    lastOut = undefined;
+  }
+
+  return {
+    pairs: [{ inLog: firstIn, outLog: lastOut }],
+    effectiveIn: firstIn,
+    effectiveOut: lastOut,
+    hasMissingIn: false,
+    hasMissingOut: !lastOut,
+    isNightShiftCrossDay: Boolean(overnightOut && lastOut?.id === overnightOut.id),
+  };
+}
+
+/**
+ * Thuật toán tính công, đi muộn, về sớm, OT hợp nhất giữa Frontend & Backend.
+ */
+export function calculateUnifiedDayAttendance(params: {
+  inTime?: string | null;
+  outTime?: string | null;
+  pairs?: Array<{ inTime: string; outTime?: string | null }>;
+  shift: ShiftRuleConfig;
+  isDayOff?: boolean;
+  isHoliday?: boolean;
+  enableUnscheduledOt?: boolean;
+  approvedLeave?: {
+    workWeight: number; // 0.5 hoặc 1.0
+    isPaidLeave: boolean;
+    session?: "Cả ngày" | "Buổi sáng" | "Buổi chiều" | string | null;
+  } | null;
+}): CalculatedAttendanceMetrics {
+  const { shift, isDayOff = false, isHoliday = false, approvedLeave = null } = params;
+  const shiftStartMins = parseTimeStrToMinutes(shift.firstHalfStart) ?? 7 * 60 + 30;
+  let shiftEndMins = parseTimeStrToMinutes(shift.secondHalfEnd) ?? 17 * 60;
+  if (shiftEndMins <= shiftStartMins) {
+    shiftEndMins += 24 * 60;
+  }
+
+  // Tinh chỉnh mốc giờ bắt đầu và kết thúc khi có đơn nghỉ nửa buổi
+  const isMorningLeave = Boolean(
+    approvedLeave &&
+      (approvedLeave.session === "Buổi sáng" ||
+        approvedLeave.session?.toLowerCase().includes("sáng") ||
+        (approvedLeave.workWeight === 0.5 && !approvedLeave.session?.toLowerCase().includes("chiều")))
+  );
+  const isAfternoonLeave = Boolean(
+    approvedLeave &&
+      (approvedLeave.session === "Buổi chiều" ||
+        approvedLeave.session?.toLowerCase().includes("chiều"))
+  );
+
+  const effectiveShiftStartMins = isMorningLeave
+    ? (parseTimeStrToMinutes(shift.secondHalfStart) ?? 13 * 60)
+    : shiftStartMins;
+
+  const effectiveShiftEndMins = isAfternoonLeave
+    ? (parseTimeStrToMinutes(shift.firstHalfEnd) ?? 12 * 60)
+    : shiftEndMins;
+
+  const allowLateMins = shift.allowLateMinutes ?? 5;
+  const allowEarlyMins = shift.allowEarlyMinutes ?? 5;
+  const targetHours = shift.workHours || 8.0;
+  const targetMinutes = targetHours * 60;
+  const baseWorkCoeff = isHoliday
+    ? Math.max(shift.workCoefficient || 1.0, 3.0)
+    : isDayOff
+    ? Math.max(shift.workCoefficient || 1.0, 2.0)
+    : shift.workCoefficient || 1.0;
+
+  let otStartMins = parseTimeStrToMinutes(shift.otStartTimeAfterShift) ?? shiftEndMins;
+  if (shiftEndMins > 24 * 60 && otStartMins < shiftStartMins) {
+    otStartMins += 24 * 60;
+  }
+  const minOtAfterShift = shift.minOtAfterShift ?? 30;
+
+  const validCompletePairs = (params.pairs || []).filter((p) => Boolean(p.inTime && p.outTime));
+  const hasMultiPairs = validCompletePairs.length > 1;
+
+  const inMOrigin = parseTimeStrToMinutes(params.inTime);
+  const outMOrigin = parseTimeStrToMinutes(params.outTime);
+
+  // Không có punch nào trong ngày
+  if (!hasMultiPairs && inMOrigin === null && outMOrigin === null) {
+    if (approvedLeave && approvedLeave.isPaidLeave) {
+      const lw = Math.min(1, Math.max(0, approvedLeave.workWeight));
+      return {
+        standardMinutes: Math.round(targetMinutes * lw),
+        otMinutes: 0,
+        totalWorkMinutes: Math.round(targetMinutes * lw),
+        workHours: new Decimal(targetHours).times(lw).toDecimalPlaces(1).toNumber(),
+        otHours: 0,
+        workDay: new Decimal(lw).times(shift.workCoefficient || 1.0).toDecimalPlaces(2).toNumber(),
+        lateMinutes: 0,
+        earlyMinutes: 0,
+        isUnscheduledOt: false,
+      };
+    }
+    if (isHoliday && !isDayOff) {
+      return {
+        standardMinutes: Math.round(targetMinutes),
+        otMinutes: 0,
+        totalWorkMinutes: Math.round(targetMinutes),
+        workHours: targetHours,
+        otHours: 0,
+        workDay: shift.workCoefficient || 1.0,
+        lateMinutes: 0,
+        earlyMinutes: 0,
+        isUnscheduledOt: false,
+      };
+    }
+    return {
+      standardMinutes: 0,
+      otMinutes: 0,
+      totalWorkMinutes: 0,
+      workHours: 0,
+      otHours: 0,
+      workDay: 0,
+      lateMinutes: 0,
+      earlyMinutes: 0,
+      isUnscheduledOt: false,
+    };
+  }
+
+  // Trường hợp chỉ có 1 lượt quét (chỉ có Vào hoặc chỉ có Ra)
+  if (!hasMultiPairs && (inMOrigin === null || outMOrigin === null)) {
+    const singleIn = inMOrigin !== null ? normalizeOvernightMinute(inMOrigin, shiftStartMins, shiftEndMins) : null;
+    const singleOut = outMOrigin !== null ? normalizeOvernightMinute(outMOrigin, shiftStartMins, shiftEndMins) : null;
+    const lateMinutes =
+      !isDayOff && !isHoliday && singleIn !== null && singleIn > effectiveShiftStartMins + allowLateMins
+        ? Math.max(0, singleIn - effectiveShiftStartMins)
+        : 0;
+    const earlyMinutes =
+      !isDayOff && !isHoliday && !shift.allowOutNoDeduction && singleOut !== null && singleOut < effectiveShiftEndMins - allowEarlyMins
+        ? Math.max(0, effectiveShiftEndMins - singleOut)
+        : 0;
+
+    let baseWorkDay = shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
+    let standardMinutes = shift.singlePunchCounted ? Math.round(targetMinutes / 2) : 0;
+
+    if (approvedLeave && approvedLeave.isPaidLeave) {
+      baseWorkDay = Math.min(1 * baseWorkCoeff, baseWorkDay + approvedLeave.workWeight);
+      standardMinutes = Math.min(targetMinutes, standardMinutes + Math.round(targetMinutes * approvedLeave.workWeight));
+    }
+
+    return {
+      standardMinutes,
+      otMinutes: 0,
+      totalWorkMinutes: standardMinutes,
+      workHours: new Decimal(standardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+      otHours: 0,
+      workDay: new Decimal(baseWorkDay).toDecimalPlaces(2).toNumber(),
+      lateMinutes,
+      earlyMinutes,
+      isUnscheduledOt: false,
+    };
+  }
+
+  // Trường hợp có đủ Vào & Ra (hoặc nhiều cặp Vào-Ra trong chế độ "Theo từng cặp vào ra")
+  let standardMinutes = 0;
+  let otMinutes = 0;
+  let lateMinutes = 0;
+  let earlyMinutes = 0;
+  let isUnscheduledOt = false;
+
+  if (hasMultiPairs) {
+    let accumulatedMins = 0;
+    validCompletePairs.forEach((pair, idx) => {
+      const pInRaw = parseTimeStrToMinutes(pair.inTime) ?? 0;
+      const pOutRaw = parseTimeStrToMinutes(pair.outTime) ?? 0;
+      const pIn = normalizeOvernightMinute(pInRaw, shiftStartMins, shiftEndMins);
+      let pOut = normalizeOvernightMinute(pOutRaw, shiftStartMins, shiftEndMins);
+      if (pOut < pIn) pOut += 24 * 60;
+
+      const pairBreak = computeApplicableBreakMinutes(pIn, pOut, shift);
+      accumulatedMins += Math.max(0, pOut - pIn - pairBreak);
+
+      if (idx === 0 && !isDayOff && !isHoliday && pIn > effectiveShiftStartMins + allowLateMins) {
+        lateMinutes = pIn - effectiveShiftStartMins;
+      }
+      if (idx === validCompletePairs.length - 1) {
+        if (!isDayOff && !isHoliday && !shift.allowOutNoDeduction && pOut < effectiveShiftEndMins - allowEarlyMins) {
+          earlyMinutes = effectiveShiftEndMins - pOut;
+        }
+        if (pOut >= otStartMins + minOtAfterShift) {
+          otMinutes = pOut - otStartMins;
+        }
+      }
+    });
+    standardMinutes = Math.max(0, accumulatedMins - otMinutes);
+  } else {
+    const inM = normalizeOvernightMinute(inMOrigin as number, shiftStartMins, shiftEndMins);
+    let outM = normalizeOvernightMinute(outMOrigin as number, shiftStartMins, shiftEndMins);
+    if (outM < inM) outM += 24 * 60;
+
+    const enableUnscheduledOt = params.enableUnscheduledOt !== false;
+    isUnscheduledOt =
+      enableUnscheduledOt &&
+      (inM >= shiftEndMins + 150 || outM <= shiftStartMins - 150);
+
+    if (isUnscheduledOt) {
+      const pairBreak = computeApplicableBreakMinutes(inM, outM, shift);
+      otMinutes = Math.max(0, outM - inM - pairBreak);
+      standardMinutes = 0;
+    } else {
+      const pairBreak = computeApplicableBreakMinutes(inM, outM, shift);
+      const rawElapsed = Math.max(0, outM - inM - pairBreak);
+
+      if (!isDayOff && !isHoliday) {
+        if (inM > effectiveShiftStartMins + allowLateMins) {
+          lateMinutes = inM - effectiveShiftStartMins;
+        }
+        if (!shift.allowOutNoDeduction && outM < effectiveShiftEndMins - allowEarlyMins) {
+          earlyMinutes = effectiveShiftEndMins - outM;
+        }
+      }
+
+      if (outM >= otStartMins + minOtAfterShift) {
+        otMinutes = outM - otStartMins;
+      }
+      standardMinutes = Math.max(0, rawElapsed - otMinutes);
+    }
+  }
+
+  // Làm tròn block nếu ca cấu hình
+  const attUnit = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
+  if (attUnit > 0 && standardMinutes > 0) {
+    standardMinutes = Math.floor(standardMinutes / attUnit) * attUnit;
+  }
+  const otUnit = shift.otUnitMinutes && shift.otUnitMinutes > 1 ? shift.otUnitMinutes : 0;
+  if (otUnit > 0 && otMinutes > 0) {
+    otMinutes = Math.floor(otMinutes / otUnit) * otUnit;
+  }
+
+  let baseWorkDay = 0;
+  if (standardMinutes >= targetMinutes * 0.85) {
+    baseWorkDay = 1.0 * baseWorkCoeff;
+  } else if (standardMinutes >= targetMinutes * 0.4) {
+    baseWorkDay = 0.5 * baseWorkCoeff;
+  } else if (shift.singlePunchCounted && standardMinutes >= targetMinutes * 0.2) {
+    baseWorkDay = 0.5 * baseWorkCoeff;
+  }
+
+  // Cộng hưởng nếu nhân viên xin nghỉ phép có lương nửa buổi và đi làm nửa buổi còn lại
+  if (approvedLeave && approvedLeave.isPaidLeave) {
+    baseWorkDay = Math.min(1.0 * baseWorkCoeff, baseWorkDay + approvedLeave.workWeight);
+    standardMinutes = Math.min(targetMinutes, standardMinutes + Math.round(targetMinutes * approvedLeave.workWeight));
+  }
+
+  const totalWorkMinutes = standardMinutes + otMinutes;
+  const workHours = new Decimal(standardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber();
+  const otHours = new Decimal(otMinutes).dividedBy(60).toDecimalPlaces(1).toNumber();
+
+  return {
+    standardMinutes,
+    otMinutes,
+    totalWorkMinutes,
+    workHours,
+    otHours,
+    workDay: new Decimal(baseWorkDay).toDecimalPlaces(2).toNumber(),
+    lateMinutes,
+    earlyMinutes,
+    isUnscheduledOt,
+  };
+}
+
+/**
+ * Xử lý chống Excel Formula Injection (`=`, `+`, `-`, `@`, `\t`, `\r` ở đầu chuỗi).
+ */
+export function sanitizeExcelCell(val: unknown): string | number {
+  if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+  const str = String(val ?? "");
+  if (!str) return "";
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+/**
+ * Helper ghép punch theo ngày có hỗ trợ ca đêm mượn lượt "Ra" sáng ngày kế tiếp.
+ */
+export function groupEmployeePunchesByDayWithOvernight<T extends UnifiedPunchRecord>(
+  employeePunches: T[],
+  options?: {
+    pairingMode?: PairingMode | string;
+    nightShiftDates?: Set<string>;
+  }
+): Map<string, PairedPunchGroup<T>> {
+  const byDate = new Map<string, T[]>();
+  for (const p of employeePunches) {
+    const arr = byDate.get(p.date) || [];
+    arr.push(p);
+    byDate.set(p.date, arr);
+  }
+
+  const allDates = Array.from(byDate.keys()).sort();
+  const consumedAsOvernightOut = new Set<string>();
+  const pairedByDate = new Map<string, PairedPunchGroup<T>>();
+
+  for (const dateStr of allDates) {
+    const rawToday = (byDate.get(dateStr) || []).filter((p) => !consumedAsOvernightOut.has(p.id));
+    if (rawToday.length === 0) continue;
+
+    const nextDateStr = shiftVnDateString(dateStr, 1);
+    const nextDayPunches = byDate.get(nextDateStr) || [];
+
+    const paired = pairPunchesForDay(rawToday, nextDayPunches, {
+      pairingMode: options?.pairingMode,
+      isNightShift: options?.nightShiftDates?.has(dateStr),
+    });
+
+    if (paired.isNightShiftCrossDay && paired.effectiveOut) {
+      consumedAsOvernightOut.add(paired.effectiveOut.id);
+    }
+
+    pairedByDate.set(dateStr, paired);
+  }
+
+  return pairedByDate;
+}

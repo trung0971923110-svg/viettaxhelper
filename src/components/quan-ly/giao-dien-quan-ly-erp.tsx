@@ -67,6 +67,7 @@ import {
 } from "@phosphor-icons/react";
 import { CompanyEmployee, Department, UserRole } from "@/types/cham-cong";
 import { formatFullName } from "@/lib/tien-ich/dinh-dang-ho-ten";
+import BanDoChonViTriCongTy from "@/components/cai-dat/ban-do-chon-vi-tri-cong-ty";
 
 export interface ErpDepartment {
   id: string;
@@ -960,6 +961,9 @@ export default function ErpManagementView({
     email: "contact@viettax.vn",
     bankAccount: "19036888999018",
     bankName: "Ngân hàng TMCP Kỹ Thương Việt Nam (Techcombank) - CN Ba Đình",
+    latitude: 21.034522,
+    longitude: 105.815243,
+    radiusMeters: 100,
   };
 
   const [companyInfo, setCompanyInfo] = useState(() => {
@@ -977,12 +981,35 @@ export default function ErpManagementView({
             repTitle: parsed.repTitle || (legacyRep.includes(" - ") ? legacyRep.split(" - ")[1] : "Tổng Giám Đốc") || DEFAULT_COMPANY_INFO.repTitle,
             accountantName: parsed.accountantName || (legacyAcc.includes(" - ") ? legacyAcc.split(" - ")[0] : legacyAcc) || DEFAULT_COMPANY_INFO.accountantName,
             accountantTitle: parsed.accountantTitle || (legacyAcc.includes(" - ") ? legacyAcc.split(" - ")[1] : "Kế toán trưởng") || DEFAULT_COMPANY_INFO.accountantTitle,
+            latitude: typeof parsed.latitude === "number" && !isNaN(parsed.latitude) ? parsed.latitude : DEFAULT_COMPANY_INFO.latitude,
+            longitude: typeof parsed.longitude === "number" && !isNaN(parsed.longitude) ? parsed.longitude : DEFAULT_COMPANY_INFO.longitude,
+            radiusMeters: typeof parsed.radiusMeters === "number" && !isNaN(parsed.radiusMeters) ? parsed.radiusMeters : DEFAULT_COMPANY_INFO.radiusMeters,
           };
         }
       } catch (e) {}
     }
     return DEFAULT_COMPANY_INFO;
   });
+
+  // Tự động đồng bộ cấu hình doanh nghiệp & vị trí GPS từ server
+  useEffect(() => {
+    fetch("/api/he-thong/thong-tin-doanh-nghiep")
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.success && res.data) {
+          setCompanyInfo((prev: typeof DEFAULT_COMPANY_INFO) => {
+            const merged = { ...prev, ...res.data };
+            if (typeof window !== "undefined") {
+              try {
+                localStorage.setItem("erp_company_info", JSON.stringify(merged));
+              } catch (e) {}
+            }
+            return merged;
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [companyFormErrors, setCompanyFormErrors] = useState<{
     taxCode?: string;
@@ -4893,6 +4920,22 @@ export default function ErpManagementView({
                   </div>
                 </div>
               </div>
+
+              {/* KHỐI 3: VỊ TRÍ BẢN ĐỒ & HÀNG RÀO ĐỊA LÝ CHẤM CÔNG (GPS GEOFENCING) */}
+              <BanDoChonViTriCongTy
+                latitude={companyInfo.latitude}
+                longitude={companyInfo.longitude}
+                radiusMeters={companyInfo.radiusMeters}
+                address={companyInfo.address}
+                onChange={(coords) => {
+                  setCompanyInfo((prev: typeof DEFAULT_COMPANY_INFO) => ({
+                    ...prev,
+                    latitude: coords.latitude,
+                    longitude: coords.longitude,
+                    radiusMeters: coords.radiusMeters,
+                  }));
+                }}
+              />
             </div>
 
             {/* Chân Modal: Nút Thao Tác & Ghi chú Bảo mật */}
@@ -4914,7 +4957,7 @@ export default function ErpManagementView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const errors: { taxCode?: string; name?: string; address?: string; repName?: string } = {};
                     const cleanTax = (companyInfo.taxCode || "").trim();
                     if (!cleanTax) {
@@ -4939,13 +4982,49 @@ export default function ErpManagementView({
                     }
 
                     setCompanyFormErrors({});
-                    if (typeof window !== "undefined") {
-                      try {
-                        localStorage.setItem("erp_company_info", JSON.stringify(companyInfo));
-                      } catch (e) {}
+
+                    try {
+                      // Lưu vào localStorage trước để phản hồi nhanh trên client
+                      if (typeof window !== "undefined") {
+                        try {
+                          localStorage.setItem("erp_company_info", JSON.stringify(companyInfo));
+                        } catch (e) {}
+                      }
+
+                      // Đồng bộ lưu lên server để ghi vào data/company-info.json và áp dụng ngay cho GPS
+                      const res = await fetch("/api/he-thong/thong-tin-doanh-nghiep", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(companyInfo),
+                      });
+
+                      const resData = await res.json().catch(() => null);
+
+                      if (!res.ok || !resData?.success) {
+                        const errMsg = resData?.error || "Lỗi lưu dữ liệu lên máy chủ";
+                        showToast(`⚠️ Không thể lưu: ${errMsg}`);
+                        return;
+                      }
+
+                      // Cập nhật lại state và localStorage với dữ liệu chuẩn đã lưu thành công từ server
+                      if (resData.data) {
+                        setCompanyInfo((prev: typeof DEFAULT_COMPANY_INFO) => ({
+                          ...prev,
+                          ...resData.data,
+                        }));
+                        if (typeof window !== "undefined") {
+                          try {
+                            localStorage.setItem("erp_company_info", JSON.stringify(resData.data));
+                          } catch (e) {}
+                        }
+                      }
+
+                      setActiveModal(null);
+                      showToast("Đã lưu thông tin doanh nghiệp và vị trí GPS thành công!");
+                    } catch (err: unknown) {
+                      const msg = err instanceof Error ? err.message : "Lỗi kết nối máy chủ";
+                      showToast(`❌ Không thể lưu: ${msg}`);
                     }
-                    setActiveModal(null);
-                    showToast("Đã lưu thông tin doanh nghiệp thành công!");
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 cursor-pointer shadow-xs active:scale-[0.98] transition-all"
                 >

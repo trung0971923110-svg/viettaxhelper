@@ -6,6 +6,7 @@ import {
   Folder,
   FolderOpen,
   User,
+  UserFocus,
   CaretRight,
   CaretDown,
   MagnifyingGlass,
@@ -313,19 +314,29 @@ export default function AttendanceEmployeeTree({
                   (e) => (e.department || "").trim().toLowerCase() === dept.name.trim().toLowerCase()
                 );
 
-                // Lọc theo từ khóa phòng ban
+                // Lọc theo từ khóa phòng ban hoặc tên / mã nhân viên bên trong
                 const searchQ = treeSearch.toLowerCase().trim();
-                const deptMatches =
+                const deptOwnMatches =
                   !searchQ ||
                   dept.name.toLowerCase().includes(searchQ) ||
                   (dept.code || "").toLowerCase().includes(searchQ);
+                const matchingEmps = searchQ
+                  ? deptEmps.filter(
+                      (e) =>
+                        (e.full_name || "").toLowerCase().includes(searchQ) ||
+                        (e.employee_code || "").toLowerCase().includes(searchQ) ||
+                        (e.attendance_code || "").toLowerCase().includes(searchQ)
+                    )
+                  : deptEmps;
+                const deptMatches = deptOwnMatches || matchingEmps.length > 0;
+                const visibleDeptEmps = searchQ && !deptOwnMatches ? matchingEmps : deptEmps;
 
-                // Nếu có tìm kiếm mà phòng ban không khớp thì ẩn
+                // Nếu có tìm kiếm mà phòng ban lẫn nhân viên đều không khớp thì ẩn
                 if (!deptMatches) {
                   return null;
                 }
 
-                const isDeptExpanded = expandedNodes[dept.id] ?? true;
+                const isDeptExpanded = searchQ ? true : (expandedNodes[dept.id] ?? true);
                 const isDeptSelected =
                   selectedDept?.trim().toLowerCase() === dept.name.trim().toLowerCase() &&
                   selectedEmployeeId === null;
@@ -368,10 +379,10 @@ export default function AttendanceEmployeeTree({
                     {/* Danh sách nhân viên trong phòng */}
                     {isDeptExpanded && (
                       <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-800/80 space-y-0.5 mt-0.5">
-                        {deptEmps.length === 0 ? (
+                        {visibleDeptEmps.length === 0 ? (
                           <p className="text-[10px] text-slate-400 italic py-1 px-2">Chưa có nhân viên</p>
                         ) : (
-                          deptEmps.map((emp) => {
+                          visibleDeptEmps.map((emp) => {
                             const isEmpActive =
                               selectedEmployeeId === emp.id ||
                               (emp.employee_code &&
@@ -397,6 +408,15 @@ export default function AttendanceEmployeeTree({
                                 <span className="truncate flex-1">
                                   {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                                 </span>
+                                {emp.face_data && (
+                                  <span title="Đã đăng ký FaceID chính chủ" className="shrink-0 flex items-center">
+                                    <UserFocus
+                                      size={13}
+                                      weight="bold"
+                                      className={isEmpActive ? "text-emerald-200" : "text-emerald-600 dark:text-emerald-400"}
+                                    />
+                                  </span>
+                                )}
                                 {(() => {
                                   const alert =
                                     employeeAlertMap?.[emp.id] ||
@@ -428,10 +448,20 @@ export default function AttendanceEmployeeTree({
               })}
 
               {/* Nhân sự chưa phân bổ phòng ban (nếu có) */}
-              {unassignedEmps.length > 0 &&
-                (!treeSearch.trim() ||
-                  "chưa phân bổ".includes(treeSearch.toLowerCase().trim()) ||
-                  "khác".includes(treeSearch.toLowerCase().trim())) && (
+              {(() => {
+                const searchQ = treeSearch.toLowerCase().trim();
+                const unassignedMatchesGroup =
+                  !searchQ || "chưa phân bổ".includes(searchQ) || "khác".includes(searchQ);
+                const visibleUnassignedEmps = searchQ && !unassignedMatchesGroup
+                  ? unassignedEmps.filter(
+                      (e) =>
+                        (e.full_name || "").toLowerCase().includes(searchQ) ||
+                        (e.employee_code || "").toLowerCase().includes(searchQ) ||
+                        (e.attendance_code || "").toLowerCase().includes(searchQ)
+                    )
+                  : unassignedEmps;
+                if (visibleUnassignedEmps.length === 0) return null;
+                return (
                 <div>
                   <div
                     onClick={() => {
@@ -442,11 +472,11 @@ export default function AttendanceEmployeeTree({
                     <UsersThree size={15} weight="duotone" className="text-slate-400 shrink-0" />
                     <span className="truncate italic">Chưa phân bổ / Khác</span>
                     <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
-                      {unassignedEmps.length}
+                      {visibleUnassignedEmps.length}
                     </span>
                   </div>
                   <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-800/80 space-y-0.5 mt-0.5">
-                    {unassignedEmps.map((emp) => {
+                    {visibleUnassignedEmps.map((emp) => {
                       const isEmpActive = selectedEmployeeId === emp.id;
                       return (
                         <div
@@ -469,6 +499,15 @@ export default function AttendanceEmployeeTree({
                           <span className="truncate flex-1">
                             {emp.employee_code || "NV"} - {formatFullName(emp.full_name)}
                           </span>
+                          {emp.face_data && (
+                            <span title="Đã đăng ký FaceID chính chủ" className="shrink-0 flex items-center">
+                              <UserFocus
+                                size={13}
+                                weight="bold"
+                                className={isEmpActive ? "text-emerald-200" : "text-emerald-600 dark:text-emerald-400"}
+                              />
+                            </span>
+                          )}
                           {(() => {
                             const alert =
                               employeeAlertMap?.[emp.id] ||
@@ -494,7 +533,8 @@ export default function AttendanceEmployeeTree({
                     })}
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
         </div>

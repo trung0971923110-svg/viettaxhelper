@@ -699,7 +699,7 @@ export default function LoginPageContent() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white rounded-2xl font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 mt-2"
+                    className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] cursor-pointer disabled:opacity-50 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 rounded-2xl font-semibold text-sm transition-all border border-slate-900 dark:border-white shadow-xs flex items-center justify-center gap-2 mt-2"
                   >
                     {loading ? (
                       <>

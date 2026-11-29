@@ -2,6 +2,7 @@ import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
 import { CompanyAnnouncement } from "@/lib/dich-vu/dich-vu-thong-bao";
 import { DependentItem } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { ensureDataFile, saveDataFile } from "./dich-vu-nhan-vien";
+import { getVnDateString, toVnIsoTimestamp } from "@/lib/tien-ich/thoi-gian-vn";
 import {
   AttendanceRecord,
   RawPunchLog,
@@ -112,10 +113,34 @@ export async function syncSingleAttendanceToSql(rec: AttendanceRecord): Promise<
  * 1.1. ĐỒNG BỘ HÀNG LOẠT BẢNG cham_cong BẰNG OPENJSON (SQL SERVER 2019)
  * Giảm hàng trăm round-trip TCP qua tunnel xuống còn 1-2 truy vấn
  */
-export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Promise<boolean> {
-  if (!records || records.length === 0) return true;
+export async function syncBatchAttendanceToSql(
+  records: AttendanceRecord[],
+  options?: { monthToPrune?: string; tx?: sql.Transaction }
+): Promise<boolean> {
+  if (!records || (records.length === 0 && !options?.monthToPrune)) return true;
+  const pool = await getSqlPool();
+  const useExternalTx = Boolean(options?.tx);
+  const tx = options?.tx || new sql.Transaction(pool);
+  let txStarted = false;
+
   try {
-    const pool = await getSqlPool();
+    if (!useExternalTx) {
+      await tx.begin();
+      txStarted = true;
+    }
+
+    if (options?.monthToPrune) {
+      const keepIdsJson = JSON.stringify(records.map((r) => r.id));
+      const pruneReq = new sql.Request(tx);
+      pruneReq.input("monthPrefix", sql.NVarChar(50), `${options.monthToPrune}%`);
+      pruneReq.input("keepIds", sql.NVarChar(sql.MAX), keepIdsJson);
+      await pruneReq.query(`
+        DELETE FROM cham_cong
+        WHERE date LIKE @monthPrefix
+          AND id NOT IN (SELECT value FROM OPENJSON(@keepIds));
+      `);
+    }
+
     const CHUNK_SIZE = 80;
     for (let i = 0; i < records.length; i += CHUNK_SIZE) {
       const chunk = records.slice(i, i + CHUNK_SIZE).map((rec) => ({
@@ -139,7 +164,7 @@ export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Pro
         note: rec.note || null,
       }));
 
-      const req = pool.request();
+      const req = new sql.Request(tx);
       req.input("recordsJson", sql.NVarChar(sql.MAX), JSON.stringify(chunk));
       await req.query(`
         MERGE INTO cham_cong WITH (HOLDLOCK) AS target
@@ -200,15 +225,19 @@ export async function syncBatchAttendanceToSql(records: AttendanceRecord[]): Pro
           );
       `);
     }
+
+    if (txStarted) {
+      await tx.commit();
+    }
     return true;
   } catch (err) {
-    console.warn("Lỗi syncBatchAttendanceToSql, fallback từng bản ghi:", err);
-    let allOk = true;
-    for (const rec of records) {
-      const ok = await syncSingleAttendanceToSql(rec);
-      if (!ok) allOk = false;
+    if (txStarted) {
+      try {
+        await tx.rollback();
+      } catch {}
     }
-    return allOk;
+    console.warn("Lỗi syncBatchAttendanceToSql:", err);
+    return false;
   }
 }
 
@@ -229,9 +258,13 @@ export async function syncSinglePunchLogToSql(log: RawPunchLog): Promise<boolean
     req.input("device", sql.NVarChar(100), log.device || "QR Chấm Công");
     req.input("machine_status", sql.NVarChar(100), log.machine_status || "Vào");
     req.input("verify_type", sql.NVarChar(100), log.verify_type || "Mã QR Động");
-    req.input("source", sql.NVarChar(100), log.source || "qr_kiosk");
+    req.input("source", sql.NVarChar(100), log.source || "machine");
     req.input("note", sql.NVarChar(sql.MAX), log.note || null);
-    req.input("timestamp", sql.NVarChar(100), log.timestamp || new Date().toISOString());
+    req.input(
+      "timestamp",
+      sql.NVarChar(100),
+      log.timestamp || toVnIsoTimestamp(log.date || getVnDateString(), log.time || "00:00:00")
+    );
 
     await req.query(`
       MERGE INTO nhat_ky_quet_the WITH (HOLDLOCK) AS target
@@ -371,6 +404,9 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
     req.input("contract_type", sql.NVarChar(100), optStr(emp.contract_type ?? emp.contractType ?? empRecord.contractType, 100));
     req.input("is_overtime_eligible", sql.Bit, emp.is_overtime_eligible !== false && emp.isOvertimeEligible !== false ? 1 : 0);
     req.input("avatar_url", sql.NVarChar(500), safeAvatar);
+    req.input("face_data", sql.NVarChar(sql.MAX), optStr(emp.face_data, undefined));
+    req.input("face_enrolled_at", sql.NVarChar(50), optStr(emp.face_enrolled_at, 50));
+    req.input("face_verified_at", sql.NVarChar(50), optStr(emp.face_verified_at, 50));
 
     await req.query(`
       MERGE INTO nhan_vien WITH (HOLDLOCK) AS target
@@ -411,6 +447,9 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           contract_type = @contract_type,
           is_overtime_eligible = @is_overtime_eligible,
           avatar_url = COALESCE(@avatar_url, target.avatar_url),
+          face_data = COALESCE(@face_data, target.face_data),
+          face_enrolled_at = COALESCE(@face_enrolled_at, target.face_enrolled_at),
+          face_verified_at = COALESCE(@face_verified_at, target.face_verified_at),
           updated_at = GETDATE()
       WHEN NOT MATCHED THEN
         INSERT (
@@ -420,7 +459,8 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           email_notifications, sms_notifications,
           birth_date, gender, id_card, id_card_date, id_card_place, address,
           hometown, join_date, leave_date, attendance_code, tax_code,
-          dependents_count, contract_type, is_overtime_eligible, avatar_url
+          dependents_count, contract_type, is_overtime_eligible, avatar_url,
+          face_data, face_enrolled_at, face_verified_at
         ) VALUES (
           @id, @username, COALESCE(@password, '123456'), @full_name, @employee_code, @email, @phone, @role,
           @department, @position, @base_salary, @permissions, @status, GETDATE(), GETDATE(),
@@ -428,7 +468,8 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
           @email_notifications, @sms_notifications,
           @birth_date, @gender, @id_card, @id_card_date, @id_card_place, @address,
           @hometown, @join_date, @leave_date, @attendance_code, @tax_code,
-          @dependents_count, @contract_type, @is_overtime_eligible, @avatar_url
+          @dependents_count, @contract_type, @is_overtime_eligible, @avatar_url,
+          @face_data, @face_enrolled_at, @face_verified_at
         );
 
       IF @full_name IS NOT NULL OR @department IS NOT NULL OR @employee_code IS NOT NULL OR @position IS NOT NULL OR @role IS NOT NULL
@@ -437,7 +478,8 @@ export async function syncSingleEmployeeToSql(emp: CompanyEmployee): Promise<boo
         SET 
           employee_name = COALESCE(@full_name, employee_name),
           department = COALESCE(@department, department),
-          employee_code = COALESCE(@employee_code, employee_code)
+          employee_code = COALESCE(@employee_code, employee_code),
+          updated_at = GETDATE()
         WHERE (employee_id = @id OR (@employee_code IS NOT NULL AND employee_code = @employee_code));
 
         UPDATE nhat_ky_quet_the
@@ -1484,74 +1526,105 @@ export async function pollRecentSqlPunchesAndAttendance(): Promise<{
     let newAttendance = 0;
     let modified = false;
 
-    // 1. Quét nhat_ky_quet_the mới từ SQL Server
-    const localPunchSet = new Set((store.raw_punch_logs || []).map((p) => p.id));
+    // 1. Quét nhat_ky_quet_the mới hoặc vừa cập nhật từ SQL Server
+    const localPunchMap = new Map((store.raw_punch_logs || []).map((p, i) => [p.id, i]));
     const sqlPunchRes = await pool
       .request()
-      .query("SELECT TOP 100 * FROM nhat_ky_quet_the ORDER BY created_at DESC");
+      .query("SELECT TOP 300 * FROM nhat_ky_quet_the ORDER BY date DESC, time DESC, created_at DESC");
     const sqlPunches = (sqlPunchRes.recordset || []) as Record<string, unknown>[];
 
     if (!store.raw_punch_logs) store.raw_punch_logs = [];
     for (const p of sqlPunches) {
       const id = String(p.id);
-      if (!localPunchSet.has(id)) {
-        store.raw_punch_logs.unshift({
-          id,
-          employee_id: String(p.employee_id || ""),
-          employee_code: String(p.employee_code || ""),
-          employee_name: String(p.employee_name || ""),
-          department: String(p.department || ""),
-          date: String(p.date || ""),
-          time: String(p.time || ""),
-          device: String(p.device || "Máy chấm công ngoài"),
-          machine_status: (p.machine_status as RawPunchLog["machine_status"]) || "Vào",
-          verify_type: String(p.verify_type || "Vân tay/Thẻ từ"),
-          source: (p.source as RawPunchLog["source"]) || "machine",
-          note: p.note ? String(p.note) : undefined,
-          timestamp: p.timestamp ? String(p.timestamp) : new Date().toISOString(),
-          created_at: p.created_at ? new Date(p.created_at as string).toISOString() : new Date().toISOString(),
-        });
-        localPunchSet.add(id);
+      const dateStr = String(p.date || "");
+      const timeStr = String(p.time || "");
+      const mappedPunch: RawPunchLog = {
+        id,
+        employee_id: String(p.employee_id || ""),
+        employee_code: String(p.employee_code || ""),
+        employee_name: String(p.employee_name || ""),
+        department: String(p.department || ""),
+        date: dateStr,
+        time: timeStr,
+        device: String(p.device || "QR Chấm Công"),
+        machine_status: (p.machine_status as RawPunchLog["machine_status"]) || "Vào",
+        verify_type: String(p.verify_type || "Mã QR Động"),
+        source: (p.source === "manual" || p.source === "web" ? p.source : "machine") as RawPunchLog["source"],
+        note: p.note ? String(p.note) : undefined,
+        timestamp: p.timestamp ? String(p.timestamp) : toVnIsoTimestamp(dateStr, timeStr),
+        created_at: p.created_at ? new Date(p.created_at as string).toISOString() : new Date().toISOString(),
+      };
+
+      const existingIdx = localPunchMap.get(id);
+      if (existingIdx === undefined) {
+        store.raw_punch_logs.unshift(mappedPunch);
+        localPunchMap.set(id, 0);
         newPunches++;
         modified = true;
+      } else {
+        const cur = store.raw_punch_logs[existingIdx];
+        if (
+          cur &&
+          (cur.time !== mappedPunch.time ||
+            cur.machine_status !== mappedPunch.machine_status ||
+            (cur.note || "") !== (mappedPunch.note || ""))
+        ) {
+          store.raw_punch_logs[existingIdx] = mappedPunch;
+          modified = true;
+        }
       }
     }
 
-    // 2. Quét cham_cong mới từ SQL Server
-    const localAttSet = new Set(store.attendance.map((a) => a.id));
+    // 2. Quét cham_cong mới hoặc vừa cập nhật từ SQL Server
+    const localAttMap = new Map(store.attendance.map((a, i) => [a.id, i]));
     const sqlAttRes = await pool
       .request()
-      .query("SELECT TOP 100 * FROM cham_cong ORDER BY updated_at DESC");
+      .query("SELECT TOP 300 * FROM cham_cong ORDER BY updated_at DESC");
     const sqlAtts = (sqlAttRes.recordset || []) as Record<string, unknown>[];
 
     for (const a of sqlAtts) {
       const id = String(a.id);
-      if (!localAttSet.has(id)) {
-        store.attendance.push({
-          id,
-          employee_id: String(a.employee_id || ""),
-          employee_code: String(a.employee_code || ""),
-          employee_name: String(a.employee_name || ""),
-          department: String(a.department || ""),
-          date: String(a.date || ""),
-          check_in_time: a.check_in_time ? String(a.check_in_time) : null,
-          check_out_time: a.check_out_time ? String(a.check_out_time) : null,
-          status: (a.status as AttendanceRecord["status"]) || "on_time",
-          work_hours: Number(a.work_hours) || 0,
-          work_day: Number(a.work_day) || 0,
-          ot_hours: Number(a.ot_hours) || 0,
-          shift_code: String(a.shift_code || "HC"),
-          leave_type: a.leave_type ? String(a.leave_type) : null,
-          is_paid_leave: Boolean(a.is_paid_leave),
-          late_minutes: Number(a.late_minutes) || 0,
-          early_minutes: Number(a.early_minutes) || 0,
-          note: a.note ? String(a.note) : undefined,
-          created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
-          updated_at: a.updated_at ? new Date(a.updated_at as string).toISOString() : new Date().toISOString(),
-        });
-        localAttSet.add(id);
+      const mappedAtt: AttendanceRecord = {
+        id,
+        employee_id: String(a.employee_id || ""),
+        employee_code: String(a.employee_code || ""),
+        employee_name: String(a.employee_name || ""),
+        department: String(a.department || ""),
+        date: String(a.date || ""),
+        check_in_time: a.check_in_time ? String(a.check_in_time) : null,
+        check_out_time: a.check_out_time ? String(a.check_out_time) : null,
+        status: (a.status as AttendanceRecord["status"]) || "on_time",
+        work_hours: Number(a.work_hours) || 0,
+        work_day: Number(a.work_day) || 0,
+        ot_hours: Number(a.ot_hours) || 0,
+        shift_code: String(a.shift_code || "HC"),
+        leave_type: a.leave_type ? String(a.leave_type) : null,
+        is_paid_leave: Boolean(a.is_paid_leave),
+        late_minutes: Number(a.late_minutes) || 0,
+        early_minutes: Number(a.early_minutes) || 0,
+        note: a.note ? String(a.note) : undefined,
+        created_at: a.created_at ? new Date(a.created_at as string).toISOString() : new Date().toISOString(),
+        updated_at: a.updated_at ? new Date(a.updated_at as string).toISOString() : new Date().toISOString(),
+      };
+
+      const existingIdx = localAttMap.get(id);
+      if (existingIdx === undefined) {
+        store.attendance.push(mappedAtt);
+        localAttMap.set(id, store.attendance.length - 1);
         newAttendance++;
         modified = true;
+      } else {
+        const cur = store.attendance[existingIdx];
+        if (
+          cur &&
+          (cur.updated_at !== mappedAtt.updated_at ||
+            cur.check_in_time !== mappedAtt.check_in_time ||
+            cur.check_out_time !== mappedAtt.check_out_time ||
+            cur.work_day !== mappedAtt.work_day)
+        ) {
+          store.attendance[existingIdx] = mappedAtt;
+          modified = true;
+        }
       }
     }
 
@@ -1675,6 +1748,9 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
           contract_type: e.contract_type ? String(e.contract_type) : null,
           is_overtime_eligible: e.is_overtime_eligible !== false,
           avatar_url: e.avatar_url ? String(e.avatar_url) : null,
+          face_data: e.face_data ? String(e.face_data) : undefined,
+          face_enrolled_at: e.face_enrolled_at ? String(e.face_enrolled_at) : undefined,
+          face_verified_at: e.face_verified_at ? String(e.face_verified_at) : undefined,
         } as CompanyEmployee;
       });
       stats.nhan_vien.syncedToLocal = sqlEmps.length;
@@ -1772,31 +1848,52 @@ export async function syncBiDirectionalAll(): Promise<SyncBiDirectionalResult> {
     stats.nghi_phep.inSql = sqlLeaves.length;
     stats.nghi_phep.inLocal = (store.leave_records || []).length;
 
-    if (sqlLeaves.length === 0) {
-      for (const l of store.leave_records || []) {
-        await syncSingleLeaveToSql(l);
+    const sqlLeavesMap = new Map<string, Record<string, unknown>>(
+      sqlLeaves.map((l) => [String(l.id), l])
+    );
+
+    // 1. Đẩy các bản ghi local chưa có trên SQL Server lên (chống mất đơn tạo lúc offline)
+    if (!store.leave_records) store.leave_records = [];
+    for (const localLeave of store.leave_records) {
+      if (!sqlLeavesMap.has(localLeave.id)) {
+        await syncSingleLeaveToSql(localLeave);
         stats.nghi_phep.syncedToSql++;
       }
-    } else {
-      store.leave_records = sqlLeaves.map((l) => ({
-        id: String(l.id),
-        employee_id: String(l.employee_id || ""),
-        employee_code: String(l.employee_code || ""),
-        employee_name: String(l.employee_name || ""),
-        department: String(l.department || ""),
-        from_date: String(l.from_date || ""),
-        to_date: String(l.to_date || ""),
-        leave_type: String(l.leave_type || "ANNUAL_LEAVE"),
-        leave_type_name: String(l.leave_type_name || "Nghỉ phép năm"),
-        session: (l.session as LeaveRecord["session"]) || "Cả ngày",
-        days_count: Number(l.days_count) || 1,
-        is_paid_leave: Boolean(l.is_paid_leave),
-        status: (l.status as LeaveRecord["status"]) || "approved",
-        reason: l.reason ? String(l.reason) : "Nghỉ phép",
-        approved_by: l.approved_by ? String(l.approved_by) : undefined,
-        created_at: l.created_at ? new Date(l.created_at as string).toISOString() : new Date().toISOString(),
-      }));
-      stats.nghi_phep.syncedToLocal = sqlLeaves.length;
+    }
+
+    // 2. Hợp nhất hai chiều không ghi đè mất mát (Two-way Upsert)
+    const localLeavesMap = new Map<string, number>(
+      store.leave_records.map((l, idx) => [l.id, idx])
+    );
+
+    for (const sl of sqlLeaves) {
+      const mappedRecord: LeaveRecord = {
+        id: String(sl.id),
+        employee_id: String(sl.employee_id || ""),
+        employee_code: String(sl.employee_code || ""),
+        employee_name: String(sl.employee_name || ""),
+        department: String(sl.department || ""),
+        from_date: String(sl.from_date || ""),
+        to_date: String(sl.to_date || ""),
+        leave_type: String(sl.leave_type || "P"),
+        leave_type_name: String(sl.leave_type_name || "Nghỉ phép"),
+        session: (sl.session as LeaveRecord["session"]) || "Cả ngày",
+        days_count: Number(sl.days_count) || 1,
+        is_paid_leave: Boolean(sl.is_paid_leave),
+        status: (sl.status as LeaveRecord["status"]) || "approved",
+        reason: sl.reason ? String(sl.reason) : "Nghỉ phép",
+        approved_by: sl.approved_by ? String(sl.approved_by) : undefined,
+        created_at: sl.created_at ? new Date(sl.created_at as string).toISOString() : new Date().toISOString(),
+      };
+
+      const existingIdx = localLeavesMap.get(mappedRecord.id);
+      if (existingIdx !== undefined) {
+        store.leave_records[existingIdx] = mappedRecord;
+      } else {
+        store.leave_records.push(mappedRecord);
+        localLeavesMap.set(mappedRecord.id, store.leave_records.length - 1);
+      }
+      stats.nghi_phep.syncedToLocal++;
     }
   } catch (err) {
     console.warn("Lỗi đồng bộ nghi_phep:", err);
@@ -2093,7 +2190,7 @@ export async function seedTodayAttendanceForAllEmployees(dateStr = "2026-11-02")
         verify_type: "Mã QR Động",
         source: "machine",
         note: "Quét mã QR điểm danh vào ca",
-        timestamp: `${dateStr}T${inTime}.000Z`,
+        timestamp: toVnIsoTimestamp(dateStr, inTime),
         created_at: new Date().toISOString(),
       };
 
@@ -2113,4 +2210,432 @@ export async function seedTodayAttendanceForAllEmployees(dateStr = "2026-11-02")
     addedPunchesCount: addedPunches.length,
     totalEmployeesToday: activeEmployees.length,
   };
+}
+
+let _attendanceSchemaEnsured = false;
+
+/**
+ * 4. ĐẢM BẢO SCHEMA & INDEX CHO MODULE CHẤM CÔNG (Khóa kỳ công, Audit Log, Ngày lễ, Cột ca làm việc, Index hiệu năng)
+ */
+export async function ensureAttendanceSchemaInSql(pool?: sql.ConnectionPool): Promise<void> {
+  if (_attendanceSchemaEnsured) return;
+  const activePool = pool || (await getSqlPool());
+  await activePool.request().query(`
+    IF OBJECT_ID('dbo.ky_cham_cong_khoa', 'U') IS NULL
+    CREATE TABLE dbo.ky_cham_cong_khoa (
+      month_key NVARCHAR(20) NOT NULL PRIMARY KEY,
+      is_locked BIT NOT NULL DEFAULT 1,
+      locked_by NVARCHAR(255) NULL,
+      locked_role NVARCHAR(50) NULL,
+      reason NVARCHAR(MAX) NULL,
+      locked_at DATETIME2 NULL,
+      unlocked_at DATETIME2 NULL,
+      updated_at DATETIME2 DEFAULT GETDATE()
+    );
+
+    IF OBJECT_ID('dbo.nhat_ky_kiem_toan_cham_cong', 'U') IS NULL
+    CREATE TABLE dbo.nhat_ky_kiem_toan_cham_cong (
+      id NVARCHAR(100) NOT NULL PRIMARY KEY,
+      action NVARCHAR(50) NOT NULL,
+      month_key NVARCHAR(20) NULL,
+      target_id NVARCHAR(100) NULL,
+      performed_by NVARCHAR(255) NULL,
+      role NVARCHAR(50) NULL,
+      reason NVARCHAR(MAX) NULL,
+      details NVARCHAR(MAX) NULL,
+      created_at DATETIME2 DEFAULT GETDATE()
+    );
+
+    IF OBJECT_ID('dbo.ngay_le_cong_ty', 'U') IS NULL
+    CREATE TABLE dbo.ngay_le_cong_ty (
+      id NVARCHAR(100) NOT NULL PRIMARY KEY,
+      date NVARCHAR(20) NOT NULL,
+      name NVARCHAR(255) NOT NULL,
+      work_coefficient DECIMAL(5, 2) NOT NULL DEFAULT 3.0,
+      is_paid BIT NOT NULL DEFAULT 1,
+      note NVARCHAR(MAX) NULL,
+      created_at DATETIME2 DEFAULT GETDATE()
+    );
+
+    IF OBJECT_ID('dbo.ca_lam_viec', 'U') IS NOT NULL
+    BEGIN
+      IF COL_LENGTH('dbo.ca_lam_viec', 'break_total_minutes') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD break_total_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'allow_late_minutes') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD allow_late_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'allow_early_minutes') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD allow_early_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'ot_start_time_after_shift') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD ot_start_time_after_shift NVARCHAR(20) NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'min_ot_after_shift') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD min_ot_after_shift INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'attendance_unit_minutes') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD attendance_unit_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'ot_unit_minutes') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD ot_unit_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'add_break_to_work_time') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD add_break_to_work_time BIT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'single_punch_counted') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD single_punch_counted BIT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'compensate_ot_to_work_time') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD compensate_ot_to_work_time BIT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'allow_out_no_deduction') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD allow_out_no_deduction BIT NULL;
+    END
+
+    IF OBJECT_ID('dbo.nhat_ky_quet_the', 'U') IS NOT NULL
+    BEGIN
+      IF COL_LENGTH('dbo.nhat_ky_quet_the', 'attendance_code') IS NULL
+        ALTER TABLE dbo.nhat_ky_quet_the ADD attendance_code NVARCHAR(50) NULL;
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_nhat_ky_quet_the_emp_date' AND object_id = OBJECT_ID('dbo.nhat_ky_quet_the'))
+        CREATE INDEX IX_nhat_ky_quet_the_emp_date ON dbo.nhat_ky_quet_the (employee_id, date);
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_nhat_ky_quet_the_code_date' AND object_id = OBJECT_ID('dbo.nhat_ky_quet_the'))
+        CREATE INDEX IX_nhat_ky_quet_the_code_date ON dbo.nhat_ky_quet_the (employee_code, date);
+    END
+
+    IF OBJECT_ID('dbo.cham_cong', 'U') IS NOT NULL
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_cham_cong_emp_date' AND object_id = OBJECT_ID('dbo.cham_cong'))
+        CREATE INDEX IX_cham_cong_emp_date ON dbo.cham_cong (employee_id, date);
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_cham_cong_code_date' AND object_id = OBJECT_ID('dbo.cham_cong'))
+        CREATE INDEX IX_cham_cong_code_date ON dbo.cham_cong (employee_code, date);
+    END
+
+    IF OBJECT_ID('dbo.nghi_phep', 'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.nghi_phep (
+        id NVARCHAR(100) NOT NULL PRIMARY KEY,
+        employee_id NVARCHAR(100) NULL,
+        employee_code NVARCHAR(50) NULL,
+        employee_name NVARCHAR(255) NULL,
+        department NVARCHAR(100) NULL,
+        from_date NVARCHAR(50) NULL,
+        to_date NVARCHAR(50) NULL,
+        leave_type NVARCHAR(50) NULL,
+        leave_type_name NVARCHAR(255) NULL,
+        session NVARCHAR(50) DEFAULT N'Cả ngày',
+        days_count DECIMAL(5, 2) DEFAULT 1.0,
+        is_paid_leave BIT DEFAULT 1,
+        status NVARCHAR(50) DEFAULT 'approved',
+        reason NVARCHAR(MAX) NULL,
+        approved_by NVARCHAR(255) NULL,
+        is_deleted BIT DEFAULT 0,
+        created_at DATETIME2 DEFAULT GETDATE(),
+        updated_at DATETIME2 DEFAULT GETDATE()
+      );
+    END
+    ELSE
+    BEGIN
+      IF COL_LENGTH('dbo.nghi_phep', 'days_count') IS NULL
+        ALTER TABLE dbo.nghi_phep ADD days_count DECIMAL(10, 2) DEFAULT 1.0;
+      IF COL_LENGTH('dbo.nghi_phep', 'is_deleted') IS NULL
+        ALTER TABLE dbo.nghi_phep ADD is_deleted BIT DEFAULT 0;
+      IF COL_LENGTH('dbo.nghi_phep', 'updated_at') IS NULL
+        ALTER TABLE dbo.nghi_phep ADD updated_at DATETIME2 DEFAULT GETDATE();
+    END
+
+    IF OBJECT_ID('dbo.nghi_phep', 'U') IS NOT NULL
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_nghi_phep_emp_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_nghi_phep_emp_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        CREATE INDEX IX_nghi_phep_emp_dates ON dbo.nghi_phep (employee_id, from_date, to_date);
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_nghi_phep_code_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_nghi_phep_code_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        CREATE INDEX IX_nghi_phep_code_dates ON dbo.nghi_phep (employee_code, from_date, to_date);
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_nghi_phep_status_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_nghi_phep_status_dates' AND object_id = OBJECT_ID('dbo.nghi_phep'))
+        CREATE INDEX IX_nghi_phep_status_dates ON dbo.nghi_phep (status, from_date, to_date);
+    END
+
+    IF OBJECT_ID('dbo.giai_trinh_cham_cong', 'U') IS NOT NULL
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_giai_trinh_emp_date' AND object_id = OBJECT_ID('dbo.giai_trinh_cham_cong'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_giai_trinh_emp_date' AND object_id = OBJECT_ID('dbo.giai_trinh_cham_cong'))
+        CREATE INDEX IX_giai_trinh_emp_date ON dbo.giai_trinh_cham_cong (employee_id, date);
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_giai_trinh_status_date' AND object_id = OBJECT_ID('dbo.giai_trinh_cham_cong'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_giai_trinh_status_date' AND object_id = OBJECT_ID('dbo.giai_trinh_cham_cong'))
+        CREATE INDEX IX_giai_trinh_status_date ON dbo.giai_trinh_cham_cong (status, date);
+    END
+  `);
+  _attendanceSchemaEnsured = true;
+}
+
+export async function isPeriodLockedInSql(monthKey: string): Promise<{
+  locked: boolean;
+  reason?: string;
+  source?: "ATTENDANCE" | "PAYROLL";
+}> {
+  const m = (monthKey || "").slice(0, 7);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) {
+    return { locked: false };
+  }
+  if (!isSqlServerConfigured()) {
+    return { locked: false };
+  }
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+
+    const attReq = pool.request();
+    attReq.input("monthKey", sql.NVarChar(20), m);
+    const attRes = await attReq.query(`
+      SELECT TOP 1 is_locked, reason
+      FROM dbo.ky_cham_cong_khoa
+      WHERE month_key = @monthKey AND is_locked = 1;
+    `);
+    const attRow = attRes.recordset?.[0] as { is_locked?: boolean; reason?: string } | undefined;
+    if (attRow?.is_locked) {
+      return {
+        locked: true,
+        source: "ATTENDANCE",
+        reason: attRow.reason || `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`,
+      };
+    }
+
+    const payReq = pool.request();
+    payReq.input("monthKey", sql.NVarChar(50), m);
+    const payRes = await payReq.query(`
+      SELECT TOP 1 status
+      FROM dbo.bang_luong
+      WHERE month = @monthKey AND status IN ('LOCKED', 'PAID');
+    `);
+    const payRow = payRes.recordset?.[0] as { status?: string } | undefined;
+    if (payRow?.status) {
+      return {
+        locked: true,
+        source: "PAYROLL",
+        reason: `Bảng lương tháng ${m} đang ở trạng thái ${payRow.status}. Cần mở khóa kỳ trước khi sửa dữ liệu chấm công.`,
+      };
+    }
+  } catch (err) {
+    console.warn("Lỗi kiểm tra khóa kỳ chấm công trong SQL Server:", err);
+  }
+  return { locked: false };
+}
+
+export async function saveAttendanceAuditLogInSql(params: {
+  action: string;
+  month?: string;
+  targetId?: string;
+  actorName: string;
+  actorRole: string;
+  reason?: string;
+  details?: string;
+}): Promise<void> {
+  if (!isSqlServerConfigured()) return;
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const safeAction = String(params.action || "UNKNOWN").slice(0, 50);
+    const safeMonth = params.month ? String(params.month).slice(0, 20) : null;
+    const safeTargetId = params.targetId ? String(params.targetId).slice(0, 100) : null;
+    const safeActor = String(params.actorName || "System").slice(0, 255);
+    const safeRole = String(params.actorRole || "ADMIN").slice(0, 50);
+    const safeReason = params.reason !== undefined && params.reason !== null ? String(params.reason) : null;
+    const safeDetails = params.details !== undefined && params.details !== null ? String(params.details) : null;
+
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    req.input("action", sql.NVarChar(50), safeAction);
+    req.input("month_key", sql.NVarChar(20), safeMonth);
+    req.input("target_id", sql.NVarChar(100), safeTargetId);
+    req.input("performed_by", sql.NVarChar(255), safeActor);
+    req.input("role", sql.NVarChar(50), safeRole);
+    req.input("reason", sql.NVarChar(sql.MAX), safeReason);
+    req.input("details", sql.NVarChar(sql.MAX), safeDetails);
+    await req.query(`
+      INSERT INTO dbo.nhat_ky_kiem_toan_cham_cong (id, action, month_key, target_id, performed_by, role, reason, details, created_at)
+      VALUES (@id, @action, @month_key, @target_id, @performed_by, @role, @reason, @details, GETDATE());
+    `);
+  } catch (err) {
+    console.warn("Lỗi ghi nhật ký kiểm toán chấm công:", err);
+  }
+}
+
+export async function lockOrUnlockAttendancePeriodInSql(params: {
+  action: "LOCK" | "UNLOCK";
+  month: string;
+  actorName: string;
+  actorRole: string;
+  reason: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+      const req = new sql.Request(tx);
+      req.input("month_key", sql.NVarChar(20), params.month);
+      req.input("is_locked", sql.Bit, params.action === "LOCK" ? 1 : 0);
+      req.input("actor", sql.NVarChar(255), params.actorName.slice(0, 255));
+      req.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
+      req.input("reason", sql.NVarChar(sql.MAX), params.reason);
+
+      await req.query(`
+        MERGE INTO dbo.ky_cham_cong_khoa WITH (HOLDLOCK) AS target
+        USING (SELECT @month_key AS month_key) AS src
+        ON target.month_key = src.month_key
+        WHEN MATCHED THEN
+          UPDATE SET
+            is_locked = @is_locked,
+            locked_by = @actor,
+            locked_role = @role,
+            reason = @reason,
+            locked_at = CASE WHEN @is_locked = 1 THEN GETDATE() ELSE target.locked_at END,
+            unlocked_at = CASE WHEN @is_locked = 0 THEN GETDATE() ELSE target.unlocked_at END,
+            updated_at = GETDATE()
+        WHEN NOT MATCHED THEN
+          INSERT (month_key, is_locked, locked_by, locked_role, reason, locked_at, unlocked_at, updated_at)
+          VALUES (
+            @month_key,
+            @is_locked,
+            @actor,
+            @role,
+            @reason,
+            CASE WHEN @is_locked = 1 THEN GETDATE() ELSE NULL END,
+            CASE WHEN @is_locked = 0 THEN GETDATE() ELSE NULL END,
+            GETDATE()
+          );
+      `);
+
+      const audReq = new sql.Request(tx);
+      audReq.input("id", sql.NVarChar(100), `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+      audReq.input("action", sql.NVarChar(50), params.action === "LOCK" ? "LOCK_PERIOD" : "UNLOCK_PERIOD");
+      audReq.input("month_key", sql.NVarChar(20), params.month);
+      audReq.input("performed_by", sql.NVarChar(255), params.actorName.slice(0, 255));
+      audReq.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
+      audReq.input("reason", sql.NVarChar(sql.MAX), params.reason);
+      await audReq.query(`
+        INSERT INTO dbo.nhat_ky_kiem_toan_cham_cong (id, action, month_key, target_id, performed_by, role, reason, details, created_at)
+        VALUES (@id, @action, @month_key, @month_key, @performed_by, @role, @reason, NULL, GETDATE());
+      `);
+
+      await tx.commit();
+      return { success: true };
+    } catch (txErr) {
+      try {
+        await tx.rollback();
+      } catch {}
+      throw txErr;
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Lỗi cập nhật trạng thái khóa kỳ chấm công SQL Server.",
+    };
+  }
+}
+
+export async function getLockedAttendancePeriodsFromSql(): Promise<{
+  lockedMonths: string[];
+  auditLogs: Array<{
+    id: string;
+    action: string;
+    monthKey: string;
+    monthLabel: string;
+    performedBy: string;
+    role: string;
+    reason: string;
+    timestamp: string;
+  }>;
+}> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const [lockRes, logRes] = await Promise.all([
+      pool.request().query("SELECT month_key FROM dbo.ky_cham_cong_khoa WHERE is_locked = 1 ORDER BY month_key DESC"),
+      pool.request().query("SELECT TOP 50 id, action, month_key, performed_by, role, reason, created_at FROM dbo.nhat_ky_kiem_toan_cham_cong ORDER BY created_at DESC"),
+    ]);
+
+    const lockedMonths = (lockRes.recordset || []).map((r: { month_key: string }) => String(r.month_key));
+    const auditLogs = (logRes.recordset || []).map((r: Record<string, unknown>) => {
+      const mk = String(r.month_key || "");
+      const [yy, mm] = mk.split("-");
+      return {
+        id: String(r.id),
+        action: String(r.action || ""),
+        monthKey: mk,
+        monthLabel: mm && yy ? `Tháng ${mm}/${yy}` : mk,
+        performedBy: String(r.performed_by || "Admin"),
+        role: String(r.role || "ADMIN"),
+        reason: String(r.reason || ""),
+        timestamp: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+      };
+    });
+    return { lockedMonths, auditLogs };
+  } catch (err) {
+    console.warn("Lỗi đọc kỳ chấm công khóa từ SQL Server:", err);
+    return { lockedMonths: [], auditLogs: [] };
+  }
+}
+
+export interface CompanyHolidayRecord {
+  id: string;
+  date: string;
+  name: string;
+  workCoefficient: number;
+  isPaid: boolean;
+  note?: string;
+}
+
+export async function getCompanyHolidaysFromSql(): Promise<CompanyHolidayRecord[]> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const res = await pool.request().query("SELECT id, date, name, work_coefficient, is_paid, note FROM dbo.ngay_le_cong_ty ORDER BY date ASC");
+    return (res.recordset || []).map((r: Record<string, unknown>) => ({
+      id: String(r.id),
+      date: String(r.date || ""),
+      name: String(r.name || ""),
+      workCoefficient: Number(r.work_coefficient) || 3.0,
+      isPaid: r.is_paid !== false && r.is_paid !== 0,
+      note: r.note ? String(r.note) : undefined,
+    }));
+  } catch (err) {
+    console.warn("Lỗi đọc ngày lễ từ SQL Server:", err);
+    return [];
+  }
+}
+
+export async function saveCompanyHolidayToSql(holiday: CompanyHolidayRecord): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), holiday.id);
+    req.input("date", sql.NVarChar(20), holiday.date);
+    req.input("name", sql.NVarChar(255), holiday.name.slice(0, 255));
+    req.input("work_coefficient", sql.Decimal(5, 2), holiday.workCoefficient ?? 3.0);
+    req.input("is_paid", sql.Bit, holiday.isPaid ? 1 : 0);
+    req.input("note", sql.NVarChar(sql.MAX), holiday.note || null);
+    await req.query(`
+      MERGE INTO dbo.ngay_le_cong_ty WITH (HOLDLOCK) AS target
+      USING (SELECT @id AS id) AS src
+      ON target.id = src.id
+      WHEN MATCHED THEN
+        UPDATE SET date = @date, name = @name, work_coefficient = @work_coefficient, is_paid = @is_paid, note = @note
+      WHEN NOT MATCHED THEN
+        INSERT (id, date, name, work_coefficient, is_paid, note, created_at)
+        VALUES (@id, @date, @name, @work_coefficient, @is_paid, @note, GETDATE());
+    `);
+    return true;
+  } catch (err) {
+    console.warn("Lỗi lưu ngày lễ sang SQL Server:", err);
+    return false;
+  }
+}
+
+export async function deleteCompanyHolidayFromSql(id: string): Promise<boolean> {
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    await req.query("DELETE FROM dbo.ngay_le_cong_ty WHERE id = @id");
+    return true;
+  } catch (err) {
+    console.warn("Lỗi xóa ngày lễ trong SQL Server:", err);
+    return false;
+  }
 }

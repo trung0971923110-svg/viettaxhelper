@@ -136,19 +136,48 @@ async function generatePayroll(
         };
       }
 
-      // Tách rõ ngày đi làm thực tế vs ngày nghỉ phép hưởng lương để KHÔNG cộng trùng 2 lần!
-      if (record.is_paid_leave) {
-        item.paidLeaveDays = item.paidLeaveDays.plus(record.work_day ?? 1);
+      // Tách rõ ngày đi làm thực tế vs ngày nghỉ phép hưởng lương (hỗ trợ cả trường hợp làm nửa buổi + nghỉ phép nửa buổi)
+      const hasPunch = Boolean(record.time_in || record.time_out);
+      const totalDayWork = new Decimal(record.work_day ?? 0);
+
+      if (record.leave_type) {
+        if (record.is_paid_leave) {
+          if (hasPunch && totalDayWork.greaterThan(0)) {
+            // Trường hợp vừa đi làm nửa buổi vừa hưởng phép nửa buổi
+            const actualWork = Decimal.min(totalDayWork, new Decimal(0.5));
+            const paidLeave = totalDayWork.minus(actualWork);
+            item.totalWorkDays = item.totalWorkDays.plus(actualWork);
+            item.paidLeaveDays = item.paidLeaveDays.plus(paidLeave.greaterThan(0) ? paidLeave : new Decimal(0.5));
+          } else {
+            // Nghỉ trọn ngày hoặc không quẹt thẻ
+            item.paidLeaveDays = item.paidLeaveDays.plus(totalDayWork.greaterThan(0) ? totalDayWork : new Decimal(1));
+          }
+        } else {
+          // Nghỉ không hưởng lương
+          if (hasPunch && totalDayWork.greaterThan(0)) {
+            // Có đi làm nửa buổi
+            item.totalWorkDays = item.totalWorkDays.plus(totalDayWork);
+            const unpaidPortion = new Decimal(1).minus(totalDayWork);
+            if (unpaidPortion.greaterThan(0)) {
+              item.unpaidLeaveDays = item.unpaidLeaveDays.plus(unpaidPortion);
+            }
+          } else {
+            // Nghỉ không lương cả ngày hoặc nửa ngày
+            const recUnknown = record as unknown as Record<string, unknown>;
+            const isHalfDay =
+              record.note?.includes("Nửa ngày") ||
+              record.note?.includes("0.5") ||
+              recUnknown.khong_cc?.toString().includes("0.5") ||
+              recUnknown.session?.toString().includes("Buổi");
+            item.unpaidLeaveDays = item.unpaidLeaveDays.plus(isHalfDay ? 0.5 : 1.0);
+          }
+        }
       } else {
-        item.totalWorkDays = item.totalWorkDays.plus(record.work_day ?? 0);
+        item.totalWorkDays = item.totalWorkDays.plus(totalDayWork);
       }
 
-      if (record.status === "absent" || (record.note && record.note.includes("Vắng"))) {
+      if ((record.status === "absent" || (record.note && record.note.includes("Vắng không phép"))) && !hasPunch) {
         item.absentDays += 1;
-      }
-
-      if (record.leave_type && !record.is_paid_leave) {
-        item.unpaidLeaveDays = item.unpaidLeaveDays.plus(1);
       }
 
       const otH = new Decimal(record.ovt_hours || 0);

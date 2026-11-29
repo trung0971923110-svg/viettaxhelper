@@ -22,7 +22,9 @@ import {
   WarningCircle,
   ShieldCheck,
   ArrowsClockwise,
+  UserFocus,
 } from "@phosphor-icons/react";
+import HopThoaiDangKyFaceId from "@/components/ca-nhan/hop-thoai-dang-ky-faceid";
 
 interface ToastMessage {
   id: string;
@@ -78,7 +80,7 @@ export default function SettingsDropdown({
   const [fetchingProfile, setFetchingProfile] = useState(false);
 
   // Active modal
-  const [activeModal, setActiveModal] = useState<"bank" | "phone" | "password" | "profile" | null>(null);
+  const [activeModal, setActiveModal] = useState<"bank" | "phone" | "password" | "profile" | "faceid" | null>(null);
 
   // Form states - Ngân hàng
   const [bankName, setBankName] = useState("");
@@ -661,10 +663,42 @@ export default function SettingsDropdown({
               <CaretRight size={18} className="text-slate-400 shrink-0" />
             </div>
 
+            {/* MỤC FACEID: BẢO MẬT KHUÔN MẶT SINH TRẮC HỌC */}
+            <div
+              onClick={() => setActiveModal("faceid")}
+              className="flex items-center gap-3.5 p-3.5 sm:p-4 hover:bg-slate-50/90 dark:hover:bg-slate-800/60 active:bg-slate-100 cursor-pointer transition-colors select-none"
+            >
+              <div className="size-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0 border border-slate-200/80 dark:border-slate-700/80">
+                <UserFocus size={19} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                    FaceID Chấm công
+                  </p>
+                  {profile?.face_data ? (
+                    <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800/80">
+                      Đã kích hoạt
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">
+                      Chưa có
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {profile?.face_data
+                    ? "Chạm để cập nhật mẫu khuôn mặt FaceID"
+                    : "Chạm để thêm FaceID chống chấm công hộ"}
+                </p>
+              </div>
+              <CaretRight size={18} className="text-slate-400 shrink-0" />
+            </div>
+
             {/* MỤC 5: THÔNG BÁO PHIẾU LƯƠNG */}
             <div className="flex items-center gap-3.5 p-3.5 sm:p-4 select-none">
-              <div className="size-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-900/50">
-                <Bell size={19} weight="duotone" />
+              <div className="size-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0 border border-slate-200/80 dark:border-slate-700/80">
+                <Bell size={19} weight="duotone" className="text-slate-600 dark:text-slate-400" />
               </div>
               <div className="flex-1 min-w-0 pr-2">
                 <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
@@ -1140,6 +1174,29 @@ export default function SettingsDropdown({
             </div>
           </div>
         )}
+
+        {/* MODAL ĐĂNG KÝ FACEID TRỰC TIẾP */}
+        <HopThoaiDangKyFaceId
+          isOpen={activeModal === "faceid"}
+          onClose={() => setActiveModal(null)}
+          employeeName={user?.full_name || profile?.full_name || "Nhân viên"}
+          employeeCode={employeeCode}
+          employeeId={profile?.id || user?.id}
+          isUpdate={Boolean(profile?.face_data)}
+          onSuccess={(enrolledAt) => {
+            addToast(
+              "success",
+              profile?.face_data ? "Đã cập nhật FaceID" : "Đã thêm FaceID",
+              profile?.face_data
+                ? "Cập nhật mẫu khuôn mặt FaceID thành công!"
+                : "Đăng ký mẫu khuôn mặt FaceID thành công!"
+            );
+            setProfile((prev) =>
+              prev ? { ...prev, face_data: "ENROLLED", face_enrolled_at: enrolledAt } : null
+            );
+            setActiveModal(null);
+          }}
+        />
       </div>
     </IconContext.Provider>
   );

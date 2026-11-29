@@ -1,6 +1,5 @@
-import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
+import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import {
   generateDynamicQrToken,
   getRecentKioskScans,
@@ -8,12 +7,7 @@ import {
   QR_EXPIRY_MS,
 } from "@/lib/dich-vu/dich-vu-cham-cong-qr";
 import { getRawPunchLogs } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
-
-async function getSessionUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("company_session");
-  return decodeSessionCookie(sessionCookie?.value);
-}
+import { toVnIsoTimestamp } from "@/lib/tien-ich/thoi-gian-vn";
 
 /**
  * GET /api/attendance/qr-token
@@ -21,19 +15,15 @@ async function getSessionUser() {
  */
 export async function GET(request: Request) {
   try {
-    const user = await getSessionUser();
+    const user = await extractUserFromRequest(request);
     if (!user) {
       return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
     }
 
-    const roleUpper = String(user.role || "").toUpperCase();
+    const roleUpper = normalizeRole(user.role);
     const isKioskOperator =
       roleUpper === "SUPER_ADMIN" ||
-      roleUpper === "ADMIN" ||
-      roleUpper === "DEPARTMENT_HEAD" ||
-      roleUpper === "MANAGER" ||
-      user.username === "admin" ||
-      user.employee_code === "ADMIN01";
+      roleUpper === "DEPARTMENT_HEAD";
 
     if (!isKioskOperator) {
       return NextResponse.json(
@@ -73,12 +63,19 @@ export async function GET(request: Request) {
                 : "CHECK_IN",
             status_text:
               l.machine_status === "Ra" ? "Tan ca hợp lệ" : "Vào ca hợp lệ",
-            created_at: l.timestamp || `${l.date}T${l.time}.000Z`,
+            created_at: l.timestamp || toVnIsoTimestamp(l.date, l.time),
           }));
         }
       } catch (e) {
         console.warn("Lỗi đọc punch logs dự phòng cho Kiosk:", e);
       }
+    }
+
+    if (roleUpper === "DEPARTMENT_HEAD" && user.department) {
+      const deptKey = user.department.trim().toLowerCase();
+      recentScans = (recentScans || []).filter(
+        (s) => (s.department || "").trim().toLowerCase() === deptKey
+      );
     }
 
     return NextResponse.json({

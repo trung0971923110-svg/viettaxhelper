@@ -131,7 +131,7 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
       {/* 1. HEADER NGUỒN DỮ LIỆU */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200/90 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-purple-100 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 shadow-2xs border border-purple-200/60 dark:border-purple-800/60">
+          <div className="size-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 shadow-2xs border border-slate-200/80 dark:border-slate-700/80">
             <Database size={22} weight="duotone" />
           </div>
           <div>
@@ -139,7 +139,7 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
               <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
                 Cấu Hình Nguồn Dữ Liệu Hệ Thống &amp; Chấm Công Live ERP
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-300/80 dark:border-purple-700 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-1">
                 <Broadcast size={12} weight="fill" className="animate-pulse text-purple-600 dark:text-purple-400" />
                 <span>Single Source of Truth</span>
               </span>
@@ -156,7 +156,7 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
             type="button"
             onClick={() => handleCheckSql(true)}
             disabled={isPingingSql}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 transition-all cursor-pointer shadow-2xs active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs active:scale-[0.98] disabled:opacity-60"
           >
             <ArrowsClockwise size={15} weight="bold" className={isPingingSql ? "animate-spin" : ""} />
             <span>{isPingingSql ? "Đang kiểm tra..." : "Kiểm tra kết nối"}</span>
@@ -178,10 +178,10 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         
         {/* Nguồn 1: CSDL Microsoft SQL Server 2019 */}
-        <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800/80 bg-gradient-to-br from-purple-50/40 via-white to-slate-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-purple-950/20 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-purple-100 dark:border-purple-900/60">
+        <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <div className="size-8 rounded-lg bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold">
+              <div className="size-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold border border-slate-200/60 dark:border-slate-700/60">
                 <Database size={18} weight="duotone" />
               </div>
               <div>
@@ -240,12 +240,12 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-100 dark:border-purple-900/60">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={() => handleCheckSql(true)}
               disabled={isPingingSql}
-              className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-800 hover:bg-purple-50 text-purple-700 dark:text-purple-300 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
             >
               Ping SQL Server
             </button>
@@ -253,10 +253,10 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
         </div>
 
         {/* Nguồn 2: Màn hình QR Chấm Công (Dynamic Anti-Fraud QR) */}
-        <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-gradient-to-br from-emerald-50/40 via-white to-slate-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-emerald-100 dark:border-emerald-900/60">
+        <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <div className="size-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold">
+              <div className="size-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold border border-slate-200/60 dark:border-slate-700/60">
                 <QrIcon size={18} weight="duotone" />
               </div>
               <div>
@@ -294,12 +294,12 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-emerald-100 dark:border-emerald-900/60">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <a
               href="/admin/qr-kiosk"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1.5"
             >
               <Globe size={14} weight="bold" />
               <span>Mở Kiosk QR Lễ Tân</span>
@@ -308,10 +308,10 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
         </div>
 
         {/* Nguồn 3: Máy chấm công phần cứng (TCP/IP Port 4370) */}
-        <div className="p-4 rounded-2xl border border-blue-200 dark:border-blue-800/80 bg-gradient-to-br from-blue-50/40 via-white to-slate-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-blue-100 dark:border-blue-900/60">
+        <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <div className="size-8 rounded-lg bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold">
+              <div className="size-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold border border-slate-200/60 dark:border-slate-700/60">
                 <Cpu size={18} weight="duotone" />
               </div>
               <div>
@@ -349,12 +349,12 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-100 dark:border-blue-900/60">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={handlePingHardware}
               disabled={isPingingHardware}
-              className="px-3 py-1.5 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-800 hover:bg-blue-50 text-blue-700 dark:text-blue-300 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-300 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
             >
               {isPingingHardware ? "Đang thử ping..." : "Kiểm tra máy chấm công"}
             </button>
@@ -362,10 +362,10 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
         </div>
 
         {/* Nguồn 4: Bộ lưu trữ Tệp dữ liệu Cục bộ JSON */}
-        <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-800/80 bg-gradient-to-br from-amber-50/40 via-white to-slate-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/20 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/60">
+        <div className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <div className="size-8 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold">
+              <div className="size-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold border border-slate-200/60 dark:border-slate-700/60">
                 <HardDrives size={18} weight="duotone" />
               </div>
               <div>

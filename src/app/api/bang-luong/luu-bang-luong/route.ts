@@ -114,6 +114,7 @@ export async function GET(request: Request) {
       isLocked,
       isPaid,
       count: records.length,
+      records,
       payrolls: records,
       auditLogs,
     });

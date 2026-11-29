@@ -22,7 +22,11 @@ export default function MobileBackHeader() {
   let title = "VietTaxHelper";
   const tab = searchParams.get("tab");
 
-  if (pathname.startsWith("/bang-luong-hang-loat")) {
+  if (
+    pathname.startsWith("/bang-luong") ||
+    pathname.startsWith("/phieu-luong") ||
+    pathname.startsWith("/payroll")
+  ) {
     title = "Bảng Lương";
   } else if (pathname.startsWith("/cham-cong")) {
     if (tab === "cham-cong-vang" || tab === "don-tu") {

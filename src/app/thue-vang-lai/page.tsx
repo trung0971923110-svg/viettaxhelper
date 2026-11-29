@@ -561,8 +561,8 @@ NGƯỜI LÀM CAM KẾT
       {/* 1. Header */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200/80 dark:border-blue-800/80 mb-2">
-            <Calculator size={14} weight="bold" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200/80 dark:border-slate-700/80 mb-2">
+            <Calculator size={14} weight="bold" className="text-blue-600 dark:text-blue-400" />
             <span>Công cụ tính thuế vãng lai & thời vụ (TT 111/2013 & TT 80/2021)</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -613,7 +613,7 @@ NGƯỜI LÀM CAM KẾT
           <div className="space-y-3.5">
             {/* Tiêu đề mục nhập liệu */}
             <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-              <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+              <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-blue-600 dark:text-blue-400">
                 <FileText size={18} weight="bold" />
               </span>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -921,7 +921,7 @@ NGƯỜI LÀM CAM KẾT
         <div className="lg:col-span-6 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 flex flex-col justify-between h-full">
           <div className="space-y-3.5">
             <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-              <span className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+              <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-amber-600 dark:text-amber-400">
                 <Scales size={18} weight="bold" />
               </span>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -932,10 +932,10 @@ NGƯỜI LÀM CAM KẾT
             {/* CÔNG TẮC VÀNG: ALERT CARD TƯƠNG TÁC MẪU CAM KẾT 08/CK-TNCN */}
             {residencyStatus === "resident" ? (
               <div
-                className={`relative rounded-2xl border-2 transition-all overflow-hidden ${
+                className={`relative rounded-2xl border transition-all overflow-hidden ${
                   hasCommitment08 && contractAmount <= 132_000_000
-                    ? "bg-gradient-to-b from-amber-50/90 to-amber-100/70 dark:from-amber-950/40 dark:to-amber-900/30 border-amber-500 dark:border-amber-500 ring-2 ring-amber-500/25 shadow-md"
-                    : "bg-amber-50/50 dark:bg-amber-950/25 border-amber-300/80 dark:border-amber-800/80 hover:border-amber-400 dark:hover:border-amber-700 shadow-2xs"
+                    ? "bg-slate-50 dark:bg-slate-850 border-slate-300 dark:border-slate-700 shadow-xs"
+                    : "bg-slate-50/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 shadow-2xs"
                 }`}
               >
                 {/* Phần thân trên: Tiêu đề + Công tắc gạt (Golden Switch) */}
@@ -953,15 +953,15 @@ NGƯỜI LÀM CAM KẾT
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         hasCommitment08 && contractAmount <= 132_000_000
-                          ? "bg-amber-500 text-white shadow-xs"
-                          : "bg-amber-200/90 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200"
+                          ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                       }`}
                     >
                       <ShieldCheck size={18} weight={hasCommitment08 ? "fill" : "bold"} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
                           Bản Cam Kết Mẫu 08/CK-TNCN
                         </span>
                         <span
@@ -1157,10 +1157,10 @@ NGƯỜI LÀM CAM KẾT
       {/* 3. KHỐI KẾT QUẢ TÍNH THUẾ & NGHĨA VỤ KHẤU TRỪ (CHUYỂN XUỐNG BÊN DƯỚI) */}
       <div className="space-y-5 flex-1">
         {/* Card Tổng quan số liệu (Thực nhận Net Payout) */}
-        <div className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl shadow-xl border border-slate-800">
+        <div className="p-5 sm:p-6 bg-slate-900 dark:bg-slate-950 text-white rounded-2xl shadow-md border border-slate-800">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
             <div>
-              <span className="text-[11px] font-bold tracking-wider uppercase text-blue-400">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
                 Thực nhận chuyển khoản (Net Payout)
               </span>
               <div className="flex items-center gap-3 mt-0.5">
@@ -1235,7 +1235,7 @@ NGƯỜI LÀM CAM KẾT
 
             <div className="p-3 rounded-xl bg-white/5 border border-white/10">
               <span className="text-[10px] text-slate-400 block uppercase tracking-wider">Doanh nghiệp chi trả</span>
-              <span className="text-sm sm:text-base font-mono font-bold text-blue-400 mt-0.5 block">
+              <span className="text-sm sm:text-base font-mono font-bold text-slate-100 mt-0.5 block">
                 {formatVND(result.employerCost)}
               </span>
             </div>
@@ -1350,20 +1350,20 @@ NGƯỜI LÀM CAM KẾT
           </div>
 
           {/* CỘT PHẢI: LƯU Ý KẾ TOÁN DOANH NGHIỆP & CHỈ TIÊU HTKK (5 CỘT) */}
-          <div className="lg:col-span-5 p-5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/60 flex flex-col justify-between gap-3.5">
+          <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between gap-3.5">
             <div className="space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-amber-200/70 dark:border-amber-900/50">
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
                 <Info size={18} className="text-amber-600 shrink-0" />
-                <h5 className="font-bold text-amber-900 dark:text-amber-200 text-xs uppercase tracking-wide">
+                <h5 className="font-bold text-slate-900 dark:text-slate-100 text-xs uppercase tracking-wide">
                   Lưu ý nghiệp vụ &amp; Quyết toán thuế (HTKK)
                 </h5>
               </div>
 
               {/* Bảng kê đối soát chỉ tiêu Tờ khai Quyết toán thuế TNCN */}
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-900/50 space-y-1.5">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-amber-950 dark:text-amber-100 flex items-center gap-1.5">
-                    <ClipboardText size={14} className="text-amber-700 dark:text-amber-400" />
+                  <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <ClipboardText size={14} className="text-amber-600 dark:text-amber-400" />
                     Chỉ tiêu HTKK (Phụ lục 05-2/BK-TNCN):
                   </span>
                   <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold">
@@ -1371,7 +1371,7 @@ NGƯỜI LÀM CAM KẾT
                   </span>
                 </div>
 
-                <div className="font-mono text-[11px] space-y-1 text-slate-800 dark:text-slate-200 divide-y divide-amber-100 dark:divide-slate-800">
+                <div className="font-mono text-[11px] space-y-1 text-slate-800 dark:text-slate-200 divide-y divide-slate-100 dark:divide-slate-800">
                   <div className="flex justify-between items-center py-1">
                     <span className="font-sans text-slate-600 dark:text-slate-400 text-[11px]">
                       &bull; Chỉ tiêu [10] (Tổng TN chịu thuế):
@@ -1398,7 +1398,7 @@ NGƯỜI LÀM CAM KẾT
               </div>
 
               {/* Khuyến nghị tránh truy thu BHXH đối với HĐ thời vụ */}
-              <div className="p-2.5 rounded-xl bg-amber-100/60 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed space-y-1">
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed space-y-1">
                 <p className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck size={14} className="text-amber-700 dark:text-amber-400 shrink-0" />
                   <strong>Khuyến nghị pháp lý BHXH:</strong>
@@ -1410,14 +1410,14 @@ NGƯỜI LÀM CAM KẾT
             </div>
 
             {/* Cụm nút hành động quản trị (Admin Action Toolbar) */}
-            <div className="pt-2.5 border-t border-amber-200/60 dark:border-amber-900/40 flex items-center gap-2">
+            <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleSaveRecord}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-xs active:scale-95 border ${
                   justSaved
                     ? "bg-emerald-600 text-white border-emerald-500"
-                    : "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
+                    : "bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 border-slate-900 dark:border-white"
                 }`}
                 title="Lưu cộng tác viên này vào Sổ theo dõi thù lao tháng để quản lý và xuất Excel"
               >
@@ -1440,7 +1440,7 @@ NGƯỜI LÀM CAM KẾT
                   setActivePrintTab("payment_voucher");
                   setShowPrintModal(true);
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-750 text-amber-900 dark:text-amber-200 font-bold text-xs transition-colors cursor-pointer shadow-2xs active:scale-95 shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer shadow-2xs active:scale-95 shrink-0"
                 title="Mở hồ sơ chứng từ A4 (Phiếu chi / UNC & Mẫu 08)"
               >
                 <Printer size={15} weight="bold" />
@@ -1455,7 +1455,7 @@ NGƯỜI LÀM CAM KẾT
           <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 print:hidden animate-in fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-emerald-600 dark:text-emerald-400">
                   <ClipboardText size={18} weight="bold" />
                 </span>
                 <div>

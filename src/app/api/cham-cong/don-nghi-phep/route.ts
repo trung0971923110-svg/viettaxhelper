@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { extractUserFromRequest } from "@/lib/xac-thuc/phan-quyen";
+import { z } from "zod";
+import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import {
   getLeaveRecords,
   saveLeaveRecord,
@@ -7,6 +8,37 @@ import {
   updateLeaveRecordStatus,
   calculateMonthlyAttendance,
 } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
+import { getVnMonthString, isDefaultVnHoliday } from "@/lib/tien-ich/thoi-gian-vn";
+import { isPeriodLockedInSql, saveAttendanceAuditLogInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+
+const UpdateLeaveStatusSchema = z.object({
+  action: z.literal("update_status"),
+  id: z.string().trim().min(1, "Thiếu ID đơn nghỉ cần cập nhật"),
+  status: z.enum(["approved", "rejected", "pending"]),
+});
+
+const CreateLeaveRecordSchema = z.object({
+  id: z.string().trim().optional(),
+  employee_id: z.string().trim().optional(),
+  employee_code: z.string().trim().optional(),
+  employee_name: z.string().trim().optional(),
+  department: z.string().trim().optional(),
+  from_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày bắt đầu phải theo định dạng YYYY-MM-DD"),
+  to_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày kết thúc phải theo định dạng YYYY-MM-DD"),
+  leave_type: z.string().trim().default("P"),
+  leave_type_name: z.string().trim().optional(),
+  session: z.enum(["Cả ngày", "Buổi sáng", "Buổi chiều"]).default("Cả ngày"),
+  days_count: z.number().positive("Số ngày nghỉ phải lớn hơn 0").max(365, "Số ngày nghỉ tối đa 365 ngày").optional(),
+  reason: z.string().trim().min(2, "Lý do xin nghỉ tối thiểu 2 ký tự").max(500, "Lý do tối đa 500 ký tự"),
+  is_paid_leave: z.boolean().optional(),
+  status: z.enum(["pending", "approved", "rejected"]).optional(),
+});
+
+function getAffectedMonths(fromDate: string, toDate: string): string[] {
+  const startMonth = fromDate.slice(0, 7);
+  const endMonth = toDate.slice(0, 7);
+  return Array.from(new Set([startMonth, endMonth])).filter((m) => /^\d{4}-\d{2}$/.test(m));
+}
 
 export async function GET(request: Request) {
   const user = await extractUserFromRequest(request);
@@ -14,26 +46,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+  const roleUpper = normalizeRole(user.role);
+  const isAdmin = roleUpper === "SUPER_ADMIN" || roleUpper === "ACCOUNTANT";
+  const isDeptHead = roleUpper === "DEPARTMENT_HEAD";
+
+  // Trưởng bộ phận nhưng không có phòng ban gán sẵn thì không xem được toàn công ty
+  if (isDeptHead && !isAdmin && !user.department) {
+    return NextResponse.json({ success: true, count: 0, leaves: [] });
+  }
 
   const { searchParams } = new URL(request.url);
-  const targetEmployeeId = (isAdmin ? searchParams.get("employeeId") : (user.id || user.employee_code)) || undefined;
+  const targetEmployeeId = ((isAdmin || isDeptHead) ? searchParams.get("employeeId") : (user.id || user.employee_code)) || undefined;
   const month = searchParams.get("month") || undefined;
   const status = searchParams.get("status") || undefined;
-  const department = isAdmin ? searchParams.get("department") || undefined : undefined;
+  const department = isAdmin
+    ? (searchParams.get("department") || undefined)
+    : isDeptHead
+    ? (user.department || undefined)
+    : undefined;
 
   try {
     let leaves = await getLeaveRecords({ employeeId: targetEmployeeId, month, status, department });
-    if (!isAdmin) {
+    if (!isAdmin && !isDeptHead) {
       leaves = leaves.filter(
         (l) =>
           l.employee_id === user.id ||
-          l.employee_id === (user as unknown as Record<string, unknown>).employee_id ||
           (user.employee_code && l.employee_code === user.employee_code)
       );
     }
@@ -52,89 +89,264 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+  const roleUpper = normalizeRole(user.role);
+  const isSuperAdmin = roleUpper === "SUPER_ADMIN";
+  const isAccountant = roleUpper === "ACCOUNTANT";
+  const isDeptHead = roleUpper === "DEPARTMENT_HEAD";
+  const isAdmin = isSuperAdmin || isAccountant;
+  const canApprove = isSuperAdmin || isAccountant || isDeptHead;
 
   try {
-    const body = await request.json();
+    const rawBody = await request.json();
 
-    // Hành động cập nhật trạng thái (Duyệt / Từ chối đơn) - Chỉ Quản trị viên
-    if (body.action === "update_status" && body.id && body.status) {
-      if (!isAdmin) {
-        return NextResponse.json({ error: "Chỉ Quản trị viên (Admin) mới có quyền duyệt đơn chấm công vắng." }, { status: 403 });
+    // -------------------------------------------------------------
+    // 1. HÀNH ĐỘNG CẬP NHẬT TRẠNG THÁI (Duyệt / Từ chối đơn)
+    // -------------------------------------------------------------
+    if (rawBody.action === "update_status") {
+      if (!canApprove) {
+        return NextResponse.json(
+          { error: "Bạn không có thẩm quyền phê duyệt đơn chấm công vắng." },
+          { status: 403 }
+        );
       }
 
-      const updated = await updateLeaveRecordStatus(
-        body.id,
-        body.status,
-        user.full_name || user.username || "Admin"
-      );
-      if (!updated) {
+      const parsedStatus = UpdateLeaveStatusSchema.safeParse(rawBody);
+      if (!parsedStatus.success) {
+        return NextResponse.json(
+          { error: parsedStatus.error.issues[0]?.message || "Trạng thái duyệt đơn không hợp lệ." },
+          { status: 400 }
+        );
+      }
+
+      const existingLeaves = await getLeaveRecords();
+      const targetLeave = existingLeaves.find((l) => l.id === parsedStatus.data.id);
+      if (!targetLeave) {
         return NextResponse.json({ error: "Không tìm thấy đơn nghỉ" }, { status: 404 });
       }
 
-      const month = updated.from_date.slice(0, 7);
-      await calculateMonthlyAttendance(month);
+      // Chặn tuyệt đối hành vi Tự duyệt đơn của chính mình (Self-Approval Prevention)
+      const isSelf =
+        targetLeave.employee_id === user.id ||
+        (Boolean(user.employee_code) &&
+          targetLeave.employee_code?.toUpperCase() === user.employee_code?.toUpperCase());
+      if (isSelf) {
+        return NextResponse.json(
+          { error: "Quy chuẩn nội bộ không cho phép tự phê duyệt đơn nghỉ phép của chính mình." },
+          { status: 403 }
+        );
+      }
+
+      // Trưởng phòng chỉ được duyệt đơn của nhân viên cùng phòng ban
+      if (isDeptHead && !isAdmin) {
+        const userDept = (user.department || "").trim().toLowerCase();
+        const leaveDept = (targetLeave.department || "").trim().toLowerCase();
+        if (!userDept || userDept !== leaveDept) {
+          return NextResponse.json(
+            { error: "Trưởng phòng chỉ có thẩm quyền phê duyệt đơn của nhân sự thuộc phòng ban của mình." },
+            { status: 403 }
+          );
+        }
+      }
+
+      // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+      const affectedMonths = getAffectedMonths(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
+      for (const m of affectedMonths) {
+        const lockState = await isPeriodLockedInSql(m);
+        if (lockState.locked) {
+          return NextResponse.json(
+            { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể duyệt/từ chối đơn.` },
+            { status: 423 }
+          );
+        }
+      }
+
+      const updated = await updateLeaveRecordStatus(
+        parsedStatus.data.id,
+        parsedStatus.data.status,
+        user.full_name || user.username || "Quản trị viên"
+      );
+      if (!updated) {
+        return NextResponse.json({ error: "Không tìm thấy đơn nghỉ để cập nhật" }, { status: 404 });
+      }
+
+      // Tự động tính toán lại toàn bộ các tháng bị ảnh hưởng
+      for (const m of affectedMonths) {
+        await calculateMonthlyAttendance(m);
+      }
+
+      await saveAttendanceAuditLogInSql({
+        action: `LEAVE_${parsedStatus.data.status.toUpperCase()}`,
+        month: targetLeave.from_date.slice(0, 7) || getVnMonthString(),
+        targetId: updated.id,
+        actorName: user.full_name || user.username || "Admin",
+        actorRole: roleUpper,
+        reason: `Cập nhật trạng thái đơn nghỉ (${parsedStatus.data.status})`,
+        details: JSON.stringify({
+          employeeId: updated.employee_id,
+          employeeCode: updated.employee_code,
+          fromDate: updated.from_date,
+          toDate: updated.to_date,
+          status: parsedStatus.data.status,
+        }),
+      }).catch((err) => {
+        console.warn("[AuditLog] Không thể ghi audit log duyệt đơn nghỉ:", err);
+      });
 
       return NextResponse.json({
         success: true,
-        message: `Đã ${body.status === "approved" ? "duyệt" : "từ chối"} đơn chấm công vắng`,
+        message: `Đã ${parsedStatus.data.status === "approved" ? "duyệt" : "từ chối"} đơn chấm công vắng thành công`,
         leave: updated,
       });
     }
 
-    // Thêm mới đơn chấm công vắng (chống IDOR cho nhân viên thường)
-    const empId = isAdmin ? (body.employee_id || body.employeeId || user.id) : user.id;
+    // -------------------------------------------------------------
+    // 2. HÀNH ĐỘNG TẠO MỚI ĐƠN CHẤM CÔNG VẮNG
+    // -------------------------------------------------------------
+    const normalizedPayload = {
+      id: rawBody.id,
+      employee_id: rawBody.employee_id || rawBody.employeeId,
+      employee_code: rawBody.employee_code || rawBody.employeeCode,
+      employee_name: rawBody.employee_name || rawBody.employeeName,
+      department: rawBody.department,
+      from_date: rawBody.from_date || rawBody.fromDate,
+      to_date: rawBody.to_date || rawBody.toDate || rawBody.from_date || rawBody.fromDate,
+      leave_type: rawBody.leave_type || rawBody.leaveType || rawBody.absenceTypeCode || "P",
+      leave_type_name: rawBody.leave_type_name || rawBody.leaveTypeName || rawBody.absenceTypeName || "Nghỉ phép",
+      session: rawBody.session || "Cả ngày",
+      days_count: rawBody.days_count !== undefined ? Number(rawBody.days_count) : rawBody.daysCount !== undefined ? Number(rawBody.daysCount) : undefined,
+      reason: rawBody.reason || "Giải quyết việc cá nhân",
+      is_paid_leave: rawBody.is_paid_leave !== undefined ? Boolean(rawBody.is_paid_leave) : rawBody.isPaidLeave !== undefined ? Boolean(rawBody.isPaidLeave) : undefined,
+      status: rawBody.status,
+    };
+
+    const parsedCreate = CreateLeaveRecordSchema.safeParse(normalizedPayload);
+    if (!parsedCreate.success) {
+      return NextResponse.json(
+        { error: parsedCreate.error.issues[0]?.message || "Thông tin đơn nghỉ không hợp lệ" },
+        { status: 400 }
+      );
+    }
+
+    const { from_date: fromDate, to_date: toDate, session, reason } = parsedCreate.data;
+    if (fromDate > toDate) {
+      return NextResponse.json(
+        { error: "Ngày bắt đầu nghỉ không được sau ngày kết thúc nghỉ" },
+        { status: 400 }
+      );
+    }
+
+    // Chống IDOR: Nhân viên thường bắt buộc lấy thông tin chính mình
+    const empId = isAdmin ? (parsedCreate.data.employee_id || user.id) : user.id;
     const empCode = isAdmin
-      ? (body.employee_code || body.employeeCode || user.employee_code || "NV")
+      ? (parsedCreate.data.employee_code || user.employee_code || "NV")
       : (user.employee_code || "NV");
     const empName = isAdmin
-      ? (body.employee_name || body.employeeName || user.full_name || user.name || "Nhân viên")
+      ? (parsedCreate.data.employee_name || user.full_name || user.name || "Nhân viên")
       : (user.full_name || user.name || user.username || "Nhân viên");
+    const department = isAdmin
+      ? (parsedCreate.data.department || user.department || "Văn phòng")
+      : (user.department || "Văn phòng");
 
     if (!empId) {
-      return NextResponse.json({ error: "Thiếu thông tin nhân viên (employee_id)" }, { status: 400 });
-    }
-    if (!body.from_date && !body.fromDate) {
-      return NextResponse.json({ error: "Thiếu ngày bắt đầu nghỉ (from_date)" }, { status: 400 });
+      return NextResponse.json({ error: "Thiếu thông tin định danh nhân viên (employee_id)" }, { status: 400 });
     }
 
-    const fromDate = body.from_date || body.fromDate;
-    const toDate = body.to_date || body.toDate || fromDate;
-    const leaveType = body.leave_type || body.leaveType || body.absenceTypeCode || "P";
-    const leaveTypeName = body.leave_type_name || body.leaveTypeName || body.absenceTypeName || "Nghỉ phép";
-    const isPaidLeave =
-      body.is_paid_leave !== undefined
-        ? Boolean(body.is_paid_leave)
-        : body.isPaidLeave !== undefined
-        ? Boolean(body.isPaidLeave)
-        : leaveType === "P" || leaveType === "CT" || leaveType === "OM" || leaveType === "TS";
+    // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+    const affectedMonths = getAffectedMonths(fromDate, toDate);
+    for (const m of affectedMonths) {
+      const lockState = await isPeriodLockedInSql(m);
+      if (lockState.locked) {
+        return NextResponse.json(
+          { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể tạo mới đơn nghỉ.` },
+          { status: 423 }
+        );
+      }
+    }
+
+    const leaveType = parsedCreate.data.leave_type.toUpperCase();
+    const leaveTypeName = parsedCreate.data.leave_type_name || (leaveType === "P" ? "Nghỉ phép năm" : "Nghỉ việc riêng");
+
+    // Leo thang đặc quyền: Chỉ Admin/Kế toán mới được can thiệp cờ hưởng lương thủ công
+    // Nhân viên thường tuân thủ quy tắc luật lao động (chỉ Phép P và Công tác CT hưởng 100% lương)
+    const isPaidLeave = isAdmin
+      ? (parsedCreate.data.is_paid_leave !== undefined
+          ? parsedCreate.data.is_paid_leave
+          : (leaveType === "P" || leaveType === "CT"))
+      : (leaveType === "P" || leaveType === "CT");
+
+    // Tính số ngày nghỉ thực tế: Loại trừ Chủ Nhật và Ngày lễ quốc gia theo Điều 112 & 113 BLLĐ 2019
+    let workingDaysCount = 0;
+    const d1 = new Date(fromDate);
+    const d2 = new Date(toDate);
+    if (!isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2 >= d1) {
+      const cur = new Date(d1);
+      const end = new Date(d2);
+      cur.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+      while (cur <= end) {
+        const dayOfWeek = cur.getDay(); // 0 là Chủ Nhật
+        const dateStr = cur.toISOString().slice(0, 10);
+        const isHoliday = isDefaultVnHoliday(dateStr);
+        if (leaveType === "P") {
+          // Nghỉ phép năm loại trừ ngày nghỉ tuần (Chủ nhật) và ngày lễ
+          if (dayOfWeek !== 0 && !isHoliday) {
+            workingDaysCount++;
+          }
+        } else {
+          workingDaysCount++;
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+
+    const calculatedDaysCount = Math.max(
+      session === "Cả ngày" ? 1.0 : 0.5,
+      (workingDaysCount > 0 ? workingDaysCount : 1) * (session === "Cả ngày" ? 1.0 : 0.5)
+    );
+
+    const initialStatus = isAdmin ? (parsedCreate.data.status || "approved") : "pending";
 
     const newLeave = await saveLeaveRecord({
-      id: isAdmin ? body.id : undefined,
+      id: isAdmin ? parsedCreate.data.id : undefined,
       employee_id: empId,
       employee_code: empCode,
       employee_name: empName,
-      department: body.department || user.department || "Văn phòng",
+      department,
       from_date: fromDate,
       to_date: toDate,
       leave_type: leaveType,
       leave_type_name: leaveTypeName,
-      session: body.session || "Cả ngày",
-      days_count: body.days_count || body.daysCount || 1,
+      session,
+      days_count: calculatedDaysCount,
       is_paid_leave: isPaidLeave,
-      status: isAdmin ? (body.status || "approved") : "pending",
-      reason: body.reason || "Giải quyết việc cá nhân",
-      approved_by: isAdmin ? (body.approved_by || user.full_name || "Admin") : undefined,
+      status: initialStatus,
+      reason,
+      approved_by: isAdmin && initialStatus === "approved" ? (user.full_name || "Admin") : undefined,
     });
 
-    // Tự động kích hoạt tính lại bảng tổng hợp công của tháng này
-    const month = fromDate.slice(0, 7);
-    await calculateMonthlyAttendance(month);
+    // Tự động tính toán lại bảng tổng hợp công cho toàn bộ các tháng bị ảnh hưởng
+    for (const m of affectedMonths) {
+      await calculateMonthlyAttendance(m);
+    }
+
+    await saveAttendanceAuditLogInSql({
+      action: "CREATE_LEAVE_RECORD",
+      month: fromDate.slice(0, 7) || getVnMonthString(),
+      targetId: newLeave.id,
+      actorName: user.full_name || user.username || "Nhân viên",
+      actorRole: roleUpper,
+      reason: `Tạo đơn chấm công vắng [${leaveType}] từ ${fromDate} đến ${toDate}`,
+      details: JSON.stringify({
+        employeeId: empId,
+        employeeCode: empCode,
+        session,
+        daysCount: calculatedDaysCount,
+        isPaidLeave,
+        status: initialStatus,
+      }),
+    }).catch((err) => {
+      console.warn("[AuditLog] Không thể ghi audit log tạo đơn nghỉ:", err);
+    });
 
     return NextResponse.json({
       success: true,
@@ -155,12 +367,8 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+  const roleUpper = normalizeRole(user.role);
+  const isAdmin = roleUpper === "SUPER_ADMIN" || roleUpper === "ACCOUNTANT";
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
@@ -169,11 +377,38 @@ export async function DELETE(request: Request) {
   }
 
   try {
+    const allLeaves = await getLeaveRecords();
+    const targetLeave = allLeaves.find((l) => l.id === id);
+    if (!targetLeave) {
+      return NextResponse.json({ error: "Không tìm thấy đơn nghỉ để xóa" }, { status: 404 });
+    }
+
     if (!isAdmin) {
-      const ownLeaves = await getLeaveRecords({ employeeId: (user.id || user.employee_code) || undefined });
-      const isOwn = ownLeaves.some((l) => l.id === id);
+      const isOwn =
+        targetLeave.employee_id === user.id ||
+        (Boolean(user.employee_code) && targetLeave.employee_code === user.employee_code);
       if (!isOwn) {
         return NextResponse.json({ error: "Bạn không có quyền xóa đơn chấm công vắng của tài khoản khác." }, { status: 403 });
+      }
+
+      // Chống BOLA/IDOR: Nhân viên thường KHÔNG ĐƯỢC tự ý xóa đơn đã được duyệt hoặc từ chối
+      if (targetLeave.status !== "pending") {
+        return NextResponse.json(
+          { error: "Đơn nghỉ phép đã được xử lý (Đã duyệt hoặc Đã từ chối). Vui lòng liên hệ Nhân sự hoặc Quản trị viên để thu hồi đơn." },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+    const affectedMonths = getAffectedMonths(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
+    for (const m of affectedMonths) {
+      const lockState = await isPeriodLockedInSql(m);
+      if (lockState.locked) {
+        return NextResponse.json(
+          { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể xóa đơn nghỉ.` },
+          { status: 423 }
+        );
       }
     }
 
@@ -182,9 +417,28 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Không tìm thấy đơn nghỉ để xóa" }, { status: 404 });
     }
 
-    const now = new Date();
-    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    await calculateMonthlyAttendance(currentMonthStr);
+    // Tự động tính toán lại toàn bộ các tháng bị ảnh hưởng
+    for (const m of affectedMonths) {
+      await calculateMonthlyAttendance(m);
+    }
+
+    await saveAttendanceAuditLogInSql({
+      action: "DELETE_LEAVE_RECORD",
+      month: targetLeave.from_date.slice(0, 7) || getVnMonthString(),
+      targetId: id,
+      actorName: user.full_name || user.username || "Admin",
+      actorRole: roleUpper,
+      reason: "Xóa đơn chấm công vắng",
+      details: JSON.stringify({
+        employeeId: targetLeave.employee_id,
+        employeeCode: targetLeave.employee_code,
+        fromDate: targetLeave.from_date,
+        toDate: targetLeave.to_date,
+        status: targetLeave.status,
+      }),
+    }).catch((err) => {
+      console.warn("[AuditLog] Không thể ghi audit log xóa đơn nghỉ:", err);
+    });
 
     return NextResponse.json({
       success: true,

@@ -24,7 +24,23 @@ import {
   deletePunchLogFromSql,
   updatePunchLogNoteInSql,
   syncSingleLeaveToSql,
+  saveAttendanceAuditLogInSql,
+  getCompanyHolidaysFromSql,
 } from "./dich-vu-dong-bo-sqlserver";
+import {
+  getVnDateParts,
+  getVnDateString,
+  getVnDayOfWeek,
+  getMonthRangeVn,
+  isDefaultVnHoliday,
+  toVnIsoTimestamp,
+} from "@/lib/tien-ich/thoi-gian-vn";
+import {
+  doesEmployeeMatchPunch,
+  groupEmployeePunchesByDayWithOvernight,
+  calculateUnifiedDayAttendance,
+  filterRapidDuplicatePunches,
+} from "@/lib/cham-cong/quy-tac-tinh-cong";
 
 // Helper chuyển đổi HH:mm:ss sang phút
 export function timeStringToMinutes(timeStr: string | null | undefined): number | null {
@@ -62,6 +78,7 @@ export async function getRawPunchLogs(filter?: {
   toDate?: string;
   month?: string;
   department?: string;
+  preserveAllPunches?: boolean;
 }): Promise<RawPunchLog[]> {
   let logs: RawPunchLog[] = [];
   let loadedFromSql = false;
@@ -74,15 +91,20 @@ export async function getRawPunchLogs(filter?: {
         p.*,
         e.full_name AS e_full_name,
         e.employee_code AS e_code,
+        e.attendance_code AS e_attendance_code,
         e.department AS e_department
       FROM nhat_ky_quet_the p
-      LEFT JOIN nhan_vien e ON (p.employee_id = e.id OR p.employee_code = e.employee_code)
+      LEFT JOIN nhan_vien e ON (
+        p.employee_id = e.id
+        OR UPPER(p.employee_code) = UPPER(e.employee_code)
+        OR (e.attendance_code IS NOT NULL AND e.attendance_code <> '' AND UPPER(p.employee_code) = UPPER(e.attendance_code))
+      )
       WHERE 1=1
     `;
     const req = pool.request();
     if (filter?.employeeId) {
       req.input("sqlEmpId", sql.NVarChar(100), filter.employeeId);
-      query += " AND (p.employee_id = @sqlEmpId OR p.employee_code = @sqlEmpId)";
+      query += " AND (p.employee_id = @sqlEmpId OR UPPER(p.employee_code) = UPPER(@sqlEmpId) OR UPPER(e.attendance_code) = UPPER(@sqlEmpId))";
     }
     if (filter?.fromDate) {
       req.input("sqlFromDate", sql.NVarChar(50), filter.fromDate);
@@ -117,7 +139,7 @@ export async function getRawPunchLogs(filter?: {
         verify_type: String(r.verify_type || "Mã QR Động"),
         source: (r.source === "manual" || r.source === "web" ? r.source : "machine") as "machine" | "manual" | "web",
         note: r.note ? String(r.note) : undefined,
-        timestamp: r.timestamp ? String(r.timestamp) : undefined,
+        timestamp: r.timestamp ? String(r.timestamp) : toVnIsoTimestamp(String(r.date), String(r.time)),
         created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
       }));
     }
@@ -142,11 +164,17 @@ export async function getRawPunchLogs(filter?: {
           .order("time", { ascending: false });
 
         if (filter?.employeeId) {
-          query = query.or(`employee_id.eq.${filter.employeeId},employee_code.eq.${filter.employeeId}`);
+          const safeEmpId = filter.employeeId.replace(/[,()\\"'%]/g, "").trim();
+          if (safeEmpId) {
+            query = query.or(`employee_id.eq.${safeEmpId},employee_code.eq.${safeEmpId}`);
+          }
         }
         if (filter?.fromDate) query = query.gte("date", filter.fromDate);
         if (filter?.toDate) query = query.lte("date", filter.toDate);
-        if (filter?.month) query = query.gte("date", `${filter.month}-01`).lte("date", `${filter.month}-31`);
+        if (filter?.month) {
+          const range = getMonthRangeVn(filter.month);
+          query = query.gte("date", range.fromDate).lte("date", range.toDate);
+        }
         if (filter?.department) query = query.eq("department", filter.department);
 
         const { data, error } = await query;
@@ -168,8 +196,9 @@ export async function getRawPunchLogs(filter?: {
 
     logs = store.raw_punch_logs || [];
     if (filter?.employeeId) {
+      const targetLower = filter.employeeId.toLowerCase();
       logs = logs.filter(
-        (l) => l.employee_id === filter.employeeId || l.employee_code === filter.employeeId
+        (l) => l.employee_id === filter.employeeId || (l.employee_code || "").toLowerCase() === targetLower
       );
     }
     if (filter?.fromDate) logs = logs.filter((l) => l.date >= filter.fromDate!);
@@ -178,8 +207,10 @@ export async function getRawPunchLogs(filter?: {
     if (filter?.department) logs = logs.filter((l) => l.department === filter.department);
   }
 
-  // TỐI ƯU UX & DATA INTEGRITY: Khử trùng lặp theo quy chuẩn "Vào đầu - Ra cuối"
-  const cleanLogs = deduplicateFirstInLastOut(logs);
+  // Hỗ trợ cả chế độ giữ nguyên multi-punch cho "Theo từng cặp vào ra" hoặc tính toán chuẩn
+  const cleanLogs = filter?.preserveAllPunches
+    ? filterRapidDuplicatePunches([...logs].sort((a, b) => `${a.date}_${a.time}`.localeCompare(`${b.date}_${b.time}`)), 60)
+    : deduplicateFirstInLastOut(logs);
 
   const allEmployees = await getEmployees({ includeSuperAdmin: true });
   const empMap = new Map(allEmployees.map((e) => [e.id, e]));
@@ -288,7 +319,7 @@ function deduplicateFirstInLastOut(inputLogs: RawPunchLog[]): RawPunchLog[] {
 // Lưu thêm lượt quẹt thẻ thô - SQL-SERVER-FIRST
 export async function saveRawPunchLog(
   punch: Omit<RawPunchLog, "id" | "created_at"> & { id?: string; created_at?: string },
-  options?: { knownEmpDayLogs?: RawPunchLog[] }
+  options?: { knownEmpDayLogs?: RawPunchLog[]; allowMultiPunch?: boolean }
 ): Promise<RawPunchLog> {
   const store = ensureDataFile();
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
@@ -297,7 +328,7 @@ export async function saveRawPunchLog(
     l.employee_id === punch.employee_id ||
     (l.employee_code && punch.employee_code && l.employee_code.toLowerCase() === punch.employee_code.toLowerCase());
 
-  // 1. NẾU CÓ TRUYỀN ID CỤ THỂ (Cập nhật in-place đè lên bản ghi Ra hiện có)
+  // 1. NẾU CÓ TRUYỀN ID CỤ THỂ (Cập nhật in-place)
   if (punch.id) {
     const existingIdx = store.raw_punch_logs.findIndex((l) => l.id === punch.id);
     const baseRecord = existingIdx !== -1 ? store.raw_punch_logs[existingIdx] : undefined;
@@ -305,7 +336,7 @@ export async function saveRawPunchLog(
       ...(baseRecord || {}),
       ...punch,
       id: punch.id,
-      timestamp: punch.timestamp || `${punch.date}T${punch.time}.000Z`,
+      timestamp: punch.timestamp || toVnIsoTimestamp(punch.date, punch.time),
       created_at: baseRecord?.created_at || punch.created_at || new Date().toISOString(),
     };
 
@@ -315,13 +346,15 @@ export async function saveRawPunchLog(
       store.raw_punch_logs.unshift(updatedLog);
     }
 
-    store.raw_punch_logs = store.raw_punch_logs.filter((l) => {
-      if (l.id === punch.id) return true;
-      if (isSameEmp(l) && l.date === punch.date && l.machine_status === "Ra") {
-        return false;
-      }
-      return true;
-    });
+    if (!options?.allowMultiPunch) {
+      store.raw_punch_logs = store.raw_punch_logs.filter((l) => {
+        if (l.id === punch.id) return true;
+        if (isSameEmp(l) && l.date === punch.date && l.machine_status === "Ra") {
+          return false;
+        }
+        return true;
+      });
+    }
 
     saveDataFile(store);
 
@@ -336,7 +369,7 @@ export async function saveRawPunchLog(
     return updatedLog;
   }
 
-  // 2. TỰ ĐỘNG CHỐNG TRÙNG LẶP & ÁP DỤNG QUY TẮC "VÀO ĐẦU - RA CUỐI":
+  // 2. TỰ ĐỘNG CHỐNG TRÙNG LẶP & ÁP DỤNG QUY TẮC "VÀO ĐẦU - RA CUỐI" (trừ khi allowMultiPunch = true)
   let empDayLogs = options?.knownEmpDayLogs
     ? options.knownEmpDayLogs
     : store.raw_punch_logs.filter((l) => isSameEmp(l) && l.date === punch.date);
@@ -346,6 +379,7 @@ export async function saveRawPunchLog(
         employeeId: punch.employee_id || punch.employee_code,
         fromDate: punch.date,
         toDate: punch.date,
+        preserveAllPunches: Boolean(options?.allowMultiPunch),
       });
       if (sqlLogsForDay.length > 0) {
         empDayLogs = sqlLogsForDay;
@@ -353,47 +387,54 @@ export async function saveRawPunchLog(
     } catch {}
   }
 
-  // Nếu là lượt quét VÀO:
-  if (punch.machine_status === "Vào") {
-    const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
-    if (existingIn) {
-      console.log(`[Anti-dup] Giữ lượt Vào đầu tiên ${existingIn.time} cho ${punch.employee_code}`);
-      return existingIn;
-    }
-  }
-
-  // Nếu là lượt quét RA:
-  if (punch.machine_status === "Ra") {
-    const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
-    if (existingIn) {
-      const sIn = timeStringToSeconds(existingIn.time) ?? ((timeStringToMinutes(existingIn.time) ?? 0) * 60);
-      const sPunch = timeStringToSeconds(punch.time) ?? ((timeStringToMinutes(punch.time) ?? 0) * 60);
-      if (Math.abs(sPunch - sIn) < 900) {
-        console.log(`[Anti-dup] Bỏ qua quét Ra trùng thời điểm với lượt Vào (${punch.time} cách ${existingIn.time} < 15p)`);
+  if (!options?.allowMultiPunch) {
+    // Nếu là lượt quét VÀO (và không phải chỉnh sửa thủ công):
+    if (punch.machine_status === "Vào" && punch.source !== "manual") {
+      const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
+      if (existingIn) {
+        console.log(`[Anti-dup] Giữ lượt Vào đầu tiên ${existingIn.time} cho ${punch.employee_code}`);
         return existingIn;
       }
     }
 
-    const existingOut = empDayLogs.find((l) => l.machine_status === "Ra");
-    if (existingOut) {
-      existingOut.time = punch.time;
-      existingOut.timestamp = punch.timestamp || `${punch.date}T${punch.time}.000Z`;
-      if (punch.note) existingOut.note = punch.note;
-
-      const localOutIdx = store.raw_punch_logs.findIndex((l) => l.id === existingOut.id);
-      if (localOutIdx >= 0) store.raw_punch_logs[localOutIdx] = existingOut;
-      else store.raw_punch_logs.unshift(existingOut);
-      saveDataFile(store);
-
-      const synced = await syncSinglePunchLogToSql(existingOut);
-      if (!synced && isSqlServerConfigured()) {
-        throw new Error("Không thể cập nhật lượt quẹt Ra vào SQL Server.");
+    // Nếu là lượt quét RA:
+    if (punch.machine_status === "Ra") {
+      const existingIn = empDayLogs.find((l) => l.machine_status === "Vào");
+      if (existingIn && punch.source !== "manual") {
+        const sIn = timeStringToSeconds(existingIn.time) ?? ((timeStringToMinutes(existingIn.time) ?? 0) * 60);
+        const sPunch = timeStringToSeconds(punch.time) ?? ((timeStringToMinutes(punch.time) ?? 0) * 60);
+        if (Math.abs(sPunch - sIn) < 900) {
+          console.log(`[Anti-dup] Bỏ qua quét Ra trùng thời điểm với lượt Vào (${punch.time} cách ${existingIn.time} < 15p)`);
+          return existingIn;
+        }
       }
 
-      if (isSupabaseConfigured) {
-        Promise.resolve(supabase.from("raw_punch_logs").upsert(existingOut)).catch(() => {});
+      const existingOut = empDayLogs.find((l) => l.machine_status === "Ra");
+      if (existingOut) {
+        existingOut.time = punch.time;
+        existingOut.timestamp = punch.timestamp || toVnIsoTimestamp(punch.date, punch.time);
+        if (punch.note) existingOut.note = punch.note;
+        if (punch.source === "manual") {
+          existingOut.source = "manual";
+          existingOut.device = punch.device || existingOut.device;
+          existingOut.verify_type = punch.verify_type || existingOut.verify_type;
+        }
+
+        const localOutIdx = store.raw_punch_logs.findIndex((l) => l.id === existingOut.id);
+        if (localOutIdx >= 0) store.raw_punch_logs[localOutIdx] = existingOut;
+        else store.raw_punch_logs.unshift(existingOut);
+        saveDataFile(store);
+
+        const synced = await syncSinglePunchLogToSql(existingOut);
+        if (!synced && isSqlServerConfigured()) {
+          throw new Error("Không thể cập nhật lượt quẹt Ra vào SQL Server.");
+        }
+
+        if (isSupabaseConfigured) {
+          Promise.resolve(supabase.from("raw_punch_logs").upsert(existingOut)).catch(() => {});
+        }
+        return existingOut;
       }
-      return existingOut;
     }
   }
 
@@ -403,7 +444,7 @@ export async function saveRawPunchLog(
   const newLog: RawPunchLog = {
     ...punch,
     id,
-    timestamp: punch.timestamp || `${punch.date}T${punch.time}.000Z`,
+    timestamp: punch.timestamp || toVnIsoTimestamp(punch.date, punch.time),
     created_at: punch.created_at || now,
   };
 
@@ -429,21 +470,54 @@ export async function saveRawPunchLog(
   return newLog;
 }
 
-// Xóa lượt quẹt thẻ thô - Xóa trực tiếp trên SQL Server + local cache (Có ghi nhận Audit Trail)
-export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?: string): Promise<boolean> {
+// Tra cứu 1 bản ghi quẹt thẻ theo ID từ SQL Server / local cache
+export async function getRawPunchLogById(id: string): Promise<RawPunchLog | null> {
+  if (!id) return null;
+  try {
+    const pool = await getSqlPool();
+    const req = pool.request();
+    req.input("id", sql.NVarChar(100), id);
+    const res = await req.query("SELECT TOP 1 * FROM nhat_ky_quet_the WHERE id = @id");
+    const r = res.recordset?.[0] as Record<string, unknown> | undefined;
+    if (r) {
+      return {
+        id: String(r.id),
+        employee_id: String(r.employee_id || ""),
+        employee_code: String(r.employee_code || "NV"),
+        employee_name: String(r.employee_name || "Nhân viên"),
+        department: String(r.department || "Văn phòng"),
+        date: String(r.date || ""),
+        time: String(r.time || ""),
+        device: String(r.device || "QR Chấm Công"),
+        machine_status: (r.machine_status as RawPunchLog["machine_status"]) || "Vào",
+        verify_type: String(r.verify_type || "Mã QR Động"),
+        source: (r.source === "manual" || r.source === "web" ? r.source : "machine") as RawPunchLog["source"],
+        note: r.note ? String(r.note) : undefined,
+        timestamp: r.timestamp ? String(r.timestamp) : undefined,
+        created_at: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+      };
+    }
+  } catch (err) {
+    console.warn("Lỗi đọc getRawPunchLogById:", err);
+  }
+  const store = ensureDataFile();
+  return (store.raw_punch_logs || []).find((l) => l.id === id) || null;
+}
+
+// Xóa lượt quẹt thẻ thô - Xóa trực tiếp trên SQL Server + local cache + Ghi nhận Audit Trail SQL
+export async function deleteRawPunchLog(
+  id: string,
+  reason?: string,
+  deletedBy?: string,
+  actorRole?: string
+): Promise<boolean> {
   const store = ensureDataFile();
   let localDeleted = false;
   let sqlDeleted = false;
-  let targetLog: RawPunchLog | undefined;
+  let targetLog: RawPunchLog | undefined = (store.raw_punch_logs || []).find((l) => l.id === id);
 
-  if (store.raw_punch_logs) {
-    const initialLen = store.raw_punch_logs.length;
-    targetLog = store.raw_punch_logs.find((l) => l.id === id);
-    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
-    if (store.raw_punch_logs.length !== initialLen) {
-      saveDataFile(store);
-      localDeleted = true;
-    }
+  if (!targetLog) {
+    targetLog = (await getRawPunchLogById(id)) || undefined;
   }
 
   try {
@@ -459,11 +533,32 @@ export async function deleteRawPunchLog(id: string, reason?: string, deletedBy?:
     }
   }
 
+  if (store.raw_punch_logs) {
+    const initialLen = store.raw_punch_logs.length;
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== id);
+    if (store.raw_punch_logs.length !== initialLen) {
+      saveDataFile(store);
+      localDeleted = true;
+    }
+  }
+
   const deleted = sqlDeleted || localDeleted;
   if (deleted) {
-    console.log(
-      `[Audit Trail] Đã xóa lượt quẹt thẻ ID=${id} (${targetLog?.employee_name || "NV"} - ${targetLog?.date || ""} ${targetLog?.time || ""}) bởi ${deletedBy || "Admin"}. Lý do: ${reason || "Không nêu lý do"}`
-    );
+    await saveAttendanceAuditLogInSql({
+      action: "DELETE_RAW_PUNCH",
+      month: targetLog?.date ? targetLog.date.slice(0, 7) : undefined,
+      targetId: id,
+      actorName: deletedBy || "Admin",
+      actorRole: actorRole || "ADMIN",
+      reason: reason || "Admin xóa lượt quẹt thẻ",
+      details: JSON.stringify({
+        employee_code: targetLog?.employee_code,
+        employee_name: targetLog?.employee_name,
+        date: targetLog?.date,
+        time: targetLog?.time,
+        machine_status: targetLog?.machine_status,
+      }),
+    });
   }
 
   if (isSupabaseConfigured && deleted) {
@@ -607,7 +702,7 @@ export async function adjustDayPunches(
     const formattedIn = params.in_time.length === 5 ? `${params.in_time}:00` : params.in_time;
     if (inLog) {
       inLog.time = formattedIn;
-      inLog.timestamp = `${params.date}T${formattedIn}.000Z`;
+      inLog.timestamp = toVnIsoTimestamp(params.date, formattedIn);
       if (params.note) inLog.note = params.note;
       inLog.source = "manual";
     } else {
@@ -624,7 +719,7 @@ export async function adjustDayPunches(
         verify_type: "Admin hiệu chỉnh",
         source: "manual",
         note: params.note || "Admin điều chỉnh giờ vào",
-        timestamp: `${params.date}T${formattedIn}.000Z`,
+        timestamp: toVnIsoTimestamp(params.date, formattedIn),
         created_at: now,
       };
       store.raw_punch_logs.unshift(newInLog);
@@ -641,7 +736,7 @@ export async function adjustDayPunches(
     const formattedOut = params.out_time.length === 5 ? `${params.out_time}:00` : params.out_time;
     if (outLog) {
       outLog.time = formattedOut;
-      outLog.timestamp = `${params.date}T${formattedOut}.000Z`;
+      outLog.timestamp = toVnIsoTimestamp(params.date, formattedOut);
       if (params.note) outLog.note = params.note;
       outLog.source = "manual";
     } else {
@@ -658,7 +753,7 @@ export async function adjustDayPunches(
         verify_type: "Admin hiệu chỉnh",
         source: "manual",
         note: params.note || "Admin điều chỉnh giờ ra",
-        timestamp: `${params.date}T${formattedOut}.000Z`,
+        timestamp: toVnIsoTimestamp(params.date, formattedOut),
         created_at: now,
       };
       store.raw_punch_logs.unshift(newOutLog);
@@ -672,14 +767,67 @@ export async function adjustDayPunches(
 
   saveDataFile(store);
 
-  // Đồng bộ bất biến lên Microsoft SQL Server 2019 (Bảng nhat_ky_quet_the)
-  let sqlOk = true;
-  if (deletedInId) sqlOk = (await deletePunchLogFromSql(deletedInId)) && sqlOk;
-  if (deletedOutId) sqlOk = (await deletePunchLogFromSql(deletedOutId)) && sqlOk;
-  if (inLog) sqlOk = (await syncSinglePunchLogToSql(inLog)) && sqlOk;
-  if (outLog) sqlOk = (await syncSinglePunchLogToSql(outLog)) && sqlOk;
-  if (!sqlOk && isSqlServerConfigured()) {
-    throw new Error("Không thể lưu điều chỉnh giờ chấm công vào SQL Server.");
+  // Đồng bộ vào SQL Server trong transaction ACID nếu có kết nối
+  if (isSqlServerConfigured()) {
+    const pool = await getSqlPool();
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+      const upsertPunchInTx = async (log: RawPunchLog) => {
+        const req = new sql.Request(tx);
+        req.input("id", sql.NVarChar(100), log.id);
+        req.input("employee_id", sql.NVarChar(100), log.employee_id || null);
+        req.input("employee_code", sql.NVarChar(50), log.employee_code || null);
+        req.input("employee_name", sql.NVarChar(255), log.employee_name || null);
+        req.input("department", sql.NVarChar(100), log.department || null);
+        req.input("date", sql.NVarChar(50), log.date || null);
+        req.input("time", sql.NVarChar(50), log.time || null);
+        req.input("device", sql.NVarChar(100), log.device || "Điều chỉnh thủ công (Admin)");
+        req.input("machine_status", sql.NVarChar(100), log.machine_status || "Vào");
+        req.input("verify_type", sql.NVarChar(100), log.verify_type || "Admin hiệu chỉnh");
+        req.input("source", sql.NVarChar(100), log.source || "manual");
+        req.input("note", sql.NVarChar(sql.MAX), log.note || null);
+        req.input("timestamp", sql.NVarChar(100), log.timestamp || toVnIsoTimestamp(log.date, log.time));
+        await req.query(`
+          MERGE INTO nhat_ky_quet_the WITH (HOLDLOCK) AS target
+          USING (SELECT @id AS id) AS src
+          ON target.id = src.id
+          WHEN MATCHED THEN
+            UPDATE SET
+              time = @time, device = @device, machine_status = @machine_status,
+              verify_type = @verify_type, source = @source, note = @note, timestamp = @timestamp
+          WHEN NOT MATCHED THEN
+            INSERT (id, employee_id, employee_code, employee_name, department, date, time, device, machine_status, verify_type, source, note, timestamp, created_at)
+            VALUES (@id, @employee_id, @employee_code, @employee_name, @department, @date, @time, @device, @machine_status, @verify_type, @source, @note, @timestamp, GETDATE());
+        `);
+      };
+
+      const extraDeletedIds = dayLogs
+        .filter((l) => (params.in_time === null && l.machine_status === "Vào") || (params.out_time === null && l.machine_status === "Ra"))
+        .map((l) => l.id);
+      const allDeleteIds = Array.from(new Set([...(deletedInId ? [deletedInId] : []), ...(deletedOutId ? [deletedOutId] : []), ...extraDeletedIds]));
+
+      for (const delId of allDeleteIds) {
+        const dReq = new sql.Request(tx);
+        dReq.input("delId", sql.NVarChar(100), delId);
+        await dReq.query("DELETE FROM nhat_ky_quet_the WHERE id = @delId");
+      }
+      if (inLog) await upsertPunchInTx(inLog);
+      if (outLog) await upsertPunchInTx(outLog);
+      await tx.commit();
+    } catch (txErr) {
+      try {
+        await tx.rollback();
+      } catch {}
+      throw new Error(
+        txErr instanceof Error ? `Không thể lưu điều chỉnh giờ vào SQL Server: ${txErr.message}` : "Không thể lưu điều chỉnh giờ vào SQL Server."
+      );
+    }
+  } else {
+    if (deletedInId) await deletePunchLogFromSql(deletedInId);
+    if (deletedOutId) await deletePunchLogFromSql(deletedOutId);
+    if (inLog) await syncSinglePunchLogToSql(inLog);
+    if (outLog) await syncSinglePunchLogToSql(outLog);
   }
 
   // Đồng bộ lên Supabase nếu có cấu hình
@@ -692,17 +840,24 @@ export async function adjustDayPunches(
     }
   }
 
-  // Tự động tính lại bảng tổng hợp công của tháng
+  // Tự động tính lại bảng tổng hợp công của tháng và ghi nhận kiểm toán
   const month = params.date.slice(0, 7);
-  try {
-    await calculateMonthlyAttendance(month);
-  } catch (calcErr) {
-    console.warn("Lỗi tự động tính lại công sau điều chỉnh giờ:", calcErr);
-  }
-
-  console.log(
-    `[Audit Trail] Đã điều chỉnh giờ công cho [${empCode}] ${empName} ngày ${params.date}: Vào=${params.in_time || "-"}, Ra=${params.out_time || "-"} bởi ${params.operator || "Admin"}`
-  );
+  await calculateMonthlyAttendance(month);
+  await saveAttendanceAuditLogInSql({
+    action: "ADJUST_PUNCH",
+    month,
+    targetId: inLog?.id || outLog?.id || `${params.employee_id}_${params.date}`,
+    actorName: params.operator || "Admin",
+    actorRole: "ADMIN",
+    reason: params.note || `Điều chỉnh giờ ngày ${params.date}`,
+    details: JSON.stringify({
+      employee_code: empCode,
+      employee_name: empName,
+      date: params.date,
+      in_time: params.in_time,
+      out_time: params.out_time,
+    }),
+  });
 
   return { inLog, outLog };
 }
@@ -734,8 +889,11 @@ export async function getLeaveRecords(filter?: {
       query += " AND department = @dept";
     }
     if (filter?.month) {
-      req.input("monthLike", sql.NVarChar(50), `${filter.month}%`);
-      query += " AND (from_date LIKE @monthLike OR to_date LIKE @monthLike)";
+      const monthStart = `${filter.month}-01`;
+      const monthEnd = `${filter.month}-31`;
+      req.input("monthStart", sql.NVarChar(50), monthStart);
+      req.input("monthEnd", sql.NVarChar(50), monthEnd);
+      query += " AND (from_date <= @monthEnd AND to_date >= @monthStart)";
     }
     query += " ORDER BY from_date DESC";
     const res = await req.query(query);
@@ -819,8 +977,10 @@ export async function getLeaveRecords(filter?: {
       );
     }
     if (filter?.month) {
+      const monthStart = `${filter.month}-01`;
+      const monthEnd = `${filter.month}-31`;
       leaves = leaves.filter(
-        (l) => l.from_date.startsWith(filter.month!) || l.to_date.startsWith(filter.month!)
+        (l) => l.from_date <= monthEnd && l.to_date >= monthStart
       );
     }
     if (filter?.status) leaves = leaves.filter((l) => l.status === filter.status);
@@ -1047,7 +1207,7 @@ export async function calculateMonthlyAttendance(
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
   if (!store.leave_records) store.leave_records = [];
 
-  // Đọc song song toàn bộ 6 bảng chỉ trong 1 lượt Promise.all thay vì đợi nối tiếp
+  // Đọc song song các bảng nguồn trong 1 lượt Promise.all
   const [
     allEmployees,
     dynamicShifts,
@@ -1055,14 +1215,18 @@ export async function calculateMonthlyAttendance(
     dynamicAssignments,
     rawLogs,
     allLeaves,
+    companyHolidays,
   ] = await Promise.all([
     getEmployees(),
     getCompanyShifts(),
     getCompanySchedules(),
     getCompanyAssignments(),
-    getRawPunchLogs({ month }),
+    getRawPunchLogs({ month, preserveAllPunches: true }),
     getLeaveRecords({ month }),
+    getCompanyHolidaysFromSql(),
   ]);
+
+  const holidayDateSet = new Set(companyHolidays.map((h) => h.date));
 
   // Lọc chỉ những nhân viên chính thức (bỏ Super Admin)
   let employees = allEmployees.filter((e) => {
@@ -1080,11 +1244,11 @@ export async function calculateMonthlyAttendance(
     (l) => l.status === "approved" && (l.from_date.startsWith(month) || l.to_date.startsWith(month))
   );
 
-  // Sinh danh sách tất cả các ngày trong tháng (1 đến 28/30/31)
-  const [yearStr, monthStr] = month.split("-");
-  const year = parseInt(yearStr, 10);
-  const m = parseInt(monthStr, 10);
-  const daysInMonth = new Date(year, m, 0).getDate();
+  // Sinh danh sách tất cả các ngày trong tháng theo lịch VN
+  const monthRange = getMonthRangeVn(month);
+  const year = monthRange.year;
+  const m = monthRange.month;
+  const daysInMonth = monthRange.daysInMonth;
 
   const dates: string[] = [];
   for (let d = 1; d <= daysInMonth; d++) {
@@ -1093,65 +1257,44 @@ export async function calculateMonthlyAttendance(
   }
 
   const dayNames = ["CN", "Hai", "Ba", "Tư", "Năm", "Sáu", "Bảy"];
-  const todayStr = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const todayStr = getVnDateString();
+  const pairingMode = dynamicSchedules?.[0]?.inOutMode || "Vào đầu - Ra cuối";
 
   const processedRows: ProcessedAttendanceDay[] = [];
   let totalWorkDays = 0;
   let totalOtHours = 0;
 
-  // Cấu hình ca hành chính chuẩn
-  const SHIFT_START_MINS = 8 * 60; // 08:00
-  const SHIFT_END_MINS = 17 * 60; // 17:00
-  const ALLOW_LATE_MINS = 5;
-  const ALLOW_EARLY_MINS = 5;
-  const LUNCH_BREAK_MINS = 60; // 12:00 - 13:00
-
   employees.forEach((emp) => {
+    const empAllMonthLogs = rawLogs.filter((p) => doesEmployeeMatchPunch(emp, p));
+    const pairedMap = groupEmployeePunchesByDayWithOvernight(empAllMonthLogs, { pairingMode });
+
     dates.forEach((dateStr) => {
       const parts = dateStr.split("-").map(Number);
-      const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
-      const dayIdx = dateObj.getDay();
+      const dayIdx = getVnDayOfWeek(dateStr);
+      const dateObj = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
       const dayOfWeek = dayNames[dayIdx];
       const dateDisplay = `${String(parts[2]).padStart(2, "0")}/${String(parts[1]).padStart(2, "0")}/${parts[0]}`;
+      const isHoliday = holidayDateSet.has(dateStr) || isDefaultVnHoliday(dateStr);
 
-      // 1. Tìm các lần quẹt thẻ thô của nhân viên trong ngày dateStr
-      const empPunches = rawLogs
-        .filter(
-          (p) =>
-            p.date === dateStr &&
-            (p.employee_id === emp.id ||
-              (emp.employee_code && p.employee_code && (
-                emp.employee_code.toLowerCase() === p.employee_code.toLowerCase()
-              )) ||
-              (emp.full_name && p.employee_name && (
-                emp.full_name.toLowerCase().includes(p.employee_name.toLowerCase()) ||
-                p.employee_name.toLowerCase().includes(emp.full_name.toLowerCase())
-              )))
-        )
-        .sort((a, b) => a.time.localeCompare(b.time));
+      const pairedGroup = pairedMap.get(dateStr);
+      const empPairs = pairedGroup?.pairs || [];
+      const effectiveIn = pairedGroup?.effectiveIn;
+      const effectiveOut = pairedGroup?.effectiveOut;
+      const hasAnyPunch = Boolean(pairedGroup && (empPairs.length > 0 || effectiveIn || effectiveOut));
 
-      // 2. Tìm đơn chấm công vắng được duyệt bao gồm ngày dateStr
+      // 2. Tìm đơn chấm công vắng ĐÃ DUYỆT bao gồm ngày dateStr (khớp bằng ID/code)
       const approvedLeave = leaveRecords.find(
         (l) =>
           l.from_date <= dateStr &&
           l.to_date >= dateStr &&
-          (l.employee_id === emp.id ||
-            (emp.employee_code && l.employee_code && (
-              emp.employee_code.toLowerCase() === l.employee_code.toLowerCase()
-            )) ||
-            (emp.full_name && l.employee_name && (
-              emp.full_name.toLowerCase().includes(l.employee_name.toLowerCase()) ||
-              l.employee_name.toLowerCase().includes(emp.full_name.toLowerCase())
-            )))
+          doesEmployeeMatchPunch(emp, {
+            employee_id: l.employee_id,
+            employee_code: l.employee_code,
+          })
       );
 
-      let timeIn: string | null = null;
-      let timeOut: string | null = null;
+      let timeIn: string | null = effectiveIn ? effectiveIn.time.slice(0, 5) : null;
+      let timeOut: string | null = effectiveOut ? effectiveOut.time.slice(0, 5) : null;
       let workMinutes = 0;
       let workHours = 0;
       let workDay = 0;
@@ -1164,27 +1307,7 @@ export async function calculateMonthlyAttendance(
       let khongCc = "";
       let status: ProcessedAttendanceDay["status"] = "on_time";
 
-      // 1. Phân tích giờ quẹt thẻ (nếu có)
-      if (empPunches.length === 1) {
-        const firstPunch = empPunches[0];
-        const punchMins = timeStringToMinutes(firstPunch.time) ?? 480;
-        const isExplicitIn = firstPunch.machine_status === "Vào";
-        const isExplicitOut = firstPunch.machine_status === "Ra";
-        const isPunchIn = isExplicitIn || (!isExplicitOut && punchMins < 12 * 60 + 30);
-
-        if (isPunchIn) {
-          timeIn = firstPunch.time.slice(0, 5);
-          timeOut = null;
-        } else {
-          timeIn = null;
-          timeOut = firstPunch.time.slice(0, 5);
-        }
-      } else if (empPunches.length > 1) {
-        timeIn = empPunches[0].time.slice(0, 5);
-        timeOut = empPunches[empPunches.length - 1].time.slice(0, 5);
-      }
-
-      // 2. Nhận diện ca làm việc thông minh (hoặc dùng ca đã được xếp trước đó)
+      // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp)
       const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
         empId: emp.id,
         dateObj,
@@ -1196,89 +1319,57 @@ export async function calculateMonthlyAttendance(
       });
 
       let shiftCode = resolvedShiftCode;
-      const shiftStartMins = parseTimeToMinutes(shiftObj.firstHalfStart) ?? 480;
-      let shiftEndMins = parseTimeToMinutes(shiftObj.secondHalfEnd) ?? 1020;
-      if (shiftEndMins < shiftStartMins) shiftEndMins += 24 * 60;
-      const allowLateMins = shiftObj.allowLateMinutes ?? 5;
-      const allowEarlyMins = shiftObj.allowEarlyMinutes ?? 5;
-      const breakMins = shiftObj.breakTotalMinutes ?? 0;
-      const targetHours = shiftObj.workHours || 8.0;
+      const isPaidLeaveApproved = Boolean(approvedLeave && approvedLeave.is_paid_leave !== false);
+      const leaveWeight = approvedLeave ? (approvedLeave.session === "Cả ngày" ? 1.0 : 0.5) : 0;
 
-      // TRƯỜNG HỢP 1: CÓ QUẸT THẺ (Màn hình 1 - Raw logs)
-      if (empPunches.length > 0) {
-        if (empPunches.length === 1) {
-          if (timeIn) {
-            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
-            note = dateStr === todayStr ? "Đã quẹt vào" : "Quên quẹt ra";
+      // TRƯỜNG HỢP 1: CÓ QUẸT THẺ
+      if (hasAnyPunch) {
+        const metrics = calculateUnifiedDayAttendance({
+          inTime: timeIn,
+          outTime: timeOut,
+          pairs: empPairs.map((pr) => ({
+            inTime: pr.inLog.time.slice(0, 5),
+            outTime: pr.outLog ? pr.outLog.time.slice(0, 5) : null,
+          })),
+          shift: shiftObj,
+          isDayOff: resolvedIsDayOff || dayIdx === 0,
+          isHoliday,
+          enableUnscheduledOt: true,
+          approvedLeave: approvedLeave
+            ? { workWeight: leaveWeight, isPaidLeave: isPaidLeaveApproved, session: approvedLeave.session }
+            : null,
+        });
 
-            const inM = timeStringToMinutes(timeIn) ?? shiftStartMins;
-            if (inM > shiftStartMins + allowLateMins) {
-              lateMinutes = inM - shiftStartMins;
-              note = `Đi muộn ${lateMinutes}p (${shiftObj.name})`;
-              status = "late";
-            } else {
-              status = "on_time";
-            }
-            if (shiftObj.singlePunchCounted) {
-              workDay = 0.5;
-              workHours = Math.round((targetHours / 2) * 10) / 10;
-              workMinutes = Math.round(workHours * 60);
-            } else {
-              workDay = 0;
-              workHours = 0;
-            }
-          } else {
-            khongCc = "Không quẹt vào";
-            note = "Quên quẹt vào";
-            if (shiftObj.singlePunchCounted) {
-              workDay = 0.5;
-              workHours = Math.round((targetHours / 2) * 10) / 10;
-              workMinutes = Math.round(workHours * 60);
-            } else {
-              workDay = 0;
-              workHours = 0;
-            }
-            status = "absent";
-          }
+        workMinutes = metrics.standardMinutes;
+        workHours = metrics.workHours;
+        workDay = metrics.workDay;
+        ovtHours = metrics.otHours;
+        lateMinutes = metrics.lateMinutes;
+        earlyMinutes = metrics.earlyMinutes;
+
+        if (approvedLeave) {
+          leaveType = approvedLeave.leave_type;
+          isPaidLeave = isPaidLeaveApproved;
+        }
+
+        if (!timeIn && timeOut) {
+          khongCc = "Không quẹt vào";
+          note = "Quên quẹt vào";
+          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+        } else if (timeIn && !timeOut) {
+          khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+          note = lateMinutes > 0
+            ? `Đi muộn ${lateMinutes}p (${shiftObj.name})`
+            : dateStr === todayStr
+            ? "Đã quẹt vào"
+            : "Quên quẹt ra";
+          status = lateMinutes > 0 ? "late" : "on_time";
         } else {
-          // Vào đầu - Ra cuối
           khongCc = "";
-          const inM = timeStringToMinutes(timeIn!) ?? shiftStartMins;
-          let outM = timeStringToMinutes(timeOut!) ?? shiftEndMins;
-          if (shiftEndMins > 24 * 60 && outM < inM) outM += 24 * 60;
-
-          // Đi muộn
-          if (inM > shiftStartMins + allowLateMins) {
-            lateMinutes = inM - shiftStartMins;
-          }
-
-          // Về sớm
-          if (outM < shiftEndMins - allowEarlyMins) {
-            earlyMinutes = shiftEndMins - outM;
-          }
-
-          // Thời gian làm việc
-          const elapsed = Math.max(0, outM - inM - breakMins);
-          workMinutes = elapsed;
-          workHours = Math.round((elapsed / 60) * 10) / 10;
-
-          // Quy đổi ra công
-          if (elapsed >= (targetHours * 60) * 0.85) {
-            workDay = 1.0 * (shiftObj.workCoefficient || 1.0);
-          } else if (elapsed >= (targetHours * 60) * 0.4) {
-            workDay = 0.5 * (shiftObj.workCoefficient || 1.0);
-          } else {
-            workDay = 0;
-          }
-
-          // Giờ OT tăng ca
-          const otStartM = parseTimeToMinutes(shiftObj.otStartTimeAfterShift || shiftObj.secondHalfEnd) ?? shiftEndMins;
-          if (outM > otStartM + (shiftObj.minOtAfterShift || 30)) {
-            ovtHours = Math.round(((outM - otStartM) / 60) * 10) / 10;
-          }
-
-          // Trạng thái và ghi chú
-          if (lateMinutes > 0 && earlyMinutes > 0) {
+          if (metrics.isUnscheduledOt) {
+            note = `Tăng ca ngoài giờ (${shiftObj.name})`;
+            status = "on_time";
+          } else if (lateMinutes > 0 && earlyMinutes > 0) {
             note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p (${shiftObj.name})`;
             status = "late";
           } else if (lateMinutes > 0) {
@@ -1288,12 +1379,31 @@ export async function calculateMonthlyAttendance(
             note = `Về sớm ${earlyMinutes}p (${shiftObj.name})`;
             status = "early_leave";
           } else {
-            note = `Đúng giờ (${shiftObj.name})`;
+            note = isHoliday ? `Làm việc ngày lễ (${shiftObj.name})` : `Đúng giờ (${shiftObj.name})`;
             status = "on_time";
+          }
+          if (approvedLeave) {
+            note += ` + Nghỉ ${approvedLeave.leave_type} (${approvedLeave.session || "Nửa ngày"})`;
           }
         }
       }
-      // TRƯỜNG HỢP 2: KHÔNG QUẸT THẺ NHƯNG LÀ NGÀY NGHỈ CHỦ NHẬT / NGÀY NGHỈ
+      // TRƯỜNG HỢP 2: KHÔNG QUẸT THẺ NHƯNG LÀ NGÀY NGHỈ LỄ HƯỞNG NGUYÊN LƯƠNG (ngày thường)
+      else if (isHoliday && !(resolvedIsDayOff || dayIdx === 0)) {
+        const metrics = calculateUnifiedDayAttendance({
+          shift: shiftObj,
+          isDayOff: false,
+          isHoliday: true,
+        });
+        shiftCode = "LE";
+        isPaidLeave = true;
+        workDay = metrics.workDay;
+        workHours = metrics.workHours;
+        workMinutes = metrics.standardMinutes;
+        note = "Nghỉ Lễ / Tết hưởng nguyên lương";
+        khongCc = "";
+        status = "holiday";
+      }
+      // TRƯỜNG HỢP 3: KHÔNG QUẸT THẺ NHƯNG LÀ NGÀY NGHỈ CHỦ NHẬT / NGÀY NGHỈ TUẦN
       else if (resolvedIsDayOff || dayIdx === 0) {
         shiftCode = "OFF";
         note = "Nghỉ CN";
@@ -1302,21 +1412,19 @@ export async function calculateMonthlyAttendance(
         workHours = 0;
         status = "holiday";
       }
-      // TRƯỜNG HỢP 3: KHÔNG QUẸT THẺ -> KIỂM TRA ĐƠN VẮNG (Màn hình 2 - Chấm công vắng)
+      // TRƯỜNG HỢP 4: KHÔNG QUẸT THẺ -> KIỂM TRA ĐƠN VẮNG
       else if (approvedLeave) {
         leaveType = approvedLeave.leave_type;
-        isPaidLeave = approvedLeave.is_paid_leave !== false;
+        isPaidLeave = isPaidLeaveApproved;
 
         if (isPaidLeave) {
-          // Hưởng lương (isPaidLeave = true): ghi nhận 1 công (hoặc 0.5 nếu nghỉ nửa ngày), ghi chú loại nghỉ (P/CT)
-          workDay = approvedLeave.session === "Cả ngày" ? 1.0 : 0.5;
-          workHours = workDay * 8.0;
+          workDay = leaveWeight;
+          workHours = workDay * (shiftObj.workHours || 8.0);
           workMinutes = Math.round(workHours * 60);
           note = `Nghỉ ${approvedLeave.leave_type_name || approvedLeave.leave_type} (${approvedLeave.leave_type})`;
           khongCc = `Vắng (${approvedLeave.leave_type})`;
           status = "on_leave";
         } else {
-          // Không lương (isPaidLeave = false): ghi nhận 0 công, ghi chú R0
           workDay = 0;
           workHours = 0;
           workMinutes = 0;
@@ -1325,17 +1433,15 @@ export async function calculateMonthlyAttendance(
           status = "on_leave";
         }
       }
-      // TRƯỜNG HỢP 4: KHÔNG QUẸT THẺ VÀ KHÔNG CÓ ĐƠN VẮNG NÀO
+      // TRƯỜNG HỢP 5: KHÔNG QUẸT THẺ VÀ KHÔNG CÓ ĐƠN VẮNG NÀO
       else {
         if (dateStr <= todayStr) {
-          // Đã qua hoặc hôm nay: Đánh dấu là Vắng không phép (0 công)
           note = "Vắng không phép";
           khongCc = "Không CC cả ngày";
           workDay = 0;
           workHours = 0;
           status = "absent";
         } else {
-          // Tương lai: Chưa đến ngày
           note = "";
           khongCc = "";
           workDay = 0;
@@ -1408,13 +1514,12 @@ export async function calculateMonthlyAttendance(
   store.attendance = [...newAttendanceRecords, ...otherMonthAttendance];
   saveDataFile(store);
 
-  // Đồng bộ hàng loạt sang Microsoft SQL Server 2019 (OPENJSON 1-2 truy vấn thay vì vòng lặp trăm câu)
+  // Đồng bộ hàng loạt sang Microsoft SQL Server 2019 (ACID Transaction + dọn bản ghi stale của tháng)
   const shouldSyncSql = options?.syncSql ?? true;
-  if (shouldSyncSql && newAttendanceRecords.length > 0) {
-    try {
-      await syncBatchAttendanceToSql(newAttendanceRecords);
-    } catch (sqlErr) {
-      console.warn("Lỗi sync batch attendance sang SQL Server:", sqlErr);
+  if (shouldSyncSql && isSqlServerConfigured()) {
+    const okSql = await syncBatchAttendanceToSql(newAttendanceRecords, { monthToPrune: month });
+    if (!okSql) {
+      throw new Error(`Không thể đồng bộ bảng tổng hợp công tháng ${month} sang SQL Server.`);
     }
   }
 
@@ -1483,13 +1588,14 @@ export async function syncAllAttendanceToSupabase(): Promise<{
     console.warn("Lỗi sync leave_records:", e);
   }
 
-  // 3. Tính toán và đồng bộ Báo cáo công cho tháng hiện tại và tháng trước
+  // 3. Tính toán và đồng bộ Báo cáo công cho tháng hiện tại và tháng trước (giờ VN)
   let attCount = 0;
   try {
-    const now = new Date();
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`;
+    const vnNow = getVnDateParts();
+    const currentMonth = vnNow.monthStr;
+    const prevY = vnNow.month === 1 ? vnNow.year - 1 : vnNow.year;
+    const prevM = vnNow.month === 1 ? 12 : vnNow.month - 1;
+    const prevMonth = `${prevY}-${String(prevM).padStart(2, "0")}`;
     const resCurrent = await calculateMonthlyAttendance(currentMonth);
     const resPrev = await calculateMonthlyAttendance(prevMonth);
     attCount = (resCurrent.records.length || 0) + (resPrev.records.length || 0);

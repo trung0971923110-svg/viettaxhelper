@@ -1,0 +1,19 @@
+{
+  "name": "CÔNG TY CỔ PHẦN CÔNG NGHỆ VÀ THUẾ VIETTAX",
+  "shortName": "VIETTAX CORP",
+  "taxCode": "0109988776",
+  "taxAuthorityCode": "10107",
+  "taxAuthority": "Chi cục Thuế Quận Ba Đình, TP. Hà Nội",
+  "address": "Tầng 12, Tòa nhà TAS Building, Số 28 Liễu Giai, Ba Đình, Hà Nội",
+  "phone": "024.3789.9999",
+  "repTitle": "Tổng Giám Đốc",
+  "repName": "Nguyễn Văn An",
+  "accountantTitle": "Kế toán trưởng",
+  "accountantName": "Trần Thị Mai Phương",
+  "email": "contact@viettax.vn",
+  "bankAccount": "19036888999018",
+  "bankName": "Ngân hàng TMCP Kỹ Thương Việt Nam (Techcombank) - CN Ba Đình",
+  "latitude": 10.842847,
+  "longitude": 106.929444,
+  "radiusMeters": 1300
+}

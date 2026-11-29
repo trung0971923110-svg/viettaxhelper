@@ -1,18 +1,11 @@
-import { decodeSessionCookie } from "@/lib/xac-thuc/phien-dang-nhap";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import { getEmployees, createEmployee, updateEmployee, deleteEmployee } from "@/lib/dich-vu/dich-vu-nhan-vien";
 
-async function getSessionUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("company_session");
-  return decodeSessionCookie(sessionCookie?.value);
-}
-
-function canManageEmployees(user: { role?: string; permissions?: string[] } | null | undefined): boolean {
+function canManageEmployees(user: { role?: string | null; permissions?: string[] } | null | undefined): boolean {
   if (!user) return false;
-  const role = String(user.role || "").toUpperCase();
-  if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
+  const role = normalizeRole(user.role);
+  if (role === "SUPER_ADMIN") return true;
   if (Array.isArray(user.permissions) && (user.permissions.includes("ALL") || user.permissions.includes("quan_ly_nhan_su"))) {
     return true;
   }
@@ -21,16 +14,17 @@ function canManageEmployees(user: { role?: string; permissions?: string[] } | nu
 
 export async function GET(request: Request) {
   try {
-    const user = await getSessionUser();
+    const user = await extractUserFromRequest(request);
     if (!user) {
-      return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+      return NextResponse.json({ error: "Chưa đăng nhập hoặc tài khoản đã bị khóa." }, { status: 401 });
     }
 
+    const roleUpper = normalizeRole(user.role);
     const isAdmin =
-      String(user.role || "").toUpperCase() === "SUPER_ADMIN" ||
-      String(user.role || "").toUpperCase() === "ADMIN" ||
+      roleUpper === "SUPER_ADMIN" ||
       user.username === "admin" ||
       user.employee_code === "ADMIN01";
+    const isElevatedReader = isAdmin || roleUpper === "ACCOUNTANT" || roleUpper === "DEPARTMENT_HEAD";
 
     const url = new URL(request.url);
     const includeSuperAdmin = isAdmin && url.searchParams.get("includeSuperAdmin") === "true";
@@ -44,17 +38,22 @@ export async function GET(request: Request) {
         });
 
     let targetList = nonAdminEmployees;
-    if (!isAdmin) {
+    if (!isElevatedReader) {
       targetList = nonAdminEmployees.filter(
         (emp) =>
           emp.id === user.id ||
           (user.employee_code && emp.employee_code?.toLowerCase() === user.employee_code.toLowerCase()) ||
           emp.username?.toLowerCase() === user.username?.toLowerCase()
       );
+    } else if (roleUpper === "DEPARTMENT_HEAD" && user.department) {
+      const myDept = user.department.trim().toLowerCase();
+      targetList = nonAdminEmployees.filter(
+        (emp) => (emp.department || "").trim().toLowerCase() === myDept
+      );
     }
 
+    // Tuyệt đối không trả password plaintext ra API response cho bất kỳ role nào
     const sanitized = targetList.map((emp) => {
-      if (isAdmin) return emp;
       const { password: _pw, ...rest } = emp;
       return rest;
     });
@@ -69,7 +68,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!canManageEmployees(user)) {
     return NextResponse.json(
       { error: "Chỉ Quản trị viên (Admin) hoặc người có thẩm quyền mới có quyền tạo tài khoản nhân viên." },
@@ -92,17 +91,15 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!user) {
     return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
   }
 
-  const isAdmin = Boolean(user) && (
-    String(user?.role || "").toUpperCase() === "SUPER_ADMIN" ||
-    String(user?.role || "").toUpperCase() === "ADMIN" ||
-    user?.username === "admin" ||
-    user?.employee_code === "ADMIN01"
-  );
+  const isAdmin =
+    normalizeRole(user.role) === "SUPER_ADMIN" ||
+    user.username === "admin" ||
+    user.employee_code === "ADMIN01";
 
   try {
     const url = new URL(request.url);
@@ -160,7 +157,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await getSessionUser();
+  const user = await extractUserFromRequest(request);
   if (!canManageEmployees(user)) {
     return NextResponse.json(
       { error: "Chỉ Quản trị viên (Admin) mới có quyền xóa nhân viên." },
