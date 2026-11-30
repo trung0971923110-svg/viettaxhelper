@@ -5,7 +5,6 @@ import Header from "@/components/bo-cuc/dau-trang";
 import Footer from "@/components/bo-cuc/chan-trang";
 import MainContainer from "@/components/bo-cuc/khung-chua-chinh";
 import PWARegister from "@/components/dung-chung/dang-ky-pwa";
-import AIChatBox from "@/components/dung-chung/hop-chat-ai";
 import MobileBottomNav from "@/components/di-dong/thanh-dieu-huong-duoi";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -77,7 +76,6 @@ export default function RootLayout({
         <Header />
         <MainContainer>{children}</MainContainer>
         <Footer />
-        <AIChatBox />
         <MobileBottomNav />
       </body>
     </html>

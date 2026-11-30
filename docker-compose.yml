@@ -1,0 +1,75 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_STORAGE_SECRET: ${NEXT_PUBLIC_STORAGE_SECRET:-}
+    container_name: viettaxhelper-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Ho_Chi_Minh
+      # Kết nối SQL Server (mặc định trỏ tới SQL Server trên máy host qua host.docker.internal)
+      DB_SERVER: ${DB_SERVER:-host.docker.internal}
+      DB_PORT: ${DB_PORT:-1433}
+      DB_NAME: ${DB_NAME:-Viettaxhelper}
+      DB_USER: ${DB_USER:-sa}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      MSSQL_ENCRYPT: ${MSSQL_ENCRYPT:-false}
+      MSSQL_TRUST_SERVER_CERTIFICATE: ${MSSQL_TRUST_SERVER_CERTIFICATE:-true}
+      # Bảo mật phiên, QR chấm công & sinh trắc học
+      SESSION_SECRET: ${SESSION_SECRET:-change_me_session_secret_min_16_chars}
+      ATTENDANCE_QR_SECRET: ${ATTENDANCE_QR_SECRET:-}
+      BIOMETRIC_SECRET: ${BIOMETRIC_SECRET:-}
+      NEXT_PUBLIC_STORAGE_SECRET: ${NEXT_PUBLIC_STORAGE_SECRET:-}
+      # GPS & IP Geofencing chấm công
+      ENABLE_GPS_VERIFICATION: ${ENABLE_GPS_VERIFICATION:-false}
+      COMPANY_OFFICE_LAT: ${COMPANY_OFFICE_LAT:-}
+      COMPANY_OFFICE_LNG: ${COMPANY_OFFICE_LNG:-}
+      COMPANY_OFFICE_RADIUS_METERS: ${COMPANY_OFFICE_RADIUS_METERS:-}
+      ATTENDANCE_ALLOWED_IPS: ${ATTENDANCE_ALLOWED_IPS:-}
+      STRICT_ONE_TIME_QR_NONCE: ${STRICT_ONE_TIME_QR_NONCE:-false}
+      # AI & Tin tức thuế (tùy chọn)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      # SMTP Email thông báo chi trả / mật khẩu (tùy chọn)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      # Lưu bền vững dữ liệu Local-First JSON (company-data.json, company-info.json)
+      - ./data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Dịch vụ SQL Server 2019 tùy chọn (chỉ chạy khi dùng: docker compose --profile mssql up -d)
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: viettaxhelper-mssql
+    profiles:
+      - mssql
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-1433}:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${DB_PASSWORD:-Viettax@2026Strong!}
+      MSSQL_PID: Express
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+volumes:
+  mssql_data:
