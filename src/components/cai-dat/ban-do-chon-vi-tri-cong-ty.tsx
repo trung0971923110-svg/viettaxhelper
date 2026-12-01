@@ -18,7 +18,11 @@ import {
   MapTrifold,
   Compass,
 } from "@phosphor-icons/react";
-import { parseCoordinatesFromInput } from "@/lib/tien-ich/trich-xuat-toa-do-maps";
+import {
+  isGoogleMapsShortUrl,
+  normalizeMapsInput,
+  parseCoordinatesFromInput,
+} from "@/lib/tien-ich/trich-xuat-toa-do-maps";
 
 interface BanDoChonViTriCongTyProps {
   latitude: number | null | undefined;
@@ -28,11 +32,37 @@ interface BanDoChonViTriCongTyProps {
   onChange: (coords: { latitude: number; longitude: number; radiusMeters: number }) => void;
 }
 
+interface AddressSearchResult {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+}
+
+interface PhotonFeature {
+  geometry?: {
+    coordinates?: [number, number];
+  };
+  properties?: {
+    osm_id?: number;
+    name?: string;
+    street?: string;
+    housenumber?: string;
+    district?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+}
+
+interface PhotonResponse {
+  features?: PhotonFeature[];
+}
+
 export default function BanDoChonViTriCongTy({
   latitude,
   longitude,
   radiusMeters = 100,
-  address = "",
   onChange,
 }: BanDoChonViTriCongTyProps) {
   // Tọa độ mặc định: Tòa nhà TAS Building, 28 Liễu Giai, Ba Đình, Hà Nội (21.034522, 105.815243)
@@ -44,25 +74,100 @@ export default function BanDoChonViTriCongTy({
   const currentRadius = typeof radiusMeters === "number" && !isNaN(radiusMeters) && radiusMeters > 0 ? radiusMeters : 100;
 
   const [inputUrl, setInputUrl] = useState<string>("");
-  const [mapMode, setMapMode] = useState<"google" | "interactive">("google");
+  const [mapMode, setMapMode] = useState<"google" | "interactive">("interactive");
   const [parseFeedback, setParseFeedback] = useState<{ type: "success" | "error" | null; message: string }>({
     type: null,
     message: "",
   });
   const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [isSearchingAddress, setIsSearchingAddress] = useState<boolean>(false);
+  const [searchResults, setSearchResults] = useState<AddressSearchResult[]>([]);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [initialCoords] = useState(() => ({ lat: currentLat, lng: currentLng, radius: currentRadius }));
+  const latestCoordsRef = useRef({ lat: currentLat, lng: currentLng, radius: currentRadius });
+  const resolvingShortUrlRef = useRef<string>("");
 
-  // Xử lý khi dán link Google Maps hoặc tọa độ
-  const handleExtractFromInput = useCallback(
-    (textToParse: string) => {
-      const text = textToParse.trim();
-      if (!text) {
-        setParseFeedback({ type: null, message: "" });
+  useEffect(() => {
+    latestCoordsRef.current = { lat: currentLat, lng: currentLng, radius: currentRadius };
+  }, [currentLat, currentLng, currentRadius]);
+
+  // Đồng bộ tọa độ/bán kính vào iframe Leaflet mà không reload lại cả bản đồ
+  const postSyncToIframe = useCallback((lat: number, lng: number, radius: number, recenter = true) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: "SYNC_MAP", lat, lng, radius, recenter },
+      "*"
+    );
+  }, []);
+
+  // Giải mã link rút gọn Google Maps (maps.app.goo.gl/... hoặc goo.gl/maps/...) qua server
+  const resolveShortMapsUrl = useCallback(
+    async (shortUrl: string) => {
+      const cleanUrl = normalizeMapsInput(shortUrl);
+      if (!cleanUrl || resolvingShortUrlRef.current === cleanUrl) return;
+      resolvingShortUrlRef.current = cleanUrl;
+      setIsSearchingAddress(true);
+      setSearchResults([]);
+      setParseFeedback({
+        type: "success",
+        message: "Đang giải mã link Google Maps rút gọn...",
+      });
+
+      try {
+        const res = await fetch("/api/he-thong/giai-ma-link-maps", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: cleanUrl }),
+        });
+        const payload = (await res.json()) as {
+          success?: boolean;
+          error?: string;
+          data?: { latitude?: number; longitude?: number };
+        };
+
+        if (!res.ok || !payload.success || typeof payload.data?.latitude !== "number" || typeof payload.data?.longitude !== "number") {
+          setParseFeedback({
+            type: "error",
+            message: payload.error || "Không thể giải mã link Google Maps này. Bạn có thể copy tọa độ hoặc nhấp đúp trên bản đồ.",
+          });
+          return;
+        }
+
+        const lat = payload.data.latitude;
+        const lng = payload.data.longitude;
+        onChange({
+          latitude: lat,
+          longitude: lng,
+          radiusMeters: currentRadius,
+        });
+        setParseFeedback({
+          type: "success",
+          message: `✓ Đã giải mã link Google Maps thành công: ${lat}, ${lng}`,
+        });
+      } catch {
+        setParseFeedback({
+          type: "error",
+          message: "Lỗi kết nối khi giải mã link Google Maps. Vui lòng thử lại.",
+        });
+      } finally {
+        setIsSearchingAddress(false);
+        resolvingShortUrlRef.current = "";
+      }
+    },
+    [currentRadius, onChange]
+  );
+
+  // Tìm kiếm địa điểm theo tên đường / tên công ty / địa chỉ (Photon Geocoder)
+  const handleSearchAddress = useCallback(
+    async (queryText?: string) => {
+      const q = normalizeMapsInput(queryText ?? inputUrl);
+      if (!q) {
+        setSearchResults([]);
         return;
       }
 
-      const parsed = parseCoordinatesFromInput(text);
+      const parsed = parseCoordinatesFromInput(q);
       if (parsed) {
+        setSearchResults([]);
         onChange({
           latitude: parsed.latitude,
           longitude: parsed.longitude,
@@ -72,14 +177,112 @@ export default function BanDoChonViTriCongTy({
           type: "success",
           message: `✓ Đã trích xuất tọa độ thành công: ${parsed.latitude}, ${parsed.longitude}`,
         });
-      } else {
+        return;
+      }
+
+      if (isGoogleMapsShortUrl(q)) {
+        await resolveShortMapsUrl(q);
+        return;
+      }
+
+      setIsSearchingAddress(true);
+      setSearchResults([]);
+      try {
+        const res = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5`
+        );
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = (await res.json()) as PhotonResponse;
+        const features = Array.isArray(data.features) ? data.features : [];
+        const mapped: AddressSearchResult[] = features
+          .map((f, idx): AddressSearchResult | null => {
+            const coords = f.geometry?.coordinates;
+            if (!coords || coords.length < 2) return null;
+            const p = f.properties || {};
+            const parts = [
+              p.name,
+              [p.housenumber, p.street].filter(Boolean).join(" "),
+              p.district,
+              p.city || p.state,
+              p.country,
+            ].filter((v): v is string => Boolean(v && v.trim()));
+            return {
+              id: `${p.osm_id ?? idx}-${coords[1]}-${coords[0]}`,
+              label: Array.from(new Set(parts)).join(", ") || `${coords[1].toFixed(6)}, ${coords[0].toFixed(6)}`,
+              latitude: Number(coords[1].toFixed(6)),
+              longitude: Number(coords[0].toFixed(6)),
+            };
+          })
+          .filter((item): item is AddressSearchResult => item !== null);
+
+        if (mapped.length === 0) {
+          setParseFeedback({
+            type: "error",
+            message: "Không tìm thấy địa điểm này. Hãy nhập kèm tên quận/tỉnh hoặc dán link Google Maps.",
+          });
+        } else {
+          setSearchResults(mapped);
+          const first = mapped[0];
+          onChange({
+            latitude: first.latitude,
+            longitude: first.longitude,
+            radiusMeters: currentRadius,
+          });
+          setParseFeedback({
+            type: "success",
+            message: `✓ Đã định vị: ${first.label}`,
+          });
+        }
+      } catch {
         setParseFeedback({
           type: "error",
-          message: "Không tìm thấy tọa độ hợp lệ. Vui lòng dán link Google Maps hoặc tọa độ dạng: 21.034522, 105.815243",
+          message: "Không thể tra cứu địa chỉ lúc này. Bạn có thể dán tọa độ hoặc link Google Maps.",
         });
+      } finally {
+        setIsSearchingAddress(false);
       }
     },
-    [currentRadius, onChange]
+    [currentRadius, inputUrl, onChange, resolveShortMapsUrl]
+  );
+
+  // Xử lý khi dán link Google Maps hoặc tọa độ
+  const handleExtractFromInput = useCallback(
+    (textToParse: string) => {
+      const text = normalizeMapsInput(textToParse);
+      if (!text) {
+        setParseFeedback({ type: null, message: "" });
+        setSearchResults([]);
+        return;
+      }
+
+      const parsed = parseCoordinatesFromInput(text);
+      if (parsed) {
+        setSearchResults([]);
+        onChange({
+          latitude: parsed.latitude,
+          longitude: parsed.longitude,
+          radiusMeters: currentRadius,
+        });
+        setParseFeedback({
+          type: "success",
+          message: `✓ Đã trích xuất tọa độ thành công: ${parsed.latitude}, ${parsed.longitude}`,
+        });
+        return;
+      }
+
+      if (isGoogleMapsShortUrl(text)) {
+        void resolveShortMapsUrl(text);
+        return;
+      }
+
+      setParseFeedback({
+        type: null,
+        message: "",
+      });
+    },
+    [currentRadius, onChange, resolveShortMapsUrl]
   );
 
   // Lấy vị trí GPS hiện tại của máy Admin
@@ -158,11 +361,19 @@ export default function BanDoChonViTriCongTy({
     });
   }, [defaultLat, defaultLng, onChange]);
 
-  // Lắng nghe sự kiện click chọn trên bản đồ từ iframe (Leaflet Mode)
+  // Lắng nghe sự kiện click chọn trên bản đồ hoặc trạng thái sẵn sàng từ iframe (Leaflet Mode)
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
-      if (e.data && e.data.type === "MAP_COORD_SELECTED") {
-        const { lat, lng } = e.data;
+      if (!e.data || typeof e.data !== "object") return;
+
+      if (e.data.type === "MAP_READY") {
+        const latest = latestCoordsRef.current;
+        postSyncToIframe(latest.lat, latest.lng, latest.radius, true);
+        return;
+      }
+
+      if (e.data.type === "MAP_COORD_SELECTED") {
+        const { lat, lng } = e.data as { lat?: unknown; lng?: unknown };
         if (typeof lat === "number" && typeof lng === "number") {
           onChange({
             latitude: Number(lat.toFixed(6)),
@@ -179,70 +390,181 @@ export default function BanDoChonViTriCongTy({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [currentRadius, onChange]);
+  }, [currentRadius, onChange, postSyncToIframe]);
 
-  // Tạo mã HTML nhúng Leaflet nền sáng sủa, không bao giờ bị đen
+  // Đồng bộ tọa độ/bán kính vào iframe khi state thay đổi từ bên ngoài (tìm kiếm, D-pad, slider...)
+  useEffect(() => {
+    if (mapMode === "interactive") {
+      postSyncToIframe(currentLat, currentLng, currentRadius, true);
+    }
+  }, [currentLat, currentLng, currentRadius, mapMode, postSyncToIframe]);
+
+  // Tạo mã HTML nhúng Leaflet dùng Google Maps Tiles + Fallback CartoDB/Esri (sáng rõ 100%, không bị OSM chặn)
   const mapHtml = useMemo(() => {
+    const init = initialCoords;
     return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #f8fafc; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .custom-hint { position: absolute; top: 10px; right: 10px; z-index: 1000; background: rgba(255, 255, 255, 0.95); color: #0284c7; padding: 6px 12px; border-radius: 8px; font-size: 11px; border: 1px solid rgba(2, 132, 199, 0.3); pointer-events: none; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-    .leaflet-container { background: #f8fafc !important; }
+    html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #e2e8f0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .custom-hint { position: absolute; top: 10px; right: 10px; z-index: 1000; background: rgba(255, 255, 255, 0.96); color: #0284c7; padding: 5px 10px; border-radius: 8px; font-size: 11px; border: 1px solid rgba(2, 132, 199, 0.3); pointer-events: none; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .layer-switcher { position: absolute; top: 44px; right: 10px; z-index: 1000; display: flex; gap: 4px; background: rgba(255, 255, 255, 0.96); padding: 3px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .layer-btn { border: 0; background: transparent; color: #475569; font-size: 10.5px; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+    .layer-btn.active { background: #0f172a; color: #ffffff; }
+    .leaflet-container { background: #e2e8f0 !important; }
+    .gmap-pin-wrap { background: transparent; border: 0; }
   </style>
 </head>
 <body>
-  <div class="custom-hint">💡 Nhấp hoặc kéo ghim để chọn vị trí</div>
+  <div class="custom-hint">💡 Nhấp chuột 2 lần (Double-click) hoặc kéo ghim để đặt vị trí công ty</div>
+  <div class="layer-switcher">
+    <button type="button" class="layer-btn active" data-layer="streets">Đường phố</button>
+    <button type="button" class="layer-btn" data-layer="satellite">Vệ tinh</button>
+    <button type="button" class="layer-btn" data-layer="carto">Sáng tối giản</button>
+  </div>
   <div id="map"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    var lat = ${currentLat};
-    var lng = ${currentLng};
-    var radius = ${currentRadius};
+    (function() {
+      var lat = ${init.lat};
+      var lng = ${init.lng};
+      var radius = ${init.radius};
+      var skipNextRecenter = false;
 
-    var map = L.map('map', { attributionControl: false }).setView([lat, lng], 16);
+      var map = L.map('map', {
+        attributionControl: false,
+        doubleClickZoom: false
+      }).setView([lat, lng], 16);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19
-    }).addTo(map);
+      var tileConfigs = {
+        streets: {
+          url: 'https://mt{s}.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}',
+          options: { subdomains: ['0', '1', '2', '3'], maxZoom: 20 }
+        },
+        satellite: {
+          url: 'https://mt{s}.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}',
+          options: { subdomains: ['0', '1', '2', '3'], maxZoom: 20 }
+        },
+        carto: {
+          url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+          options: { subdomains: 'abcd', maxZoom: 20 }
+        },
+        esri: {
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+          options: { maxZoom: 19 }
+        }
+      };
 
-    var marker = L.marker([lat, lng], { draggable: true }).addTo(map);
-    var circle = L.circle([lat, lng], {
-      color: '#059669',
-      fillColor: '#10b981',
-      fillOpacity: 0.2,
-      radius: radius
-    }).addTo(map);
+      var currentLayerKey = 'streets';
+      var activeLayer = null;
+      var tileErrorCount = 0;
 
-    marker.bindPopup("<b>Trụ sở Doanh nghiệp</b><br/>Bán kính: " + radius + "m").openPopup();
+      function setBaseLayer(key) {
+        if (activeLayer) {
+          map.removeLayer(activeLayer);
+        }
+        currentLayerKey = key;
+        tileErrorCount = 0;
+        var cfg = tileConfigs[key] || tileConfigs.carto;
+        activeLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
+        activeLayer.on('tileerror', function() {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 4) {
+            if (currentLayerKey === 'streets' || currentLayerKey === 'satellite') {
+              setBaseLayer('carto');
+            } else if (currentLayerKey === 'carto') {
+              setBaseLayer('esri');
+            }
+          }
+        });
+        document.querySelectorAll('.layer-btn').forEach(function(btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-layer') === key);
+        });
+      }
 
-    function updatePosition(newLat, newLng) {
-      marker.setLatLng([newLat, newLng]);
-      circle.setLatLng([newLat, newLng]);
-      window.parent.postMessage({ type: 'MAP_COORD_SELECTED', lat: newLat, lng: newLng }, '*');
-    }
+      setBaseLayer('streets');
 
-    marker.on('dragend', function(e) {
-      var coord = e.target.getLatLng();
-      updatePosition(coord.lat, coord.lng);
-    });
+      document.querySelectorAll('.layer-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(ev) {
+          ev.stopPropagation();
+          var target = btn.getAttribute('data-layer');
+          if (target) setBaseLayer(target);
+        });
+      });
 
-    map.on('click', function(e) {
-      updatePosition(e.latlng.lat, e.latlng.lng);
-    });
+      var redPinIcon = L.divIcon({
+        className: 'gmap-pin-wrap',
+        html: '<svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,0.35));"><path d="M16 0C7.163 0 0 7.163 0 16C0 27.25 16 42 16 42C16 42 32 27.25 32 16C32 7.163 24.837 0 16 0Z" fill="#EA4335"/><circle cx="16" cy="15.5" r="6" fill="#991B1B"/></svg>',
+        iconSize: [32, 42],
+        iconAnchor: [16, 42],
+        popupAnchor: [0, -38]
+      });
 
-    // Khắc phục triệt để lỗi 0 height khi iframe nằm trong modal
-    setTimeout(function() { map.invalidateSize(); }, 250);
-    setTimeout(function() { map.invalidateSize(); }, 750);
-    window.addEventListener('resize', function() { map.invalidateSize(); });
+      var marker = L.marker([lat, lng], { draggable: true, icon: redPinIcon }).addTo(map);
+      var circle = L.circle([lat, lng], {
+        color: '#059669',
+        fillColor: '#10b981',
+        fillOpacity: 0.2,
+        radius: radius
+      }).addTo(map);
+
+      function renderPopup(r) {
+        return "<b>Trụ sở Doanh nghiệp</b><br/>Bán kính: " + r + "m";
+      }
+      marker.bindPopup(renderPopup(radius)).openPopup();
+
+      function updatePosition(newLat, newLng, shouldPan) {
+        skipNextRecenter = true;
+        marker.setLatLng([newLat, newLng]);
+        circle.setLatLng([newLat, newLng]);
+        if (shouldPan) {
+          map.panTo([newLat, newLng], { animate: true });
+        }
+        window.parent.postMessage({ type: 'MAP_COORD_SELECTED', lat: newLat, lng: newLng }, '*');
+      }
+
+      marker.on('dragend', function(e) {
+        var coord = e.target.getLatLng();
+        updatePosition(coord.lat, coord.lng, false);
+      });
+
+      map.on('dblclick', function(e) {
+        updatePosition(e.latlng.lat, e.latlng.lng, true);
+      });
+
+      window.addEventListener('message', function(event) {
+        var data = event.data;
+        if (!data || data.type !== 'SYNC_MAP') return;
+        var nextLat = Number(data.lat);
+        var nextLng = Number(data.lng);
+        var nextRadius = Number(data.radius);
+        if (!isNaN(nextLat) && !isNaN(nextLng)) {
+          marker.setLatLng([nextLat, nextLng]);
+          circle.setLatLng([nextLat, nextLng]);
+          if (skipNextRecenter) {
+            skipNextRecenter = false;
+          } else if (data.recenter !== false) {
+            map.panTo([nextLat, nextLng], { animate: true });
+          }
+        }
+        if (!isNaN(nextRadius) && nextRadius > 0) {
+          circle.setRadius(nextRadius);
+          marker.setPopupContent(renderPopup(nextRadius));
+        }
+      });
+
+      setTimeout(function() { map.invalidateSize(); }, 200);
+      setTimeout(function() { map.invalidateSize(); }, 600);
+      window.addEventListener('resize', function() { map.invalidateSize(); });
+      window.parent.postMessage({ type: 'MAP_READY' }, '*');
+    })();
   </script>
 </body>
 </html>`;
-  }, [currentLat, currentLng, currentRadius]);
+  }, [initialCoords]);
 
   const googleMapsUrl = `https://www.google.com/maps?q=${currentLat},${currentLng}`;
 
@@ -259,12 +581,12 @@ export default function BanDoChonViTriCongTy({
         </span>
       </div>
 
-      {/* 1. KHỐI DÁN LINK HOẶC TỌA ĐỘ GOOGLE MAPS */}
+      {/* 1. KHỐI TÌM ĐỊA CHỈ / DÁN LINK HOẶC TỌA ĐỘ GOOGLE MAPS */}
       <div>
         <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300 text-xs">
-          Dán link Google Maps hoặc Tọa độ văn phòng:
+          Tìm địa chỉ, dán link Google Maps hoặc tọa độ văn phòng:
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap gap-2">
           <div className="relative flex-1 min-w-0">
             <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -274,17 +596,36 @@ export default function BanDoChonViTriCongTy({
                 setInputUrl(e.target.value);
                 handleExtractFromInput(e.target.value);
               }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleSearchAddress(inputUrl);
+                }
+              }}
               onPaste={(e) => {
                 const text = e.clipboardData.getData("text");
                 if (text) {
-                  setInputUrl(text);
-                  handleExtractFromInput(text);
+                  e.preventDefault();
+                  const clean = normalizeMapsInput(text);
+                  setInputUrl(clean);
+                  handleExtractFromInput(clean);
                 }
               }}
-              placeholder="Dán link Google Maps (VD: https://maps.app.goo.gl/... hoặc 21.034522, 105.815243)"
+              placeholder="Gõ tên công ty/địa chỉ, link Google Maps hoặc tọa độ (VD: 28 Liễu Giai, Hà Nội)"
               className="w-full pl-9 pr-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-2xs"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleSearchAddress(inputUrl)}
+            disabled={isSearchingAddress || !inputUrl.trim()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800 transition-all cursor-pointer shrink-0 disabled:opacity-50"
+            title="Tìm vị trí trên bản đồ theo tên địa điểm hoặc địa chỉ"
+          >
+            <MagnifyingGlass size={14} className={isSearchingAddress ? "animate-pulse" : ""} />
+            <span>{isSearchingAddress ? "Đang tìm..." : "Tìm địa chỉ"}</span>
+          </button>
 
           <button
             type="button"
@@ -297,6 +638,39 @@ export default function BanDoChonViTriCongTy({
             <span>{isLocating ? "Đang dò GPS..." : "Vị trí của tôi"}</span>
           </button>
         </div>
+
+        {/* Danh sách gợi ý địa chỉ vừa tìm thấy */}
+        {searchResults.length > 0 && (
+          <div className="mt-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 shadow-xs overflow-hidden">
+            {searchResults.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onChange({
+                    latitude: item.latitude,
+                    longitude: item.longitude,
+                    radiusMeters: currentRadius,
+                  });
+                  setSearchResults([]);
+                  setParseFeedback({
+                    type: "success",
+                    message: `✓ Đã ghim vị trí: ${item.label} (${item.latitude}, ${item.longitude})`,
+                  });
+                }}
+                className="w-full text-left px-3 py-1.5 text-[11px] text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              >
+                <span className="truncate flex items-center gap-1.5 min-w-0">
+                  <MapPin size={12} weight="fill" className="text-emerald-600 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                  {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Thông báo phân tích link */}
         {parseFeedback.type && (
@@ -318,19 +692,6 @@ export default function BanDoChonViTriCongTy({
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-700/70 border border-slate-300/60 dark:border-slate-600/60">
             <button
               type="button"
-              onClick={() => setMapMode("google")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                mapMode === "google"
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-2xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              <MapTrifold size={13} weight={mapMode === "google" ? "fill" : "regular"} />
-              <span>Google Maps (Sáng rõ / Chuẩn)</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setMapMode("interactive")}
               className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 mapMode === "interactive"
@@ -339,7 +700,20 @@ export default function BanDoChonViTriCongTy({
               }`}
             >
               <Crosshair size={13} weight={mapMode === "interactive" ? "fill" : "regular"} />
-              <span>🎯 Nhấp chọn điểm (Leaflet)</span>
+              <span>🎯 Google Maps Tương Tác (Nhấp 2 lần chọn vị trí)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMapMode("google")}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                mapMode === "google"
+                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-2xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <MapTrifold size={13} weight={mapMode === "google" ? "fill" : "regular"} />
+              <span>Google Maps Embed (Chỉ xem)</span>
             </button>
           </div>
 
@@ -354,7 +728,7 @@ export default function BanDoChonViTriCongTy({
           </a>
         </div>
 
-        {/* Khung nhúng Bản đồ: Sáng rõ 100%, không bao giờ bị đen */}
+        {/* Khung nhúng Bản đồ: Sáng rõ 100%, không bao giờ bị đen hay trắng */}
         <div className="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-2xs bg-slate-100 dark:bg-slate-800">
           {mapMode === "google" ? (
             <iframe
@@ -367,11 +741,11 @@ export default function BanDoChonViTriCongTy({
           ) : (
             <iframe
               ref={iframeRef}
-              key={`leaflet-${currentLat}-${currentLng}-${currentRadius}`}
+              key="leaflet-interactive-map"
               title="Bản đồ chọn vị trí công ty tương tác"
               srcDoc={mapHtml}
               className="w-full h-full border-0"
-              loading="lazy"
+              loading="eager"
             />
           )}
 
