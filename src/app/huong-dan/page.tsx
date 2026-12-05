@@ -24,8 +24,8 @@ export default function GuidePage() {
       a: "Bao gồm: (1) Con đẻ/con nuôi dưới 18 tuổi; (2) Con từ 18 tuổi trở lên đang học đại học/cao đẳng và không có thu nhập hoặc thu nhập dưới 1 triệu đ/tháng; (3) Vợ/chồng, cha mẹ đẻ/cha mẹ chồng ngoài độ tuổi lao động không có thu nhập hoặc thu nhập bình quân dưới 1 triệu đ/tháng.",
     },
     {
-      q: "Mức giảm trừ gia cảnh theo quy định mới 2026 là bao nhiêu?",
-      a: "Theo lộ trình Luật Thuế TNCN sửa đổi hiệu lực từ năm 2026: Mức giảm trừ cho bản thân người nộp thuế dự kiến nâng lên 15.5 triệu VNĐ/tháng (186 triệu/năm) và mỗi người phụ thuộc là 6.2 triệu VNĐ/tháng (thay vì 11 triệu và 4.4 triệu như giai đoạn trước).",
+      q: "Mức giảm trừ gia cảnh hiện hành và dự kiến 2026 là bao nhiêu?",
+      a: "Theo NQ 954/2020/UBTVQH14 đang áp dụng trên hệ thống: Mức giảm trừ bản thân là 11 triệu VNĐ/tháng (132 triệu/năm) và mỗi người phụ thuộc là 4.4 triệu VNĐ/tháng. Theo lộ trình dự thảo Luật Thuế TNCN sửa đổi, mức giảm trừ dự kiến nâng lên 15.5 triệu và 6.2 triệu VNĐ/tháng khi được thông qua.",
     },
     {
       q: "Ai là người bắt buộc phải tự quyết toán thuế TNCN?",
@@ -68,7 +68,7 @@ export default function GuidePage() {
               Đăng ký Người phụ thuộc
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
-              Bộ hồ sơ pháp lý, biểu mẫu chuẩn Mẫu 02/ĐK-NPT-TNCN và điều kiện để giảm ngay 6.2 triệu đ/người/tháng.
+              Bộ hồ sơ pháp lý, biểu mẫu chuẩn Mẫu 02/ĐK-NPT-TNCN và điều kiện để giảm trừ 4.4 triệu đ/người/tháng (theo NQ 954/2020 hiện hành; dự thảo 2026 đề xuất 6.2 triệu đ/tháng).
             </p>
           </div>
           <div className="flex items-center text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 pt-4 border-t border-slate-100 dark:border-slate-700/60">

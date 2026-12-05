@@ -9,7 +9,6 @@ export function calculateProgressiveTax(taxableIncome: number): { totalTax: numb
   const brackets: TaxBracketDetail[] = [];
   
   // Calculate tax per bracket
-  let remainingTaxable = taxableIncome;
   let totalTax = 0;
   
   for (let i = 0; i < TAX_BRACKETS.length; i++) {

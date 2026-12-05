@@ -40,6 +40,8 @@ import {
   groupEmployeePunchesByDayWithOvernight,
   calculateUnifiedDayAttendance,
   filterRapidDuplicatePunches,
+  parseTimeStrToMinutes,
+  type ShiftRuleConfig,
 } from "@/lib/cham-cong/quy-tac-tinh-cong";
 
 // Helper chuyển đổi HH:mm:ss sang phút
@@ -639,14 +641,15 @@ export interface AdjustDayPunchesParams {
   date: string;
   in_time?: string | null;
   out_time?: string | null;
+  pairs?: Array<{ inTime?: string | null; outTime?: string | null }>;
   note?: string;
   operator?: string;
 }
 
-// Điều chỉnh hoặc bổ sung giờ quẹt Vào / Ra cho nhân viên (Admin xử lý trường hợp quên quẹt ra/vào)
+// Điều chỉnh hoặc bổ sung giờ quẹt Vào / Ra cho nhân viên (hỗ trợ cả 1 cặp và nhiều cặp Vào/Ra trong ngày)
 export async function adjustDayPunches(
   params: AdjustDayPunchesParams
-): Promise<{ inLog?: RawPunchLog; outLog?: RawPunchLog }> {
+): Promise<{ inLog?: RawPunchLog; outLog?: RawPunchLog; savedLogs: RawPunchLog[] }> {
   const store = ensureDataFile();
   if (!store.raw_punch_logs) store.raw_punch_logs = [];
 
@@ -692,78 +695,142 @@ export async function adjustDayPunches(
     console.warn("Lỗi đọc nhat_ky_quet_the trước khi điều chỉnh giờ:", sqlReadErr);
   }
 
-  let inLog: RawPunchLog | undefined = dayLogs.find((l) => l.machine_status === "Vào");
-  let outLog: RawPunchLog | undefined = dayLogs.find((l) => l.machine_status === "Ra");
+  let inLog: RawPunchLog | undefined;
+  let outLog: RawPunchLog | undefined;
   let deletedInId: string | undefined;
   let deletedOutId: string | undefined;
+  let multiSavedLogs: RawPunchLog[] | null = null;
+  let multiDeletedIds: string[] = [];
 
-  // 1. Xử lý giờ VÀO
-  if (params.in_time) {
-    const formattedIn = params.in_time.length === 5 ? `${params.in_time}:00` : params.in_time;
-    if (inLog) {
-      inLog.time = formattedIn;
-      inLog.timestamp = toVnIsoTimestamp(params.date, formattedIn);
-      if (params.note) inLog.note = params.note;
-      inLog.source = "manual";
-    } else {
-      const newInLog: RawPunchLog = {
-        id: `raw-${Date.now()}-in-${Math.random().toString(36).substring(2, 6)}`,
+  if (Array.isArray(params.pairs) && params.pairs.length > 0) {
+    const padTime = (t: string) => (t.length === 5 ? `${t}:00` : t);
+    const desiredSpecs: Array<{ status: "Vào" | "Ra"; time: string; note: string }> = [];
+    params.pairs.forEach((pair, pIdx) => {
+      const pairNum = pIdx + 1;
+      const rawIn = pair.inTime ? pair.inTime.trim() : "";
+      const rawOut = pair.outTime ? pair.outTime.trim() : "";
+      if (rawIn) {
+        desiredSpecs.push({
+          status: "Vào",
+          time: padTime(rawIn),
+          note: params.note || `Admin điều chỉnh lượt ${pairNum} (Vào)`,
+        });
+      }
+      if (rawOut) {
+        desiredSpecs.push({
+          status: "Ra",
+          time: padTime(rawOut),
+          note: params.note || `Admin điều chỉnh lượt ${pairNum} (Ra)`,
+        });
+      }
+    });
+
+    const sortedExisting = [...dayLogs].sort((a, b) => a.time.localeCompare(b.time));
+    const existingIdsSet = new Set(sortedExisting.map((l) => l.id));
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => !existingIdsSet.has(l.id));
+
+    multiDeletedIds = sortedExisting.slice(desiredSpecs.length).map((l) => l.id);
+    multiSavedLogs = desiredSpecs.map((spec, idx) => {
+      const reused = sortedExisting[idx];
+      return {
+        id: reused ? reused.id : `raw-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
         employee_id: params.employee_id,
         employee_code: empCode,
         employee_name: empName,
         department: dept,
         date: params.date,
-        time: formattedIn,
-        device: "Điều chỉnh thủ công (Admin)",
-        machine_status: "Vào",
+        time: spec.time,
+        device: reused?.device || "Điều chỉnh thủ công (Admin)",
+        machine_status: spec.status,
         verify_type: "Admin hiệu chỉnh",
         source: "manual",
-        note: params.note || "Admin điều chỉnh giờ vào",
-        timestamp: toVnIsoTimestamp(params.date, formattedIn),
-        created_at: now,
+        note: spec.note,
+        timestamp: toVnIsoTimestamp(params.date, spec.time),
+        created_at: reused?.created_at || now,
       };
-      store.raw_punch_logs.unshift(newInLog);
-      inLog = newInLog;
+    });
+
+    for (let i = multiSavedLogs.length - 1; i >= 0; i--) {
+      store.raw_punch_logs.unshift(multiSavedLogs[i]);
     }
-  } else if (params.in_time === null && inLog) {
-    deletedInId = inLog.id;
-    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== deletedInId);
-    inLog = undefined;
+    inLog = multiSavedLogs.find((l) => l.machine_status === "Vào");
+    outLog = [...multiSavedLogs].reverse().find((l) => l.machine_status === "Ra");
+  } else {
+    inLog = dayLogs.find((l) => l.machine_status === "Vào");
+    outLog = dayLogs.find((l) => l.machine_status === "Ra");
+
+    // 1. Xử lý giờ VÀO
+    if (params.in_time) {
+      const formattedIn = params.in_time.length === 5 ? `${params.in_time}:00` : params.in_time;
+      if (inLog) {
+        inLog.time = formattedIn;
+        inLog.timestamp = toVnIsoTimestamp(params.date, formattedIn);
+        if (params.note) inLog.note = params.note;
+        inLog.source = "manual";
+      } else {
+        const newInLog: RawPunchLog = {
+          id: `raw-${Date.now()}-in-${Math.random().toString(36).substring(2, 6)}`,
+          employee_id: params.employee_id,
+          employee_code: empCode,
+          employee_name: empName,
+          department: dept,
+          date: params.date,
+          time: formattedIn,
+          device: "Điều chỉnh thủ công (Admin)",
+          machine_status: "Vào",
+          verify_type: "Admin hiệu chỉnh",
+          source: "manual",
+          note: params.note || "Admin điều chỉnh giờ vào",
+          timestamp: toVnIsoTimestamp(params.date, formattedIn),
+          created_at: now,
+        };
+        store.raw_punch_logs.unshift(newInLog);
+        inLog = newInLog;
+      }
+    } else if (params.in_time === null && inLog) {
+      deletedInId = inLog.id;
+      store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== deletedInId);
+      inLog = undefined;
+    }
+
+    // 2. Xử lý giờ RA
+    if (params.out_time) {
+      const formattedOut = params.out_time.length === 5 ? `${params.out_time}:00` : params.out_time;
+      if (outLog) {
+        outLog.time = formattedOut;
+        outLog.timestamp = toVnIsoTimestamp(params.date, formattedOut);
+        if (params.note) outLog.note = params.note;
+        outLog.source = "manual";
+      } else {
+        const newOutLog: RawPunchLog = {
+          id: `raw-${Date.now()}-out-${Math.random().toString(36).substring(2, 6)}`,
+          employee_id: params.employee_id,
+          employee_code: empCode,
+          employee_name: empName,
+          department: dept,
+          date: params.date,
+          time: formattedOut,
+          device: "Điều chỉnh thủ công (Admin)",
+          machine_status: "Ra",
+          verify_type: "Admin hiệu chỉnh",
+          source: "manual",
+          note: params.note || "Admin điều chỉnh giờ ra",
+          timestamp: toVnIsoTimestamp(params.date, formattedOut),
+          created_at: now,
+        };
+        store.raw_punch_logs.unshift(newOutLog);
+        outLog = newOutLog;
+      }
+    } else if (params.out_time === null && outLog) {
+      deletedOutId = outLog.id;
+      store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== deletedOutId);
+      outLog = undefined;
+    }
   }
 
-  // 2. Xử lý giờ RA
-  if (params.out_time) {
-    const formattedOut = params.out_time.length === 5 ? `${params.out_time}:00` : params.out_time;
-    if (outLog) {
-      outLog.time = formattedOut;
-      outLog.timestamp = toVnIsoTimestamp(params.date, formattedOut);
-      if (params.note) outLog.note = params.note;
-      outLog.source = "manual";
-    } else {
-      const newOutLog: RawPunchLog = {
-        id: `raw-${Date.now()}-out-${Math.random().toString(36).substring(2, 6)}`,
-        employee_id: params.employee_id,
-        employee_code: empCode,
-        employee_name: empName,
-        department: dept,
-        date: params.date,
-        time: formattedOut,
-        device: "Điều chỉnh thủ công (Admin)",
-        machine_status: "Ra",
-        verify_type: "Admin hiệu chỉnh",
-        source: "manual",
-        note: params.note || "Admin điều chỉnh giờ ra",
-        timestamp: toVnIsoTimestamp(params.date, formattedOut),
-        created_at: now,
-      };
-      store.raw_punch_logs.unshift(newOutLog);
-      outLog = newOutLog;
-    }
-  } else if (params.out_time === null && outLog) {
-    deletedOutId = outLog.id;
-    store.raw_punch_logs = store.raw_punch_logs.filter((l) => l.id !== deletedOutId);
-    outLog = undefined;
-  }
+  const finalSavedLogs: RawPunchLog[] = multiSavedLogs
+    ? multiSavedLogs
+    : ([inLog, outLog].filter(Boolean) as RawPunchLog[]);
 
   saveDataFile(store);
 
@@ -802,9 +869,11 @@ export async function adjustDayPunches(
         `);
       };
 
-      const extraDeletedIds = dayLogs
-        .filter((l) => (params.in_time === null && l.machine_status === "Vào") || (params.out_time === null && l.machine_status === "Ra"))
-        .map((l) => l.id);
+      const extraDeletedIds = multiSavedLogs
+        ? multiDeletedIds
+        : dayLogs
+            .filter((l) => (params.in_time === null && l.machine_status === "Vào") || (params.out_time === null && l.machine_status === "Ra"))
+            .map((l) => l.id);
       const allDeleteIds = Array.from(new Set([...(deletedInId ? [deletedInId] : []), ...(deletedOutId ? [deletedOutId] : []), ...extraDeletedIds]));
 
       for (const delId of allDeleteIds) {
@@ -812,8 +881,9 @@ export async function adjustDayPunches(
         dReq.input("delId", sql.NVarChar(100), delId);
         await dReq.query("DELETE FROM nhat_ky_quet_the WHERE id = @delId");
       }
-      if (inLog) await upsertPunchInTx(inLog);
-      if (outLog) await upsertPunchInTx(outLog);
+      for (const sLog of finalSavedLogs) {
+        await upsertPunchInTx(sLog);
+      }
       await tx.commit();
     } catch (txErr) {
       try {
@@ -824,19 +894,18 @@ export async function adjustDayPunches(
       );
     }
   } else {
-    if (deletedInId) await deletePunchLogFromSql(deletedInId);
-    if (deletedOutId) await deletePunchLogFromSql(deletedOutId);
-    if (inLog) await syncSinglePunchLogToSql(inLog);
-    if (outLog) await syncSinglePunchLogToSql(outLog);
+    for (const delId of [...(deletedInId ? [deletedInId] : []), ...(deletedOutId ? [deletedOutId] : []), ...multiDeletedIds]) {
+      await deletePunchLogFromSql(delId);
+    }
+    for (const sLog of finalSavedLogs) {
+      await syncSinglePunchLogToSql(sLog);
+    }
   }
 
   // Đồng bộ lên Supabase nếu có cấu hình
   if (isSupabaseConfigured) {
-    if (inLog) {
-      Promise.resolve(supabase.from("raw_punch_logs").upsert(inLog)).catch(() => {});
-    }
-    if (outLog) {
-      Promise.resolve(supabase.from("raw_punch_logs").upsert(outLog)).catch(() => {});
+    for (const sLog of finalSavedLogs) {
+      Promise.resolve(supabase.from("raw_punch_logs").upsert(sLog)).catch(() => {});
     }
   }
 
@@ -856,10 +925,11 @@ export async function adjustDayPunches(
       date: params.date,
       in_time: params.in_time,
       out_time: params.out_time,
+      pairs: params.pairs,
     }),
   });
 
-  return { inLog, outLog };
+  return { inLog, outLog, savedLogs: finalSavedLogs };
 }
 
 // Lấy danh sách đơn nghỉ / chấm công vắng - SQL-SERVER-FIRST
@@ -1007,7 +1077,33 @@ export async function getLeaveRecords(filter?: {
     return l;
   });
 
-  return enrichedLeaves.sort((a, b) => b.from_date.localeCompare(a.from_date));
+  // Khử trùng lặp các đơn đang hiệu lực trùng nhân viên + ngày + buổi (giữ bản mới nhất)
+  const sortedNewest = [...enrichedLeaves].sort((a, b) => {
+    const dateCmp = b.from_date.localeCompare(a.from_date);
+    if (dateCmp !== 0) return dateCmp;
+    return (b.created_at || "").localeCompare(a.created_at || "");
+  });
+
+  const seenActiveKeys = new Set<string>();
+  const deduplicatedLeaves: LeaveRecord[] = [];
+  for (const item of sortedNewest) {
+    const st = (item.status || "").toLowerCase();
+    if (st === "rejected" || st === "từ chối") {
+      deduplicatedLeaves.push(item);
+      continue;
+    }
+    const empKey = (item.employee_code || item.employee_id || "").trim().toUpperCase();
+    const sessKey = (item.session || "Cả ngày").trim();
+    const toDateKey = item.to_date || item.from_date;
+    const dedupKey = `${empKey}|${item.from_date}|${toDateKey}|${sessKey}`;
+    if (seenActiveKeys.has(dedupKey)) {
+      continue;
+    }
+    seenActiveKeys.add(dedupKey);
+    deduplicatedLeaves.push(item);
+  }
+
+  return deduplicatedLeaves;
 }
 
 // Lưu đơn chấm công vắng mới - SQL-SERVER-FIRST
@@ -1266,7 +1362,52 @@ export async function calculateMonthlyAttendance(
 
   employees.forEach((emp) => {
     const empAllMonthLogs = rawLogs.filter((p) => doesEmployeeMatchPunch(emp, p));
-    const pairedMap = groupEmployeePunchesByDayWithOvernight(empAllMonthLogs, { pairingMode });
+    const shiftByDate = new Map<string, ShiftRuleConfig>();
+    const nightShiftDates = new Set<string>();
+    const approvedLeaveSessionByDate = new Map<string, string | null>();
+    const empUniqueDates = Array.from(new Set(empAllMonthLogs.map((p) => p.date)));
+
+    for (const ds of empUniqueDates) {
+      const pParts = ds.split("-").map(Number);
+      const dObj = new Date(Date.UTC(pParts[0], pParts[1] - 1, pParts[2], 12, 0, 0));
+      const baseShift = resolveEmployeeShift({
+        empId: emp.id,
+        dateObj: dObj,
+        timeIn: null,
+        timeOut: null,
+        shifts: dynamicShifts,
+        schedules: dynamicSchedules,
+        assignments: dynamicAssignments,
+      });
+      const sObj = baseShift.scheduledShiftObj || baseShift.shiftObj;
+      if (sObj) {
+        shiftByDate.set(ds, sObj);
+        const sm = parseTimeStrToMinutes(sObj.firstHalfStart);
+        const em = parseTimeStrToMinutes(sObj.secondHalfEnd);
+        if (sm !== null && em !== null && em <= sm) {
+          nightShiftDates.add(ds);
+        }
+      }
+      const empLeave = leaveRecords.find(
+        (l) =>
+          l.from_date <= ds &&
+          l.to_date >= ds &&
+          doesEmployeeMatchPunch(emp, {
+            employee_id: l.employee_id,
+            employee_code: l.employee_code,
+          })
+      );
+      if (empLeave?.session) {
+        approvedLeaveSessionByDate.set(ds, empLeave.session);
+      }
+    }
+
+    const pairedMap = groupEmployeePunchesByDayWithOvernight(empAllMonthLogs, {
+      pairingMode,
+      nightShiftDates,
+      shiftByDate,
+      approvedLeaveSessionByDate,
+    });
 
     dates.forEach((dateStr) => {
       const parts = dateStr.split("-").map(Number);
@@ -1293,8 +1434,8 @@ export async function calculateMonthlyAttendance(
           })
       );
 
-      let timeIn: string | null = effectiveIn ? effectiveIn.time.slice(0, 5) : null;
-      let timeOut: string | null = effectiveOut ? effectiveOut.time.slice(0, 5) : null;
+      const timeIn: string | null = effectiveIn ? effectiveIn.time.slice(0, 5) : null;
+      const timeOut: string | null = effectiveOut ? effectiveOut.time.slice(0, 5) : null;
       let workMinutes = 0;
       let workHours = 0;
       let workDay = 0;
@@ -1352,18 +1493,36 @@ export async function calculateMonthlyAttendance(
           isPaidLeave = isPaidLeaveApproved;
         }
 
+        const isHalfDayPaidLeave = Boolean(isPaidLeaveApproved && leaveWeight === 0.5);
+        const isAfternoonPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("chiều"));
+        const isMorningPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("sáng"));
+
         if (!timeIn && timeOut) {
-          khongCc = "Không quẹt vào";
-          note = "Quên quẹt vào";
-          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+          if (isMorningPaidLeave && workDay >= 1) {
+            khongCc = "";
+            const autoInStr = (shiftObj.secondHalfStart || "13:00").slice(0, 5);
+            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p` : `Làm chiều (chốt ${autoInStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi sáng)`;
+            status = earlyMinutes > 0 ? "early_leave" : "on_time";
+          } else {
+            khongCc = "Không quẹt vào";
+            note = "Quên quẹt vào";
+            status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+          }
         } else if (timeIn && !timeOut) {
-          khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
-          note = lateMinutes > 0
-            ? `Đi muộn ${lateMinutes}p (${shiftObj.name})`
-            : dateStr === todayStr
-            ? "Đã quẹt vào"
-            : "Quên quẹt ra";
-          status = lateMinutes > 0 ? "late" : "on_time";
+          if (isAfternoonPaidLeave && workDay >= 1) {
+            khongCc = "";
+            const autoOutStr = (shiftObj.firstHalfEnd || "11:30").slice(0, 5);
+            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p` : `Làm sáng (chốt ${autoOutStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi chiều)`;
+            status = lateMinutes > 0 ? "late" : "on_time";
+          } else {
+            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+            note = lateMinutes > 0
+              ? `Đi muộn ${lateMinutes}p (${shiftObj.name})`
+              : dateStr === todayStr
+              ? "Đã quẹt vào"
+              : "Quên quẹt ra";
+            status = lateMinutes > 0 ? "late" : "on_time";
+          }
         } else {
           khongCc = "";
           if (metrics.isUnscheduledOt) {

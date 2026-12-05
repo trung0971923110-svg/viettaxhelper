@@ -39,6 +39,7 @@ interface AccountItem {
   name: string;
   full_name: string;
   username: string | null;
+  employee_code: string | null;
   email: string;
   role: UserRole;
   department: string;
@@ -78,6 +79,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
           name: (u.full_name as string) || (u.username as string) || email || "Người dùng",
           full_name: (u.full_name as string) || (u.username as string) || email || "Người dùng",
           username: (u.username as string) || (email ? email.split("@")[0] : null),
+          employee_code: null,
           email,
           role,
           department: (u.department as string) || "Ban Giám Đốc",
@@ -90,7 +92,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
 
       // Bảng nhan_vien
       const empRes = await pool.request().query(`
-        SELECT id, username, full_name, email, role, department, position, status, created_at 
+        SELECT id, username, employee_code, full_name, email, role, department, position, status, created_at 
         FROM nhan_vien 
         ORDER BY created_at DESC
       `);
@@ -99,6 +101,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
         const role = normalizeRole(e.role as string);
         const email = (e.email as string) || "";
         const username = (e.username as string) || "";
+        const employeeCode = (e.employee_code as string) || (username ? username.toUpperCase() : null);
         const emailKey = email ? `email:${email.toLowerCase()}` : null;
         const userKey = `user:${username.toLowerCase()}`;
 
@@ -109,6 +112,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
           accountsMap.set(existingKey, {
             ...existing,
             username,
+            employee_code: employeeCode || existing.employee_code,
             department: (e.department as string) || existing.department,
             position: (e.position as string) || existing.position,
             status: (e.status as string) || existing.status,
@@ -119,6 +123,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
             name: (e.full_name as string) || "",
             full_name: (e.full_name as string) || "",
             username,
+            employee_code: employeeCode,
             email: email || `${username}@company.local`,
             role,
             department: (e.department as string) || "Chưa phân bổ",
@@ -145,6 +150,7 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
           name: (e.full_name as string) || "",
           full_name: (e.full_name as string) || "",
           username,
+          employee_code: (e.employee_code as string) || (username ? username.toUpperCase() : null),
           email: (e.email as string) || `${username}@company.local`,
           role,
           department: (e.department as string) || "Phòng Kỹ Thuật",

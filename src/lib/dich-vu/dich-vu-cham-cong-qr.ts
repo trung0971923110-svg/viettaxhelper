@@ -12,6 +12,7 @@ import {
 import {
   getRawPunchLogs,
   saveRawPunchLog,
+  getLeaveRecords,
 } from "./dich-vu-dong-bo-cham-cong";
 import { syncSingleAttendanceToSql, isSqlServerConfigured } from "./dich-vu-dong-bo-sqlserver";
 import {
@@ -30,10 +31,13 @@ import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-
 import {
   getVnDateParts,
   getVnDateObject,
+  shiftVnDateString,
   toVnIsoTimestamp,
 } from "@/lib/tien-ich/thoi-gian-vn";
 import {
   calculateUnifiedDayAttendance,
+  inferSinglePunchRoleByShift,
+  pairPunchesForDay,
   parseTimeStrToSeconds,
   parseTimeStrToMinutes,
 } from "@/lib/cham-cong/quy-tac-tinh-cong";
@@ -278,6 +282,111 @@ export interface QrScanResult {
 
 const recentScansLockMap = new Map<string, { timestamp: number; result: QrScanResult }>();
 
+export interface OvernightCheckoutEvaluation {
+  isOvernightCheckoutForYesterday: boolean;
+  isDuplicateAcrossMidnight: boolean;
+  yesterdayDateStr: string;
+  openInTime: string | null;
+}
+
+/**
+ * Kiểm tra khi nhân viên quét QR lúc sáng sớm / rạng sáng (00:00 - 10:00)
+ * xem có phải lượt Check-out ca qua đêm / tăng ca xuyên đêm của ngày hôm qua (D-1) hay không.
+ */
+export function evaluateOvernightCheckoutContext(params: {
+  currentMinutes: number;
+  currentTimeStr: string;
+  todayStr: string;
+  yesterdayStr: string;
+  empTodayLogs: RawPunchLog[];
+  empYesterdayLogs: RawPunchLog[];
+  todayShift?: { firstHalfStart?: string; secondHalfEnd?: string } | null;
+  yesterdayShift?: { firstHalfStart?: string; secondHalfEnd?: string; pairingMode?: string } | null;
+}): OvernightCheckoutEvaluation {
+  const {
+    currentMinutes,
+    currentTimeStr,
+    yesterdayStr,
+    empTodayLogs,
+    empYesterdayLogs,
+    todayShift,
+    yesterdayShift,
+  } = params;
+
+  const emptyResult: OvernightCheckoutEvaluation = {
+    isOvernightCheckoutForYesterday: false,
+    isDuplicateAcrossMidnight: false,
+    yesterdayDateStr: yesterdayStr,
+    openInTime: null,
+  };
+
+  if (currentMinutes > 10 * 60 || empTodayLogs.length > 0 || empYesterdayLogs.length === 0) {
+    return emptyResult;
+  }
+
+  const yStart = parseTimeStrToMinutes(yesterdayShift?.firstHalfStart);
+  const yEnd = parseTimeStrToMinutes(yesterdayShift?.secondHalfEnd);
+  const yesterdayIsNightShift = yStart !== null && yEnd !== null && yEnd <= yStart;
+  const yesterdayHasExplicitDayShift = yStart !== null && yEnd !== null && yEnd > yStart;
+
+  const sortedYesterday = [...empYesterdayLogs].sort((a, b) => a.time.localeCompare(b.time));
+  const yPaired = pairPunchesForDay(sortedYesterday, [], {
+    pairingMode: yesterdayShift?.pairingMode || "Vào đầu - Ra cuối",
+    isNightShift: yesterdayIsNightShift,
+    shift: yesterdayShift,
+  });
+
+  // Tìm lượt Vào chưa đóng cặp của ngày hôm qua
+  const openInLog =
+    yPaired.pairs.find((pr) => !pr.outLog)?.inLog ||
+    (sortedYesterday.length === 1 &&
+    !sortedYesterday.some((l) => l.machine_status === "Ra") &&
+    (sortedYesterday[0].machine_status === "Vào" || !yesterdayHasExplicitDayShift)
+      ? sortedYesterday[0]
+      : undefined);
+
+  if (!openInLog) {
+    return emptyResult;
+  }
+
+  const openInMins = parseTimeStrToMinutes(openInLog.time) ?? 0;
+  const todayStartMins = parseTimeStrToMinutes(todayShift?.firstHalfStart);
+  const isBeforeTodayShiftStarts =
+    todayStartMins === null || currentMinutes <= todayStartMins - 60;
+  const isPreDawnCrossOver = currentMinutes < 6 * 60 && isBeforeTodayShiftStarts;
+
+  // Hợp lệ để ghép về ca hôm qua nếu:
+  // 1) Hôm qua là ca đêm (C3/CD) hoặc nhân viên vào từ tối >= 17:00
+  // 2) Hoặc hiện tại đang là rạng sáng < 06:00 (tăng ca xuyên đêm từ ca ngày hôm qua) trước giờ vào ca hôm nay
+  const qualifiesOvernight =
+    yesterdayIsNightShift ||
+    openInMins >= 17 * 60 ||
+    isPreDawnCrossOver;
+
+  if (!qualifiesOvernight) {
+    return emptyResult;
+  }
+
+  const currentSec = parseTimeStrToSeconds(currentTimeStr) ?? currentMinutes * 60;
+  const openInSec = parseTimeStrToSeconds(openInLog.time) ?? openInMins * 60;
+  const elapsedAcrossMidnightSec = currentSec + 86400 - openInSec;
+  if (elapsedAcrossMidnightSec < 15 * 60) {
+    return {
+      isOvernightCheckoutForYesterday: true,
+      isDuplicateAcrossMidnight: true,
+      yesterdayDateStr: yesterdayStr,
+      openInTime: openInLog.time,
+    };
+  }
+
+  return {
+    isOvernightCheckoutForYesterday: true,
+    isDuplicateAcrossMidnight: false,
+    yesterdayDateStr: yesterdayStr,
+    openInTime: openInLog.time,
+  };
+}
+
 /**
  * Hàm lõi ghi nhận quẹt thẻ và đồng bộ chấm công
  */
@@ -321,67 +430,299 @@ async function executeAttendancePunchCore({
     const vnDateObj = getVnDateObject(now);
     const currentMinutes = parseTimeStrToMinutes(vnTimeStr) ?? 8 * 60;
 
-    // 4. Đọc song song lượt quẹt trong ngày + cấu hình ca/lịch trình/phân công
-    const [allLogsToday, dynamicShifts, dynamicSchedules, dynamicAssignments] = await Promise.all([
+    // 4. Đọc song song lượt quẹt trong ngày (kèm ngày hôm qua nếu đang trong khung 00:00-10:00 để nhận diện Ra ca qua đêm) + cấu hình ca/lịch trình/phân công + đơn nghỉ đã duyệt
+    const yesterdayStr = shiftVnDateString(todayStr, -1);
+    const shouldCheckOvernight = currentMinutes <= 10 * 60;
+    const [allWindowLogs, dynamicShifts, dynamicSchedules, dynamicAssignments, approvedLeavesWindow] = await Promise.all([
       getRawPunchLogs({
-        fromDate: todayStr,
+        fromDate: shouldCheckOvernight ? yesterdayStr : todayStr,
         toDate: todayStr,
         employeeId: employee.id,
+        preserveAllPunches: true,
       }),
       getCompanyShifts(),
       getCompanySchedules(),
       getCompanyAssignments(),
+      getLeaveRecords({ employeeId: employee.id }).catch(() => []),
     ]);
 
-    const empTodayLogs = allLogsToday
-      .filter(
+    const matchesEmployeeLeave = (dateToMatch: string) =>
+      approvedLeavesWindow.find(
         (l) =>
-          l.date === todayStr &&
+          (String(l.status) === "approved" || String(l.status) === "Đã duyệt") &&
+          l.from_date <= dateToMatch &&
+          dateToMatch <= l.to_date &&
           (l.employee_id === employee.id ||
             (l.employee_code && employee.employee_code && l.employee_code.toLowerCase() === employee.employee_code.toLowerCase()))
-      )
+      ) || null;
+    const todayApprovedLeave = matchesEmployeeLeave(todayStr);
+    const todayLeaveSession = todayApprovedLeave?.session || null;
+
+    const matchesEmployeeLog = (l: RawPunchLog) =>
+      l.employee_id === employee.id ||
+      (l.employee_code && employee.employee_code && l.employee_code.toLowerCase() === employee.employee_code.toLowerCase());
+
+    const empTodayLogs = allWindowLogs
+      .filter((l) => l.date === todayStr && matchesEmployeeLog(l))
       .sort((a, b) => a.time.localeCompare(b.time));
+    const empYesterdayLogs = shouldCheckOvernight
+      ? allWindowLogs.filter((l) => l.date === yesterdayStr && matchesEmployeeLog(l)).sort((a, b) => a.time.localeCompare(b.time))
+      : [];
 
-    const inLogs = empTodayLogs.filter((l) => l.machine_status === "Vào");
-    const firstInLog = inLogs.length > 0 ? inLogs[0] : empTodayLogs.find((l) => l.machine_status !== "Ra") || null;
-    const existingOutLog = empTodayLogs.slice().reverse().find((l) => l.machine_status === "Ra");
+    // Xác định ca làm việc dự kiến theo lịch của nhân viên trước khi phân tích Vào/Ra
+    const baseShiftRes = resolveEmployeeShift({
+      empId: employee.id,
+      dateObj: vnDateObj,
+      timeIn: null,
+      timeOut: null,
+      shifts: dynamicShifts,
+      schedules: dynamicSchedules,
+      assignments: dynamicAssignments,
+    });
+    const baseScheduledShift = baseShiftRes.scheduledShiftObj || baseShiftRes.shiftObj;
+    const yesterdayDateObj = new Date(vnDateObj.getTime() - 24 * 60 * 60 * 1000);
+    const yesterdayBaseShiftRes =
+      shouldCheckOvernight && empYesterdayLogs.length > 0 && empTodayLogs.length === 0
+        ? resolveEmployeeShift({
+            empId: employee.id,
+            dateObj: yesterdayDateObj,
+            timeIn: null,
+            timeOut: null,
+            shifts: dynamicShifts,
+            schedules: dynamicSchedules,
+            assignments: dynamicAssignments,
+          })
+        : null;
+    const yesterdayBaseShift = yesterdayBaseShiftRes
+      ? yesterdayBaseShiftRes.scheduledShiftObj || yesterdayBaseShiftRes.shiftObj
+      : null;
 
-    // 4.1 Chống quét trùng cùng thời điểm vào ca (thống nhất ngưỡng 15 phút = 900 giây)
-    if (firstInLog) {
-      const currentSec = parseTimeStrToSeconds(vnTimeStr) ?? currentMinutes * 60;
-      const firstInSec = parseTimeStrToSeconds(firstInLog.time) ?? (parseTimeStrToMinutes(firstInLog.time) ?? 0) * 60;
-      const diffFromInSec = Math.abs(currentSec - firstInSec);
+    const overnightEval = evaluateOvernightCheckoutContext({
+      currentMinutes,
+      currentTimeStr: vnTimeStr,
+      todayStr,
+      yesterdayStr,
+      empTodayLogs,
+      empYesterdayLogs,
+      todayShift: baseScheduledShift,
+      yesterdayShift: yesterdayBaseShift
+        ? {
+            ...yesterdayBaseShift,
+            pairingMode:
+              yesterdayBaseShift.pairingMode ||
+              dynamicShifts.find((s) => s.code === yesterdayBaseShift.code)?.pairingMode ||
+              dynamicSchedules?.[0]?.inOutMode,
+          }
+        : null,
+    });
 
-      if (diffFromInSec < 15 * 60) {
-        return {
-          success: true,
-          alreadyProcessed: true,
-          scanType: "CHECK_IN",
-          scanTypeLabel: "VÀO CA",
-          employee: {
-            id: employee.id,
-            code: employee.employee_code || "NV",
-            name: employee.full_name,
-            department: employee.department || "Phòng Kỹ Thuật",
-            position: employee.position || "",
-          },
-          time: firstInLog.time,
-          date: todayStr,
-          statusText: `Đã ghi nhận Vào ca (${firstInLog.time})`,
-          statusType: "on_time",
-          message: `Bạn đã chấm công Vào ca lúc ${firstInLog.time}. Hệ thống giữ nguyên lần quét đầu tiên và bỏ qua các lần quét trùng trong 15 phút!`,
-        };
-      }
+    if (overnightEval.isOvernightCheckoutForYesterday && overnightEval.isDuplicateAcrossMidnight && overnightEval.openInTime) {
+      return {
+        success: true,
+        alreadyProcessed: true,
+        scanType: "CHECK_IN",
+        scanTypeLabel: "VÀO CA",
+        employee: {
+          id: employee.id,
+          code: employee.employee_code || "NV",
+          name: employee.full_name,
+          department: employee.department || "Phòng Kỹ Thuật",
+          position: employee.position || "",
+        },
+        time: overnightEval.openInTime,
+        date: yesterdayStr,
+        statusText: `Đã ghi nhận Vào ca đêm (${overnightEval.openInTime})`,
+        statusType: "on_time",
+        message: `Bạn vừa chấm công Vào ca đêm ngày ${yesterdayStr} lúc ${overnightEval.openInTime}. Hệ thống giữ nguyên lần quét này và bỏ qua quét trùng trong 15 phút!`,
+      };
     }
 
-    // 5. Nếu chưa có lượt Vào (trống hoặc trước đó chỉ có 1 lượt Ra nhập nhầm), ghi nhận VÀO CA
-    const isCheckInScan = !firstInLog;
-    const punchTimeIn = isCheckInScan ? vnTimeStr.slice(0, 5) : firstInLog.time.slice(0, 5);
-    const punchTimeOut = isCheckInScan ? null : vnTimeStr.slice(0, 5);
+    const configuredPairingMode =
+      baseScheduledShift.pairingMode ||
+      dynamicShifts.find((s) => s.code === baseScheduledShift.code)?.pairingMode ||
+      dynamicSchedules?.[0]?.inOutMode;
+    const isMultiPairMode = configuredPairingMode === "Theo từng cặp vào ra";
+    const currentSec = parseTimeStrToSeconds(vnTimeStr) ?? currentMinutes * 60;
+
+    let firstInLog: RawPunchLog | null = null;
+    let existingOutLog: RawPunchLog | undefined = undefined;
+    let isCheckInScan = true;
+    let isMissingMorningCheckIn = false;
+    let multiPairIndex = 1;
+    let punchTimeIn: string | null = vnTimeStr.slice(0, 5);
+    let punchTimeOut: string | null = null;
+    let pairsForMetrics: Array<{ inTime: string; outTime?: string | null }> | undefined = undefined;
+    let finalCheckInTime: string | null = vnTimeStr;
+    let finalCheckOutTime: string | null = null;
+    const attendanceTargetDate = overnightEval.isOvernightCheckoutForYesterday ? yesterdayStr : todayStr;
+    const attendanceTargetDateObj = overnightEval.isOvernightCheckoutForYesterday ? yesterdayDateObj : vnDateObj;
+
+    if (overnightEval.isOvernightCheckoutForYesterday && overnightEval.openInTime) {
+      isCheckInScan = false;
+      isMissingMorningCheckIn = false;
+      punchTimeIn = overnightEval.openInTime.slice(0, 5);
+      punchTimeOut = vnTimeStr.slice(0, 5);
+      finalCheckInTime = overnightEval.openInTime;
+      finalCheckOutTime = vnTimeStr;
+      pairsForMetrics = [{ inTime: punchTimeIn, outTime: punchTimeOut }];
+    } else if (isMultiPairMode) {
+      const lastTodayLog = empTodayLogs[empTodayLogs.length - 1];
+      if (lastTodayLog) {
+        const lastSec = parseTimeStrToSeconds(lastTodayLog.time) ?? (parseTimeStrToMinutes(lastTodayLog.time) ?? 0) * 60;
+        if (Math.abs(currentSec - lastSec) < 15 * 60) {
+          const isLastOut = lastTodayLog.machine_status === "Ra";
+          return {
+            success: true,
+            alreadyProcessed: true,
+            scanType: isLastOut ? "CHECK_OUT" : "CHECK_IN",
+            scanTypeLabel: isLastOut ? "RA CA" : "VÀO CA",
+            employee: {
+              id: employee.id,
+              code: employee.employee_code || "NV",
+              name: employee.full_name,
+              department: employee.department || "Phòng Kỹ Thuật",
+              position: employee.position || "",
+            },
+            time: lastTodayLog.time,
+            date: todayStr,
+            statusText: `Đã ghi nhận ${isLastOut ? "Ra ca" : "Vào ca"} (${lastTodayLog.time})`,
+            statusType: "on_time",
+            message: `Bạn vừa chấm công ${isLastOut ? "Ra ca" : "Vào ca"} lúc ${lastTodayLog.time}. Hệ thống giữ nguyên lần quét này và bỏ qua quét trùng trong 15 phút!`,
+          };
+        }
+      }
+
+      const pairedBefore =
+        empTodayLogs.length > 0
+          ? pairPunchesForDay(empTodayLogs, [], {
+              pairingMode: "Theo từng cặp vào ra",
+              shift: baseScheduledShift,
+            })
+          : null;
+      const openPairIdx = pairedBefore ? pairedBefore.pairs.findIndex((p) => !p.outLog) : -1;
+
+      if (openPairIdx >= 0) {
+        isCheckInScan = false;
+        multiPairIndex = openPairIdx + 1;
+      } else if (empTodayLogs.length === 0) {
+        const inferredFirstRole = inferSinglePunchRoleByShift({
+          punchTime: vnTimeStr,
+          shift: baseScheduledShift,
+        });
+        isCheckInScan = inferredFirstRole !== "Ra";
+        isMissingMorningCheckIn = !isCheckInScan;
+        multiPairIndex = 1;
+      } else {
+        isCheckInScan = true;
+        multiPairIndex = (pairedBefore?.pairs.length || 0) + 1;
+      }
+
+      const pendingStatus: "Vào" | "Ra" = isCheckInScan ? "Vào" : "Ra";
+      const simulatedLogs: RawPunchLog[] = [
+        ...empTodayLogs,
+        {
+          id: "pending-scan",
+          employee_id: employee.id,
+          employee_code: employee.employee_code || "NV",
+          employee_name: employee.full_name,
+          department: employee.department || "Phòng Kỹ Thuật",
+          date: todayStr,
+          time: vnTimeStr,
+          timestamp: toVnIsoTimestamp(todayStr, vnTimeStr),
+          device: deviceName,
+          machine_status: pendingStatus,
+          verify_type: verifyTypeName,
+          source: "machine",
+          created_at: new Date().toISOString(),
+        },
+      ];
+      const pairedAfter = pairPunchesForDay(simulatedLogs, [], {
+        pairingMode: "Theo từng cặp vào ra",
+        shift: baseScheduledShift,
+      });
+
+      punchTimeIn = pairedAfter.effectiveIn ? pairedAfter.effectiveIn.time.slice(0, 5) : null;
+      punchTimeOut = pairedAfter.effectiveOut ? pairedAfter.effectiveOut.time.slice(0, 5) : null;
+      finalCheckInTime = pairedAfter.effectiveIn?.time ?? (isCheckInScan ? vnTimeStr : null);
+      finalCheckOutTime = pairedAfter.effectiveOut?.time ?? (!isCheckInScan ? vnTimeStr : null);
+      pairsForMetrics = pairedAfter.pairs.map((pr) => ({
+        inTime: pr.inLog.time.slice(0, 5),
+        outTime: pr.outLog ? pr.outLog.time.slice(0, 5) : null,
+      }));
+    } else {
+      if (empTodayLogs.length === 1) {
+        const onlyLog = empTodayLogs[0];
+        const onlyLogIsOut =
+          onlyLog.machine_status === "Ra" ||
+          inferSinglePunchRoleByShift({
+            punchTime: onlyLog.time,
+            shift: baseScheduledShift,
+            approvedLeaveSession: todayLeaveSession,
+          }) === "Ra";
+        if (onlyLogIsOut) {
+          existingOutLog = onlyLog;
+        } else {
+          firstInLog = onlyLog;
+        }
+      } else if (empTodayLogs.length > 1) {
+        const inLogs = empTodayLogs.filter((l) => l.machine_status === "Vào");
+        firstInLog = inLogs.length > 0 ? inLogs[0] : empTodayLogs.find((l) => l.machine_status !== "Ra") || null;
+        existingOutLog = empTodayLogs.slice().reverse().find((l) => l.machine_status === "Ra");
+      }
+
+      // 4.1 Chống quét trùng cùng thời điểm vào ca (thống nhất ngưỡng 15 phút = 900 giây)
+      if (firstInLog) {
+        const firstInSec = parseTimeStrToSeconds(firstInLog.time) ?? (parseTimeStrToMinutes(firstInLog.time) ?? 0) * 60;
+        const diffFromInSec = Math.abs(currentSec - firstInSec);
+
+        if (diffFromInSec < 15 * 60) {
+          return {
+            success: true,
+            alreadyProcessed: true,
+            scanType: "CHECK_IN",
+            scanTypeLabel: "VÀO CA",
+            employee: {
+              id: employee.id,
+              code: employee.employee_code || "NV",
+              name: employee.full_name,
+              department: employee.department || "Phòng Kỹ Thuật",
+              position: employee.position || "",
+            },
+            time: firstInLog.time,
+            date: todayStr,
+            statusText: `Đã ghi nhận Vào ca (${firstInLog.time})`,
+            statusType: "on_time",
+            message: `Bạn đã chấm công Vào ca lúc ${firstInLog.time}. Hệ thống giữ nguyên lần quét đầu tiên và bỏ qua các lần quét trùng trong 15 phút!`,
+          };
+        }
+      }
+
+      // 5. Nếu đã có lượt Vào -> lần quét tiếp theo luôn là RA CA.
+      //    Nếu chưa có lượt Vào -> canh theo khung giờ ca làm việc để phân biệt VÀO CA hay RA CA (trường hợp quên chấm công vào buổi sáng).
+      const inferredCurrentRole = inferSinglePunchRoleByShift({
+        punchTime: vnTimeStr,
+        shift: baseScheduledShift,
+        approvedLeaveSession: todayLeaveSession,
+      });
+      isCheckInScan = firstInLog ? false : inferredCurrentRole !== "Ra";
+      isMissingMorningCheckIn = !isCheckInScan && !firstInLog;
+      punchTimeIn = isCheckInScan
+        ? vnTimeStr.slice(0, 5)
+        : firstInLog
+        ? firstInLog.time.slice(0, 5)
+        : null;
+      punchTimeOut = isCheckInScan ? null : vnTimeStr.slice(0, 5);
+      finalCheckInTime = isCheckInScan ? vnTimeStr : (firstInLog?.time ?? null);
+      finalCheckOutTime = isCheckInScan
+        ? existingOutLog && existingOutLog.time >= vnTimeStr
+          ? existingOutLog.time
+          : null
+        : vnTimeStr;
+    }
 
     const { shiftCode, shiftObj } = resolveEmployeeShift({
       empId: employee.id,
-      dateObj: vnDateObj,
+      dateObj: attendanceTargetDateObj,
       timeIn: punchTimeIn,
       timeOut: punchTimeOut,
       shifts: dynamicShifts,
@@ -389,11 +730,24 @@ async function executeAttendancePunchCore({
       assignments: dynamicAssignments,
     });
 
+    const targetApprovedLeave = overnightEval.isOvernightCheckoutForYesterday
+      ? matchesEmployeeLeave(yesterdayStr)
+      : todayApprovedLeave;
+    const targetApprovedLeaveArg = targetApprovedLeave
+      ? {
+          workWeight: targetApprovedLeave.session === "Buổi sáng" || targetApprovedLeave.session === "Buổi chiều" ? 0.5 : 1.0,
+          isPaidLeave: targetApprovedLeave.is_paid_leave !== false,
+          session: targetApprovedLeave.session,
+        }
+      : null;
+
     const metrics = calculateUnifiedDayAttendance({
       inTime: punchTimeIn,
       outTime: punchTimeOut,
+      pairs: pairsForMetrics,
       shift: shiftObj,
-      enableUnscheduledOt: false,
+      enableUnscheduledOt: overnightEval.isOvernightCheckoutForYesterday,
+      approvedLeave: targetApprovedLeaveArg,
     });
 
     let scanType: "CHECK_IN" | "CHECK_OUT" = "CHECK_IN";
@@ -407,24 +761,59 @@ async function executeAttendancePunchCore({
     if (isCheckInScan) {
       scanType = "CHECK_IN";
       machineStatus = "Vào";
-      if (lateMinutes > 0) {
+      if (isMultiPairMode && multiPairIndex > 1) {
+        statusText = `Vào lượt ${multiPairIndex} (${shiftObj.name} [${shiftCode}])`;
+      } else if (lateMinutes > 0) {
         statusText = `Đi muộn ${lateMinutes}p (${shiftObj.name} [${shiftCode}])`;
         statusType = "late";
       }
     } else {
       scanType = "CHECK_OUT";
       machineStatus = "Ra";
-      if (earlyMinutes > 0) {
+      if (isMissingMorningCheckIn) {
+        statusText =
+          earlyMinutes > 0
+            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Thiếu giờ Vào - ${shiftObj.name} [${shiftCode}])`;
+        statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
+      } else if (isMultiPairMode && multiPairIndex === 1) {
+        const firstEndM = parseTimeStrToMinutes(shiftObj.firstHalfEnd);
+        const secondStartM = parseTimeStrToMinutes(shiftObj.secondHalfStart);
+        const outM = parseTimeStrToMinutes(vnTimeStr);
+        const isMiddayBreakOut =
+          firstEndM !== null &&
+          secondStartM !== null &&
+          outM !== null &&
+          outM >= firstEndM - (shiftObj.allowEarlyMinutes ?? 5) &&
+          outM <= secondStartM + 30;
+        if (isMiddayBreakOut) {
+          statusText = `Ra lượt 1 (Nghỉ giữa ca - ${shiftObj.name} [${shiftCode}])`;
+          statusType = "on_time";
+        } else if (earlyMinutes > 0) {
+          statusText = `Về sớm ${earlyMinutes}p (${shiftObj.name} [${shiftCode}])`;
+          statusType = "early_leave";
+        } else if (otHours > 0) {
+          statusText = `Tăng ca (+${otHours}h OT - ${shiftObj.name} [${shiftCode}])`;
+          statusType = "on_time";
+        } else {
+          statusText = `Ra lượt 1 (${shiftObj.name} [${shiftCode}])`;
+        }
+      } else if (earlyMinutes > 0) {
         statusText = `Về sớm ${earlyMinutes}p (${shiftObj.name} [${shiftCode}])`;
         statusType = "early_leave";
       } else if (otHours > 0) {
         statusText = `Tăng ca (+${otHours}h OT - ${shiftObj.name} [${shiftCode}])`;
         statusType = "on_time";
+      } else if (isMultiPairMode) {
+        statusText = `Ra lượt ${multiPairIndex} (${shiftObj.name} [${shiftCode}])`;
       }
     }
 
     const isProxyScan = Boolean(sourceUser && sourceUser.id && sourceUser.id !== employee.id);
     const noteParts: string[] = [];
+    if (overnightEval.isOvernightCheckoutForYesterday) {
+      noteParts.push(`Ra ca qua đêm (ghép ca ngày ${yesterdayStr})`);
+    }
     if (extraAuditNotes) {
       noteParts.push(extraAuditNotes);
     }
@@ -440,7 +829,7 @@ async function executeAttendancePunchCore({
     const auditNote = noteParts.length > 0 ? noteParts.join(" | ") : undefined;
 
     // 6. Lưu bản ghi quẹt thẻ thô
-    const targetLogId = !isCheckInScan && existingOutLog ? existingOutLog.id : undefined;
+    const targetLogId = !isMultiPairMode && !isCheckInScan && existingOutLog ? existingOutLog.id : undefined;
 
     const newLog = await saveRawPunchLog(
       {
@@ -458,27 +847,27 @@ async function executeAttendancePunchCore({
         source: "machine",
         note: auditNote,
       },
-      { knownEmpDayLogs: empTodayLogs }
+      { knownEmpDayLogs: empTodayLogs, allowMultiPunch: isMultiPairMode }
     );
 
-    // 7. Đồng bộ 1 dòng cham_cong trong ngày và kiểm tra kết quả SQL Server thật
+    // 7. Đồng bộ 1 dòng cham_cong trong ngày (vào attendanceTargetDate — ngày D-1 nếu là Ra ca qua đêm)
     const nowVnIso = toVnIsoTimestamp(todayStr, vnTimeStr);
     const singleAttendance: AttendanceRecord = {
-      id: `att-${employee.id}-${todayStr}`,
+      id: `att-${employee.id}-${attendanceTargetDate}`,
       employee_id: employee.id,
       employee_code: employee.employee_code || "NV",
       employee_name: employee.full_name,
       department: employee.department || "Phòng Kỹ Thuật",
-      date: todayStr,
-      check_in_time: isCheckInScan ? newLog.time : (firstInLog?.time || newLog.time),
-      check_out_time: isCheckInScan ? (existingOutLog?.time || null) : newLog.time,
+      date: attendanceTargetDate,
+      check_in_time: finalCheckInTime,
+      check_out_time: finalCheckOutTime,
       status: lateMinutes > 0 ? "late" : earlyMinutes > 0 ? "early_leave" : "on_time",
       work_hours: metrics.workHours,
       work_day: metrics.workDay,
       ot_hours: metrics.otHours,
       shift_code: shiftCode,
-      leave_type: null,
-      is_paid_leave: false,
+      leave_type: targetApprovedLeave?.leave_type || null,
+      is_paid_leave: Boolean(targetApprovedLeave && targetApprovedLeave.is_paid_leave !== false),
       late_minutes: lateMinutes,
       early_minutes: earlyMinutes,
       note: statusText,
@@ -489,7 +878,7 @@ async function executeAttendancePunchCore({
     try {
       const store = ensureDataFile();
       const idx = store.attendance.findIndex(
-        (a) => a.id === singleAttendance.id || (a.employee_id === employee.id && a.date === todayStr)
+        (a) => a.id === singleAttendance.id || (a.employee_id === employee.id && a.date === attendanceTargetDate)
       );
       if (idx >= 0) {
         store.attendance[idx] = { ...store.attendance[idx], ...singleAttendance };
@@ -539,14 +928,20 @@ async function executeAttendancePunchCore({
         position: employee.position || "",
       },
       time: vnTimeStr,
-      date: todayStr,
+      date: attendanceTargetDate,
       statusText,
       statusType,
       lateMinutes,
       earlyMinutes,
       otHours,
       logId: newLog.id,
-      message: !isCheckInScan && existingOutLog
+      message: overnightEval.isOvernightCheckoutForYesterday
+        ? `Chấm công RA CA qua đêm thành công (ghép vào ca ngày ${yesterdayStr}): ${employee.full_name} lúc ${vnTimeStr} - ${statusText}`
+        : isMissingMorningCheckIn
+        ? `Ghi nhận RA CA lúc ${vnTimeStr}: ${employee.full_name} (${shiftObj.name} [${shiftCode}]). Lưu ý: Bạn chưa có lượt chấm công VÀO ca đầu giờ!`
+        : isMultiPairMode
+        ? `Chấm công ${scanType === "CHECK_IN" ? "VÀO" : "RA"} (Cặp ${multiPairIndex}) thành công: ${employee.full_name} lúc ${vnTimeStr} - ${statusText}`
+        : !isCheckInScan && existingOutLog
         ? `Đã cập nhật giờ Ra mới nhất: ${employee.full_name} lúc ${vnTimeStr} - ${statusText}`
         : `Chấm công ${scanType === "CHECK_IN" ? "VÀO" : "RA"} thành công: ${employee.full_name} lúc ${vnTimeStr} - ${statusText}`,
     };

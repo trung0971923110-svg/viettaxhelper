@@ -248,27 +248,29 @@ Bạn có thể bấm vào các câu hỏi gợi ý bên dưới hoặc nhập c
       </div>
 
       {/* Tabs */}
-      <div className="flex p-1 bg-slate-200/80 dark:bg-slate-800 rounded-2xl max-w-md mx-auto text-sm font-semibold">
+      <div className="flex p-1 bg-slate-200/80 dark:bg-slate-800 rounded-2xl w-full max-w-xl mx-auto text-sm font-semibold gap-1">
         <button
+          type="button"
           onClick={() => setActiveTab("chat")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "chat"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
-          <Bot size={18} />
+          <Bot size={18} className="shrink-0" />
           <span>Hỏi đáp Pháp lý Thuế</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("scanner")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "scanner"
               ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
-          <FileCheck size={18} />
+          <FileCheck size={18} className="shrink-0" />
           <span>Bóc tách Phiếu lương</span>
         </button>
       </div>

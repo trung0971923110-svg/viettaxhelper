@@ -23,6 +23,7 @@ export interface ShiftInfo {
   otStartTimeAfterShift?: string;
   minOtAfterShift?: number;
   singlePunchCounted?: boolean;
+  pairingMode?: string;
 }
 
 // Danh sách ca chuẩn mặc định

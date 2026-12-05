@@ -91,8 +91,6 @@ export default function TaxForecastPage() {
   const [period, setPeriod] = useState<Period>("H1_2026");
   const [months, setMonths] = useState<MonthlyIncome[]>(DEFAULT_ACTUAL_EMPLOYEE_MONTHS);
 
-  const [result, setResult] = useState<AnnualForecastResult | null>(null);
-
   // Danh sách nhân sự cho Admin chọn
   const [employees, setEmployees] = useState<CompanyEmployee[]>([]);
   const [selectedEmployeeCode, setSelectedEmployeeCode] = useState<string>("NV004");
@@ -122,6 +120,95 @@ export default function TaxForecastPage() {
   const [quickSalary, setQuickSalary] = useState<number>(12_000_000);
   const [quickTetBonus, setQuickTetBonus] = useState<number>(18_000_000);
   const [quickYearEndBonus, setQuickYearEndBonus] = useState<number>(12_000_000);
+
+  // Nạp dữ liệu mẫu tham khảo (Lương cơ bản 28 triệu, thưởng Tết tháng 1 & 12, thưởng 30/4)
+  const handleLoadSample = useCallback(() => {
+    setMonths(DEFAULT_SAMPLE_MONTHS);
+    setDependents(1);
+    setRegion("I");
+    setSyncToast("Đã nạp bảng dữ liệu mẫu tham khảo (Lương 28 triệu, Thưởng Tết 25 triệu)!");
+    setTimeout(() => setSyncToast(null), 3000);
+  }, []);
+
+  // Đồng bộ từ Bảng lương tự động theo mã nhân sự
+  const syncFromPayrollForCode = useCallback(async (empCode?: string) => {
+    const targetCode = empCode || selectedEmployeeCode;
+    if (!targetCode) return;
+    setIsSyncing(true);
+    try {
+      const res = await fetch("/api/bang-luong/tao-tu-cham-cong?month=2026-10");
+      if (res.ok) {
+        const data = await res.json();
+        const details = data.detailResults || [];
+
+        const targetEmp = details.find(
+          (d: { employeeCode?: string }) =>
+            d.employeeCode?.toUpperCase() === targetCode.toUpperCase()
+        );
+
+        if (targetEmp) {
+          const baseSalary = targetEmp.contractSalary || targetEmp.actualBaseSalary || 12_000_000;
+          const otExempt = targetEmp.otExemptAmount || 0;
+          const otTaxable = targetEmp.otTaxableAmount || 0;
+          const otherIncome = targetEmp.nonTaxableAllowances || 730_000;
+
+          const syncedMonths = Array.from({ length: 12 }, (_, idx) => ({
+            month: idx + 1,
+            baseSalary,
+            bonus:
+              idx === 0
+                ? Math.round(baseSalary * 1.5) // Thưởng Tết Âm lịch
+                : idx === 11
+                ? Math.round(baseSalary * 1.0) // Thưởng Tháng 13
+                : idx === 4
+                ? Math.round(baseSalary * 0.3) // Thưởng 30/4
+                : 0,
+            otExempt,
+            otTaxable,
+            otherIncome,
+          }));
+
+          setMonths(syncedMonths);
+          const nextDeps = targetEmp.dependentsCount || 0;
+          const nextRegion = (targetEmp.region as Region) || "I";
+          setDependents(nextDeps);
+          setRegion(nextRegion);
+          setEmployeeProfile({
+            code: targetEmp.employeeCode || targetCode,
+            name: targetEmp.fullName || targetCode,
+            contractSalary: baseSalary,
+            dependents: nextDeps,
+            region: nextRegion,
+          });
+          setSyncToast(`Đã đồng bộ thành công dữ liệu bảng lương 12 tháng của ${targetEmp.fullName || targetCode}!`);
+        } else {
+          const matched = employees.find(
+            (e) =>
+              (e.employee_code && e.employee_code.toUpperCase() === targetCode.toUpperCase()) ||
+              e.id === targetCode
+          );
+          if (matched) {
+            const sal = Number(matched.base_salary || matched.salary || 12_000_000);
+            setEmployeeProfile({
+              code: matched.employee_code || targetCode,
+              name: matched.full_name || targetCode,
+              contractSalary: sal,
+              dependents: matched.dependentsCount ?? matched.dependents_count ?? dependents,
+              region,
+            });
+          }
+          setSyncToast(`Đã nạp dữ liệu cho ${targetCode} theo hợp đồng hiện hành.`);
+        }
+      } else {
+        handleLoadSample();
+      }
+    } catch {
+      handleLoadSample();
+    } finally {
+      setIsSyncing(false);
+      setTimeout(() => setSyncToast(null), 3500);
+    }
+  }, [selectedEmployeeCode, handleLoadSample, employees, dependents, region]);
 
   // Tự động tải hồ sơ và số liệu chấm công thực tế của nhân viên khi vào trang
   useEffect(() => {
@@ -303,24 +390,10 @@ export default function TaxForecastPage() {
     setTimeout(() => setSyncToast(null), 3000);
   };
 
-  const handleCalculate = useCallback(() => {
-    const forecast = calculateAnnualForecast(months, region, dependents, period);
-    setResult(forecast);
-  }, [months, region, dependents, period]);
-
   // Tính toán tự động khi thay đổi dữ liệu
-  useEffect(() => {
-    handleCalculate();
-  }, [months, region, dependents, period, handleCalculate]);
-
-  // Nạp dữ liệu mẫu tham khảo (Lương cơ bản 28 triệu, thưởng Tết tháng 1 & 12, thưởng 30/4)
-  const handleLoadSample = () => {
-    setMonths(DEFAULT_SAMPLE_MONTHS);
-    setDependents(1);
-    setRegion("I");
-    setSyncToast("Đã nạp bảng dữ liệu mẫu tham khảo (Lương 28 triệu, Thưởng Tết 25 triệu)!");
-    setTimeout(() => setSyncToast(null), 3000);
-  };
+  const result: AnnualForecastResult | null = useMemo(() => {
+    return calculateAnnualForecast(months, region, dependents, period);
+  }, [months, region, dependents, period]);
 
   // Khôi phục lại bảng dự toán thực tế của chính nhân viên
   const handleRestoreUserContract = () => {
@@ -350,64 +423,6 @@ export default function TaxForecastPage() {
     setSyncToast("Đã xóa trắng bảng dữ liệu 12 tháng!");
     setTimeout(() => setSyncToast(null), 2500);
   };
-
-  // Đồng bộ từ Bảng lương tự động theo mã nhân sự
-  const syncFromPayrollForCode = useCallback(async (empCode?: string) => {
-    const targetCode = empCode || selectedEmployeeCode;
-    if (!targetCode) return;
-    setIsSyncing(true);
-    try {
-      const res = await fetch("/api/bang-luong/tao-tu-cham-cong?month=2026-10");
-      if (res.ok) {
-        const data = await res.json();
-        const details = data.detailResults || [];
-
-        const targetEmp = details.find(
-          (d: { employeeCode?: string }) =>
-            d.employeeCode?.toUpperCase() === targetCode.toUpperCase()
-        );
-
-        if (targetEmp) {
-          const baseSalary = targetEmp.contractSalary || targetEmp.actualBaseSalary || 12_000_000;
-          const otExempt = targetEmp.otExemptAmount || 0;
-          const otTaxable = targetEmp.otTaxableAmount || 0;
-          const otherIncome = targetEmp.nonTaxableAllowances || 730_000;
-
-          const syncedMonths = Array.from({ length: 12 }, (_, idx) => ({
-            month: idx + 1,
-            baseSalary,
-            bonus:
-              idx === 0
-                ? Math.round(baseSalary * 1.5) // Thưởng Tết Âm lịch
-                : idx === 11
-                ? Math.round(baseSalary * 1.0) // Thưởng Tháng 13
-                : idx === 4
-                ? Math.round(baseSalary * 0.3) // Thưởng 30/4
-                : 0,
-            otExempt,
-            otTaxable,
-            otherIncome,
-          }));
-
-          setMonths(syncedMonths);
-          setDependents(targetEmp.dependentsCount || 0);
-          if (targetEmp.region) {
-            setRegion(targetEmp.region as Region);
-          }
-          setSyncToast(`Đã đồng bộ thành công dữ liệu bảng lương 12 tháng của ${targetEmp.fullName || targetCode}!`);
-        } else {
-          setSyncToast(`Đã nạp dữ liệu cho ${targetCode} theo hợp đồng hiện hành.`);
-        }
-      } else {
-        handleLoadSample();
-      }
-    } catch {
-      handleLoadSample();
-    } finally {
-      setIsSyncing(false);
-      setTimeout(() => setSyncToast(null), 3500);
-    }
-  }, [selectedEmployeeCode]);
 
   // Dữ liệu cho Biểu đồ Cột chồng (Cơ cấu tháng: Net + Bảo hiểm + Thuế)
   const monthlyBarData = useMemo(() => {
@@ -820,7 +835,7 @@ export default function TaxForecastPage() {
                       <strong>💡 Vì sao bạn được hoàn thuế?</strong> Tiền thưởng Tết/Lễ tập trung vào 1-2 tháng làm số thuế tạm tính theo tháng bị đẩy lên bậc thuế lũy tiến cao. Khi quyết toán thuế cả năm (Thông tư 111/2013/TT-BTC), thu nhập được cào bằng bình quân 12 tháng, kéo mức thuế suất thực tế giảm xuống nên bạn được hoàn lại số tiền đã tạm nộp thừa.
                     </p>
                     <p>
-                      <strong>📋 Thủ tục nhận hoàn thuế:</strong> Bạn có thể làm giấy ủy quyền theo <strong>Mẫu 08/CK-TNCN</strong> để công ty quyết toán và nhận hoàn thay vào kỳ lương tháng 3. Nếu có thu nhập từ 2 nơi trở lên, bạn tự nộp tờ khai <strong>02/QTT-TNCN</strong> online qua ứng dụng <strong>eTax Mobile</strong>.
+                      <strong>📋 Thủ tục nhận hoàn thuế:</strong> Bạn có thể làm giấy ủy quyền theo <strong>Mẫu 08/UQ-QTT-TNCN</strong> để công ty quyết toán và nhận hoàn thay vào kỳ lương tháng 3. Nếu có thu nhập từ 2 nơi trở lên, bạn tự nộp tờ khai <strong>02/QTT-TNCN</strong> online qua ứng dụng <strong>eTax Mobile</strong>.
                     </p>
                     <p className="text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-xl border border-amber-200/80 dark:border-amber-800/80">
                       ⚠️ <strong>Điều kiện bắt buộc:</strong> Bạn phải có <strong>Mã số thuế (MST) cá nhân</strong> và đã chuẩn hóa dữ liệu CCCD với cơ quan Thuế để được nhận tiền hoàn về tài khoản ngân hàng chính chủ.

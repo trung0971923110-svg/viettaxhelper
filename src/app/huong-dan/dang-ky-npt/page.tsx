@@ -23,7 +23,7 @@ export default function DependentGuidePage() {
             Hướng dẫn Đăng ký Người phụ thuộc (NPT)
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Đăng ký người phụ thuộc hợp pháp giúp giảm trừ <strong>6.2 triệu VNĐ/người/tháng</strong> (theo dự thảo Luật Thuế TNCN 2026) trực tiếp vào thu nhập chịu thuế trước khi tính thuế lũy tiến.
+            Đăng ký người phụ thuộc hợp pháp giúp giảm trừ <strong>4.4 triệu VNĐ/người/tháng</strong> theo quy định hiện hành (NQ 954/2020/UBTVQH14; dự thảo sửa đổi đề xuất 6.2 triệu VNĐ/tháng) trực tiếp vào thu nhập chịu thuế trước khi tính thuế lũy tiến.
           </p>
         </div>
 

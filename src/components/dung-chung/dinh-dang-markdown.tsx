@@ -33,17 +33,43 @@ function formatInline(text: string): React.ReactNode[] {
         );
       }
 
-      // Tách italic: *italic*
-      const italicParts = boldPart.split(/(\*[^*]+\*)/g);
-      return italicParts.map((italicPart, iIdx) => {
-        if (italicPart.startsWith("*") && italicPart.endsWith("*") && italicPart.length > 2) {
-          return (
-            <em key={`italic-${cIdx}-${bIdx}-${iIdx}`} className="italic text-slate-600 dark:text-slate-300">
-              {italicPart.slice(1, -1)}
-            </em>
-          );
+      // Tách links: [label](url) trước italic
+      const linkParts = boldPart.split(/(\[[^\]]+\]\([^)]+\))/g);
+      return linkParts.map((linkPart, lIdx) => {
+        const linkMatch = linkPart.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (linkMatch) {
+          const label = linkMatch[1];
+          const href = linkMatch[2].trim();
+          const isSafeUrl =
+            href.startsWith("https://") || href.startsWith("http://") || href.startsWith("/");
+          if (isSafeUrl) {
+            return (
+              <a
+                key={`link-${cIdx}-${bIdx}-${lIdx}`}
+                href={href}
+                target={href.startsWith("/") ? undefined : "_blank"}
+                rel={href.startsWith("/") ? undefined : "noopener noreferrer"}
+                className="font-semibold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 hover:text-emerald-800 dark:hover:text-emerald-300 break-all"
+              >
+                {label}
+              </a>
+            );
+          }
+          return label;
         }
-        return italicPart;
+
+        // Tách italic: *italic*
+        const italicParts = linkPart.split(/(\*[^*]+\*)/g);
+        return italicParts.map((italicPart, iIdx) => {
+          if (italicPart.startsWith("*") && italicPart.endsWith("*") && italicPart.length > 2) {
+            return (
+              <em key={`italic-${cIdx}-${bIdx}-${lIdx}-${iIdx}`} className="italic text-slate-600 dark:text-slate-300">
+                {italicPart.slice(1, -1)}
+              </em>
+            );
+          }
+          return italicPart;
+        });
       });
     });
   });

@@ -3964,7 +3964,7 @@ export default function BatchPayrollPage() {
       <div className="mt-6 flex flex-col lg:flex-row gap-6 items-start print:mt-0 print:block print:w-full">
         {/* CỘT TRÁI: CÂY CƠ CẤU NHÂN SỰ & PHÒNG BAN (CỐ ĐỊNH W-72 SHRINK-0, CUỘN ĐỘC LẬP) - CHO ADMIN & KẾ TOÁN */}
         {isElevated && (
-          <div className={`${isTreeCollapsed ? "w-12" : "w-full lg:w-72 2xl:w-80 3xl:w-88"} shrink-0 sticky top-20 transition-all duration-200 print:hidden`}>
+          <div className={`${isTreeCollapsed ? "w-12" : "w-full lg:w-72 2xl:w-80 3xl:w-88"} shrink-0 lg:sticky lg:top-20 z-20 transition-all duration-200 print:hidden`}>
             <AttendanceEmployeeTree
               employees={treeEmployees}
               selectedEmployeeId={treeSelectedEmpId}
@@ -4824,9 +4824,9 @@ export default function BatchPayrollPage() {
             </div>
 
             {/* BẢNG DỮ LIỆU CUỘN NGANG ĐẦY ĐỦ GROSS - NET */}
-            <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[660px]">
-              <table className="w-full min-w-[1560px] text-left text-xs whitespace-nowrap border-separate border-spacing-0">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-semibold">
+            <div className="overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm scroll-smooth min-h-[380px] 2xl:min-h-[520px] 3xl:min-h-[660px]">
+              <table className="w-full min-w-[1560px] text-left text-xs whitespace-nowrap border-separate border-spacing-0 bg-white dark:bg-slate-900">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
                   <tr>
                     <th className="px-1.5 py-2.5 w-16 min-w-16 text-center sticky left-0 bg-slate-50 dark:bg-slate-800 z-30 font-bold border-b border-slate-200 dark:border-slate-700">Mã NV</th>
                     <th className="px-2.5 py-2.5 min-w-[140px] max-w-[170px] sticky left-16 bg-slate-50 dark:bg-slate-800 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-bold border-b border-slate-200 dark:border-slate-700">Họ và Tên</th>
@@ -4917,12 +4917,12 @@ export default function BatchPayrollPage() {
                       <tr
                         key={emp.employeeCode || emp.rowNumber}
                         onClick={() => setSelectedEmployeeForPayslip(emp)}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
+                        className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
                       >
-                        <td className="px-1.5 py-2.5 w-16 min-w-16 text-center font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-1.5 py-2.5 w-16 min-w-16 text-center font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800 z-20 border-b border-slate-100 dark:border-slate-800/80">
                           {emp.employeeCode}
                         </td>
-                        <td className="px-2.5 py-2.5 min-w-[145px] max-w-[185px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-16 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-b border-slate-100 dark:border-slate-800/80">
+                        <td className="px-2.5 py-2.5 min-w-[145px] max-w-[185px] truncate font-semibold text-slate-800 dark:text-slate-200 sticky left-16 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] border-b border-slate-100 dark:border-slate-800/80">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{formatFullName(emp.fullName)}</span>
                             {emp.contractType === 'PROBATION' || emp.taxCalculationMethod === 'FLAT_10' ? (
@@ -5191,8 +5191,8 @@ export default function BatchPayrollPage() {
                         <td 
                           className={`px-3 py-2.5 text-right pr-3 sticky right-0 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.08)] font-mono tabular-nums font-bold whitespace-nowrap min-w-[135px] border-b border-slate-100 dark:border-slate-800/80 cursor-help ${
                             emp.isNegativeTakeHome
-                              ? "bg-rose-50/80 dark:bg-rose-950/40 group-hover:bg-rose-100/80 dark:group-hover:bg-rose-900/50 text-rose-600 dark:text-rose-400"
-                              : "bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/50 text-emerald-600 dark:text-emerald-400"
+                              ? "bg-rose-50 dark:bg-rose-950 group-hover:bg-rose-100 dark:group-hover:bg-rose-900 text-rose-600 dark:text-rose-400"
+                              : "bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800 text-emerald-600 dark:text-emerald-400"
                           }`}
                           title={`Quy tắc chốt: Lương NET ${formatVND(emp.netSalary)} - Tạm ứng ${formatVND(emp.advanceAmount)} = Thực lĩnh ${formatVND(emp.finalTakeHome)}`}
                         >
@@ -5950,7 +5950,7 @@ export default function BatchPayrollPage() {
                 })()}
 
                 {/* Modal Footer */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2 print:hidden">
+                <div className="sticky bottom-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm pt-2.5 pb-1 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2 print:hidden">
                   <button
                     onClick={() => setSelectedEmployeeForPayslip(null)}
                     className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold transition-colors"

@@ -221,7 +221,7 @@ export default function AdminQrKioskPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative overflow-hidden font-sans">
+    <div className="min-h-screen w-full max-w-full bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white relative overflow-x-hidden overflow-y-auto font-sans">
       {/* HIỆU ỨNG NỀN ĐỘNG CHỦ ĐỀ SIÊU CÔNG NGHỆ (CYBER MATRIX + RADAR HOLOGRAM + PARTICLES) */}
       <HieuUngNenSieuCongNghe />
 
@@ -273,40 +273,41 @@ export default function AdminQrKioskPage() {
       `}</style>
 
       {/* TOP HEADER THIẾT KẾ LẠI CHO CẢ MOBILE & DESKTOP */}
-      <header className="relative z-10 w-full border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <header className="relative z-10 w-full max-w-full min-w-0 border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         {/* Hàng 1: Nút Quay lại, Logo Phân hệ & Trạng thái */}
-        <div className="flex items-center justify-between w-full sm:w-auto">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 w-full sm:w-auto min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <Link
               href="/cham-cong"
-              className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white transition-all text-xs font-bold border border-slate-700/60 flex items-center gap-2 shrink-0 cursor-pointer shadow-xs"
+              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white transition-all text-xs font-bold border border-slate-700/60 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
               title="Quay lại hệ thống Chấm công"
+              aria-label="Quay lại hệ thống Chấm công"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden xs:inline">Quay lại</span>
+              <span className="hidden sm:inline">Quay lại</span>
             </Link>
 
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center shadow-[0_4px_20px_rgba(16,185,129,0.38)] shrink-0 border border-emerald-400/40">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center shadow-[0_4px_20px_rgba(16,185,129,0.38)] shrink-0 border border-emerald-400/40">
                 <QrCode className="w-5 h-5 sm:w-6 sm:h-6 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                  <span className="font-black text-base sm:text-xl tracking-tight leading-none text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
+                  <span className="font-black text-sm sm:text-xl tracking-tight leading-none text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
                     VietTax<span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent font-black drop-shadow-[0_0_20px_rgba(52,211,153,0.65)]">Helper</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-black font-mono tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)]">
+                  <span className="hidden min-[420px]:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-black font-mono tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.3)] shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" />
                     <span>QR KIOSK 2026</span>
                   </span>
                 </div>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-1.5 mt-1 min-w-0">
                   <span
-                    className={`w-2 h-2 rounded-full ${
+                    className={`w-2 h-2 rounded-full shrink-0 ${
                       isActive ? "bg-emerald-400 animate-pulse shadow-[0_0_6px_#34d399]" : "bg-amber-400"
                     }`}
                   />
-                  <p className="text-[11px] sm:text-xs font-semibold text-slate-300 truncate max-w-[180px] xs:max-w-none">
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-300 truncate block max-w-full">
                     {isActive
                       ? "Điểm phát mã bảo mật trực tuyến • Live Cloud Sync"
                       : "Điểm phát mã đang tạm dừng"}
@@ -317,8 +318,8 @@ export default function AdminQrKioskPage() {
           </div>
 
           {/* Đồng hồ Server hiển thị rõ nét trên Mobile */}
-          <div className="sm:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 font-mono text-xs font-bold text-emerald-400 shadow-inner">
-            <Clock className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+          <div className="sm:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 font-mono text-[11px] font-bold text-emerald-400 shadow-inner shrink-0">
+            <Clock className="w-3.5 h-3.5 text-emerald-400 animate-pulse shrink-0" />
             <span className="tabular-nums">{currentTime || "00:00:00"}</span>
           </div>
         </div>
@@ -384,7 +385,7 @@ export default function AdminQrKioskPage() {
       {/* MAIN CONTENT AREA: MÃ QR TRUNG TÂM PHÓNG TO NỔI BẬT TRÊN NỀN ẨN SIÊU CÔNG NGHỆ */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full">
         {isActive ? (
-          <div className="flex flex-col items-center w-full max-w-lg md:max-w-xl shrink-0">
+          <div className="flex flex-col items-center w-full max-w-lg md:max-w-xl min-w-0">
             {/* KHUNG QR LỚN SIÊU CÔNG NGHỆ */}
             <div className="relative p-6 sm:p-8 md:p-9 rounded-3xl bg-slate-900/90 border border-emerald-500/35 shadow-[0_0_55px_rgba(16,185,129,0.2)] backdrop-blur-2xl flex flex-col items-center w-full">
               {/* Cyber HUD Badge Top */}
@@ -412,11 +413,11 @@ export default function AdminQrKioskPage() {
                       level="M"
                       includeMargin={false}
                       fgColor="#000000"
-                      className="w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] md:w-[350px] md:h-[350px]"
+                      className="w-[220px] h-[220px] min-[400px]:w-[250px] min-[400px]:h-[250px] sm:w-[320px] sm:h-[320px] md:w-[350px] md:h-[350px]"
                     />
                   </div>
                 ) : (
-                  <div className="w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] md:w-[350px] md:h-[350px] flex flex-col items-center justify-center text-slate-400 gap-3">
+                  <div className="w-[220px] h-[220px] min-[400px]:w-[250px] min-[400px]:h-[250px] sm:w-[320px] sm:h-[320px] md:w-[350px] md:h-[350px] flex flex-col items-center justify-center text-slate-400 gap-3">
                     <RefreshCw className="w-10 h-10 animate-spin text-emerald-600" />
                     <span className="text-xs font-medium text-slate-500 font-mono">Đang khởi tạo mã bảo mật...</span>
                   </div>
@@ -467,7 +468,7 @@ export default function AdminQrKioskPage() {
               className="mt-4 min-h-[44px] w-full max-w-md flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-800 text-xs font-bold transition-all shadow-md cursor-pointer"
             >
               <Camera className="w-4 h-4 text-emerald-400" />
-              <span>Bật camera quét điểm danh cho nhân viên</span>
+              <span>Về Bảng chấm công &amp; Quét mã điểm danh</span>
             </Link>
           </div>
         ) : (

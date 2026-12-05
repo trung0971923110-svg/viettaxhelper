@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  evaluateOvernightCheckoutContext,
   generateDynamicQrToken,
   verifyDynamicQrToken,
 } from "../dich-vu-cham-cong-qr";
@@ -53,7 +54,7 @@ describe("Attendance First-In Last-Out Deduplication Engine", () => {
       const firstIn = inLogs[0] || sorted[0];
 
       const outLogs = sorted.filter((l) => l.machine_status === "Ra");
-      let lastOut = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
+      const lastOut = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
 
       if (lastOut && lastOut.id !== firstIn.id) {
         const [hIn = 0, mIn = 0, sIn = 0] = firstIn.time.split(":").map(Number);
@@ -89,7 +90,7 @@ describe("Attendance First-In Last-Out Deduplication Engine", () => {
       const firstIn = inLogs[0] || sorted[0];
 
       const outLogs = sorted.filter((l) => l.machine_status === "Ra");
-      let lastOut = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
+      const lastOut = outLogs.length > 0 ? outLogs[outLogs.length - 1] : undefined;
 
       if (lastOut && lastOut.id !== firstIn.id) {
         const [hIn = 0, mIn = 0, sIn = 0] = firstIn.time.split(":").map(Number);
@@ -108,5 +109,81 @@ describe("Attendance First-In Last-Out Deduplication Engine", () => {
     expect(result).toHaveLength(1);
     expect(result[0].time).toBe("07:00:02");
     expect(result[0].machine_status).toBe("Vào");
+  });
+});
+
+describe("Overnight Check-out QR Context Evaluation (02:00 AM Cross-Day)", () => {
+  const hcShift = { firstHalfStart: "07:30:00", secondHalfEnd: "17:00:00", pairingMode: "Vào đầu - Ra cuối" };
+  const c3Shift = { firstHalfStart: "18:00:00", secondHalfEnd: "02:30:00", pairingMode: "Vào đầu - Ra cuối" };
+
+  it("identifies 02:00 AM QR scan as overnight checkout for yesterday's open night shift or day OT", () => {
+    const c3Eval = evaluateOvernightCheckoutContext({
+      currentMinutes: 2 * 60,
+      currentTimeStr: "02:00:00",
+      todayStr: "2026-12-04",
+      yesterdayStr: "2026-12-03",
+      empTodayLogs: [],
+      empYesterdayLogs: [
+        {
+          id: "y1",
+          employee_id: "emp-1",
+          date: "2026-12-03",
+          time: "18:00:00",
+          machine_status: "Vào",
+          created_at: "2026-12-03T11:00:00Z",
+        },
+      ],
+      todayShift: hcShift,
+      yesterdayShift: c3Shift,
+    });
+    expect(c3Eval.isOvernightCheckoutForYesterday).toBe(true);
+    expect(c3Eval.isDuplicateAcrossMidnight).toBe(false);
+    expect(c3Eval.openInTime).toBe("18:00:00");
+
+    // Chấm công sai ca / tăng ca xuyên đêm từ ca ngày HC đến 02:00 sáng
+    const hcOtEval = evaluateOvernightCheckoutContext({
+      currentMinutes: 2 * 60,
+      currentTimeStr: "02:00:00",
+      todayStr: "2026-12-04",
+      yesterdayStr: "2026-12-03",
+      empTodayLogs: [],
+      empYesterdayLogs: [
+        {
+          id: "y2",
+          employee_id: "emp-1",
+          date: "2026-12-03",
+          time: "07:30:00",
+          machine_status: "Vào",
+          created_at: "2026-12-03T00:30:00Z",
+        },
+      ],
+      todayShift: hcShift,
+      yesterdayShift: hcShift,
+    });
+    expect(hcOtEval.isOvernightCheckoutForYesterday).toBe(true);
+    expect(hcOtEval.openInTime).toBe("07:30:00");
+  });
+
+  it("does not hijack normal 07:30 AM HC check-in even if yesterday forgot check-out", () => {
+    const morningEval = evaluateOvernightCheckoutContext({
+      currentMinutes: 7 * 60 + 30,
+      currentTimeStr: "07:30:00",
+      todayStr: "2026-12-04",
+      yesterdayStr: "2026-12-03",
+      empTodayLogs: [],
+      empYesterdayLogs: [
+        {
+          id: "y3",
+          employee_id: "emp-1",
+          date: "2026-12-03",
+          time: "07:30:00",
+          machine_status: "Vào",
+          created_at: "2026-12-03T00:30:00Z",
+        },
+      ],
+      todayShift: hcShift,
+      yesterdayShift: hcShift,
+    });
+    expect(morningEval.isOvernightCheckoutForYesterday).toBe(false);
   });
 });

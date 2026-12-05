@@ -35,9 +35,7 @@ const sqlConfig: sql.config = {
 
 // Singleton pool & connecting lock tránh mở nhiều kết nối trùng khi nhiều API chạy song song
 declare global {
-  // eslint-disable-next-line no-var
   var _mssqlPool: sql.ConnectionPool | undefined;
-  // eslint-disable-next-line no-var
   var _mssqlPoolPromise: Promise<sql.ConnectionPool> | undefined;
 }
 

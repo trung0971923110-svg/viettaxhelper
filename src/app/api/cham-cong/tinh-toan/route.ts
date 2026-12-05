@@ -1,4 +1,5 @@
 import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
+import Decimal from "decimal.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { calculateMonthlyAttendance } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
@@ -38,9 +39,27 @@ export async function GET(request: Request) {
           r.employee_id === user.id ||
           (user.employee_code && r.employee_code?.toUpperCase() === user.employee_code.toUpperCase())
       );
+      const uniqueOwnEmployees = new Set(
+        ownRecords.map((r) => r.employee_id || r.employee_code).filter(Boolean)
+      );
+      const ownTotalWorkDays = ownRecords
+        .reduce((acc, r) => acc.plus(new Decimal(r.work_day || 0)), new Decimal(0))
+        .toDecimalPlaces(1)
+        .toNumber();
+      const ownTotalOtHours = ownRecords
+        .reduce((acc, r) => acc.plus(new Decimal(r.ovt_hours || 0)), new Decimal(0))
+        .toDecimalPlaces(1)
+        .toNumber();
       return NextResponse.json({
         success: true,
-        result: { ...result, records: ownRecords },
+        result: {
+          ...result,
+          total_employees: uniqueOwnEmployees.size,
+          total_records: ownRecords.length,
+          total_work_days: ownTotalWorkDays,
+          total_ot_hours: ownTotalOtHours,
+          records: ownRecords,
+        },
       });
     }
     return NextResponse.json({ success: true, result });

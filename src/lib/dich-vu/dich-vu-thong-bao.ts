@@ -238,7 +238,7 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
 export async function updateAnnouncement(id: string, updates: Partial<CompanyAnnouncement>): Promise<CompanyAnnouncement | null> {
   const data = readCompanyData();
   if (!Array.isArray(data.announcements)) data.announcements = [];
-  let idx = data.announcements.findIndex((a: CompanyAnnouncement) => a.id === id);
+  const idx = data.announcements.findIndex((a: CompanyAnnouncement) => a.id === id);
 
   let currentItem: CompanyAnnouncement | null = idx !== -1 ? data.announcements[idx] : null;
   if (!currentItem) {

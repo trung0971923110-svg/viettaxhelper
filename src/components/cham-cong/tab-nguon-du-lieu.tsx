@@ -49,12 +49,6 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
     }
   };
 
-  useEffect(() => {
-    setLastSyncTime(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-    // Auto check SQL on load
-    handleCheckSql(false);
-  }, []);
-
   const handleCheckSql = async (showNotification = true) => {
     setIsPingingSql(true);
     const start = performance.now();
@@ -88,6 +82,14 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
       setLastSyncTime(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     }
   };
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setLastSyncTime(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      void handleCheckSql(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const handlePingHardware = () => {
     setIsPingingHardware(true);
@@ -223,8 +225,8 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
           <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
             <p className="flex items-center justify-between">
               <span className="text-slate-500">Chuẩn bảng CSDL:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                Tiếng Việt không dấu (NhanVien, ChamCong, BangLuong)
+              <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono text-[11px]">
+                nhan_vien, cham_cong, bang_luong
               </span>
             </p>
             <p className="flex items-center justify-between">
@@ -263,13 +265,13 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100">
                   Màn Hình Dynamic QR Chấm Công
                 </h4>
-                <p className="text-[11px] text-slate-500">Mã QR đổi mới 8s/lần • Anti-Fraud Engine</p>
+                <p className="text-[11px] text-slate-500">Mã QR đổi mới 5s/lần • Anti-Fraud Engine</p>
               </div>
             </div>
 
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
               <CheckCircle size={13} weight="fill" />
-              <span>Realtime Live (8s)</span>
+              <span>Realtime Live (5s)</span>
             </span>
           </div>
 
@@ -296,7 +298,7 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <a
-              href="/admin/qr-kiosk"
+              href="/quan-tri/diem-quet-qr"
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-bold text-xs shadow-2xs transition-all cursor-pointer active:scale-95 inline-flex items-center gap-1.5"
@@ -447,8 +449,8 @@ export default function TabNguonDuLieu({ onShowToast }: TabNguonDuLieuProps) {
                 <QrIcon size={15} weight="duotone" className="text-emerald-600" />
                 <span>Anti-Fraud Dynamic QR</span>
               </td>
-              <td className="py-2.5 px-3 font-mono">HTTPS / WSS Token (8s)</td>
-              <td className="py-2.5 px-3 font-mono text-slate-500">/admin/qr-kiosk</td>
+              <td className="py-2.5 px-3 font-mono">HTTPS / WSS Token (5s)</td>
+              <td className="py-2.5 px-3 font-mono text-slate-500">/quan-tri/diem-quet-qr</td>
               <td className="py-2.5 px-3">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
                   <CheckCircle size={12} weight="fill" />

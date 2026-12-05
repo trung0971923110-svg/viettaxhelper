@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "node --max-old-space-size=4096 ./node_modules/eslint/bin/eslint.js .",
     "test": "vitest run",
     "sql:status": "node scratch/check-sql-status.js",
     "sql:sync": "node scratch/run-sql-sync.js"

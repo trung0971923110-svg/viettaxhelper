@@ -31,6 +31,7 @@ import {
   PencilSimple,
   Trash,
   Eye,
+  MagnifyingGlass,
 } from "@phosphor-icons/react";
 import { Decimal } from "decimal.js";
 import { formatVND } from "@/lib/tien-ich/dinh-dang-tien-te";
@@ -190,6 +191,7 @@ export default function SalaryAdvanceManagementPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
   const [monthFilter, setMonthFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<string>("");
@@ -386,9 +388,21 @@ export default function SalaryAdvanceManagementPage() {
         }
       }
 
+      // 6. Lọc theo từ khóa tìm kiếm (Mã đơn, Mã NV, Tên NV, Lý do)
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+          (item.employee_name || "").toLowerCase().includes(q) ||
+          (item.employee_code || "").toLowerCase().includes(q) ||
+          (item.id || "").toLowerCase().includes(q) ||
+          (item.reason || "").toLowerCase().includes(q) ||
+          (item.department || "").toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+      }
+
       return true;
     });
-  }, [advances, isElevated, user, statusFilter, departmentFilter, monthFilter, dateFilter]);
+  }, [advances, isElevated, user, statusFilter, searchQuery, departmentFilter, monthFilter, dateFilter]);
 
   // Danh sách các phòng ban duy nhất để lọc
   const departments = useMemo(() => {
@@ -1290,9 +1304,9 @@ export default function SalaryAdvanceManagementPage() {
       </div>
 
       {/* 3. BỘ LỌC TÌM KIẾM & PHÒNG BAN */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         {/* TABS TRẠNG THÁI */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        <div className="flex items-center gap-1 flex-wrap">
           {[
             { id: "all", label: "Tất cả", count: tabCounts.all },
             { id: "pending", label: "Chờ duyệt", count: tabCounts.pending, isPending: true },
@@ -1328,8 +1342,30 @@ export default function SalaryAdvanceManagementPage() {
           ))}
         </div>
 
-        {/* BỘ LỌC PHÒNG BAN & NGÀY THÁNG */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+        {/* BỘ LỌC TÌM KIẾM, PHÒNG BAN & NGÀY THÁNG */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Ô TÌM KIẾM THEO TÊN / MÃ NV / MÃ ĐƠN */}
+          <div className="relative flex-1 sm:flex-initial min-w-[180px]">
+            <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm tên, mã NV, mã đơn..."
+              aria-label="Tìm kiếm đơn tạm ứng"
+              className="w-full sm:w-48 pl-7 pr-6 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-slate-400/30 focus:border-slate-500 shadow-2xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500 text-xs font-bold leading-none cursor-pointer"
+                title="Xóa từ khóa tìm kiếm"
+              >
+                ✕
+              </button>
+            )}
+          </div>
           {/* LỌC THEO PHÒNG BAN (DÀNH CHO QUẢN TRỊ) */}
           {isElevated && departments.length > 0 && (
             <select
@@ -1604,8 +1640,8 @@ export default function SalaryAdvanceManagementPage() {
                       </td>
 
                       {/* Nút thao tác theo ngữ cảnh trạng thái */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5 flex-nowrap">
                           {/* TRƯỜNG HỢP 1: ĐÃ DUYỆT (Hành động cốt lõi là Chi trả VietQR) */}
                           {isApproved && isElevated ? (
                             <>

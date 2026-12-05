@@ -1850,7 +1850,7 @@ export async function checkOut(employeeId: string, note?: string): Promise<{ dat
 
 export async function adminUpdateAttendance(id: string, payload: Partial<AttendanceRecord>): Promise<{ data: AttendanceRecord | null; error: string | null }> {
   const store = ensureDataFile();
-  let idx = store.attendance.findIndex((r) => r.id === id);
+  const idx = store.attendance.findIndex((r) => r.id === id);
   let existing: AttendanceRecord | null = idx !== -1 ? store.attendance[idx] : null;
 
   if (!existing) {
@@ -2759,7 +2759,7 @@ export async function updateSalaryAdvanceStatus(
   const store = ensureDataFile();
   if (!store.advances) store.advances = [];
 
-  let idx = store.advances.findIndex((a) => a.id === id);
+  const idx = store.advances.findIndex((a) => a.id === id);
   let adv: SalaryAdvanceRequest | undefined = idx !== -1 ? store.advances[idx] : undefined;
 
   if (!adv) {
@@ -2966,7 +2966,7 @@ export async function updateSalaryAdvanceFull(params: {
   const store = ensureDataFile();
   if (!store.advances) store.advances = [];
 
-  let idx = store.advances.findIndex((a) => a.id === params.id);
+  const idx = store.advances.findIndex((a) => a.id === params.id);
   let adv: SalaryAdvanceRequest | undefined = idx !== -1 ? store.advances[idx] : undefined;
 
   if (!adv) {
@@ -3676,7 +3676,7 @@ export async function updateUserProfile(
   const store = ensureDataFile();
   const lower = identifier.toLowerCase();
   const sqlExistingEmp = await getEmployeeByUsername(identifier);
-  let empIdx = store.employees.findIndex(
+  const empIdx = store.employees.findIndex(
     (e) =>
       e.id === identifier ||
       e.username.toLowerCase() === lower ||

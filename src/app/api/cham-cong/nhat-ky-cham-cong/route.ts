@@ -41,6 +41,11 @@ const PatchPunchNoteSchema = z.object({
   note: z.string().max(1000).optional(),
 });
 
+const AdjustPairItemSchema = z.object({
+  inTime: z.union([z.string().regex(TIME_REGEX), z.null(), z.literal("")]).optional(),
+  outTime: z.union([z.string().regex(TIME_REGEX), z.null(), z.literal("")]).optional(),
+});
+
 const AdjustDayPunchesSchema = z.object({
   employeeId: z.string().trim().min(1).optional(),
   employeeCode: z.string().trim().max(50).optional(),
@@ -49,6 +54,7 @@ const AdjustDayPunchesSchema = z.object({
   date: z.string().regex(DATE_REGEX, "Ngày điều chỉnh phải có định dạng YYYY-MM-DD"),
   inTime: z.union([z.string().regex(TIME_REGEX), z.null()]).optional(),
   outTime: z.union([z.string().regex(TIME_REGEX), z.null()]).optional(),
+  pairs: z.array(AdjustPairItemSchema).max(6).optional(),
   note: z.string().max(1000).optional(),
 });
 
@@ -326,7 +332,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { employeeId, employeeCode, employeeName, department, date, inTime, outTime, note } = parsed.data;
+    const { employeeId, employeeCode, employeeName, department, date, inTime, outTime, pairs, note } = parsed.data;
 
     if (!employeeId && !employeeCode) {
       return NextResponse.json({ error: "Thiếu thông tin nhân viên" }, { status: 400 });
@@ -347,6 +353,7 @@ export async function PUT(request: Request) {
       date,
       in_time: inTime !== undefined ? inTime : undefined,
       out_time: outTime !== undefined ? outTime : undefined,
+      pairs,
       note,
       operator,
     });
@@ -355,6 +362,7 @@ export async function PUT(request: Request) {
       success: true,
       message: `Đã cập nhật giờ vào/ra thành công cho ngày ${date}`,
       data: result,
+      savedLogs: result.savedLogs,
     });
   } catch (err: unknown) {
     return NextResponse.json(

@@ -187,6 +187,69 @@ export function filterRapidDuplicatePunches<T extends UnifiedPunchRecord>(
  * Ghép các lần quẹt trong ngày (và mượn lần "Ra" sáng hôm sau nếu là ca đêm xuyên 24h)
  * hỗ trợ đầy đủ 3 chế độ pairingMode.
  */
+/**
+ * Suy luận vai trò hợp lý ("Vào" hay "Ra") cho 1 lần chấm công đơn lẻ dựa trên khung giờ ca làm việc.
+ * Tránh lỗi khi nhân viên quên chấm công Vào đầu ca và chỉ chấm công Ra cuối ca (hoặc ngược lại).
+ */
+export function inferSinglePunchRoleByShift(params: {
+  punchTime?: string | null;
+  shift?: ShiftRuleConfig | null;
+  approvedLeaveSession?: string | null;
+}): "Vào" | "Ra" {
+  const punchMins = parseTimeStrToMinutes(params.punchTime);
+  if (punchMins === null) return "Vào";
+
+  const shift = params.shift;
+  const firstStart = parseTimeStrToMinutes(shift?.firstHalfStart);
+  const firstEnd = parseTimeStrToMinutes(shift?.firstHalfEnd);
+  const secondStart = parseTimeStrToMinutes(shift?.secondHalfStart);
+  const secondEndRaw = parseTimeStrToMinutes(shift?.secondHalfEnd);
+
+  if (firstStart === null || secondEndRaw === null) {
+    return punchMins >= 13 * 60 ? "Ra" : "Vào";
+  }
+
+  let shiftStart = firstStart;
+  let shiftEnd = secondEndRaw <= firstStart ? secondEndRaw + 24 * 60 : secondEndRaw;
+
+  const session = (params.approvedLeaveSession || "").trim();
+  const isMorningLeave = session === "Buổi sáng";
+  const isAfternoonLeave = session === "Buổi chiều";
+
+  if (isMorningLeave && secondStart !== null) {
+    shiftStart = secondStart <= firstStart ? secondStart + 24 * 60 : secondStart;
+  } else if (isAfternoonLeave && firstEnd !== null) {
+    shiftEnd = firstEnd <= firstStart ? firstEnd + 24 * 60 : firstEnd;
+  }
+
+  let midpoint: number;
+  if (
+    !isMorningLeave &&
+    !isAfternoonLeave &&
+    firstEnd !== null &&
+    secondStart !== null
+  ) {
+    const normFirstEnd = firstEnd <= firstStart ? firstEnd + 24 * 60 : firstEnd;
+    const normSecondStart = secondStart <= firstStart ? secondStart + 24 * 60 : secondStart;
+    if (
+      normFirstEnd > shiftStart &&
+      normFirstEnd < shiftEnd &&
+      normSecondStart >= normFirstEnd &&
+      normSecondStart < shiftEnd &&
+      normSecondStart - normFirstEnd <= 180
+    ) {
+      midpoint = Math.round((normFirstEnd + normSecondStart) / 2);
+    } else {
+      midpoint = Math.round((shiftStart + shiftEnd) / 2);
+    }
+  } else {
+    midpoint = Math.round((shiftStart + shiftEnd) / 2);
+  }
+
+  const adjPunch = normalizeOvernightMinute(punchMins, shiftStart, shiftEnd);
+  return adjPunch >= midpoint ? "Ra" : "Vào";
+}
+
 export function pairPunchesForDay<T extends UnifiedPunchRecord>(
   dayPunches: T[],
   nextDayPunches: T[] = [],
@@ -194,6 +257,9 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     pairingMode?: PairingMode | string;
     isNightShift?: boolean;
     dedupSameSpotSeconds?: number;
+    shift?: ShiftRuleConfig | null;
+    nextShift?: ShiftRuleConfig | null;
+    approvedLeaveSession?: string | null;
   }
 ): PairedPunchGroup<T> {
   const mode = options?.pairingMode || "Vào đầu - Ra cuối";
@@ -204,21 +270,70 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     60
   );
 
-  // Phát hiện ca qua đêm: nếu hôm nay chỉ có punch Vào muộn (>= 17:00) hoặc thuộc ca đêm
-  // và sáng ngày mai (<= 10:00) có punch "Ra" đứng đơn độc (hoặc trước punch "Vào" ngày mai)
+  // Phát hiện ca qua đêm / tăng ca xuyên đêm:
+  // Hỗ trợ cả ca đêm (C3/CD), chấm công sai ca tối, và tăng ca qua đêm từ ca ngày đến rạng sáng (00:00 - 06:00),
+  // kể cả trường hợp lượt rạng sáng hôm sau bị máy/QR gán nhầm trạng thái "Vào" trước giờ vào ca hôm sau.
   let overnightOut: T | undefined;
   let isNightShiftCrossDay = false;
   if (sortedDay.length > 0 && nextDayPunches.length > 0) {
     const hasOutToday = sortedDay.some((l) => l.machine_status === "Ra");
     const firstToday = sortedDay[0];
     const firstTodayMin = parseTimeStrToMinutes(firstToday.time) ?? 0;
-    const looksLikeNightIn = options?.isNightShift || firstTodayMin >= 17 * 60;
+    const shiftStartRaw = parseTimeStrToMinutes(options?.shift?.firstHalfStart);
+    const shiftEndRaw = parseTimeStrToMinutes(options?.shift?.secondHalfEnd);
+    const hasExplicitDayShift =
+      shiftStartRaw !== null && shiftEndRaw !== null && shiftEndRaw > shiftStartRaw;
 
-    if (!hasOutToday && looksLikeNightIn) {
+    let hasOpenCheckInToday = !hasOutToday;
+    if (mode === "Theo từng cặp vào ra") {
+      let pendingOpenIn = false;
+      for (const p of sortedDay) {
+        if (p.machine_status === "Vào") pendingOpenIn = true;
+        else if (p.machine_status === "Ra") pendingOpenIn = false;
+        else pendingOpenIn = !pendingOpenIn;
+      }
+      hasOpenCheckInToday = pendingOpenIn;
+    }
+
+    if (hasOpenCheckInToday) {
       const nextSorted = [...nextDayPunches].sort((a, b) => a.time.localeCompare(b.time));
       const candidateOut = nextSorted[0];
       const candMin = parseTimeStrToMinutes(candidateOut.time) ?? 24 * 60;
-      if (candMin <= 10 * 60 && (candidateOut.machine_status === "Ra" || candidateOut.machine_status === "Tự động")) {
+      const nextShiftStart = parseTimeStrToMinutes(options?.nextShift?.firstHalfStart);
+      const isExplicitOrAutoOut =
+        candidateOut.machine_status === "Ra" || candidateOut.machine_status === "Tự động";
+      const isEarlyMorningWindow = candMin < 6 * 60;
+      const isBeforeNextShiftOrHasMore =
+        nextShiftStart === null || candMin <= nextShiftStart - 90 || nextSorted.length >= 2;
+      const isPreDawnCheckout = isEarlyMorningWindow && isBeforeNextShiftOrHasMore;
+
+      const singlePunchIsDayCheckout =
+        !options?.isNightShift &&
+        hasExplicitDayShift &&
+        sortedDay.length === 1 &&
+        inferSinglePunchRoleByShift({
+          punchTime: firstToday.time,
+          shift: options?.shift,
+          approvedLeaveSession: options?.approvedLeaveSession,
+        }) === "Ra";
+
+      const isNightOrLateEntry = Boolean(
+        options?.isNightShift ||
+          (!hasExplicitDayShift && firstTodayMin >= 17 * 60) ||
+          (firstToday.machine_status === "Vào" && firstTodayMin >= 17 * 60)
+      );
+
+      // Cho phép mượn lượt Ra sáng D+1 nếu:
+      // 1) D+1 có lượt rạng sáng (< 06:00, trước giờ vào ca D+1) trong khi ngày D còn lượt Vào mở (kể cả lỡ gắn nhầm "Vào" hoặc tăng ca xuyên đêm)
+      // 2) Ngày D là ca đêm / vào muộn >= 17:00 và sáng D+1 (<= 10:00) có lượt "Ra" / "Tự động" (VD: CD 22:00 - 06:00)
+      const canBorrowNightCheckout =
+        isPreDawnCheckout ||
+        (!singlePunchIsDayCheckout &&
+          isNightOrLateEntry &&
+          candMin <= 10 * 60 &&
+          isExplicitOrAutoOut);
+
+      if (canBorrowNightCheckout) {
         overnightOut = candidateOut;
         isNightShiftCrossDay = true;
       }
@@ -236,6 +351,42 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     };
   }
 
+  // Trường hợp chỉ có 1 lần chấm công trong ngày (không ghép ca đêm sang hôm sau):
+  // Nhận diện lại theo khung giờ ca làm việc để tránh gắn nhầm lượt Ra cuối ngày thành Vào muộn.
+  if (sortedDay.length === 1 && !overnightOut) {
+    const onlyPunch = sortedDay[0];
+    const isExplicitOut = onlyPunch.machine_status === "Ra";
+    const inferredRole = isExplicitOut
+      ? "Ra"
+      : options?.shift
+      ? inferSinglePunchRoleByShift({
+          punchTime: onlyPunch.time,
+          shift: options.shift,
+          approvedLeaveSession: options.approvedLeaveSession,
+        })
+      : "Vào";
+
+    if (inferredRole === "Ra") {
+      return {
+        pairs: [],
+        effectiveIn: undefined,
+        effectiveOut: onlyPunch,
+        hasMissingIn: true,
+        hasMissingOut: false,
+        isNightShiftCrossDay: false,
+      };
+    }
+
+    return {
+      pairs: [{ inLog: onlyPunch }],
+      effectiveIn: onlyPunch,
+      effectiveOut: undefined,
+      hasMissingIn: false,
+      hasMissingOut: true,
+      isNightShiftCrossDay: false,
+    };
+  }
+
   // CHẾ ĐỘ 2: THEO TỪNG CẶP VÀO RA (hỗ trợ multi-punch / ca gãy trong ngày)
   if (mode === "Theo từng cặp vào ra") {
     const working = [...sortedDay];
@@ -246,7 +397,8 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     let hasMissingIn = false;
 
     for (const punch of working) {
-      const status = punch.machine_status || "Tự động";
+      const isOvernightOutPunch = Boolean(overnightOut && punch.id === overnightOut.id);
+      const status = isOvernightOutPunch ? "Ra" : punch.machine_status || "Tự động";
       if (status === "Vào") {
         if (pendingIn) {
           pairs.push({ inLog: pendingIn });
@@ -303,7 +455,9 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     const inLogs = sortedDay.filter((l) => l.machine_status === "Vào");
     const firstIn = inLogs.length > 0 ? inLogs[0] : (sortedDay[0].machine_status !== "Ra" ? sortedDay[0] : undefined);
     const allOutPool = overnightOut ? [...sortedDay, overnightOut] : sortedDay;
-    const outLogs = allOutPool.filter((l) => l.machine_status === "Ra");
+    const outLogs = allOutPool.filter(
+      (l) => l.machine_status === "Ra" || (overnightOut && l.id === overnightOut.id)
+    );
 
     if (!firstIn) {
       const onlyOut = outLogs[0] || sortedDay[0];
@@ -376,6 +530,31 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     lastOut = undefined;
   }
 
+  if (
+    !lastOut &&
+    !overnightOut &&
+    options?.shift &&
+    sortedDay.every(
+      (p) =>
+        p.machine_status === "Ra" ||
+        inferSinglePunchRoleByShift({
+          punchTime: p.time,
+          shift: options.shift,
+          approvedLeaveSession: options.approvedLeaveSession,
+        }) === "Ra"
+    )
+  ) {
+    const onlyOut = sortedDay[sortedDay.length - 1];
+    return {
+      pairs: [],
+      effectiveIn: undefined,
+      effectiveOut: onlyOut,
+      hasMissingIn: true,
+      hasMissingOut: false,
+      isNightShiftCrossDay: false,
+    };
+  }
+
   return {
     pairs: [{ inLog: firstIn, outLog: lastOut }],
     effectiveIn: firstIn,
@@ -424,11 +603,11 @@ export function calculateUnifiedDayAttendance(params: {
   );
 
   const effectiveShiftStartMins = isMorningLeave
-    ? (parseTimeStrToMinutes(shift.secondHalfStart) ?? 13 * 60)
+    ? normalizeOvernightMinute(parseTimeStrToMinutes(shift.secondHalfStart) ?? 13 * 60, shiftStartMins, shiftEndMins)
     : shiftStartMins;
 
   const effectiveShiftEndMins = isAfternoonLeave
-    ? (parseTimeStrToMinutes(shift.firstHalfEnd) ?? 12 * 60)
+    ? normalizeOvernightMinute(parseTimeStrToMinutes(shift.firstHalfEnd) ?? 12 * 60, shiftStartMins, shiftEndMins)
     : shiftEndMins;
 
   const allowLateMins = shift.allowLateMinutes ?? 5;
@@ -511,9 +690,35 @@ export function calculateUnifiedDayAttendance(params: {
     let baseWorkDay = shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
     let standardMinutes = shift.singlePunchCounted ? Math.round(targetMinutes / 2) : 0;
 
+    // Liên kết trực tiếp đơn nghỉ nửa ngày (Sáng/Chiều) với khung giờ ca:
+    // - Nghỉ phép có lương Buổi chiều + có Vào sáng nhưng thiếu Ra trưa -> chốt Ra theo mốc kết thúc ca sáng (firstHalfEnd)
+    // - Nghỉ phép có lương Buổi sáng + có Ra chiều nhưng thiếu Vào trưa -> chốt Vào theo mốc bắt đầu ca chiều (secondHalfStart)
     if (approvedLeave && approvedLeave.isPaidLeave) {
-      baseWorkDay = Math.min(1 * baseWorkCoeff, baseWorkDay + approvedLeave.workWeight);
-      standardMinutes = Math.min(targetMinutes, standardMinutes + Math.round(targetMinutes * approvedLeave.workWeight));
+      const halfTarget = targetMinutes * 0.5;
+      if (isAfternoonLeave && singleIn !== null && singleOut === null && singleIn < effectiveShiftEndMins) {
+        const attUnitSingle = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
+        let workedMorning = Math.max(0, effectiveShiftEndMins - singleIn);
+        if (attUnitSingle > 0 && workedMorning > 0) {
+          workedMorning = Math.floor(workedMorning / attUnitSingle) * attUnitSingle;
+        }
+        const morningDay = workedMorning >= halfTarget * 0.85 ? 0.5 * baseWorkCoeff : workedMorning >= halfTarget * 0.4 ? 0.25 * baseWorkCoeff : 0;
+        const morningStd = workedMorning >= halfTarget * 0.85 ? Math.round(halfTarget) : workedMorning;
+        baseWorkDay = Math.min(1 * baseWorkCoeff, morningDay + approvedLeave.workWeight);
+        standardMinutes = Math.min(targetMinutes, morningStd + Math.round(targetMinutes * approvedLeave.workWeight));
+      } else if (isMorningLeave && singleOut !== null && singleIn === null && singleOut > effectiveShiftStartMins) {
+        const attUnitSingle = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
+        let workedAfternoon = Math.max(0, Math.min(singleOut, effectiveShiftEndMins) - effectiveShiftStartMins);
+        if (attUnitSingle > 0 && workedAfternoon > 0) {
+          workedAfternoon = Math.floor(workedAfternoon / attUnitSingle) * attUnitSingle;
+        }
+        const afternoonDay = workedAfternoon >= halfTarget * 0.85 ? 0.5 * baseWorkCoeff : workedAfternoon >= halfTarget * 0.4 ? 0.25 * baseWorkCoeff : 0;
+        const afternoonStd = workedAfternoon >= halfTarget * 0.85 ? Math.round(halfTarget) : workedAfternoon;
+        baseWorkDay = Math.min(1 * baseWorkCoeff, afternoonDay + approvedLeave.workWeight);
+        standardMinutes = Math.min(targetMinutes, afternoonStd + Math.round(targetMinutes * approvedLeave.workWeight));
+      } else {
+        baseWorkDay = Math.min(1 * baseWorkCoeff, baseWorkDay + approvedLeave.workWeight);
+        standardMinutes = Math.min(targetMinutes, standardMinutes + Math.round(targetMinutes * approvedLeave.workWeight));
+      }
     }
 
     return {
@@ -658,6 +863,8 @@ export function groupEmployeePunchesByDayWithOvernight<T extends UnifiedPunchRec
   options?: {
     pairingMode?: PairingMode | string;
     nightShiftDates?: Set<string>;
+    shiftByDate?: Map<string, ShiftRuleConfig>;
+    approvedLeaveSessionByDate?: Map<string, string | null>;
   }
 ): Map<string, PairedPunchGroup<T>> {
   const byDate = new Map<string, T[]>();
@@ -678,9 +885,14 @@ export function groupEmployeePunchesByDayWithOvernight<T extends UnifiedPunchRec
     const nextDateStr = shiftVnDateString(dateStr, 1);
     const nextDayPunches = byDate.get(nextDateStr) || [];
 
+    const dayShift = options?.shiftByDate?.get(dateStr);
+    const nextShift = options?.shiftByDate?.get(nextDateStr);
     const paired = pairPunchesForDay(rawToday, nextDayPunches, {
-      pairingMode: options?.pairingMode,
+      pairingMode: dayShift?.pairingMode || options?.pairingMode,
       isNightShift: options?.nightShiftDates?.has(dateStr),
+      shift: dayShift,
+      nextShift,
+      approvedLeaveSession: options?.approvedLeaveSessionByDate?.get(dateStr),
     });
 
     if (paired.isNightShiftCrossDay && paired.effectiveOut) {

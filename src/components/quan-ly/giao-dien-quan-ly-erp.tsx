@@ -92,7 +92,7 @@ export interface HolidayItem {
 
 export const DEFAULT_HOLIDAYS_2026: HolidayItem[] = [
   { id: "h-01", code: "TET-DL", date: "01/01/2026", name: "Tết Dương Lịch 2026", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
-  { id: "h-02", code: "TET-ATTY", date: "16/02/2026", endDate: "20/02/2026", name: "Tết Nguyên Đán (Ất Tỵ)", days: 5, rate: "300% (Ngày lễ)", type: "Luật định" },
+  { id: "h-02", code: "TET-BNGO", date: "16/02/2026", endDate: "20/02/2026", name: "Tết Nguyên Đán (Bính Ngọ)", days: 5, rate: "300% (Ngày lễ)", type: "Luật định" },
   { id: "h-03", code: "GTO-HV", date: "26/04/2026", name: "Giỗ Tổ Hùng Vương (10/3 ÂL)", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
   { id: "h-03b", code: "BU-GTO", date: "27/04/2026", name: "Nghỉ bù Giỗ Tổ Hùng Vương (Thứ Hai)", days: 1, rate: "300% (Ngày lễ)", type: "Nghỉ bù" },
   { id: "h-04", code: "LE-30-4", date: "30/04/2026", name: "Giải phóng Miền Nam", days: 1, rate: "300% (Ngày lễ)", type: "Luật định" },
@@ -2968,7 +2968,7 @@ export default function ErpManagementView({
                     <div className="flex items-center gap-2">
                       <UsersThree size={16} weight="duotone" className="text-emerald-600 dark:text-emerald-400" />
                       <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                        Danh sách Nhân sự đang giữ chức vụ: <span className="text-amber-600 dark:text-amber-400">"{selectedPosition}"</span>
+                        Danh sách Nhân sự đang giữ chức vụ: <span className="text-amber-600 dark:text-amber-400">&ldquo;{selectedPosition}&rdquo;</span>
                       </h4>
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         {assignedEmployeesToPosition.length} nhân sự
@@ -3149,7 +3149,7 @@ export default function ErpManagementView({
                         <UserPlus size={24} weight="duotone" />
                       </div>
                       <h5 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        Chưa có nhân sự nào giữ chức danh "{selectedPosition || "này"}"
+                        Chưa có nhân sự nào giữ chức danh &ldquo;{selectedPosition || "này"}&rdquo;
                       </h5>
                       <p className="text-[11px] text-slate-400 dark:text-slate-500 max-w-sm mb-4">
                         Hiện tại chưa có nhân sự nào được phân bổ chức danh này. Bạn có thể phân bổ trực tiếp nhân sự từ danh sách toàn công ty hoặc điều chuyển từ chức danh khác.
@@ -3479,7 +3479,7 @@ export default function ErpManagementView({
                   <div className="flex items-center gap-2">
                     <UsersThree size={16} weight="duotone" className="text-teal-600 dark:text-teal-400" />
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                      Danh sách Nhân sự trực thuộc: <span className="text-teal-600 dark:text-teal-400">"{deptNameInput}"</span>
+                      Danh sách Nhân sự trực thuộc: <span className="text-teal-600 dark:text-teal-400">&ldquo;{deptNameInput}&rdquo;</span>
                     </h4>
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
                       {assignedEmployeesToDept.length} nhân sự
@@ -5230,7 +5230,7 @@ export default function ErpManagementView({
                       </label>
                       <input
                         type="text"
-                        placeholder="VD: TET-ATTY"
+                        placeholder="VD: TET-BNGO"
                         value={holidayFormCode}
                         onChange={(e) => setHolidayFormCode(e.target.value.toUpperCase())}
                         className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-bold uppercase text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
@@ -5244,7 +5244,7 @@ export default function ErpManagementView({
                       </label>
                       <input
                         type="text"
-                        placeholder="Ví dụ: Tết Nguyên Đán (Ất Tỵ)..."
+                        placeholder="Ví dụ: Tết Nguyên Đán (Bính Ngọ)..."
                         value={holidayFormName}
                         onChange={(e) => setHolidayFormName(e.target.value)}
                         required
@@ -5518,7 +5518,7 @@ export default function ErpManagementView({
               </div>
               <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
                 <p className="font-semibold text-slate-800 dark:text-slate-200">Màn hình QR Chấm Công (Dynamic Anti-Fraud QR)</p>
-                <p className="text-[11px] text-slate-400 mt-1">Mã QR đổi mới 8s/lần • Chống gian lận vị trí & chụp ảnh từ xa</p>
+                <p className="text-[11px] text-slate-400 mt-1">Mã QR đổi mới 5s/lần • Chống gian lận vị trí & chụp ảnh từ xa</p>
               </div>
             </div>
             <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -5729,7 +5729,7 @@ export default function ErpManagementView({
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     <span>Phân bổ & Bổ nhiệm Nhân sự</span>
-                    <span className="text-amber-600 dark:text-amber-400">"{selectedPosition}"</span>
+                    <span className="text-amber-600 dark:text-amber-400">&ldquo;{selectedPosition}&rdquo;</span>
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Chọn nhân sự từ danh sách toàn công ty để bổ nhiệm hoặc điều chuyển chức danh.

@@ -56,7 +56,7 @@ export default function RootLayout({
                 try {
                   var saved = localStorage.getItem('theme');
                   var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (saved === 'dark' || (!saved && prefersDark) || (saved === 'system' && prefersDark)) {
+                  if (saved === 'dark' || (saved === 'system' && prefersDark)) {
                     document.documentElement.classList.add('dark');
                     document.documentElement.style.colorScheme = 'dark';
                   } else {

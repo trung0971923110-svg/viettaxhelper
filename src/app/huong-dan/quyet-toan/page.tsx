@@ -34,14 +34,23 @@ export default function TaxSettlementGuidePage() {
   return (
     <div className="max-w-4xl mx-auto py-6 sm:py-8 px-3.5 sm:px-6 space-y-5 sm:space-y-6 pb-28 sm:pb-12">
       {/* Breadcrumbs & Navigation */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/du-phong-thue"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 transition-all shadow-2xs"
-        >
-          <ArrowLeft size={14} className="shrink-0" />
-          <span>Quay lại Bộ tính Quyết toán</span>
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/huong-dan"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 transition-all shadow-2xs"
+          >
+            <ArrowLeft size={14} className="shrink-0" />
+            <span>Quay lại Hướng dẫn</span>
+          </Link>
+          <Link
+            href="/du-phong-thue"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 transition-all shadow-2xs"
+          >
+            <Calculator size={14} className="shrink-0" />
+            <span>Bộ tính Quyết toán</span>
+          </Link>
+        </div>
         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
           Cẩm nang Quyết toán Thuế TNCN &bull; Luật Quản lý thuế số 38/2019/QH14
         </span>

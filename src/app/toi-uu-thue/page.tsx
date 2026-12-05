@@ -203,6 +203,17 @@ export default function TaxOptimizationPage() {
 
   // Tự động tải và áp dụng mức lương thực tế theo tháng của nhân viên từ ERP
   const [actualEmployeeSalary, setActualEmployeeSalary] = useState<number>(12000000);
+  const [eqInput, setEqInput] = useState<AnnualEqualizerInput>({
+    baseMonthlySalary: 12000000,
+    region: "I" as Region,
+    dependents: 0,
+    period: "H1_2026" as Period,
+    thirteenthMonthBonus: 12000000,
+    performanceBonus: 0,
+    bonusMonth: 12,
+    secondaryIncome: 0,
+    secondaryTaxWithheld: 0,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -901,9 +912,6 @@ export default function TaxOptimizationPage() {
   // ============================================================================
   // STATE 3: DỰ PHÓNG CÂN BẰNG QUYẾT TOÁN NĂM (Mặc định 35Tr + Thưởng Tết)
   // ============================================================================
-  const [eqInput, setEqInput] = useState<AnnualEqualizerInput>(
-    EQUALIZER_PRESETS.BONUS_1M
-  );
   const [selectedEqPreset, setSelectedEqPreset] = useState<
     "1M" | "3M" | "EVEN" | "CUSTOM"
   >("1M");
@@ -3120,7 +3128,7 @@ export default function TaxOptimizationPage() {
                           Thực nhận tăng +{formatVND(actualNetGain * 12)} / năm
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl leading-relaxed">
-                          Dù thuế TNCN = <strong>0 đ</strong> (nhờ {resInput.dependents} NPT), việc bóc tách phụ cấp theo TT 59/2015/TT-BLĐTBXH giúp không phải trích đóng 10.5% BHXH cho phần phụ cấp, đưa số tiền thực nhận hàng tháng từ <strong>{formatVND(resResult.netIncomeBefore)}</strong> lên <strong>{formatVND(resResult.netIncomeAfter)}</strong> (+{formatVND(actualNetGain)} đ/tháng)!
+                          Dù thuế TNCN = <strong>0 đ</strong> (nhờ {resInput.dependents} NPT), việc bóc tách phụ cấp theo TT 59/2015/TT-BLĐTBXH giúp không phải trích đóng 10.5% BHXH cho phần phụ cấp, đưa số tiền thực nhận hàng tháng từ <strong>{formatVND(resResult.netIncomeBefore)}</strong> lên <strong>{formatVND(resResult.netIncomeAfter)}</strong> (+{formatVND(actualNetGain)}/tháng)!
                         </p>
                       </>
                     ) : (
@@ -3708,7 +3716,7 @@ export default function TaxOptimizationPage() {
               {/* Kết luận & Kiến nghị */}
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-800 dark:text-slate-200">
                 <span className="font-bold text-emerald-800 dark:text-emerald-400">KẾT LUẬN & KIẾN NGHỊ: </span>
-                Phương án tối ưu giúp người lao động gia tăng thu nhập thực nhận thêm <b>+{formatVND(resResult.monthlySavings)} đ/tháng</b> (+{formatVND(resResult.annualSavings)} đ/năm, tương đương giảm thuế suất thực tế từ {resResult.effectiveTaxRateBefore}% xuống {resResult.effectiveTaxRateAfter}%) trong khi <b>ngân sách chi trả của Doanh nghiệp hoàn toàn không phát sinh thêm bất kỳ chi phí nào (Chênh lệch: 0 đ)</b>. Kính trình Ban Tổng Giám đốc phê duyệt ban hành Quy chế chi tiêu nội bộ để áp dụng chính thức.
+                Phương án tối ưu giúp người lao động gia tăng thu nhập thực nhận thêm <b>+{formatVND(resResult.monthlySavings)}/tháng</b> (+{formatVND(resResult.annualSavings)}/năm, tương đương giảm thuế suất thực tế từ {resResult.effectiveTaxRateBefore}% xuống {resResult.effectiveTaxRateAfter}%) trong khi <b>ngân sách chi trả của Doanh nghiệp hoàn toàn không phát sinh thêm bất kỳ chi phí nào (Chênh lệch: 0 đ)</b>. Kính trình Ban Tổng Giám đốc phê duyệt ban hành Quy chế chi tiêu nội bộ để áp dụng chính thức.
               </div>
 
               {/* Chữ ký 3 bên */}
@@ -5236,14 +5244,14 @@ export default function TaxOptimizationPage() {
                   <div className="flex items-center justify-between flex-wrap gap-1">
                     <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                       <Scale size={12} className="text-emerald-500 shrink-0" />
-                      <span>QUYẾT TOÁN CẢ NĂM</span>
+                      <span>THUẾ PHẢI NỘP CẢ NĂM</span>
                     </span>
                     <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded border ${
                       eqResult.isRefund
                         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                         : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800"
                     }`}>
-                      {eqResult.isRefund ? "Hoàn trả" : "Nộp thêm"}
+                      {eqResult.isRefund ? "Dự kiến hoàn thuế" : "Cần nộp thêm"}
                     </span>
                   </div>
                   <p className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">

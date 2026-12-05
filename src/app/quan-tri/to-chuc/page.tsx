@@ -771,14 +771,6 @@ function AdminOrganizationContent() {
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-emerald-600" : ""}`} />
               <span>Làm mới</span>
             </button>
-
-            <button
-              onClick={() => handleOpenCreateUser()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition-all shadow-sm"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>+ Thêm nhân sự mới</span>
-            </button>
           </div>
         </div>
 
@@ -1760,10 +1752,13 @@ function AdminOrganizationContent() {
                     onChange={(e) => setNewUserForm({ ...newUserForm, department: e.target.value })}
                     className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.name}>{d.name}</option>
-                    ))}
-                    <option value="Ban Giám Đốc">Ban Giám Đốc</option>
+                    {departments.length > 0 ? (
+                      departments.map((d) => (
+                        <option key={d.id} value={d.name}>{d.name}</option>
+                      ))
+                    ) : (
+                      <option value="Ban Giám Đốc">Ban Giám Đốc</option>
+                    )}
                   </select>
                 </div>
 

@@ -1055,7 +1055,11 @@ export default function AnnouncementsPage() {
 
       {/* 3. MODAL XEM CHI TIẾT THÔNG BÁO (Shadcn Dialog style) */}
       {selectedAnn && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
             {/* Header modal */}
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1230,7 +1234,11 @@ export default function AnnouncementsPage() {
 
       {/* 4. MODAL TẠO / SỬA THÔNG BÁO (DÀNH CHO ADMIN) */}
       {isEditorOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
           <form
             onSubmit={handleSubmitForm}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150"
@@ -1381,14 +1389,14 @@ export default function AnnouncementsPage() {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between gap-3 mb-1">
                     <label className="block font-semibold text-slate-700 dark:text-slate-300">
                       Tài liệu đính kèm (PDF/Drive)
                     </label>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       <UploadSimple size={12} weight="bold" />
                       <span>Chọn file từ máy</span>
@@ -1533,7 +1541,11 @@ export default function AnnouncementsPage() {
       )}
       {/* MODAL XEM CHI TIẾT SỰ KIỆN DOANH NGHIỆP */}
       {selectedEvent && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
             {/* Header modal sự kiện */}
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1610,7 +1622,11 @@ export default function AnnouncementsPage() {
 
       {/* 5. MODAL TOÀN BỘ LỊCH TRÌNH & SỰ KIỆN DOANH NGHIỆP THÁNG 11/2026 */}
       {isEventScheduleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
             {/* Header modal */}
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">

@@ -49,7 +49,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import Decimal from "decimal.js";
-import { calculateAllowances } from "@/lib/tinh-thue/tinh-phu-cap";
+import { calculateAllowancesForPayroll } from "@/lib/tinh-thue/tinh-phu-cap";
 
 export default function TaxCalculatorGrossNetPage() {
   const { user, isAdmin, isSuperAdmin, isAccountant, isDeptHead } = useAuth();
@@ -73,6 +73,10 @@ export default function TaxCalculatorGrossNetPage() {
   const [copiedNet, setCopiedNet] = useState(false);
   const [copiedJournal, setCopiedJournal] = useState(false);
   const [showSettlementGuide, setShowSettlementGuide] = useState(false);
+  const [showAllBrackets, setShowAllBrackets] = useState(false);
+  const [region, setRegion] = useState<Region>("I");
+  const [insuranceMode, setInsuranceMode] = useState<"actual" | "custom">("actual");
+  const [customInsuranceSalary, setCustomInsuranceSalary] = useState<number>(TAX_RULES.BASE_SALARY);
 
   // Tự động đề xuất mức lương thỏa thuận & công tháng hiện tại của nhân viên đang đăng nhập
   const [suggestedEmployee, setSuggestedEmployee] = useState<{
@@ -208,10 +212,6 @@ export default function TaxCalculatorGrossNetPage() {
       console.error("Failed to copy journal", err);
     }
   };
-  const [showAllBrackets, setShowAllBrackets] = useState(false);
-  const [region, setRegion] = useState<Region>("I");
-  const [insuranceMode, setInsuranceMode] = useState<"actual" | "custom">("actual");
-  const [customInsuranceSalary, setCustomInsuranceSalary] = useState<number>(TAX_RULES.BASE_SALARY);
 
   // Phụ cấp 3 nhóm theo Luật Thuế TNCN & BHXH Việt Nam (2026)
   const [allowances, setAllowances] = useState<Record<string, number>>({
@@ -291,15 +291,8 @@ export default function TaxCalculatorGrossNetPage() {
       const otTaxableD = otNormalTaxableD.plus(otWeekendTaxableD).plus(otHolidayTaxableD);
       const otExemptD = totalOTAmtD.minus(otTaxableD);
 
-      // 2. Tính phụ cấp bóc tách 3 nhóm
-      const nonHousingTaxableEstimate =
-        (allowances.ATTENDANCE || 0) +
-        (allowances.RESPONSIBILITY || 0) +
-        (allowances.SENIORITY || 0) +
-        (allowances.CHILD_CARE || 0);
-      const otherTaxableIncome = baseGrossD.plus(otTaxableD).plus(nonHousingTaxableEstimate).toNumber();
-
-      const alwRes = calculateAllowances(allowances, otherTaxableIncome);
+      // 2. Tính phụ cấp bóc tách 3 nhóm (2 bước: tách các phụ cấp chịu thuế trước để tính trần nhà ở 15%)
+      const alwRes = calculateAllowancesForPayroll(allowances, baseGrossD.plus(otTaxableD).toNumber());
       const totalAllowancesD = new Decimal(alwRes.totalAmount);
       const exemptAllowancesD = new Decimal(alwRes.totalTaxExempt);
       const taxableAllowancesD = new Decimal(alwRes.totalTaxable);
@@ -544,7 +537,7 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
       {/* 2. KHỐI NHẬP LIỆU & CẤU HÌNH (HÀNG TRÊN: NHẬP LIỆU BÊN TRÁI, PHỤ CẤP BÊN PHẢI) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch mb-6 print:hidden">
         {/* CỘT TRÁI: FORM THÔNG SỐ LƯƠNG & GIẢM TRỪ THỎA THUẬN (6 CỘT) */}
-        <div className="lg:col-span-6 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 flex flex-col justify-between">
+        <div className="lg:col-span-6 min-w-0 bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-xs space-y-4 flex flex-col justify-between">
           <div className="space-y-3.5">
             <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
               <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
@@ -674,7 +667,7 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
 
           {/* Trường 2: Số người phụ thuộc & Vùng lương */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center justify-between mb-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
@@ -734,14 +727,14 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 <span className="inline-flex items-center gap-1">
                   <MapPin size={13} weight="bold" className="text-emerald-600 dark:text-emerald-400" />
                   Vùng lương (Trần BHTN):
                 </span>
               </label>
-              <RegionSelector value={region} onChange={setRegion} />
+              <RegionSelector value={region} onChange={setRegion} shortLabel />
               <p className="text-[10px] text-slate-400 mt-1">Trần: {formatVND(TAX_RULES.REGIONAL_MIN_WAGE[region] * 20)}</p>
             </div>
           </div>
@@ -1812,7 +1805,7 @@ Xem chi tiết tại: ${typeof window !== "undefined" ? window.location.href : "
                         <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
                           <Scales size={16} weight="bold" className="text-slate-700 dark:text-slate-300" />
                           <span>Tiến trình bậc thuế:</span>
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-[11px] font-mono font-bold shadow-2xs">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white dark:bg-slate-700 dark:text-slate-100 border border-slate-700/80 dark:border-slate-600 text-[11px] font-mono font-bold shadow-2xs">
                             {maxActiveBracket > 0
                               ? `Đang chạm Bậc ${maxActiveBracket} (Thuế suất biên ${Math.round(TAX_RULES.BRACKETS_7[maxActiveBracket - 1].rate * 100)}%)`
                               : "Miễn thuế TNCN (0%)"}

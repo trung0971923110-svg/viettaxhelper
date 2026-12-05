@@ -36,6 +36,18 @@ export default function MainContainer({ children }: { children: React.ReactNode 
     return null;
   }
 
+  const isKioskPage =
+    pathname === "/quan-tri/diem-quet-qr" ||
+    pathname.startsWith("/admin/qr-kiosk");
+
+  if (isKioskPage) {
+    return (
+      <main className="flex-1 flex flex-col w-full max-w-full min-w-0 min-h-screen p-0 m-0 overflow-x-hidden">
+        {children}
+      </main>
+    );
+  }
+
   const isFullScreenPage =
     pathname === "/quan-ly-nhan-su" || pathname.startsWith("/quan-ly-nhan-su");
 
@@ -54,7 +66,7 @@ export default function MainContainer({ children }: { children: React.ReactNode 
 
   return (
     <main
-      className={`flex-1 flex flex-col w-full mx-auto px-2 min-[360px]:px-2.5 sm:px-4 lg:px-6 2xl:px-8 3xl:px-10 pt-2.5 sm:pt-4 ${
+      className={`flex-1 flex flex-col w-full mx-auto overflow-x-hidden px-2 min-[360px]:px-2.5 sm:px-4 lg:px-6 2xl:px-8 3xl:px-10 pt-2.5 sm:pt-4 ${
         isAccountBelowAdmin ? "pb-24 lg:pb-6" : "pb-20 md:pb-4"
       }`}
     >

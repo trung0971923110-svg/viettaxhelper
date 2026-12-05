@@ -399,7 +399,7 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
               </label>
               <input
                 type="text"
-                placeholder="VD: TET-ATTY"
+                placeholder="VD: TET-BNGO"
                 value={formCode}
                 onChange={(e) => setFormCode(e.target.value.toUpperCase())}
                 className="h-8.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono font-bold uppercase text-xs focus:ring-2 focus:ring-emerald-500 outline-none shadow-2xs"
@@ -413,7 +413,7 @@ export default function TabKhaiBaoNgayLe({ onShowToast }: TabKhaiBaoNgayLeProps)
               </label>
               <input
                 type="text"
-                placeholder="VD: Tết Nguyên Đán (Ất Tỵ 2026)"
+                placeholder="VD: Tết Nguyên Đán (Bính Ngọ 2026)"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 className="h-8.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold text-xs focus:ring-2 focus:ring-emerald-500 outline-none shadow-2xs"

@@ -49,7 +49,6 @@ export function grossToNetDecimal(input: SalaryInput): SalaryResult {
   const taxableIncomeD = Decimal.max(0, preTaxIncomeD.minus(totalDeductionD));
 
   // 7. Áp biểu thuế lũy tiến từng phần 5 bậc
-  let remainingTaxableD = taxableIncomeD;
   let totalTaxD = new Decimal(0);
   const brackets: TaxBracketDetail[] = [];
 

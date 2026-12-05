@@ -16,8 +16,12 @@ export default function MobileBottomNav() {
   const pathname = usePathname();
   const { user, isAdmin, isSuperAdmin } = useAuth();
 
-  // Ẩn thanh bottom nav trên trang đăng nhập
-  const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
+  // Ẩn thanh bottom nav trên trang đăng nhập và màn hình Kiosk QR
+  const isLoginPage =
+    pathname === "/dang-nhap" ||
+    pathname === "/login" ||
+    pathname === "/quan-tri/diem-quet-qr" ||
+    pathname.startsWith("/admin/qr-kiosk");
   if (isLoginPage) return null;
 
   // Thanh điều hướng đáy dành cho tài khoản dưới admin (hoặc tất cả nhân sự trên điện thoại & tablet)

@@ -9,7 +9,9 @@ export default function Footer() {
     pathname === "/dang-nhap" ||
     pathname === "/login" ||
     pathname === "/quan-ly-nhan-su" ||
-    pathname.startsWith("/quan-ly-nhan-su")
+    pathname.startsWith("/quan-ly-nhan-su") ||
+    pathname === "/quan-tri/diem-quet-qr" ||
+    pathname.startsWith("/admin/qr-kiosk")
   ) {
     return null;
   }

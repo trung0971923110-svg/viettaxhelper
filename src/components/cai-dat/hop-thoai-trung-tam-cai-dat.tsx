@@ -176,6 +176,11 @@ export default function SettingsCenterModal({
   const [attendanceReminder, setAttendanceReminder] = useState(true);
   const [clearingCache, setClearingCache] = useState(false);
 
+  // Form states - Giao diện & Mật độ dữ liệu
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("light");
+  const [compactDensity, setCompactDensity] = useState(false);
+  const [monoNumbers, setMonoNumbers] = useState(true);
+
   // Load General Settings from LocalStorage
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -312,11 +317,6 @@ export default function SettingsCenterModal({
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [soundNotifications, setSoundNotifications] = useState(true);
   const [popupAttendanceNotice, setPopupAttendanceNotice] = useState(true);
-
-  // Form states - Giao diện & Mật độ dữ liệu
-  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("light");
-  const [compactDensity, setCompactDensity] = useState(false);
-  const [monoNumbers, setMonoNumbers] = useState(true);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -2509,11 +2509,11 @@ export default function SettingsCenterModal({
       </div>
 
       {/* FLOATING TOAST NOTIFICATIONS */}
-      <div className="fixed top-16 right-4 sm:right-6 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      <div className="fixed bottom-5 right-4 sm:right-6 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl shadow-lg border backdrop-blur-md animate-in slide-in-from-top-4 duration-150 ${
+            className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl shadow-lg border backdrop-blur-md animate-in slide-in-from-bottom-4 duration-150 ${
               toast.type === "success"
                 ? "bg-emerald-50/95 dark:bg-emerald-950/90 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100"
                 : toast.type === "error"

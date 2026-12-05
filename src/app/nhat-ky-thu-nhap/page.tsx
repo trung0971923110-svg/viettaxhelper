@@ -48,6 +48,18 @@ export default function IncomeJournalPage() {
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [activeMonth, setActiveMonth] = useState<number>(() => new Date().getMonth() + 1);
 
+  const initEntries = () => {
+    setEntries(
+      Array.from({ length: 12 }, (_, i) => ({
+        month: i + 1,
+        salary: 0,
+        bonus: 0,
+        overtime: 0,
+        other: 0,
+      }))
+    );
+  };
+
   // Khởi tạo hoặc nạp từ localStorage
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -64,18 +76,6 @@ export default function IncomeJournalPage() {
     }
     initEntries();
   }, []);
-
-  const initEntries = () => {
-    setEntries(
-      Array.from({ length: 12 }, (_, i) => ({
-        month: i + 1,
-        salary: 0,
-        bonus: 0,
-        overtime: 0,
-        other: 0,
-      }))
-    );
-  };
 
   const updateEntry = (index: number, field: keyof JournalEntry, value: number) => {
     setEntries((prev) => {

@@ -1,3 +1,6 @@
+import { calculateDeductions } from "../tinh-thue/khoan-giam-tru";
+import { calculateProgressiveTax } from "../tinh-thue/bac-thue";
+
 export function calculateSettlement(
   totalAnnualIncome: number,
   totalInsurancePaid: number,
@@ -5,9 +8,6 @@ export function calculateSettlement(
   dependents: number,
   monthsWorked: number = 12
 ) {
-  const { calculateDeductions } = require('../tax/deductions');
-  const { calculateProgressiveTax } = require('../tax/tax-brackets');
-
   const deductions = calculateDeductions(dependents).totalDeduction * monthsWorked;
   const annualTaxableIncome = Math.max(0, totalAnnualIncome - totalInsurancePaid - deductions);
   

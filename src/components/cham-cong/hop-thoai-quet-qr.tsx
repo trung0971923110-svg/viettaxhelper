@@ -173,7 +173,7 @@ export default function QrScannerModal({
       .catch(() => {});
   }, [isOpen]);
   const gpsStatusRef = useRef(gpsStatus);
-  gpsStatusRef.current = gpsStatus;
+  const [hasClientLocation, setHasClientLocation] = useState<boolean>(() => Boolean(lastKnownGoodLocation));
   const clientLocationRef = useRef<{
     latitude: number;
     longitude: number;
@@ -199,19 +199,24 @@ export default function QrScannerModal({
 
   // Đồng bộ props và state động vào Refs để tránh re-render trigger lại lifecycle máy ảnh
   const employeesRef = useRef(employees);
-  employeesRef.current = employees;
   const currentUserRef = useRef(currentUser);
-  currentUserRef.current = currentUser;
   const selectedEmpIdRef = useRef(selectedEmpId);
-  selectedEmpIdRef.current = selectedEmpId;
   const onAttendanceSuccessRef = useRef(onAttendanceSuccess);
-  onAttendanceSuccessRef.current = onAttendanceSuccess;
   const isOpenRef = useRef(isOpen);
-  isOpenRef.current = isOpen;
+
+  useEffect(() => {
+    gpsStatusRef.current = gpsStatus;
+    employeesRef.current = employees;
+    currentUserRef.current = currentUser;
+    selectedEmpIdRef.current = selectedEmpId;
+    onAttendanceSuccessRef.current = onAttendanceSuccess;
+    isOpenRef.current = isOpen;
+  });
 
   // Cờ kiểm soát trạng thái khởi động & vòng lặp quét
   const isStartingRef = useRef<boolean>(false);
   const scanLoopRef = useRef<() => void>(() => {});
+  const startCameraRef = useRef<(facing?: "environment" | "user") => Promise<void>>(() => Promise.resolve());
   const handleTokenScannedRef = useRef<(token: string) => Promise<void>>(() => Promise.resolve());
 
   // Khóa chống quét nhiều lần liên tiếp & chống phát âm thanh tút tút dồn dập
@@ -402,6 +407,7 @@ export default function QrScannerModal({
         };
         clientLocationRef.current = coords;
         lastKnownGoodLocation = coords;
+        setHasClientLocation(true);
         setGpsAccuracy(acc);
         setGpsStatus("ready");
         setIsWifiActive(true);
@@ -626,7 +632,7 @@ export default function QrScannerModal({
             setScanDetected(false);
             isScanningLockedRef.current = false;
             // Chuyển sang Camera Trước để quét FaceID chính chủ
-            startCamera("user");
+            startCameraRef.current("user");
             return;
           }
 
@@ -802,7 +808,9 @@ export default function QrScannerModal({
   }, [challengeSession, isProcessing, captureFaceSelfie, playBeep, stopCamera]);
 
   // Luôn cập nhật ref cho handleTokenScanned
-  handleTokenScannedRef.current = handleTokenScanned;
+  useEffect(() => {
+    handleTokenScannedRef.current = handleTokenScanned;
+  });
 
   // Khởi động Camera với luồng Native siêu mượt 60fps kết hợp bộ giải mã kép (BarcodeDetector + jsQR + ZXing)
   const startCamera = useCallback(async (facing: "environment" | "user" = "environment") => {
@@ -1092,6 +1100,10 @@ export default function QrScannerModal({
   }, [stopCamera]);
 
   // Hành động 1: Quét khuôn mặt lại (Chuyển về Page 2 - Camera FaceID)
+  useEffect(() => {
+    startCameraRef.current = startCamera;
+  }, [startCamera]);
+
   const handleRetryFace = useCallback(() => {
     setFaceErrorDetails(null);
     setErrorMessage(null);
@@ -1247,6 +1259,7 @@ export default function QrScannerModal({
               };
               clientLocationRef.current = coords;
               lastKnownGoodLocation = coords;
+              setHasClientLocation(true);
               setGpsAccuracy(acc);
               setGpsStatus("ready");
               setIsWifiActive(true);
@@ -1644,7 +1657,7 @@ export default function QrScannerModal({
               </button>
 
               {/* BIỂU TƯỢNG ICON ĐÃ BẬT VỊ TRÍ & WI-FI Ở GÓC TRÊN CÙNG NGAY BÊN DƯỚI MỤC GPS */}
-              {(isWifiActive || gpsStatus === "ready" || clientLocationRef.current) && (
+              {(isWifiActive || gpsStatus === "ready" || hasClientLocation) && (
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-emerald-500/50 text-emerald-400 shadow-md shadow-black/60 animate-in fade-in duration-200 select-none"
                   title="Trạng thái kết nối: Wi-Fi & Vị trí GPS"
@@ -1654,10 +1667,10 @@ export default function QrScannerModal({
                       <Wifi className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                   )}
-                  {isWifiActive && (gpsStatus === "ready" || clientLocationRef.current) && (
+                  {isWifiActive && (gpsStatus === "ready" || hasClientLocation) && (
                     <span className="w-px h-2.5 bg-white/20" />
                   )}
-                  {(gpsStatus === "ready" || clientLocationRef.current) && (
+                  {(gpsStatus === "ready" || hasClientLocation) && (
                     <div className="flex items-center gap-1" title="Đã bật Vị trí GPS">
                       <MapPin className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
@@ -1691,7 +1704,7 @@ export default function QrScannerModal({
           </div>
 
           {/* CẢNH BÁO CHƯA BẬT WI-FI: Chỉ hiển thị khi thiết bị thực sự chưa bật Wi-Fi và GPS chưa sẵn sàng. Khi đã bật Wi-Fi và định vị thì ẩn hoàn toàn 100% */}
-          {!isWifiActive && gpsStatus !== "ready" && !clientLocationRef.current && (
+          {!isWifiActive && gpsStatus !== "ready" && !hasClientLocation && (
             <div className="w-full max-w-sm px-3.5 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-emerald-500/40 text-emerald-200 flex items-center justify-between gap-2 shadow-xl animate-in fade-in duration-200">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-7 h-7 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0 text-emerald-400">
@@ -2346,11 +2359,11 @@ export default function QrScannerModal({
                   {challengeSession ? "XÁC THỰC KHUÔN MẶT CHƯA THÀNH CÔNG" : "QUÉT MÃ QR CHƯA THÀNH CÔNG"}
                 </span>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {faceErrorDetails.employeeName || challengeSession?.employeeName || currentUserRef.current?.full_name || "Nhân viên"}
+                  {faceErrorDetails.employeeName || challengeSession?.employeeName || currentUser?.full_name || "Nhân viên"}
                 </h3>
-                {(faceErrorDetails.employeeCode || challengeSession?.employeeCode || currentUserRef.current?.employee_code) && (
+                {(faceErrorDetails.employeeCode || challengeSession?.employeeCode || currentUser?.employee_code) && (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Mã NV: <strong className="text-slate-700 dark:text-slate-200">{faceErrorDetails.employeeCode || challengeSession?.employeeCode || currentUserRef.current?.employee_code}</strong>
+                    Mã NV: <strong className="text-slate-700 dark:text-slate-200">{faceErrorDetails.employeeCode || challengeSession?.employeeCode || currentUser?.employee_code}</strong>
                     {faceErrorDetails.department || challengeSession?.department ? ` • ${faceErrorDetails.department || challengeSession?.department}` : ""}
                   </p>
                 )}

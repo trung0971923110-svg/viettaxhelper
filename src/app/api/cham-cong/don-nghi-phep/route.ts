@@ -40,6 +40,13 @@ function getAffectedMonths(fromDate: string, toDate: string): string[] {
   return Array.from(new Set([startMonth, endMonth])).filter((m) => /^\d{4}-\d{2}$/.test(m));
 }
 
+function isSessionOverlapping(sessionA?: string | null, sessionB?: string | null): boolean {
+  const a = (sessionA || "Cả ngày").trim();
+  const b = (sessionB || "Cả ngày").trim();
+  if (a === "Cả ngày" || b === "Cả ngày") return true;
+  return a === b;
+}
+
 export async function GET(request: Request) {
   const user = await extractUserFromRequest(request);
   if (!user) {
@@ -261,6 +268,36 @@ export async function POST(request: Request) {
           { status: 423 }
         );
       }
+    }
+
+    const editingId = parsedCreate.data.id;
+    const allExistingLeaves = await getLeaveRecords();
+    const overlappingLeave = allExistingLeaves.find((existing) => {
+      if (editingId && existing.id === editingId) return false;
+      const sameEmp =
+        existing.employee_id === empId ||
+        (Boolean(empCode) &&
+          existing.employee_code?.toUpperCase() === empCode.toUpperCase());
+      if (!sameEmp) return false;
+
+      const st = (existing.status || "").toLowerCase();
+      if (st === "rejected" || st === "từ chối") return false;
+
+      const existingFrom = existing.from_date;
+      const existingTo = existing.to_date || existing.from_date;
+      const dateOverlaps = existingFrom <= toDate && existingTo >= fromDate;
+      if (!dateOverlaps) return false;
+
+      return isSessionOverlapping(existing.session, session);
+    });
+
+    if (overlappingLeave) {
+      return NextResponse.json(
+        {
+          error: `Đã tồn tại đơn nghỉ [${overlappingLeave.leave_type}] (${overlappingLeave.session || "Cả ngày"}) cho nhân viên này trong khoảng ${overlappingLeave.from_date}${overlappingLeave.to_date && overlappingLeave.to_date !== overlappingLeave.from_date ? ` → ${overlappingLeave.to_date}` : ""}. Không thể tạo trùng buổi!`,
+        },
+        { status: 409 }
+      );
     }
 
     const leaveType = parsedCreate.data.leave_type.toUpperCase();

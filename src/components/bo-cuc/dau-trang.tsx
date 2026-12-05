@@ -51,9 +51,16 @@ export default function Header() {
 
   useEffect(() => {
     setMounted(true);
-    document.documentElement.classList.remove("dark");
     try {
-      localStorage.removeItem("theme");
+      const saved = localStorage.getItem("theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (saved === "dark" || (saved === "system" && prefersDark)) {
+        document.documentElement.classList.add("dark");
+        document.documentElement.style.colorScheme = "dark";
+      } else {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.style.colorScheme = "light";
+      }
     } catch {}
   }, []);
 
@@ -168,7 +175,11 @@ export default function Header() {
 
   const isToolsActive = advancedTools.some((t) => isActive(t.href));
 
-  const isLoginPage = pathname === "/dang-nhap" || pathname === "/login";
+  const isLoginPage =
+    pathname === "/dang-nhap" ||
+    pathname === "/login" ||
+    pathname === "/quan-tri/diem-quet-qr" ||
+    pathname?.startsWith("/admin/qr-kiosk");
   if (isLoginPage) {
     return null;
   }
@@ -176,31 +187,31 @@ export default function Header() {
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
       <header className="sticky top-0 z-50 w-full backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 transition-all duration-200 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)]">
-      <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 2xl:px-8 3xl:px-10">
-        <div className="flex justify-between h-16 sm:h-[4.25rem] items-center gap-3">
+      <div className="w-full mx-auto px-3 sm:px-4 lg:px-5 2xl:px-8 3xl:px-10">
+        <div className="flex justify-between h-16 sm:h-[4.25rem] items-center gap-2 xl:gap-3">
           
           {/* 1. Logo & Brand Identity */}
           <div className="flex-shrink-0 flex items-center">
-            <Link href="/cham-cong" className="flex items-center gap-2.5 sm:gap-3.5 group focus:outline-none">
-              <div className="relative flex items-center justify-center w-10 h-10 min-[360px]:w-11 sm:w-12 min-[360px]:h-11 sm:h-12 rounded-xl min-[360px]:rounded-2xl bg-slate-900 dark:bg-slate-800 text-white shadow-xs ring-1 ring-slate-900/10 dark:ring-slate-700/60 group-hover:scale-105 transition-all duration-200 shrink-0 overflow-hidden">
-                <Calculator className="w-5 h-5 min-[360px]:w-6 sm:w-6.5 min-[360px]:h-6 sm:h-6.5 text-white" />
+            <Link href="/cham-cong" className="flex items-center gap-2 xl:gap-3 group focus:outline-none">
+              <div className="relative flex items-center justify-center w-10 h-10 min-[360px]:w-11 min-[360px]:h-11 rounded-xl min-[360px]:rounded-2xl bg-slate-900 dark:bg-slate-800 text-white shadow-xs ring-1 ring-slate-900/10 dark:ring-slate-700/60 group-hover:scale-105 transition-all duration-200 shrink-0 overflow-hidden">
+                <Calculator className="w-5 h-5 min-[360px]:w-6 min-[360px]:h-6 text-white" />
               </div>
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <span className="font-bold text-lg min-[360px]:text-2xl sm:text-[1.75rem] tracking-tight leading-none text-slate-950 dark:text-white truncate">
+                  <span className="font-bold text-lg min-[360px]:text-xl 2xl:text-2xl tracking-tight leading-none text-slate-950 dark:text-white truncate">
                     VietTax<span className="text-emerald-600 dark:text-emerald-400 font-extrabold">Helper</span>
                   </span>
-                  <span className="hidden min-[380px]:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold font-mono tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                  <span className="hidden min-[1380px]:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
                     <span>2026</span>
                   </span>
                 </div>
-                <div className="hidden sm:flex items-center gap-1.5 mt-1">
-                  <span className="text-[11px] sm:text-[11.5px] font-medium text-slate-600 dark:text-slate-300 tracking-wide flex items-center gap-1.5">
+                <div className="hidden 2xl:flex items-center gap-1.5 mt-1">
+                  <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 tracking-wide flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
                     <span>Chuẩn Luật Thuế TNCN Mới Nhất</span>
                   </span>
-                  <span className="hidden xl:inline-block px-1.5 py-0.5 rounded text-[9.5px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 tracking-wider font-mono">
+                  <span className="hidden min-[1600px]:inline-block px-1.5 py-0.5 rounded text-[9.5px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 tracking-wider font-mono">
                     LIVE ERP
                   </span>
                 </div>
@@ -209,18 +220,18 @@ export default function Header() {
           </div>
 
           {/* 2. Desktop Navigation Menu */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5">
+          <nav className="hidden lg:flex items-center justify-center gap-0.5 min-[1360px]:gap-1 min-w-0 flex-1">
             {/* Mục Bảng lương: Hiển thị cho TẤT CẢ các tài khoản */}
             <Link
               href="/bang-luong-hang-loat"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+              className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] ${
                 isActive("/bang-luong-hang-loat")
                   ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               }`}
             >
               <FileSpreadsheet
-                size={16}
+                size={15}
                 className={
                   isActive("/bang-luong-hang-loat")
                     ? "text-slate-900 dark:text-white"
@@ -229,11 +240,11 @@ export default function Header() {
               />
               <span>Bảng lương</span>
               {canManagePayroll ? (
-                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
+                <span className="hidden 2xl:inline-flex px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
                   Excel
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
+                <span className="hidden 2xl:inline-flex px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
                   Cá nhân
                 </span>
               )}
@@ -242,14 +253,14 @@ export default function Header() {
             {/* Mục Chấm công */}
             <Link
               href="/cham-cong"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+              className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] ${
                 isActive("/cham-cong")
                   ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               }`}
             >
               <Clock
-                size={16}
+                size={15}
                 className={
                   isActive("/cham-cong")
                     ? "text-slate-900 dark:text-white"
@@ -262,14 +273,14 @@ export default function Header() {
             {/* Mục Tạm ứng lương: Hiển thị TRỰC TIẾP trên thanh menu header */}
             <Link
               href="/tam-ung-luong"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+              className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] ${
                 isActive("/tam-ung-luong")
                   ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                   : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
               }`}
             >
               <Wallet
-                size={16}
+                size={15}
                 className={
                   isActive("/tam-ung-luong")
                     ? "text-slate-900 dark:text-white"
@@ -277,7 +288,7 @@ export default function Header() {
                 }
               />
               <span>Tạm ứng lương</span>
-              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
+              <span className="hidden 2xl:inline-flex px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
                 EWA
               </span>
             </Link>
@@ -286,14 +297,14 @@ export default function Header() {
             {canAccessManagement && (
               <Link
                 href="/quan-ly-nhan-su"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] ${
                   isPersonnelActive
                     ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 }`}
               >
                 <Users
-                  size={16}
+                  size={15}
                   className={
                     isPersonnelActive
                       ? "text-slate-900 dark:text-white"
@@ -301,18 +312,18 @@ export default function Header() {
                   }
                 />
                 <span>Tài khoản &amp; Nhân sự</span>
-                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
+                <span className="hidden 2xl:inline-flex px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
                   Admin
                 </span>
               </Link>
             )}
 
             {/* Dropdown: Công cụ nâng cao */}
-            <div className="relative" ref={toolsDropdownRef}>
+            <div className="relative shrink-0" ref={toolsDropdownRef}>
               <button
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === "tools" ? null : "tools")}
-                className={`flex items-center gap-1 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+                className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 ${
                   isToolsActive || openDropdown === "tools"
                     ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
@@ -320,7 +331,7 @@ export default function Header() {
               >
                 <span>Công cụ thuế</span>
                 <ChevronDown
-                  size={14}
+                  size={13}
                   className={`transition-transform duration-200 ${
                     openDropdown === "tools" ? "rotate-180" : ""
                   }`}
@@ -381,14 +392,14 @@ export default function Header() {
             {canAccessManagement && (
               <Link
                 href="/he-thong"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 active:scale-[0.98] ${
+                className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.98] ${
                   isSystemActive
                     ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
                 }`}
               >
                 <Gear
-                  size={16}
+                  size={15}
                   className={
                     isSystemActive
                       ? "text-slate-900 dark:text-white"
@@ -396,44 +407,42 @@ export default function Header() {
                   }
                 />
                 <span>Hệ thống</span>
-                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
+                <span className="hidden 2xl:inline-flex px-1.5 py-0.5 text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md">
                   ERP
                 </span>
               </Link>
             )}
 
-            {/* Link: Thông báo & Sự kiện Công ty (ẩn tại trang /admin/qr-kiosk) */}
-            {!pathname?.startsWith("/admin/qr-kiosk") && (
-              <Link
-                href="/thong-bao"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all duration-150 ${
+            {/* Link: Thông báo & Sự kiện Công ty */}
+            <Link
+              href="/thong-bao"
+              className={`flex items-center gap-1 px-1.5 min-[1360px]:px-2 2xl:px-3 py-1.5 xl:py-2 rounded-xl text-[11px] min-[1360px]:text-xs 2xl:text-sm font-semibold whitespace-nowrap shrink-0 transition-all duration-150 ${
+                isActive("/thong-bao")
+                  ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+              }`}
+            >
+              <Megaphone
+                size={15}
+                className={
                   isActive("/thong-bao")
-                    ? "text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
-                }`}
-              >
-                <Megaphone
-                  size={16}
-                  className={
-                    isActive("/thong-bao")
-                      ? "text-slate-900 dark:text-white"
-                      : "text-slate-500 dark:text-slate-400"
-                  }
-                />
-                <span>Thông báo</span>
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-500"></span>
-                </span>
-              </Link>
-            )}
+                    ? "text-slate-900 dark:text-white"
+                    : "text-slate-500 dark:text-slate-400"
+                }
+              />
+              <span>Thông báo</span>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-500"></span>
+              </span>
+            </Link>
           </nav>
 
           {/* 3. Desktop Actions */}
-          <div className="hidden md:flex items-center space-x-2">
+          <div className="hidden md:flex items-center space-x-2 shrink-0">
             {canAccessManagement && (
               <Link
-                href="/admin/qr-kiosk"
+                href="/quan-tri/diem-quet-qr"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Màn hình Dynamic QR Chấm công (Kiosk phát mã)"

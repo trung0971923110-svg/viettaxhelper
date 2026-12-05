@@ -91,9 +91,9 @@ export default function MobileBackHeader() {
 
         {/* Tiêu đề trang căn giữa rõ ràng */}
         <div className="text-center flex-1 min-w-0 px-1">
-          <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+          <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
             {title}
-          </h1>
+          </p>
         </div>
 
         {/* Spacer giữ cân xứng hai bên */}

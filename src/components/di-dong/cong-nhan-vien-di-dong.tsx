@@ -104,7 +104,8 @@ export default function MobileEmployeePortal() {
       if (matchedShift?.firstHalfStart && matchedShift?.secondHalfEnd) {
         const start = matchedShift.firstHalfStart.slice(0, 5);
         const end = matchedShift.secondHalfEnd.slice(0, 5);
-        setShiftTimeStr(`Ca ${matchedShift.name || "hành chính"}: ${start} - ${end}`);
+        const shiftLabel = (matchedShift.name || "hành chính").replace(/^ca\s+/i, "");
+        setShiftTimeStr(`Ca ${shiftLabel}: ${start} - ${end}`);
       }
     };
 
@@ -245,7 +246,10 @@ export default function MobileEmployeePortal() {
                     ? "Kế toán"
                     : user?.role === "DEPARTMENT_HEAD"
                     ? "Trưởng phòng"
-                    : user?.role === "ADMIN"
+                    : user?.role === "ADMIN" ||
+                      user?.role === "SUPER_ADMIN" ||
+                      user?.username === "admin" ||
+                      user?.employee_code === "ADMIN01"
                     ? "Quản trị"
                     : "Nhân viên"}
                 </span>
@@ -265,8 +269,9 @@ export default function MobileEmployeePortal() {
                   signOut();
                 }
               }}
-              className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
               title="Đăng xuất"
+              aria-label="Đăng xuất"
             >
               <SignOut size={20} />
             </button>

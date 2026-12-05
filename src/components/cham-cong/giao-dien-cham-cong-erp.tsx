@@ -104,6 +104,8 @@ import {
   calculateUnifiedDayAttendance,
   doesEmployeeMatchPunch,
   groupEmployeePunchesByDayWithOvernight,
+  inferSinglePunchRoleByShift,
+  pairPunchesForDay,
   parseTimeStrToMinutes,
   sanitizeExcelCell,
   type PairingMode,
@@ -486,7 +488,7 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     category: "WORK",
     shiftType: "Ca sáng",
     inOutStatus: "Xen kẽ trạng thái",
-    workType: "Ngày thường (100%)",
+    workType: "Ca nửa ngày (0.5 công)",
     pairingMode: "Vào đầu - Ra cuối",
     leaveTypeRef: "",
     firstHalfStart: "07:30:00",
@@ -509,8 +511,8 @@ const DEFAULT_SHIFTS: ErpShift[] = [
     singlePunchCounted: true,
     compensateOtToWorkTime: false,
     allowOutNoDeduction: false,
-    workHours: 8.0,
-    workCoefficient: 1.0,
+    workHours: 4.0,
+    workCoefficient: 0.5,
   },
   {
     id: "shift-c2",
@@ -1312,7 +1314,7 @@ export default function ErpAttendanceView({
       }
       try {
         const todayVn = getVnDateString();
-        const res = await fetch(`/api/cham-cong/nhat-ky-cham-cong?fromDate=${todayVn}&toDate=${todayVn}`, { cache: "no-store" });
+        const res = await fetch(`/api/cham-cong/nhat-ky-cham-cong?fromDate=${todayVn}&toDate=${todayVn}&preserveAll=true`, { cache: "no-store" });
         if (!res.ok) return;
         const json = await res.json();
         const todayLogs: unknown[] = Array.isArray(json?.logs) ? json.logs : [];
@@ -1351,21 +1353,23 @@ export default function ErpAttendanceView({
 
   // REFS BẢO TOÀN TRẠNG THÁI MỚI NHẤT TRÁNH LỖI STALE CLOSURE TRONG CÁC TIMERS & LISTENERS
   const shiftsRef = useRef<ErpShift[]>(shifts);
-  shiftsRef.current = shifts;
   const schedulesRef = useRef<ErpSchedule[]>(schedules);
-  schedulesRef.current = schedules;
   const absenceTypesRef = useRef<ErpAbsenceType[]>(absenceTypes);
-  absenceTypesRef.current = absenceTypes;
   const absenceRecordsRef = useRef<ErpAbsenceRecord[]>(absenceRecords);
-  absenceRecordsRef.current = absenceRecords;
   const rawPunchLogsRef = useRef<ErpRawPunchLog[]>(rawPunchLogs);
-  rawPunchLogsRef.current = rawPunchLogs;
   const assignmentsRef = useRef<ErpScheduleAssignment[]>(assignments);
-  assignmentsRef.current = assignments;
   const validEmployeesRef = useRef<CompanyEmployee[]>(validEmployees);
-  validEmployeesRef.current = validEmployees;
   const isAdminRef = useRef<boolean>(isAdmin);
-  isAdminRef.current = isAdmin;
+  useEffect(() => {
+    shiftsRef.current = shifts;
+    schedulesRef.current = schedules;
+    absenceTypesRef.current = absenceTypes;
+    absenceRecordsRef.current = absenceRecords;
+    rawPunchLogsRef.current = rawPunchLogs;
+    assignmentsRef.current = assignments;
+    validEmployeesRef.current = validEmployees;
+    isAdminRef.current = isAdmin;
+  });
 
   // Bộ lọc dữ liệu thô (Tab 2: Dữ liệu vào/ra - Raw Logs)
   const [rawFromDate, setRawFromDate] = useState<string>(() => {
@@ -1387,8 +1391,6 @@ export default function ErpAttendanceView({
   const [selectedRawLogId, setSelectedRawLogId] = useState<string | null>(null);
   const [isLoadingRawLogs, setIsLoadingRawLogs] = useState<boolean>(false);
   const [rawLogsError, setRawLogsError] = useState<string | null>(null);
-  const [rawPage, setRawPage] = useState<number>(1);
-  const [rawPageSize, setRawPageSize] = useState<number>(25);
   const [showMobileTreeDrawer, setShowMobileTreeDrawer] = useState<boolean>(false);
   const [companyHolidays, setCompanyHolidays] = useState<Array<{ id: string; date: string; name: string; workCoefficient: number; isPaid: boolean }>>([]);
   const rawDateRangeError = Boolean(rawFromDate && rawToDate && rawFromDate > rawToDate);
@@ -1906,6 +1908,15 @@ export default function ErpAttendanceView({
                 if (code === "UP") { code = "R0"; name = "Việc riêng không lương"; }
                 return { ...ar, absenceTypeCode: code, absenceTypeName: name };
               });
+            const seenLocal = new Set<string>();
+            loadedAbsences = loadedAbsences.filter((ar) => {
+              const normSt = normalizeAbsenceStatus(ar.status);
+              if (normSt === "Từ chối") return true;
+              const k = `${(ar.employeeCode || ar.employeeId || "").toUpperCase()}|${ar.fromDate}|${ar.toDate || ar.fromDate}|${(ar.session || "Cả ngày").trim()}`;
+              if (seenLocal.has(k)) return false;
+              seenLocal.add(k);
+              return true;
+            });
           }
         } catch {}
       }
@@ -2028,30 +2039,7 @@ export default function ErpAttendanceView({
       setIsHydrated(true);
 
       // Tải ca làm việc & lịch trình từ Backend API (Single Source of Truth)
-      fetch("/api/cham-cong/ca-lam-viec")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.success) {
-            const nextShifts: ErpShift[] = Array.isArray(d.shifts) && d.shifts.length > 0 ? d.shifts : (shiftsRef.current || []);
-            if (Array.isArray(d.shifts) && d.shifts.length > 0) {
-              setShifts(d.shifts);
-              shiftsRef.current = d.shifts;
-              try { localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(d.shifts)); } catch {}
-            }
-            if (Array.isArray(d.schedules) && d.schedules.length > 0) {
-              const cleanedSchedules = sanitizeSchedulesWithShifts(d.schedules, nextShifts);
-              setSchedules(cleanedSchedules);
-              schedulesRef.current = cleanedSchedules;
-              try { localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(cleanedSchedules)); } catch {}
-            }
-            if (Array.isArray(d.assignments) && d.assignments.length > 0) {
-              setAssignments(d.assignments);
-              assignmentsRef.current = d.assignments;
-              try { localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(d.assignments)); } catch {}
-            }
-          }
-        })
-        .catch(() => {});
+      void refreshShiftConfigFromServer();
 
       // Tải và đồng bộ dữ liệu mới nhất từ Backend Pipeline (kèm Khóa kỳ, Ngày lễ SQL Server & preserveAll cho ca đa lượt)
       setIsLoadingRawLogs(true);
@@ -2897,6 +2885,7 @@ export default function ErpAttendanceView({
   // Trạng thái trượt Drawer Slide-Over từ bên phải qua
   const [isLeaveDrawerOpen, setIsLeaveDrawerOpen] = useState<boolean>(false);
   const [activeAbsenceItemId, setActiveAbsenceItemId] = useState<string | null>(null);
+  const [isSubmittingLeave, setIsSubmittingLeave] = useState<boolean>(false);
 
   // Tính số ngày nghỉ / công tác của biểu mẫu hiện tại
   const leaveDayCount = useMemo(() => {
@@ -3116,6 +3105,8 @@ export default function ErpAttendanceView({
   };
 
   const handleCreateAbsenceRecord = async () => {
+    if (isSubmittingLeave) return;
+
     const leaveMonthKey = leaveFromDate.substring(0, 7);
     if (lockedAttendancePeriods.includes(leaveMonthKey)) {
       showToast(
@@ -3134,6 +3125,44 @@ export default function ErpAttendanceView({
       showToast("Vui lòng chọn nhân viên!", "error");
       return;
     }
+    if (!leaveFromDate || !leaveToDate || leaveFromDate > leaveToDate) {
+      showToast("Khoảng ngày nghỉ không hợp lệ (Từ ngày phải ≤ Đến ngày).", "error");
+      return;
+    }
+
+    const editingRecordId =
+      activeAbsenceItemId && absenceRecords.some((r) => r.id === activeAbsenceItemId)
+        ? activeAbsenceItemId
+        : null;
+
+    // Kiểm tra trùng ngày & trùng buổi trước khi gửi API (chỉ cho phép ghép Buổi sáng + Buổi chiều, cấm tạo trùng 2 đơn cùng buổi)
+    const normalizeSession = (s?: string | null) => (s || "Cả ngày").trim();
+    const targetSess = normalizeSession(leaveSession);
+    const conflictRecord = absenceRecords.find((existing) => {
+      if (editingRecordId && existing.id === editingRecordId) return false;
+      const sameEmp =
+        existing.employeeId === targetEmp.id ||
+        (Boolean(targetEmp.employee_code) &&
+          existing.employeeCode?.toUpperCase() === targetEmp.employee_code?.toUpperCase());
+      if (!sameEmp) return false;
+      const normStatus = normalizeAbsenceStatus(existing.status);
+      if (normStatus === "Từ chối") return false;
+      const exFrom = existing.fromDate;
+      const exTo = existing.toDate || existing.fromDate;
+      if (!(exFrom <= leaveToDate && exTo >= leaveFromDate)) return false;
+      const exSess = normalizeSession(existing.session);
+      if (targetSess === "Cả ngày" || exSess === "Cả ngày") return true;
+      return targetSess === exSess;
+    });
+
+    if (conflictRecord) {
+      showToast(
+        `Đã có đơn nghỉ [${conflictRecord.absenceTypeCode}] (${conflictRecord.session || "Cả ngày"}) từ ${formatDateVN(conflictRecord.fromDate)}${conflictRecord.toDate && conflictRecord.toDate !== conflictRecord.fromDate ? ` đến ${formatDateVN(conflictRecord.toDate)}` : ""}. Vui lòng sửa hoặc xóa đơn cũ trước khi tạo đơn trùng buổi!`,
+        "error"
+      );
+      return;
+    }
+
     const targetAbs = absenceTypes.find((a) => a.code === leaveAbsCode) || absenceTypes[0];
 
     const d1 = new Date(leaveFromDate);
@@ -3156,13 +3185,13 @@ export default function ErpAttendanceView({
       }
     }
     const finalDiffDays = Math.max(1, workingDaysCount);
-    let daysCount = leaveSession === "Cả ngày" ? finalDiffDays * 1.0 : finalDiffDays * 0.5;
+    const daysCount = leaveSession === "Cả ngày" ? finalDiffDays * 1.0 : finalDiffDays * 0.5;
 
     const isSubmittedByEmployee = !isAdmin && !!user;
     const initialStatus: "Chờ duyệt" | "Đã duyệt" = isSubmittedByEmployee ? "Chờ duyệt" : "Đã duyệt";
     const apiStatus = isSubmittedByEmployee ? "pending" : "approved";
 
-    const newRecordId = `leave-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const newRecordId = editingRecordId || `leave-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
     const newRecord: ErpAbsenceRecord = {
       id: newRecordId,
       employeeId: targetEmp.id,
@@ -3181,6 +3210,7 @@ export default function ErpAttendanceView({
     };
 
     // Đồng bộ sang backend API trước khi xác nhận lưu trên giao diện
+    setIsSubmittingLeave(true);
     try {
       const res = await fetch("/api/cham-cong/don-nghi-phep", {
         method: "POST",
@@ -3213,7 +3243,9 @@ export default function ErpAttendanceView({
         ? { ...newRecord, id: json.leave.id, status: normalizeAbsenceStatus(json.leave.status) }
         : newRecord;
 
-      const nextRecords = [syncedRecord, ...absenceRecords];
+      const nextRecords = editingRecordId
+        ? absenceRecords.map((r) => (r.id === editingRecordId ? syncedRecord : r))
+        : [syncedRecord, ...absenceRecords];
       setAbsenceRecords(nextRecords);
       try {
         localStorage.setItem(STORAGE_KEY_ABSENCE_RECORDS, JSON.stringify(nextRecords));
@@ -3226,6 +3258,8 @@ export default function ErpAttendanceView({
       console.error("Lỗi khi gửi đơn xin nghỉ:", e);
       showToast("Lỗi kết nối khi gửi đơn xin nghỉ", "error");
       return;
+    } finally {
+      setIsSubmittingLeave(false);
     }
 
     setLeaveReason("");
@@ -3519,6 +3553,43 @@ export default function ErpAttendanceView({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const refreshShiftConfigFromServer = async (): Promise<boolean> => {
+    try {
+      const r = await fetch("/api/cham-cong/ca-lam-viec", { cache: "no-store" });
+      const d = await r.json();
+      if (d?.success) {
+        const nextShifts: ErpShift[] =
+          Array.isArray(d.shifts) && d.shifts.length > 0 ? d.shifts : shiftsRef.current || [];
+        if (Array.isArray(d.shifts) && d.shifts.length > 0) {
+          setShifts(d.shifts);
+          shiftsRef.current = d.shifts;
+          try {
+            localStorage.setItem(STORAGE_KEY_SHIFTS, JSON.stringify(d.shifts));
+          } catch {}
+        }
+        if (Array.isArray(d.schedules) && d.schedules.length > 0) {
+          const cleanedSchedules = sanitizeSchedulesWithShifts(d.schedules, nextShifts);
+          setSchedules(cleanedSchedules);
+          schedulesRef.current = cleanedSchedules;
+          try {
+            localStorage.setItem(STORAGE_KEY_SCHEDULES, JSON.stringify(cleanedSchedules));
+          } catch {}
+        }
+        if (Array.isArray(d.assignments) && d.assignments.length > 0) {
+          setAssignments(d.assignments);
+          assignmentsRef.current = d.assignments;
+          try {
+            localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(d.assignments));
+          } catch {}
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
   const persistShiftConfigToServer = async (payload: {
     shifts?: ErpShift[];
     schedules?: ErpSchedule[];
@@ -3738,6 +3809,8 @@ export default function ErpAttendanceView({
     legalWarning?: string;
     inLog?: ErpRawPunchLog;
     outLog?: ErpRawPunchLog;
+    autoLeaveOutTime?: string;
+    pairs?: Array<{ inTime: string; outTime?: string | null }>;
     allPunches: ErpRawPunchLog[];
     absenceRecord?: ErpAbsenceRecord;
     isAbsence?: boolean;
@@ -3816,6 +3889,7 @@ export default function ErpAttendanceView({
         ? {
             workWeight: approvedAbsence.session === "Buổi sáng" || approvedAbsence.session === "Buổi chiều" ? 0.5 : 1.0,
             isPaidLeave: approvedAbsence.isPaidLeave !== false && approvedAbsence.absenceTypeCode !== "RO" && approvedAbsence.absenceTypeCode !== "R0" && approvedAbsence.absenceTypeCode !== "KL",
+            session: approvedAbsence.session || "Cả ngày",
           }
         : null;
 
@@ -3869,23 +3943,37 @@ export default function ErpAttendanceView({
       let inLog = pairedOverride?.inLog;
       let outLog = pairedOverride?.outLog;
       if (!inLog && !outLog && sorted.length > 0) {
-        const inPunches = sorted.filter((p) => p.machineStatus === "Vào");
-        const outPunches = sorted.filter((p) => p.machineStatus === "Ra");
-        inLog = inPunches[0];
-        outLog = outPunches[outPunches.length - 1];
-        if (!inLog && !outLog) {
-          if (sorted.length === 1) {
-            const h = Number(sorted[0].time.split(":")[0] || 12);
-            if (h < 13) inLog = sorted[0];
-            else outLog = sorted[0];
-          } else {
+        if (sorted.length === 1) {
+          const singlePunch = sorted[0];
+          const baseShiftForDay = getEmployeeShiftForDate(
+            fallbackEmp.id || singlePunch.employeeId || "",
+            dObj,
+            null,
+            null
+          );
+          const dayShiftObj = baseShiftForDay.scheduledShiftObj || baseShiftForDay.shiftObj;
+          const isOutSingle =
+            singlePunch.machineStatus === "Ra" ||
+            inferSinglePunchRoleByShift({
+              punchTime: singlePunch.time,
+              shift: dayShiftObj,
+              approvedLeaveSession: approvedAbsence?.session,
+            }) === "Ra";
+          if (isOutSingle) outLog = singlePunch;
+          else inLog = singlePunch;
+        } else {
+          const inPunches = sorted.filter((p) => p.machineStatus === "Vào");
+          const outPunches = sorted.filter((p) => p.machineStatus === "Ra");
+          inLog = inPunches[0];
+          outLog = outPunches[outPunches.length - 1];
+          if (!inLog && !outLog) {
             inLog = sorted[0];
             outLog = sorted[sorted.length - 1];
+          } else if (!inLog && sorted[0].id !== outLog?.id) {
+            inLog = sorted[0];
+          } else if (!outLog && sorted[sorted.length - 1].id !== inLog?.id) {
+            outLog = sorted[sorted.length - 1];
           }
-        } else if (!inLog && sorted.length > 1 && sorted[0].id !== outLog?.id) {
-          inLog = sorted[0];
-        } else if (!outLog && sorted.length > 1 && sorted[sorted.length - 1].id !== inLog?.id) {
-          outLog = sorted[sorted.length - 1];
         }
       }
 
@@ -4139,6 +4227,20 @@ export default function ErpAttendanceView({
       const isNightWork = Boolean(pairedOverride?.isNightCrossDay) || inHour >= 22 || inHour < 6 || (Boolean(outTime) && outHour <= 6);
       const isShiftMismatch = Boolean(shiftRes.mismatchError && shiftRes.mismatchError.type === "wrong_shift");
 
+      const isHalfDayPaidLeave = Boolean(approvedAbsence && approvedLeaveArg?.isPaidLeave && approvedLeaveArg.workWeight === 0.5);
+      const isAfternoonPaidLeave = Boolean(
+        isHalfDayPaidLeave &&
+          (approvedAbsence?.session === "Buổi chiều" || approvedAbsence?.session?.toLowerCase().includes("chiều"))
+      );
+      const isMorningPaidLeave = Boolean(
+        isHalfDayPaidLeave &&
+          !isAfternoonPaidLeave &&
+          (approvedAbsence?.session === "Buổi sáng" || approvedAbsence?.session?.toLowerCase().includes("sáng"))
+      );
+      const autoHalfDayOutByLeave = Boolean(isAfternoonPaidLeave && inTime && !outTime && metrics.workDay >= 1.0);
+      const autoHalfDayInByLeave = Boolean(isMorningPaidLeave && !inTime && outTime && metrics.workDay >= 1.0);
+      const autoLeaveOutTime = autoHalfDayOutByLeave ? (ruleShift.firstHalfEnd || "11:30:00").slice(0, 5) : undefined;
+
       let shiftNote = "";
       if (isHoliday) {
         shiftNote = `Đi làm ngày Lễ (Hưởng hệ số x3 - 300% lương)`;
@@ -4150,18 +4252,42 @@ export default function ErpAttendanceView({
           : `Làm thêm ngoài ca ${scheduledShiftCode} [${scheduledTimeRange}]`;
       } else if (pairedOverride?.isNightCrossDay) {
         shiftNote = `Ca đêm qua 24h (Mượn lượt Ra sáng hôm sau: ${outTime})`;
+      } else if (autoHalfDayOutByLeave) {
+        shiftNote = `Làm buổi sáng (chốt mốc kết thúc ca sáng ${autoLeaveOutTime}) + ${approvedAbsence?.absenceTypeName || "Nghỉ phép"} (Buổi chiều)`;
+      } else if (autoHalfDayInByLeave) {
+        shiftNote = `Làm buổi chiều (chốt mốc vào ca chiều ${(ruleShift.secondHalfStart || "13:00").slice(0, 5)}) + ${approvedAbsence?.absenceTypeName || "Nghỉ phép"} (Buổi sáng)`;
       } else if (approvedAbsence && approvedAbsence.session !== "Cả ngày") {
         shiftNote = `Làm nửa ngày + ${approvedAbsence.absenceTypeName} (${approvedAbsence.session})`;
       } else if (isShiftMismatch) {
         shiftNote = `Lệch ca: Lịch ${scheduledShiftCode} [${scheduledTimeRange}], thực tế ${actualShiftCode} [${actualTimeRange}]`;
+      } else if (pairedOverride?.pairs && pairedOverride.pairs.length > 1) {
+        shiftNote = `Chấm công ${pairedOverride.pairs.length} cặp: ${pairedOverride.pairs
+          .map((pr, idx) => `Lượt ${idx + 1} (${pr.inTime.slice(0, 5)}-${pr.outTime ? pr.outTime.slice(0, 5) : "?"})`)
+          .join(", ")}`;
       }
+
+      const hasOpenExtraPair = Boolean(
+        pairedOverride?.pairs &&
+          pairedOverride.pairs.length > 1 &&
+          !pairedOverride.pairs[pairedOverride.pairs.length - 1].outTime
+      );
 
       let shiftStatusKey: DailyRowType["shiftStatusKey"];
       let shiftStatusLabel = "";
       let shiftStatusSubLabel = "";
 
       if (inTime && outTime) {
-        if (standardMinutes < 210 && !metrics.isUnscheduledOt && otMinutes === 0) {
+        if (hasOpenExtraPair) {
+          if (dateStr < todayStr) {
+            shiftStatusKey = "quen_quet_ra";
+            shiftStatusLabel = "Quên quẹt ra";
+            shiftStatusSubLabel = `Chưa quét ra lượt ${pairedOverride?.pairs?.length}`;
+          } else {
+            shiftStatusKey = "da_vao_ca";
+            shiftStatusLabel = "Đã vào ca";
+            shiftStatusSubLabel = `Vào lượt ${pairedOverride?.pairs?.length}`;
+          }
+        } else if (standardMinutes < 210 && !metrics.isUnscheduledOt && otMinutes === 0) {
           shiftStatusKey = "thieu_gio";
           shiftStatusLabel = "Thiếu giờ ca";
           shiftStatusSubLabel = `Làm việc ${durationText} / ${ruleShift.workHours || 8}h`;
@@ -4170,6 +4296,14 @@ export default function ErpAttendanceView({
           shiftStatusLabel = "Đã kết thúc ca";
           shiftStatusSubLabel = pairedOverride?.isNightCrossDay ? `Quét về (+1d): ${outTime}` : `Quét về: ${outTime}`;
         }
+      } else if (autoHalfDayOutByLeave) {
+        shiftStatusKey = "da_ket_thuc_ca";
+        shiftStatusLabel = "Đã kết thúc ca";
+        shiftStatusSubLabel = `Chốt ca sáng ${autoLeaveOutTime} • Phép chiều`;
+      } else if (autoHalfDayInByLeave) {
+        shiftStatusKey = "da_ket_thuc_ca";
+        shiftStatusLabel = "Đã kết thúc ca";
+        shiftStatusSubLabel = `Phép sáng • Quét về ${outTime}`;
       } else if (inTime && !outTime) {
         if (dateStr < todayStr) {
           shiftStatusKey = "quen_quet_ra";
@@ -4181,15 +4315,9 @@ export default function ErpAttendanceView({
           shiftStatusSubLabel = `Quét vào: ${inTime}`;
         }
       } else if (!inTime && outTime) {
-        if (dateStr < todayStr) {
-          shiftStatusKey = "quen_quet_vao";
-          shiftStatusLabel = "Quên quẹt vào";
-          shiftStatusSubLabel = `Quét về: ${outTime} • Thiếu giờ vào`;
-        } else {
-          shiftStatusKey = "da_ket_thuc_ca";
-          shiftStatusLabel = "Đã kết thúc ca";
-          shiftStatusSubLabel = `Quét về: ${outTime} (Chưa quét vào)`;
-        }
+        shiftStatusKey = "quen_quet_vao";
+        shiftStatusLabel = "Quên quẹt vào";
+        shiftStatusSubLabel = `Quét về: ${outTime} • Thiếu giờ vào`;
       } else {
         shiftStatusKey = "chua_vao_ca";
         shiftStatusLabel = "Chưa vào ca";
@@ -4218,10 +4346,14 @@ export default function ErpAttendanceView({
         } else {
           statusBadge = { label: `Thiếu giờ ca ${actualShiftCode} (${durationText})`, variant: "warning", subLabel: `Chuẩn ca: ${ruleShift.workHours || 8}h` };
         }
+      } else if (autoHalfDayOutByLeave) {
+        statusBadge = { label: `Đủ công (Sáng + Phép chiều)`, variant: "valid", subLabel: `Chốt ca sáng ${autoLeaveOutTime}` };
+      } else if (autoHalfDayInByLeave) {
+        statusBadge = { label: `Đủ công (Phép sáng + Chiều)`, variant: "valid", subLabel: `Ca ${actualShiftCode} [${actualTimeRange}]` };
       } else if (inTime && !outTime) {
         statusBadge = { label: `Chưa quẹt Ra ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
       } else {
-        statusBadge = { label: `Chưa quẹt Vào ca ${scheduledShiftCode}`, variant: "error", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
+        statusBadge = { label: `Quên quẹt Vào ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
       }
 
       const device = inLog?.device || outLog?.device || first?.device || "QR Chấm Công";
@@ -4270,6 +4402,8 @@ export default function ErpAttendanceView({
         legalWarning,
         inLog,
         outLog,
+        autoLeaveOutTime,
+        pairs: pairedOverride?.pairs,
         allPunches: sorted,
         absenceRecord: matchingAbsence,
         isAbsence: Boolean(approvedAbsence && approvedAbsence.session !== "Cả ngày"),
@@ -4323,23 +4457,43 @@ export default function ErpAttendanceView({
 
       const uniqueDates = Array.from(new Set(empPunchesWrapped.map((p) => p.date)));
       const nightShiftDates = new Set<string>();
+      const shiftByDate = new Map<string, ShiftRuleConfig>();
+      const approvedLeaveSessionByDate = new Map<string, string | null>();
       let dominantPairingMode: PairingMode | string = "Vào đầu - Ra cuối";
 
       for (const ds of uniqueDates) {
         const [y, m, d] = ds.split("-").map(Number);
         const sRes = getEmployeeShiftForDate(empTarget.id || "", new Date(y, m - 1, d), null, null);
         const sObj = sRes.scheduledShiftObj || sRes.shiftObj;
-        if (sObj?.pairingMode) dominantPairingMode = sObj.pairingMode;
+        if (sObj) {
+          shiftByDate.set(ds, sObj);
+          if (sObj.pairingMode) dominantPairingMode = sObj.pairingMode;
+        }
         const sm = parseTimeStrToMinutes(sObj?.firstHalfStart);
         const em = parseTimeStrToMinutes(sObj?.secondHalfEnd);
         if (sm !== null && em !== null && em <= sm) {
           nightShiftDates.add(ds);
+        }
+        const empLeave = absenceRecords.find(
+          (ar) =>
+            ar.status === "Đã duyệt" &&
+            ar.fromDate <= ds &&
+            ds <= ar.toDate &&
+            doesEmployeeMatchPunch(empTarget, {
+              employee_id: ar.employeeId,
+              employee_code: ar.employeeCode,
+            })
+        );
+        if (empLeave?.session) {
+          approvedLeaveSessionByDate.set(ds, empLeave.session);
         }
       }
 
       return groupEmployeePunchesByDayWithOvernight(empPunchesWrapped, {
         pairingMode: dominantPairingMode,
         nightShiftDates,
+        shiftByDate,
+        approvedLeaveSessionByDate,
       });
     };
 
@@ -4764,13 +4918,6 @@ export default function ErpAttendanceView({
     return rows;
   }, [groupedDailyPunchRecords, rawStatusFilter, rawLogViewFilter, rawSearchQuery]);
 
-  const totalRawPages = Math.max(1, Math.ceil(displayedGroupedDailyPunchRecords.length / rawPageSize));
-  const safeRawPage = Math.min(rawPage, totalRawPages);
-  const paginatedDailyPunchRecords = useMemo(() => {
-    const start = (safeRawPage - 1) * rawPageSize;
-    return displayedGroupedDailyPunchRecords.slice(start, start + rawPageSize);
-  }, [displayedGroupedDailyPunchRecords, safeRawPage, rawPageSize]);
-
   // Modal xử lý nhanh ngoại lệ chấm công tại dòng (Inline Quick Action)
   const [inlineActionModal, setInlineActionModal] = useState<{
     open: boolean;
@@ -5128,7 +5275,10 @@ export default function ErpAttendanceView({
   const handleQuickRefreshAttendance = async () => {
     try {
       setActionLoading(true);
-      await handleReloadRawLogs({ silent: false });
+      await Promise.all([
+        handleReloadRawLogs({ silent: false }),
+        refreshShiftConfigFromServer(),
+      ]);
       if (onRefreshData) {
         await onRefreshData();
       }
@@ -5142,7 +5292,6 @@ export default function ErpAttendanceView({
   // Tự động nạp lại dữ liệu khi người dùng đổi Từ ngày / Đến ngày ở Tab Dữ liệu vào/ra
   const initialDateFetchSkippedRef = useRef<boolean>(false);
   useEffect(() => {
-    setRawPage(1);
     if (!isHydrated || activeTab !== "du-lieu-vao-ra") return;
     if (!initialDateFetchSkippedRef.current) {
       initialDateFetchSkippedRef.current = true;
@@ -5151,11 +5300,6 @@ export default function ErpAttendanceView({
     void handleReloadRawLogs({ silent: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawFromDate, rawToDate, isHydrated, activeTab]);
-
-  // Đặt lại trang về 1 khi thay đổi bộ lọc tìm kiếm hoặc nhân viên
-  useEffect(() => {
-    setRawPage(1);
-  }, [rawLogViewFilter, rawStatusFilter, rawSearchQuery, rawLogSelectedEmp?.id]);
 
   // Tự động nạp lại nhật ký quẹt thẻ khi nhân viên quét mã QR từ Header menu
   useEffect(() => {
@@ -5228,7 +5372,7 @@ export default function ErpAttendanceView({
     }
   };
 
-  // Quản lý Điều chỉnh giờ Vào / Ra (Admin bổ sung / sửa giờ khi nhân viên quên quẹt thẻ)
+  // Quản lý Điều chỉnh giờ Vào / Ra (Admin bổ sung / sửa giờ khi nhân viên quên quẹt thẻ hoặc sửa 2 cặp sáng-chiều)
   const [adjustPunchModal, setAdjustPunchModal] = useState<{
     isOpen: boolean;
     rowId: string;
@@ -5240,6 +5384,8 @@ export default function ErpAttendanceView({
     dayOfWeek: string;
     inTime: string;
     outTime: string;
+    pairs: Array<{ inTime: string; outTime: string }>;
+    hadMultiPairs?: boolean;
     note: string;
     isSaving: boolean;
   }>({
@@ -5253,6 +5399,8 @@ export default function ErpAttendanceView({
     dayOfWeek: "",
     inTime: "",
     outTime: "",
+    pairs: [{ inTime: "", outTime: "" }],
+    hadMultiPairs: false,
     note: "",
     isSaving: false,
   });
@@ -5261,6 +5409,10 @@ export default function ErpAttendanceView({
   const handleOpenAdjustPunchModal = (row: DailyRowType) => {
     setRawLogMenuOpenId(null);
     setAdjustSelectedShiftCode("");
+    const initPairs =
+      row.pairs && row.pairs.length > 0
+        ? row.pairs.map((pr) => ({ inTime: pr.inTime || "", outTime: pr.outTime || "" }))
+        : [{ inTime: row.inTime || "", outTime: row.outTime || "" }];
     setAdjustPunchModal({
       isOpen: true,
       rowId: row.id,
@@ -5270,25 +5422,63 @@ export default function ErpAttendanceView({
       department: row.department,
       date: row.date,
       dayOfWeek: row.dayOfWeek,
-      inTime: row.inTime || "",
-      outTime: row.outTime || "",
+      inTime: initPairs[0]?.inTime || "",
+      outTime: initPairs[initPairs.length - 1]?.outTime || "",
+      pairs: initPairs,
+      hadMultiPairs: initPairs.length > 1,
       note: row.inLog?.note || row.outLog?.note || "Nhân viên quên chấm công ra cuối ca",
       isSaving: false,
     });
   };
 
   const handleOpenAdjustPunchModalFromLog = (log: ErpRawPunchLog) => {
-    // Tìm các punches của cùng NV trong ngày này để lấy giờ vào/ra hiện có
+    // Tìm các punches của cùng NV trong ngày này để lấy giờ vào/ra hiện có (kể cả đa cặp)
     const targetCode = (log.employeeCode || "").trim().toLowerCase();
     const targetId = (log.employeeId || "").trim().toLowerCase();
-    const sameDayLogs = rawPunchLogs.filter(
-      (l) =>
-        l.date === log.date &&
-        ((targetCode && (l.employeeCode || "").trim().toLowerCase() === targetCode) ||
-          (targetId && (l.employeeId || "").trim().toLowerCase() === targetId))
-    );
-    const inPunch = sameDayLogs.find((l) => l.machineStatus === "Vào") || (log.machineStatus === "Vào" ? log : undefined);
-    const outPunch = sameDayLogs.find((l) => l.machineStatus === "Ra") || (log.machineStatus === "Ra" ? log : undefined);
+    const sameDayLogs = rawPunchLogs
+      .filter(
+        (l) =>
+          l.date === log.date &&
+          ((targetCode && (l.employeeCode || "").trim().toLowerCase() === targetCode) ||
+            (targetId && (l.employeeId || "").trim().toLowerCase() === targetId))
+      )
+      .sort((a, b) => a.time.localeCompare(b.time));
+
+    const [y, m, d] = log.date.split("-").map(Number);
+    const sRes = getEmployeeShiftForDate(log.employeeId || "", new Date(y, (m || 1) - 1, d || 1), null, null);
+    const dayShift = sRes.scheduledShiftObj || sRes.shiftObj;
+    const pairedDay =
+      sameDayLogs.length > 0
+        ? pairPunchesForDay(
+            sameDayLogs.map((l) => ({
+              id: l.id,
+              employee_id: l.employeeId,
+              employee_code: l.employeeCode,
+              employee_name: l.employeeName,
+              date: l.date,
+              time: l.time,
+              machine_status: l.machineStatus,
+            })),
+            [],
+            {
+              pairingMode: dayShift?.pairingMode || "Vào đầu - Ra cuối",
+              shift: dayShift,
+            }
+          )
+        : null;
+
+    const initPairs =
+      pairedDay && pairedDay.pairs.length > 0
+        ? pairedDay.pairs.map((pr) => ({
+            inTime: pr.inLog.time || "",
+            outTime: pr.outLog?.time || "",
+          }))
+        : [
+            {
+              inTime: (log.machineStatus === "Vào" ? log.time : "") || "",
+              outTime: (log.machineStatus === "Ra" ? log.time : "") || "",
+            },
+          ];
 
     setAdjustSelectedShiftCode("");
     setAdjustPunchModal({
@@ -5300,8 +5490,10 @@ export default function ErpAttendanceView({
       department: log.department,
       date: log.date,
       dayOfWeek: "",
-      inTime: inPunch?.time || (log.machineStatus === "Vào" ? log.time : ""),
-      outTime: outPunch?.time || (log.machineStatus === "Ra" ? log.time : ""),
+      inTime: initPairs[0]?.inTime || "",
+      outTime: initPairs[initPairs.length - 1]?.outTime || "",
+      pairs: initPairs,
+      hadMultiPairs: initPairs.length > 1,
       note: log.note || "Nhân viên quên chấm công ra cuối ca",
       isSaving: false,
     });
@@ -5395,24 +5587,34 @@ export default function ErpAttendanceView({
       return;
     }
 
-    if (!adjustPunchModal.inTime && !adjustPunchModal.outTime) {
+    const formatHHMMSS = (t?: string) => {
+      if (!t || !t.trim()) return null;
+      const trimmed = t.trim();
+      return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
+    };
+
+    const nonEmptyPairs = adjustPunchModal.pairs
+      .map((pr) => ({
+        inTime: formatHHMMSS(pr.inTime),
+        outTime: formatHHMMSS(pr.outTime),
+      }))
+      .filter((pr) => Boolean(pr.inTime || pr.outTime));
+
+    const firstInVal = nonEmptyPairs[0]?.inTime ?? formatHHMMSS(adjustPunchModal.inTime);
+    const lastOutVal =
+      (nonEmptyPairs.length > 0 ? nonEmptyPairs[nonEmptyPairs.length - 1]?.outTime : null) ??
+      formatHHMMSS(adjustPunchModal.outTime);
+
+    if (!firstInVal && !lastOutVal) {
       showToast("Vui lòng nhập ít nhất thời gian vào hoặc thời gian ra.", "error");
       return;
     }
 
     setAdjustPunchModal((prev) => ({ ...prev, isSaving: true }));
 
-    const formattedIn = adjustPunchModal.inTime
-      ? adjustPunchModal.inTime.length === 5
-        ? `${adjustPunchModal.inTime}:00`
-        : adjustPunchModal.inTime
-      : null;
-    const formattedOut = adjustPunchModal.outTime
-      ? adjustPunchModal.outTime.length === 5
-        ? `${adjustPunchModal.outTime}:00`
-        : adjustPunchModal.outTime
-      : null;
     const dateStr = adjustPunchModal.date;
+    const usePairsPayload =
+      adjustPunchModal.pairs.length > 1 || Boolean(adjustPunchModal.hadMultiPairs);
 
     try {
       // Gọi API PUT atomic trước, chỉ cập nhật UI theo dữ liệu thật (kèm UUID thật từ server)
@@ -5425,8 +5627,9 @@ export default function ErpAttendanceView({
           employeeName: adjustPunchModal.employeeName,
           department: adjustPunchModal.department,
           date: dateStr,
-          inTime: formattedIn,
-          outTime: formattedOut,
+          inTime: firstInVal,
+          outTime: lastOutVal,
+          ...(usePairsPayload ? { pairs: nonEmptyPairs } : {}),
           note: adjustPunchModal.note || "Admin điều chỉnh giờ chấm công",
         }),
       });
@@ -5519,7 +5722,7 @@ export default function ErpAttendanceView({
 
       // Tự động kéo lại dữ liệu mới nhất từ 2 màn hình Dữ liệu vào/ra & Chấm công vắng
       const [rawRes, leaveRes] = await Promise.all([
-        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}&preserveAll=true`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`/api/cham-cong/don-nghi-phep?month=${monthStr}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
@@ -5817,7 +6020,44 @@ export default function ErpAttendanceView({
           orig,
         }));
 
-      const pairedByDateMap = groupEmployeePunchesByDayWithOvernight(empWrapped);
+      const empShiftByDate = new Map<string, ShiftRuleConfig>();
+      const empNightShiftDates = new Set<string>();
+      const empApprovedLeaveByDate = new Map<string, string | null>();
+      let empPairingMode: PairingMode | string = "Vào đầu - Ra cuối";
+      for (const ds of Array.from(new Set(empWrapped.map((p) => p.date)))) {
+        const [y, m, d] = ds.split("-").map(Number);
+        const sRes = getEmployeeShiftForDate(emp.id || "", new Date(y, m - 1, d), null, null);
+        const sObj = sRes.scheduledShiftObj || sRes.shiftObj;
+        if (sObj) {
+          empShiftByDate.set(ds, sObj);
+          if (sObj.pairingMode) empPairingMode = sObj.pairingMode;
+        }
+        const sm = parseTimeStrToMinutes(sObj?.firstHalfStart);
+        const em = parseTimeStrToMinutes(sObj?.secondHalfEnd);
+        if (sm !== null && em !== null && em <= sm) {
+          empNightShiftDates.add(ds);
+        }
+        const abs = absenceRecords.find(
+          (a) =>
+            a.status === "Đã duyệt" &&
+            a.fromDate <= ds &&
+            ds <= a.toDate &&
+            doesEmployeeMatchPunch(
+              { id: emp.id, employee_code: emp.employee_code, attendance_code: emp.attendance_code, username: emp.username },
+              { employee_id: a.employeeId, employee_code: a.employeeCode }
+            )
+        );
+        if (abs?.session) {
+          empApprovedLeaveByDate.set(ds, abs.session);
+        }
+      }
+
+      const pairedByDateMap = groupEmployeePunchesByDayWithOvernight(empWrapped, {
+        pairingMode: empPairingMode,
+        nightShiftDates: empNightShiftDates,
+        shiftByDate: empShiftByDate,
+        approvedLeaveSessionByDate: empApprovedLeaveByDate,
+      });
 
       dates.forEach((dateStr) => {
         const parts = dateStr.split("-");
@@ -5970,8 +6210,13 @@ export default function ErpAttendanceView({
           else if (lateMinutes > 0) note = `Đi muộn ${lateMinutes}p${leaveSuffix}`;
           else if (earlyMinutes > 0) note = `Về sớm ${earlyMinutes}p${leaveSuffix}`;
           else if (timeIn && timeOut) note = (isHoliday ? "Đi làm Lễ (x3)" : "Đúng giờ") + leaveSuffix;
-          else if (timeIn) note = "Quên quẹt ra" + leaveSuffix;
-          else if (timeOut) note = "Quên quẹt vào" + leaveSuffix;
+          else if (timeIn) {
+            const isAutoClosedAfternoon = Boolean(approvedLeave?.isPaidLeave && approvedLeave.workWeight === 0.5 && workDay >= 1 && (absFound?.session || "").toLowerCase().includes("chiều"));
+            note = (isAutoClosedAfternoon ? `Làm sáng (chốt ${(ruleShift.firstHalfEnd || "11:30").slice(0, 5)})` : "Quên quẹt ra") + leaveSuffix;
+          } else if (timeOut) {
+            const isAutoClosedMorning = Boolean(approvedLeave?.isPaidLeave && approvedLeave.workWeight === 0.5 && workDay >= 1 && (absFound?.session || "").toLowerCase().includes("sáng"));
+            note = (isAutoClosedMorning ? `Làm chiều (chốt ${(ruleShift.secondHalfStart || "13:00").slice(0, 5)})` : "Quên quẹt vào") + leaveSuffix;
+          }
           if (approvedLeave) {
             khongCC = `Phép ${approvedLeave.workWeight === 0.5 ? "0.5" : "1.0"} (${absFound?.absenceTypeCode || "P"})`;
           }
@@ -6331,7 +6576,7 @@ export default function ErpAttendanceView({
 
   // Bộ lọc dữ liệu theo Sub-Toolbar Action (Dành cho việc render Bảng bên dưới)
   const filteredReportRows = useMemo(() => {
-    let list = scopedReportRows;
+    const list = scopedReportRows;
 
     if (reportFilterAction === "in_out") {
       return list.filter((r) => r.timeIn || r.timeOut);
@@ -6623,7 +6868,7 @@ export default function ErpAttendanceView({
     const monthStr = `${reportYear}-${String(reportMonth).padStart(2, "0")}`;
     try {
       const [rawRes, leaveRes] = await Promise.all([
-        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}`).then((r) => r.json()).catch(() => null),
+        fetch(`/api/cham-cong/nhat-ky-cham-cong?month=${monthStr}&preserveAll=true`).then((r) => r.json()).catch(() => null),
         fetch(`/api/cham-cong/don-nghi-phep?month=${monthStr}`).then((r) => r.json()).catch(() => null),
       ]);
       if (rawRes?.logs && Array.isArray(rawRes.logs)) {
@@ -7609,12 +7854,8 @@ export default function ErpAttendanceView({
           if (json.message) console.log("✓ SQL Server 2019:", json.message);
         });
 
-      // 6.2. Lưu bền vững Ca làm việc, Lịch trình & Phân công lên máy chủ (Single Source of Truth)
-      const shiftPromise = persistShiftConfigToServer({
-        shifts: currentShifts,
-        schedules: updatedSchedules,
-        assignments: updatedAssignments,
-      });
+      // 6.2. Kéo lại Ca làm việc, Lịch trình & Phân công mới nhất từ máy chủ (không ghi đè ngược bằng cache localStorage cũ)
+      const shiftPromise = refreshShiftConfigFromServer();
 
       // 7. Làm mới dữ liệu từ server sau khi đồng bộ
       void Promise.all([calcPromise, pullPromise, shiftPromise])
@@ -8640,16 +8881,7 @@ export default function ErpAttendanceView({
                                     Quẹt ra: {seg.endStr}
                                   </span>
                                 </>
-                              ) : (
-                                <>
-                                  <span className="opacity-75 font-semibold hidden md:inline">
-                                    Quẹt: {formDetectStart?.slice(0, 5)}
-                                  </span>
-                                  <span className="opacity-75 font-semibold hidden md:inline">
-                                    Đến: {formDetectEnd?.slice(0, 5)}
-                                  </span>
-                                </>
-                              )}
+                              ) : null}
                             </div>
                           ))}
 
@@ -9231,7 +9463,7 @@ export default function ErpAttendanceView({
                           ) : (
                             <span className="text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
                               <Check size={11} weight="bold" className="shrink-0" />
-                              Chuẩn kiểm soát: Quẹt 1 lần sẽ ghi nhận "Thiếu giờ vào/ra", cần giải trình phê duyệt.
+                              Chuẩn kiểm soát: Quẹt 1 lần sẽ ghi nhận &ldquo;Thiếu giờ vào/ra&rdquo;, cần giải trình phê duyệt.
                             </span>
                           )}
                         </div>
@@ -10027,10 +10259,10 @@ export default function ErpAttendanceView({
 
 
                 {/* 4. BẢNG DỮ LIỆU VÀO/RA (RAW PUNCH LOGS / DAILY GROUPED) - CUỘN ĐỘC LẬP */}
-                <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs">
-                  <div className="overflow-x-auto min-h-[460px] max-h-[calc(100vh-270px)] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain scrollbar-thin">
+                <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden isolate shadow-2xs">
+                  <div className="overflow-x-auto max-h-[calc(100vh-270px)] 2xl:max-h-[calc(100vh-290px)] 3xl:max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain scrollbar-thin rounded-[15px]">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-100/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 backdrop-blur-md shadow-2xs">
+                      <thead className="bg-slate-100/95 dark:bg-slate-800/95 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 dark:border-slate-800 select-none sticky top-0 z-10 shadow-2xs">
                         <tr>
                           <th className="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 text-center w-12">STT</th>
                           {!isSingleEmployee && (
@@ -10154,7 +10386,6 @@ export default function ErpAttendanceView({
                                           setRawDeviceFilter("all");
                                           setRawStatusFilter("all");
                                           setRawLogViewFilter("all");
-                                          setRawPage(1);
                                           handleSelectAllTree();
                                         }}
                                         className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
@@ -10169,7 +10400,7 @@ export default function ErpAttendanceView({
                             </td>
                           </tr>
                         ) : (
-                          paginatedDailyPunchRecords.map((row, idx) => (
+                          displayedGroupedDailyPunchRecords.map((row, idx) => (
                             <tr
                               key={row.id}
                               onDoubleClick={() => {
@@ -10204,7 +10435,7 @@ export default function ErpAttendanceView({
                               title="Bấm để chọn dòng hoặc nhấp đúp để xem chi tiết"
                             >
                               <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center font-mono text-slate-400 tabular-nums">
-                                {(safeRawPage - 1) * rawPageSize + idx + 1}
+                                {idx + 1}
                               </td>
                               {!isSingleEmployee && (
                                 <>
@@ -10274,7 +10505,25 @@ export default function ErpAttendanceView({
                               </td>
                               {/* CỘT THỜI GIAN VÀO: Xanh lá Emerald */}
                               <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                                {row.inTime ? (
+                                {row.pairs && row.pairs.length > 1 ? (
+                                  <div className="inline-flex flex-col items-center gap-1">
+                                    {row.pairs.map((pr, pIdx) => (
+                                      <span
+                                        key={`${row.id}_in_${pIdx}`}
+                                        title={`Giờ vào lượt ${pIdx + 1}: ${pr.inTime}`}
+                                        className="inline-flex items-center gap-1 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs"
+                                      >
+                                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        {pr.inTime}
+                                      </span>
+                                    ))}
+                                    {row.lateMinutes > 0 && (
+                                      <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5" title={`Đi muộn ${row.lateMinutes} phút so với giờ bắt đầu ca`}>
+                                        Muộn {row.lateMinutes}p
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : row.inTime ? (
                                   <div className="inline-flex flex-col items-center">
                                     <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
                                       <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -10292,7 +10541,29 @@ export default function ErpAttendanceView({
                               </td>
                               {/* CỘT THỜI GIAN RA: Xanh dương Blue */}
                               <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
-                                {row.outTime ? (
+                                {row.pairs && row.pairs.length > 1 ? (
+                                  <div className="inline-flex flex-col items-center gap-1">
+                                    {row.pairs.map((pr, pIdx) =>
+                                      pr.outTime ? (
+                                        <span
+                                          key={`${row.id}_out_${pIdx}`}
+                                          title={`Giờ ra lượt ${pIdx + 1}: ${pr.outTime}`}
+                                          className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/40 px-2 py-0.5 rounded-lg border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
+                                        >
+                                          <span className="size-1.5 rounded-full bg-blue-500"></span>
+                                          {pr.outTime}
+                                        </span>
+                                      ) : (
+                                        <span key={`${row.id}_out_${pIdx}`} className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
+                                      )
+                                    )}
+                                    {row.earlyMinutes > 0 && (
+                                      <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5" title={`Về sớm ${row.earlyMinutes} phút so với giờ kết thúc ca`}>
+                                        Sớm {row.earlyMinutes}p
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : row.outTime ? (
                                   <div className="inline-flex flex-col items-center">
                                     <span className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/40 px-2 py-0.5 rounded-lg border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
                                       <span className="size-1.5 rounded-full bg-blue-500"></span>
@@ -10303,6 +10574,19 @@ export default function ErpAttendanceView({
                                         Sớm {row.earlyMinutes}p
                                       </span>
                                     )}
+                                  </div>
+                                ) : row.autoLeaveOutTime ? (
+                                  <div className="inline-flex flex-col items-center">
+                                    <span
+                                      className="inline-flex items-center gap-1 font-mono font-bold text-xs text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/40 px-2 py-0.5 rounded-lg border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
+                                      title={`Tự động chốt giờ ra theo mốc kết thúc ca sáng (${row.autoLeaveOutTime}) do đã có đơn nghỉ phép buổi chiều`}
+                                    >
+                                      <span className="size-1.5 rounded-full bg-blue-500"></span>
+                                      {row.autoLeaveOutTime}
+                                    </span>
+                                    <span className="text-[10px] font-medium text-teal-600 dark:text-teal-400 mt-0.5">
+                                      Chốt theo đơn phép
+                                    </span>
                                   </div>
                                 ) : (
                                   <span className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
@@ -10469,54 +10753,7 @@ export default function ErpAttendanceView({
                         )}
                       </tbody>
                 </table>
-                {/* Khoảng đệm chống che khuất bởi tiện ích AI trợ lý nổi ở góc dưới */}
-                <div className="h-14 sm:h-16 pointer-events-none" />
               </div>
-
-              {/* PHÂN TRANG DỮ LIỆU VÀO / RA */}
-              {displayedGroupedDailyPunchRecords.length > 0 && (
-                <div className="px-3.5 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                  <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                    <span>
-                      Hiển thị <strong className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">{(safeRawPage - 1) * rawPageSize + 1}-{Math.min(safeRawPage * rawPageSize, displayedGroupedDailyPunchRecords.length)}</strong> / <strong className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">{displayedGroupedDailyPunchRecords.length}</strong> ngày
-                    </span>
-                    <select
-                      value={rawPageSize}
-                      onChange={(e) => {
-                        setRawPageSize(Number(e.target.value));
-                        setRawPage(1);
-                      }}
-                      aria-label="Số dòng mỗi trang"
-                      className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono text-xs cursor-pointer"
-                    >
-                      <option value={25}>25 / trang</option>
-                      <option value={50}>50 / trang</option>
-                      <option value={100}>100 / trang</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={safeRawPage <= 1}
-                      onClick={() => setRawPage((p) => Math.max(1, p - 1))}
-                      className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 cursor-pointer transition-all"
-                    >
-                      Trước
-                    </button>
-                    <span className="px-2.5 font-mono font-bold text-slate-700 dark:text-slate-200 tabular-nums">
-                      {safeRawPage}/{totalRawPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={safeRawPage >= totalRawPages}
-                      onClick={() => setRawPage((p) => Math.min(totalRawPages, p + 1))}
-                      className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 cursor-pointer transition-all"
-                    >
-                      Sau
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
 
               </div>
@@ -11029,7 +11266,7 @@ export default function ErpAttendanceView({
                     <button
                       type="button"
                       onClick={handleSelectAllTree}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs transition-all active:scale-95"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:underline cursor-pointer bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs transition-all active:scale-95 whitespace-nowrap shrink-0"
                       title="Quay lại xem tất cả nhân sự"
                     >
                       <span>Xem tất cả nhân sự ✕</span>
@@ -11115,7 +11352,7 @@ export default function ErpAttendanceView({
                 </div>
                 <div className="mt-1 flex items-baseline gap-1.5">
                   <span className="text-xl font-bold font-mono text-slate-900 dark:text-white tabular-nums">
-                    +{reportKpiStats.otHours}
+                    {reportKpiStats.otHours > 0 ? `+${reportKpiStats.otHours}` : "0"}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400">giờ làm thêm</span>
                 </div>
@@ -11271,26 +11508,6 @@ export default function ErpAttendanceView({
                         </tr>
                       );
                     })}
-
-                    {/* Các dòng lưới trống xen kẽ chuẩn giao diện bảng tính ERP */}
-                    {reportEmployees.length < 8 && Array.from({ length: Math.max(2, 8 - reportEmployees.length) }).map((_, emptyIdx) => (
-                      <tr key={`summary-empty-${emptyIdx}`} className="even:bg-white odd:bg-slate-50/50 dark:even:bg-slate-900 dark:odd:bg-slate-850/50 border-b border-slate-100 dark:border-slate-800 divide-x divide-slate-100 dark:divide-slate-800 text-[11px] h-8 select-none">
-                        <td className="py-2 px-3 text-center text-slate-300 font-mono">{reportEmployees.length + emptyIdx + 1}</td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                        <td className="py-2 px-3"></td>
-                      </tr>
-                    ))}
                   </tbody>
                 </table>
               ) : reportSubTab === "gio-nguon" ? (
@@ -11304,7 +11521,7 @@ export default function ErpAttendanceView({
                           Dữ liệu Giờ Nguồn thô ban đầu (Raw Punch Logs)
                         </strong>
                         <span className="text-blue-700 dark:text-blue-300 text-[11px]">
-                          Phần mềm gom các lần quẹt thô bên dưới, ghép theo quy tắc "Vào đầu - Ra cuối" và so khớp với ca làm việc để tính ra công & đi muộn ở tab "Chi tiết 2 cột".
+                          Phần mềm gom các lần quẹt thô bên dưới, ghép theo quy tắc &ldquo;Vào đầu - Ra cuối&rdquo; và so khớp với ca làm việc để tính ra công & đi muộn ở tab &ldquo;Chi tiết 2 cột&rdquo;.
                         </span>
                       </div>
                     </div>
@@ -13413,7 +13630,8 @@ export default function ErpAttendanceView({
                             onClick={() => {
                               const currentEmp = !isAdmin && user
                                 ? validEmployees.find((e) => e.id === user.id || (user.employee_code && e.employee_code === user.employee_code))
-                                : validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
+                                : (treeSelectedEmpId ? validEmployees.find((e) => e.id === treeSelectedEmpId) : null) ||
+                                  validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
                               setLeaveEmpId(currentEmp?.id || "");
                               setLeaveFromDate(todayStr);
                               setLeaveToDate(todayStr);
@@ -13717,7 +13935,11 @@ export default function ErpAttendanceView({
                                   />
                                 </div>
 
-                                <div className="flex-1 min-w-0">
+                                <div
+                                  onClick={() => handleOpenLeaveDrawerForUnpunched(item)}
+                                  className="flex-1 min-w-0 cursor-pointer"
+                                  title="Bấm để xem hoặc xử lý ngày vắng này"
+                                >
                                   {isSingleEmployee ? (
                                     <>
                                       <div className="flex items-center gap-2 flex-wrap">
@@ -13901,7 +14123,11 @@ export default function ErpAttendanceView({
                                 : "border-l-4 border-l-slate-200 dark:border-l-slate-750 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                             }`}
                           >
-                            <div className="flex-1 min-w-0">
+                            <div
+                              onClick={() => handleOpenLeaveDrawerForRecord(ar)}
+                              className="flex-1 min-w-0 cursor-pointer"
+                              title="Bấm để xem hoặc chỉnh sửa đơn nghỉ này"
+                            >
                               {isSingleEmployee ? (
                                 <>
                                   <div className="flex items-center gap-2 flex-wrap">
@@ -14149,7 +14375,8 @@ export default function ErpAttendanceView({
                                 onClick={() => {
                                   const currentEmp = !isAdmin && user
                                     ? validEmployees.find((e) => e.id === user.id || (user.employee_code && e.employee_code === user.employee_code))
-                                    : validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
+                                    : (treeSelectedEmpId ? validEmployees.find((e) => e.id === treeSelectedEmpId) : null) ||
+                                      validEmployees.find((e) => e.role !== "SUPER_ADMIN" && e.username !== "admin");
                                   setLeaveEmpId(currentEmp?.id || "");
                                   setLeaveFromDate(todayStr);
                                   setLeaveToDate(todayStr);
@@ -14444,7 +14671,13 @@ export default function ErpAttendanceView({
                             <input
                               type="date"
                               value={leaveFromDate}
-                              onChange={(e) => setLeaveFromDate(e.target.value)}
+                              onChange={(e) => {
+                                const nextFrom = e.target.value;
+                                setLeaveFromDate(nextFrom);
+                                if (nextFrom && leaveToDate && nextFrom !== leaveToDate) {
+                                  setLeaveSession("Cả ngày");
+                                }
+                              }}
                               className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-600 shadow-2xs transition-all cursor-pointer"
                             />
                           </div>
@@ -14453,7 +14686,13 @@ export default function ErpAttendanceView({
                             <input
                               type="date"
                               value={leaveToDate}
-                              onChange={(e) => setLeaveToDate(e.target.value)}
+                              onChange={(e) => {
+                                const nextTo = e.target.value;
+                                setLeaveToDate(nextTo);
+                                if (leaveFromDate && nextTo && leaveFromDate !== nextTo) {
+                                  setLeaveSession("Cả ngày");
+                                }
+                              }}
                               className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-600 shadow-2xs transition-all cursor-pointer"
                             />
                           </div>
@@ -14461,33 +14700,37 @@ export default function ErpAttendanceView({
 
                         <div>
                           <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Buổi nghỉ:</label>
-                          <select
-                            value={leaveSession}
-                            onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
-                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-600 shadow-2xs transition-all cursor-pointer"
-                          >
-                            <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
-                            {(() => {
-                              const abs = absenceTypes.find((a) => a.code === leaveAbsCode);
-                              if (abs?.allowHalfDay === false) return null;
-                              return (
-                                <>
-                                  <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
-                                  <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
-                                </>
-                              );
-                            })()}
-                          </select>
                           {(() => {
                             const abs = absenceTypes.find((a) => a.code === leaveAbsCode);
-                            if (abs?.allowHalfDay === false) {
-                              return (
-                                <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 block">
-                                  * Loại nghỉ này quy định chỉ áp dụng cho nguyên ngày (không hỗ trợ 0.5 công).
-                                </span>
-                              );
-                            }
-                            return null;
+                            const isMultiDayRange = Boolean(leaveFromDate && leaveToDate && leaveFromDate !== leaveToDate);
+                            const disableHalfDay = abs?.allowHalfDay === false || isMultiDayRange;
+                            return (
+                              <>
+                                <select
+                                  value={disableHalfDay ? "Cả ngày" : leaveSession}
+                                  disabled={disableHalfDay}
+                                  onChange={(e) => setLeaveSession(e.target.value as "Cả ngày" | "Buổi sáng" | "Buổi chiều")}
+                                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-600 shadow-2xs transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                                >
+                                  <option value="Cả ngày">Cả ngày (1.0 ngày)</option>
+                                  {!disableHalfDay && (
+                                    <>
+                                      <option value="Buổi sáng">Buổi sáng (0.5 ngày)</option>
+                                      <option value="Buổi chiều">Buổi chiều (0.5 ngày)</option>
+                                    </>
+                                  )}
+                                </select>
+                                {isMultiDayRange ? (
+                                  <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 block">
+                                    * Nghỉ nhiều ngày liên tiếp chỉ áp dụng Cả ngày (1.0 công/ngày làm việc).
+                                  </span>
+                                ) : abs?.allowHalfDay === false ? (
+                                  <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 block">
+                                    * Loại nghỉ này quy định chỉ áp dụng cho nguyên ngày (không hỗ trợ 0.5 công).
+                                  </span>
+                                ) : null}
+                              </>
+                            );
                           })()}
                         </div>
 
@@ -14611,7 +14854,7 @@ export default function ErpAttendanceView({
                                   title="Bấm để điền lại lý do nhân viên đã gửi"
                                 >
                                   <ChatText size={13} weight="bold" className="text-slate-500 shrink-0" />
-                                  <span className="truncate">Lý do nhân viên gửi: <strong className="underline decoration-slate-400 underline-offset-2">"{activeAbs.reason}"</strong></span>
+                                  <span className="truncate">Lý do nhân viên gửi: <strong className="underline decoration-slate-400 underline-offset-2">&ldquo;{activeAbs.reason}&rdquo;</strong></span>
                                 </button>
                               );
                             }
@@ -14690,11 +14933,14 @@ export default function ErpAttendanceView({
                         <button
                           type="button"
                           onClick={handleCreateAbsenceRecord}
-                          className="flex-1 sm:flex-initial px-5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2 active:scale-95 bg-slate-900 hover:bg-slate-800 active:bg-black text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 border border-slate-900 dark:border-white"
+                          disabled={isSubmittingLeave}
+                          className="flex-1 sm:flex-initial px-5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2 active:scale-95 bg-slate-900 hover:bg-slate-800 active:bg-black text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 border border-slate-900 dark:border-white disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <CheckCircle size={16} weight="bold" />
                           <span>
-                            {isAdmin
+                            {isSubmittingLeave
+                              ? "Đang lưu..."
+                              : isAdmin
                               ? "Duyệt & Chấm Công Vắng"
                               : leaveAbsCode === "CT"
                               ? "Gửi Đề Xuất Công Tác"
@@ -15184,8 +15430,20 @@ export default function ErpAttendanceView({
                         </span>
                       )}
                     </div>
+                    {selectedRowForDetail.pairs && selectedRowForDetail.pairs.length > 1 && (
+                      <div className="flex justify-between items-start py-1.5">
+                        <span className="text-slate-500">Chi tiết các cặp Vào - Ra:</span>
+                        <div className="flex flex-col items-end gap-1 font-mono text-xs text-slate-800 dark:text-slate-200">
+                          {selectedRowForDetail.pairs.map((pr, idx) => (
+                            <span key={`modal_pair_${idx}`} className="tabular-nums">
+                              Lượt {idx + 1}: <strong>{pr.inTime}</strong> → <strong>{pr.outTime || "Chưa ra"}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="flex justify-between py-1.5">
-                      <span className="text-slate-500">Tổng thời lượng làm việc:</span>
+                      <span className="text-slate-500">Tổng khoảng thời gian (Vào → Ra):</span>
                       <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                         {selectedRowForDetail.durationText}
                       </span>
@@ -15213,7 +15471,7 @@ export default function ErpAttendanceView({
                       </span>
                     </div>
                     <div className="flex justify-between py-1.5">
-                      <span className="text-slate-500">Giờ làm việc chuẩn:</span>
+                      <span className="text-slate-500">Giờ công chuẩn (đã trừ nghỉ trưa):</span>
                       {isAbsentDay ? (
                         <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
                           0h (Vắng chưa có đơn)
@@ -15424,7 +15682,7 @@ export default function ErpAttendanceView({
         {/* MODAL ĐIỀU CHỈNH GIỜ VÀO / RA (ADMIN OVERRIDE) */}
         {adjustPunchModal.isOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-lg w-full shadow-2xl space-y-4">
+            <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl space-y-4">
               {/* HEADER */}
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -15501,16 +15759,72 @@ export default function ErpAttendanceView({
                   addMinutesToTime(end, 30),
                 ];
 
-                const duration = calculateAdjustDuration(adjustPunchModal.inTime, adjustPunchModal.outTime);
+                const modalPairs =
+                  adjustPunchModal.pairs && adjustPunchModal.pairs.length > 0
+                    ? adjustPunchModal.pairs
+                    : [{ inTime: adjustPunchModal.inTime, outTime: adjustPunchModal.outTime }];
+                const isMultiPairModal = modalPairs.length > 1;
+                const firstHalfEnd = activeShift.firstHalfEnd || "11:30:00";
+                const secondHalfStart = activeShift.secondHalfStart || "13:00:00";
+
+                const updatePairField = (pairIdx: number, field: "inTime" | "outTime", value: string) => {
+                  setAdjustPunchModal((prev) => {
+                    const base = prev.pairs.length > 0 ? [...prev.pairs] : [{ inTime: prev.inTime, outTime: prev.outTime }];
+                    base[pairIdx] = { ...base[pairIdx], [field]: value };
+                    return {
+                      ...prev,
+                      pairs: base,
+                      inTime: base[0]?.inTime || "",
+                      outTime: base[base.length - 1]?.outTime || "",
+                    };
+                  });
+                };
+
+                // Tính tổng thời lượng dự kiến (cộng dồn nhiều cặp nếu có >= 2 cặp)
+                let duration: ReturnType<typeof calculateAdjustDuration> = null;
+                if (isMultiPairModal) {
+                  let sumMins = 0;
+                  let hasValidPair = false;
+                  let hasInvalidPair = false;
+                  for (const pr of modalPairs) {
+                    if (pr.inTime && pr.outTime) {
+                      const dPr = calculateAdjustDuration(pr.inTime, pr.outTime);
+                      if (dPr && !dPr.isValid) {
+                        hasInvalidPair = true;
+                        break;
+                      }
+                      if (dPr?.isValid) {
+                        sumMins += dPr.diffMinutes;
+                        hasValidPair = true;
+                      }
+                    }
+                  }
+                  if (hasInvalidPair) {
+                    duration = { isValid: false, text: "Giờ ra sớm hơn giờ vào!" };
+                  } else if (hasValidPair) {
+                    const h = Math.floor(sumMins / 60);
+                    const m = sumMins % 60;
+                    duration = {
+                      isValid: true,
+                      diffMinutes: sumMins,
+                      text: `${h}h ${m.toString().padStart(2, "0")}m`,
+                    };
+                  }
+                } else {
+                  duration = calculateAdjustDuration(modalPairs[0].inTime, modalPairs[0].outTime);
+                }
+
                 const standardShiftMinutes =
                   ((activeShift?.firstHalfMinutes || 0) + (activeShift?.secondHalfMinutes || 0)) ||
                   ((activeShift?.workHours || 8) * 60) ||
                   480;
                 const halfShiftMinutes = Math.round(standardShiftMinutes / 2);
 
-                const hasIn = Boolean(adjustPunchModal.inTime);
-                const hasOut = Boolean(adjustPunchModal.outTime);
-                const hasBoth = hasIn && hasOut;
+                const hasIn = Boolean(modalPairs[0]?.inTime);
+                const hasOut = Boolean(modalPairs[modalPairs.length - 1]?.outTime);
+                const hasBoth = isMultiPairModal
+                  ? modalPairs.some((pr) => Boolean(pr.inTime && pr.outTime))
+                  : hasIn && hasOut;
 
                 // 1. Trạng thái quẹt thẻ (Đủ 2 mốc hay thiếu mốc)
                 let punchBadge: React.ReactNode = null;
@@ -15651,135 +15965,186 @@ export default function ErpAttendanceView({
                       </div>
                     </div>
 
-                    {/* 2 Ô NHẬP GIỜ VÀO VÀ GIỜ RA (ĐỒNG BỘ 24-HOUR FORMAT CHUẨN ENTERPRISE) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* GIỜ VÀO */}
-                      <div className="space-y-1.5">
-                        <div className="h-6 flex items-center justify-between gap-1">
-                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap truncate">
-                            Giờ Vào (Check-in):
-                          </label>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {adjustPunchModal.inTime && (
-                              <button
-                                type="button"
-                                onClick={() => setAdjustPunchModal((prev) => ({ ...prev, inTime: "" }))}
-                                className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-1.5 py-0.5 rounded border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-all cursor-pointer whitespace-nowrap"
-                                title="Xóa mốc giờ vào (đánh dấu chưa/không quẹt vào)"
-                              >
-                                <Trash size={12} weight="bold" />
-                                <span>Xóa</span>
-                              </button>
-                            )}
-                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
-                              24h
-                            </span>
-                          </div>
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={8}
-                            value={adjustPunchModal.inTime}
-                            onChange={(e) =>
-                              setAdjustPunchModal((prev) => ({
-                                ...prev,
-                                inTime: formatTime24hInput(e.target.value),
-                              }))
-                            }
-                            onBlur={(e) =>
-                              setAdjustPunchModal((prev) => ({
-                                ...prev,
-                                inTime: sanitizeTime24hOnBlur(e.target.value),
-                              }))
-                            }
-                            placeholder="HH:mm:ss (vd: 21:35:24)"
-                            className="w-full h-10 pl-3 pr-10 font-mono font-bold text-sm tracking-normal tabular-nums bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-white rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400/20 text-slate-900 dark:text-white transition-all placeholder:font-normal placeholder:text-xs placeholder:text-slate-400"
-                          />
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                            <Timer size={16} weight="bold" />
-                          </div>
-                        </div>
-                        {/* Chip gợi ý thích ứng theo ca Giờ vào (hoàn toàn an toàn, không lẫn nút xóa) */}
-                        <div className="min-h-[26px] flex flex-wrap items-center gap-1 pt-1">
-                          <span className="text-[10px] text-slate-400">Gợi ý:</span>
-                          {inPresets.map((t) => (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => setAdjustPunchModal((prev) => ({ ...prev, inTime: t }))}
-                              className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
-                            >
-                              {t}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                    {/* CÁC Ô NHẬP GIỜ VÀO VÀ GIỜ RA (HỖ TRỢ 1 CẶP HOẶC 2 CẶP SÁNG/CHIỀU - 24H) */}
+                    <div className="space-y-3">
+                      {modalPairs.map((pairItem, pairIdx) => {
+                        const pairInPresets =
+                          pairIdx === 0
+                            ? inPresets
+                            : [addMinutesToTime(secondHalfStart, -15), secondHalfStart, addMinutesToTime(secondHalfStart, 15)];
+                        const pairOutPresets =
+                          isMultiPairModal && pairIdx === 0
+                            ? [addMinutesToTime(firstHalfEnd, -15), firstHalfEnd, addMinutesToTime(firstHalfEnd, 15)]
+                            : outPresets;
 
-                      {/* GIỜ RA */}
-                      <div className="space-y-1.5">
-                        <div className="h-6 flex items-center justify-between gap-1">
-                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap truncate">
-                            Giờ Ra (Check-out):
-                          </label>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {adjustPunchModal.outTime && (
-                              <button
-                                type="button"
-                                onClick={() => setAdjustPunchModal((prev) => ({ ...prev, outTime: "" }))}
-                                className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-1.5 py-0.5 rounded border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-all cursor-pointer whitespace-nowrap"
-                                title="Xóa mốc giờ ra (đánh dấu chưa/không quẹt ra)"
-                              >
-                                <Trash size={12} weight="bold" />
-                                <span>Xóa</span>
-                              </button>
+                        return (
+                          <div
+                            key={`adj_pair_${pairIdx}`}
+                            className={
+                              isMultiPairModal
+                                ? "p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-900/40 space-y-2.5"
+                                : "space-y-2"
+                            }
+                          >
+                            {isMultiPairModal && (
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                                  {pairIdx === 0 ? "Lượt 1 (Ca sáng)" : pairIdx === 1 ? "Lượt 2 (Ca chiều)" : `Lượt ${pairIdx + 1}`}
+                                </span>
+                                {pairIdx > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setAdjustPunchModal((prev) => {
+                                        const nextPairs = prev.pairs.filter((_, idx) => idx !== pairIdx);
+                                        return {
+                                          ...prev,
+                                          pairs: nextPairs,
+                                          inTime: nextPairs[0]?.inTime || "",
+                                          outTime: nextPairs[nextPairs.length - 1]?.outTime || "",
+                                        };
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 px-1.5 py-0.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                  >
+                                    <Trash size={11} weight="bold" />
+                                    <span>Xóa lượt {pairIdx + 1}</span>
+                                  </button>
+                                )}
+                              </div>
                             )}
-                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
-                              24h
-                            </span>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {/* GIỜ VÀO */}
+                              <div className="space-y-1.5">
+                                <div className="h-6 flex items-center justify-between gap-1">
+                                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap truncate">
+                                    {isMultiPairModal ? `Giờ Vào (Lượt ${pairIdx + 1}):` : "Giờ Vào (Check-in):"}
+                                  </label>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {pairItem.inTime && (
+                                      <button
+                                        type="button"
+                                        onClick={() => updatePairField(pairIdx, "inTime", "")}
+                                        className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-1.5 py-0.5 rounded border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-all cursor-pointer whitespace-nowrap"
+                                        title="Xóa mốc giờ vào"
+                                      >
+                                        <Trash size={12} weight="bold" />
+                                        <span>Xóa</span>
+                                      </button>
+                                    )}
+                                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
+                                      24h
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={8}
+                                    value={pairItem.inTime}
+                                    onChange={(e) => updatePairField(pairIdx, "inTime", formatTime24hInput(e.target.value))}
+                                    onBlur={(e) => updatePairField(pairIdx, "inTime", sanitizeTime24hOnBlur(e.target.value))}
+                                    placeholder={pairIdx === 0 ? "HH:mm:ss (vd: 07:30:00)" : "HH:mm:ss (vd: 13:00:00)"}
+                                    className="w-full h-10 pl-3 pr-10 font-mono font-bold text-sm tracking-normal tabular-nums bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-white rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400/20 text-slate-900 dark:text-white transition-all placeholder:font-normal placeholder:text-xs placeholder:text-slate-400"
+                                  />
+                                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <Timer size={16} weight="bold" />
+                                  </div>
+                                </div>
+                                <div className="min-h-[26px] flex flex-wrap items-center gap-1 pt-1">
+                                  <span className="text-[10px] text-slate-400">Gợi ý:</span>
+                                  {pairInPresets.map((t) => (
+                                    <button
+                                      key={`${pairIdx}_in_${t}`}
+                                      type="button"
+                                      onClick={() => updatePairField(pairIdx, "inTime", t)}
+                                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
+                                    >
+                                      {t}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* GIỜ RA */}
+                              <div className="space-y-1.5">
+                                <div className="h-6 flex items-center justify-between gap-1">
+                                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap truncate">
+                                    {isMultiPairModal ? `Giờ Ra (Lượt ${pairIdx + 1}):` : "Giờ Ra (Check-out):"}
+                                  </label>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {pairItem.outTime && (
+                                      <button
+                                        type="button"
+                                        onClick={() => updatePairField(pairIdx, "outTime", "")}
+                                        className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-1.5 py-0.5 rounded border border-transparent hover:border-rose-200 dark:hover:border-rose-800 transition-all cursor-pointer whitespace-nowrap"
+                                        title="Xóa mốc giờ ra"
+                                      >
+                                        <Trash size={12} weight="bold" />
+                                        <span>Xóa</span>
+                                      </button>
+                                    )}
+                                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap shrink-0">
+                                      24h
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={8}
+                                    value={pairItem.outTime}
+                                    onChange={(e) => updatePairField(pairIdx, "outTime", formatTime24hInput(e.target.value))}
+                                    onBlur={(e) => updatePairField(pairIdx, "outTime", sanitizeTime24hOnBlur(e.target.value))}
+                                    placeholder={isMultiPairModal && pairIdx === 0 ? "HH:mm:ss (vd: 11:30:00)" : "HH:mm:ss (vd: 17:00:00)"}
+                                    className="w-full h-10 pl-3 pr-10 font-mono font-bold text-sm tracking-normal tabular-nums bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-white rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400/20 text-slate-900 dark:text-white transition-all placeholder:font-normal placeholder:text-xs placeholder:text-slate-400"
+                                  />
+                                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <Timer size={16} weight="bold" />
+                                  </div>
+                                </div>
+                                <div className="min-h-[26px] flex flex-wrap items-center gap-1 pt-1">
+                                  <span className="text-[10px] text-slate-400">Gợi ý:</span>
+                                  {pairOutPresets.map((t) => (
+                                    <button
+                                      key={`${pairIdx}_out_${t}`}
+                                      type="button"
+                                      onClick={() => updatePairField(pairIdx, "outTime", t)}
+                                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
+                                    >
+                                      {t}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={8}
-                            value={adjustPunchModal.outTime}
-                            onChange={(e) =>
+                        );
+                      })}
+
+                      {modalPairs.length < 3 && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
                               setAdjustPunchModal((prev) => ({
                                 ...prev,
-                                outTime: formatTime24hInput(e.target.value),
+                                pairs: [
+                                  ...(prev.pairs.length > 0 ? prev.pairs : [{ inTime: prev.inTime, outTime: prev.outTime }]),
+                                  { inTime: secondHalfStart, outTime: end },
+                                ],
                               }))
                             }
-                            onBlur={(e) =>
-                              setAdjustPunchModal((prev) => ({
-                                ...prev,
-                                outTime: sanitizeTime24hOnBlur(e.target.value),
-                              }))
-                            }
-                            placeholder="HH:mm:ss (vd: 23:50:41)"
-                            className="w-full h-10 pl-3 pr-10 font-mono font-bold text-sm tracking-normal tabular-nums bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-slate-900 dark:focus:border-white rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400/20 text-slate-900 dark:text-white transition-all placeholder:font-normal placeholder:text-xs placeholder:text-slate-400"
-                          />
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                            <Timer size={16} weight="bold" />
-                          </div>
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 px-2.5 py-1 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 transition-colors cursor-pointer"
+                          >
+                            <Plus size={12} weight="bold" />
+                            <span>Thêm cặp Vào / Ra (Lượt {modalPairs.length + 1})</span>
+                          </button>
                         </div>
-                        {/* Chip gợi ý thích ứng theo ca Giờ ra (hoàn toàn an toàn, không lẫn nút xóa) */}
-                        <div className="min-h-[26px] flex flex-wrap items-center gap-1 pt-1">
-                          <span className="text-[10px] text-slate-400">Gợi ý:</span>
-                          {outPresets.map((t) => (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => setAdjustPunchModal((prev) => ({ ...prev, outTime: t }))}
-                              className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer transition-colors"
-                            >
-                              {t}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      )}
                     </div>
 
                     {/* DỰ TOÁN THỜI LƯỢNG & TÁCH BẠCH TRẠNG THÁI QUẸT THẺ / TRẠNG THÁI CÔNG */}

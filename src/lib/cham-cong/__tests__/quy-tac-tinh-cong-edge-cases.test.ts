@@ -103,7 +103,7 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     const leaveDayCount = 0.5;
     const isPaidLeave = true;
 
-    let dayWorkDays = new Decimal(totalDayWork);
+    const dayWorkDays = new Decimal(totalDayWork);
     let dayPaidLeave = new Decimal(0);
 
     if (isPaidLeave) {
@@ -153,5 +153,52 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     // Thuật toán chuẩn hóa Interval Overlap (Đợt 11):
     const newOverlapMatch = leave.from_date <= monthEnd && leave.to_date >= monthStart;
     expect(newOverlapMatch).toBe(true);
+  });
+
+  it("auto-anchors morning checkout to firstHalfEnd when afternoon paid leave is approved and noon punch is missing", () => {
+    // Nghỉ phép có lương Buổi chiều -> sáng quét Vào 07:30, trưa quên quét Ra -> vẫn đạt 1.0 công (8.0h)
+    const afternoonLeaveResult = calculateUnifiedDayAttendance({
+      inTime: "07:30:00",
+      outTime: null,
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+      approvedLeave: {
+        workWeight: 0.5,
+        isPaidLeave: true,
+        session: "Buổi chiều",
+      },
+    });
+    expect(afternoonLeaveResult.lateMinutes).toBe(0);
+    expect(afternoonLeaveResult.earlyMinutes).toBe(0);
+    expect(afternoonLeaveResult.standardMinutes).toBe(480);
+    expect(afternoonLeaveResult.workHours).toBe(8);
+    expect(afternoonLeaveResult.workDay).toBe(1);
+
+    // Nghỉ phép có lương Buổi sáng -> chiều chỉ quét Ra 17:00, quên quét Vào 13:00 -> chốt vào 13:00, đạt 1.0 công
+    const morningLeaveResult = calculateUnifiedDayAttendance({
+      inTime: null,
+      outTime: "17:00:00",
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+      approvedLeave: {
+        workWeight: 0.5,
+        isPaidLeave: true,
+        session: "Buổi sáng",
+      },
+    });
+    expect(morningLeaveResult.standardMinutes).toBe(480);
+    expect(morningLeaveResult.workHours).toBe(8);
+    expect(morningLeaveResult.workDay).toBe(1);
+
+    // Nếu là nghỉ KHÔNG lương buổi chiều và thiếu giờ Ra -> không tự tặng công
+    const unpaidAfternoonLeave = calculateUnifiedDayAttendance({
+      inTime: "07:30:00",
+      outTime: null,
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+      approvedLeave: {
+        workWeight: 0.5,
+        isPaidLeave: false,
+        session: "Buổi chiều",
+      },
+    });
+    expect(unpaidAfternoonLeave.workDay).toBe(0);
   });
 });
