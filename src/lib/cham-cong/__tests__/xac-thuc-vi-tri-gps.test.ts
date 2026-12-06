@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   calculateHaversineDistanceMeters,
+  classifyGeolocationFailure,
   detectMockLocation,
+  shouldAcceptGpsUpdate,
   validateGpsAttendanceLocation,
   type OfficeLocation,
 } from "../xac-thuc-vi-tri-gps";
@@ -146,6 +148,24 @@ describe("GPS Geofencing & Anti-Mock Location Security Suite", () => {
     it("Hỗ trợ bypass cho Quản trị viên khi kiểm thử", () => {
       const result = validateGpsAttendanceLocation(null, { allowBypass: true });
       expect(result.allowed).toBe(true);
+    });
+  });
+
+  describe("4. Helper phục hồi & phân loại lỗi GPS trên trình duyệt di động", () => {
+    it("shouldAcceptGpsUpdate chấp nhận tọa độ đầu tiên, chính xác hơn, hoặc đã quá 30s", () => {
+      const now = 1_700_000_000_000;
+      expect(shouldAcceptGpsUpdate(null, 120, now)).toBe(true);
+      expect(shouldAcceptGpsUpdate({ accuracy: 80, timestamp: now - 5000 }, 25, now)).toBe(true);
+      expect(shouldAcceptGpsUpdate({ accuracy: 25, timestamp: now - 5000 }, 150, now)).toBe(false);
+      expect(shouldAcceptGpsUpdate({ accuracy: 25, timestamp: now - 35000 }, 150, now)).toBe(true);
+      expect(shouldAcceptGpsUpdate({ accuracy: 450, timestamp: now - 2000 }, 200, now)).toBe(true);
+    });
+
+    it("classifyGeolocationFailure phân biệt HTTP không bảo mật, chặn quyền trình duyệt, và GPS yếu/tắt", () => {
+      expect(classifyGeolocationFailure({ code: 1, isSecureContext: false })).toBe("insecure_context");
+      expect(classifyGeolocationFailure({ code: 1, isSecureContext: true })).toBe("browser_denied");
+      expect(classifyGeolocationFailure({ code: 3, isSecureContext: true })).toBe("os_location_off_or_weak");
+      expect(classifyGeolocationFailure({ code: 2, isSecureContext: true })).toBe("os_location_off_or_weak");
     });
   });
 });

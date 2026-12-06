@@ -36,6 +36,11 @@ import {
   HybridBinarizer,
 } from "@zxing/library";
 import { extractBiometricVectorFromCanvas } from "@/lib/sinh-trac-hoc/dich-vu-khuon-mat";
+import {
+  classifyGeolocationFailure,
+  shouldAcceptGpsUpdate,
+  type GpsBlockReason,
+} from "@/lib/cham-cong/xac-thuc-vi-tri-gps";
 
 interface ScanSuccessData {
   success: boolean;
@@ -75,7 +80,7 @@ interface QrScannerModalProps {
 }
 
 // Bộ nhớ đệm vị trí GPS đã xác thực trong phiên để mở khóa tức thì, không làm chậm quá trình quét mã
-let lastKnownGoodLocation: {
+type CachedGpsLocation = {
   latitude: number;
   longitude: number;
   accuracy: number;
@@ -84,7 +89,51 @@ let lastKnownGoodLocation: {
   altitude?: number | null;
   isMocked?: boolean;
   motionEntropy?: number;
-} | null = null;
+};
+
+const GPS_SESSION_CACHE_KEY = "vth_last_good_gps";
+const GPS_CACHE_TTL_MS = 300000; // 5 phút
+
+let lastKnownGoodLocation: CachedGpsLocation | null = null;
+
+function readInitialCachedGpsLocation(): CachedGpsLocation | null {
+  if (lastKnownGoodLocation && Date.now() - lastKnownGoodLocation.timestamp < GPS_CACHE_TTL_MS) {
+    return lastKnownGoodLocation;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(GPS_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedGpsLocation>;
+    if (
+      typeof parsed.latitude === "number" &&
+      typeof parsed.longitude === "number" &&
+      typeof parsed.accuracy === "number" &&
+      typeof parsed.timestamp === "number" &&
+      Date.now() - parsed.timestamp < GPS_CACHE_TTL_MS
+    ) {
+      const valid: CachedGpsLocation = {
+        latitude: parsed.latitude,
+        longitude: parsed.longitude,
+        accuracy: parsed.accuracy,
+        timestamp: parsed.timestamp,
+        speed: parsed.speed ?? null,
+        altitude: parsed.altitude ?? null,
+      };
+      lastKnownGoodLocation = valid;
+      return valid;
+    }
+  } catch {}
+  return null;
+}
+
+function persistCachedGpsLocation(coords: CachedGpsLocation): void {
+  lastKnownGoodLocation = coords;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(GPS_SESSION_CACHE_KEY, JSON.stringify(coords));
+  } catch {}
+}
 
 export default function QrScannerModal({
   isOpen,
@@ -126,15 +175,14 @@ export default function QrScannerModal({
   const [maxZoom, setMaxZoom] = useState<number>(1);
 
   // Trạng thái GPS định vị không gian vật lý (Phương án 2 - Chống gian lận Video Call từ xa)
+  const initialCachedGps = readInitialCachedGpsLocation();
   const [gpsStatus, setGpsStatus] = useState<"idle" | "locating" | "ready" | "denied" | "unsupported" | "error">(() => {
-    if (lastKnownGoodLocation && Date.now() - lastKnownGoodLocation.timestamp < 300000) {
-      return "ready";
-    }
-    return "idle";
+    return initialCachedGps ? "ready" : "idle";
   });
   const [gpsAccuracy, setGpsAccuracy] = useState<number>(() => {
-    return lastKnownGoodLocation ? Math.round(lastKnownGoodLocation.accuracy) : 0;
+    return initialCachedGps ? Math.round(initialCachedGps.accuracy) : 0;
   });
+  const [gpsBlockReason, setGpsBlockReason] = useState<GpsBlockReason | null>(null);
   const [isWifiActive, setIsWifiActive] = useState<boolean>(true);
   const [showLocationRequiredModal, setShowLocationRequiredModal] = useState<boolean>(false);
 
@@ -173,17 +221,9 @@ export default function QrScannerModal({
       .catch(() => {});
   }, [isOpen]);
   const gpsStatusRef = useRef(gpsStatus);
-  const [hasClientLocation, setHasClientLocation] = useState<boolean>(() => Boolean(lastKnownGoodLocation));
-  const clientLocationRef = useRef<{
-    latitude: number;
-    longitude: number;
-    accuracy: number;
-    timestamp: number;
-    speed?: number | null;
-    altitude?: number | null;
-    isMocked?: boolean;
-    motionEntropy?: number;
-  } | null>(lastKnownGoodLocation);
+  const gpsProbeInFlightRef = useRef<boolean>(false);
+  const [hasClientLocation, setHasClientLocation] = useState<boolean>(() => Boolean(initialCachedGps));
+  const clientLocationRef = useRef<CachedGpsLocation | null>(initialCachedGps);
   const motionEntropyRef = useRef<number>(0);
 
   // Chọn nhân viên chấm công (mặc định là người đang đăng nhập hoặc chọn từ danh sách)
@@ -379,25 +419,33 @@ export default function QrScannerModal({
     }
   }, []);
 
-  const requestGpsLocation = useCallback(() => {
+  const requestGpsLocation = useCallback((options?: { forceRestart?: boolean }) => {
     if (typeof window === "undefined" || !navigator.geolocation) {
+      const reason = typeof window !== "undefined" && window.isSecureContext === false ? "insecure_context" : "unsupported";
+      setGpsBlockReason(reason);
       setGpsStatus("unsupported");
       return;
     }
+    if (window.isSecureContext === false) {
+      setGpsBlockReason("insecure_context");
+      setGpsStatus("denied");
+      return;
+    }
+
     // Chỉ đặt trạng thái locating nếu chưa có tọa độ đệm sẵn sàng
     if (!clientLocationRef.current) {
       setGpsStatus("locating");
     }
 
-    stopGpsWatch();
+    if (options?.forceRestart) {
+      stopGpsWatch();
+    }
 
     const handlePos = (pos: GeolocationPosition) => {
+      gpsProbeInFlightRef.current = false;
       const acc = Math.round(pos.coords.accuracy);
-      const currentAcc = clientLocationRef.current?.accuracy ?? Infinity;
-
-      // Cập nhật khi có vị trí mới chính xác hơn hoặc khi tọa độ hiện tại có sai số thô (> 300m)
-      if (pos.coords.accuracy <= currentAcc || currentAcc > 300) {
-        const coords = {
+      if (shouldAcceptGpsUpdate(clientLocationRef.current, pos.coords.accuracy)) {
+        const coords: CachedGpsLocation = {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
@@ -406,41 +454,82 @@ export default function QrScannerModal({
           altitude: pos.coords.altitude,
         };
         clientLocationRef.current = coords;
-        lastKnownGoodLocation = coords;
+        persistCachedGpsLocation(coords);
         setHasClientLocation(true);
         setGpsAccuracy(acc);
         setGpsStatus("ready");
+        setGpsBlockReason(null);
         setIsWifiActive(true);
         setShowLocationRequiredModal(false);
       }
     };
 
     const handleErr = (err: GeolocationPositionError) => {
-      console.warn("Lỗi định vị GPS:", err.message);
-      if (!clientLocationRef.current) {
-        if (err.code === err.PERMISSION_DENIED) {
+      gpsProbeInFlightRef.current = false;
+      console.warn("Lỗi định vị GPS:", err.code, err.message);
+      const reason = classifyGeolocationFailure({
+        code: err.code,
+        isSecureContext: window.isSecureContext,
+      });
+      if (err.code === err.PERMISSION_DENIED) {
+        setGpsBlockReason(reason);
+        if (!clientLocationRef.current) {
           setGpsStatus("denied");
-        } else {
-          setGpsStatus("error");
         }
+      } else if (!clientLocationRef.current) {
+        setGpsBlockReason(reason);
+        setGpsStatus("error");
       }
     };
 
-    // 1. Lấy vị trí ngay lập tức (One-shot) - maximumAge: 30000ms cho phép lấy ngay vị trí cache của OS trong < 20ms
-    navigator.geolocation.getCurrentPosition(handlePos, handleErr, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 30000,
-    });
+    // Kiểm tra quyền trình duyệt trước (không chặn nếu trình duyệt chưa hỗ trợ Permissions API)
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "geolocation" })
+        .then((perm) => {
+          if (perm.state === "denied" && !clientLocationRef.current) {
+            setGpsBlockReason("browser_denied");
+            setGpsStatus("denied");
+          }
+        })
+        .catch(() => {});
+    }
 
-    // 2. Theo dõi liên tục (watchPosition) để làm mịn tọa độ khi người dùng bật Wi-Fi hoặc chip GPS bắt sóng
-    try {
-      gpsWatchIdRef.current = navigator.geolocation.watchPosition(handlePos, handleErr, {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 10000,
-      });
-    } catch {}
+    // 1. Tầng nhanh (Wi-Fi / mạng di động): mở khóa tức thì trong nhà khi chip GPS vệ tinh chưa kịp lock
+    if (!gpsProbeInFlightRef.current || options?.forceRestart) {
+      gpsProbeInFlightRef.current = true;
+      navigator.geolocation.getCurrentPosition(
+        handlePos,
+        (fastErr) => {
+          if (fastErr.code === fastErr.PERMISSION_DENIED) {
+            handleErr(fastErr);
+            return;
+          }
+          // Dự phòng thêm 1 lượt high-accuracy nếu định vị nhanh timeout
+          navigator.geolocation.getCurrentPosition(handlePos, handleErr, {
+            enableHighAccuracy: true,
+            timeout: 12000,
+            maximumAge: 30000,
+          });
+        },
+        {
+          enableHighAccuracy: false,
+          timeout: 6000,
+          maximumAge: 120000,
+        }
+      );
+    }
+
+    // 2. Chỉ khởi tạo watchPosition một lần (không hủy/tạo lại liên tục làm nghẽn GPS trên mobile)
+    if (gpsWatchIdRef.current === null || options?.forceRestart) {
+      try {
+        gpsWatchIdRef.current = navigator.geolocation.watchPosition(handlePos, handleErr, {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 15000,
+        });
+      } catch {}
+    }
   }, [stopGpsWatch]);
 
   // Hàm trích xuất ảnh selfie siêu tốc từ video camera trước (240px chất lượng 0.65 chống lag mạng)
@@ -470,7 +559,7 @@ export default function QrScannerModal({
   // Mở màn hình Cài đặt Vị trí hệ thống của thiết bị khi bấm OK trong modal
   const handleOpenLocationSettings = useCallback(() => {
     setShowLocationRequiredModal(false);
-    requestGpsLocation();
+    requestGpsLocation({ forceRestart: true });
     try {
       // Android Intent mở thẳng màn hình cài đặt Vị trí hệ thống
       window.location.href = "intent:#Intent;action=android.settings.LOCATION_SOURCE_SETTINGS;end";
@@ -483,32 +572,39 @@ export default function QrScannerModal({
     }
   }, [requestGpsLocation]);
 
-  // Hàm chờ nhận tọa độ GPS trong nền (giải phóng quét mã tức thì nếu hệ điều hành đang trả kết quả)
-  const waitForLocation = useCallback(async (timeoutMs: number = 2000): Promise<boolean> => {
-    if (clientLocationRef.current) return true;
-    const isDeniedOrUnsupported = () =>
-      gpsStatusRef.current === "denied" || gpsStatusRef.current === "unsupported";
-
-    if (isDeniedOrUnsupported()) return false;
-
-    const startTime = Date.now();
-    while (Date.now() - startTime < timeoutMs) {
+  // Hàm chờ nhận tọa độ GPS trong nền (kích hoạt định vị nhanh qua mạng/Wi-Fi nếu chưa xong, chờ tối đa 4.5s)
+  const waitForLocation = useCallback(
+    async (timeoutMs: number = 4500): Promise<boolean> => {
       if (clientLocationRef.current) return true;
+      const isDeniedOrUnsupported = () =>
+        gpsStatusRef.current === "denied" || gpsStatusRef.current === "unsupported";
+
       if (isDeniedOrUnsupported()) return false;
-      await new Promise((resolve) => setTimeout(resolve, 80));
-    }
-    return !!clientLocationRef.current;
-  }, []);
+
+      if (!gpsProbeInFlightRef.current) {
+        requestGpsLocation();
+      }
+
+      const startTime = Date.now();
+      while (Date.now() - startTime < timeoutMs) {
+        if (clientLocationRef.current) return true;
+        if (isDeniedOrUnsupported()) return false;
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      }
+      return !!clientLocationRef.current;
+    },
+    [requestGpsLocation]
+  );
 
   // Xử lý khi người dùng bấm nút "Quét mã QR" ở giữa bên dưới cùng
   const handleManualScanClick = useCallback(async () => {
-    // Nếu chưa có vị trí GPS sẵn sàng: Nếu bị từ chối thì mở modal ngay, nếu đang dò thì đợi tối đa 2s
+    // Nếu chưa có vị trí GPS sẵn sàng: Nếu bị từ chối thì mở modal ngay, nếu đang dò thì đợi tối đa 4.5s (kèm fallback mạng)
     if (!clientLocationRef.current) {
       if (gpsStatusRef.current === "denied" || gpsStatusRef.current === "unsupported") {
         setShowLocationRequiredModal(true);
         return;
       }
-      const gotLocation = await waitForLocation(2000);
+      const gotLocation = await waitForLocation(4500);
       if (!gotLocation && !clientLocationRef.current) {
         setShowLocationRequiredModal(true);
         return;
@@ -553,8 +649,8 @@ export default function QrScannerModal({
           setShowLocationRequiredModal(true);
           return;
         }
-        // Đang dò tọa độ trong nền: Chờ tối đa 2.5s để hệ điều hành trả về tọa độ GPS thay vì báo lỗi sớm
-        const gotLocation = await waitForLocation(2500);
+        // Đang dò tọa độ trong nền: Chờ tối đa 4.5s (đã có fallback Wi-Fi/4G) thay vì báo lỗi sớm
+        const gotLocation = await waitForLocation(4500);
         if (!gotLocation && !clientLocationRef.current) {
           setShowLocationRequiredModal(true);
           return;
@@ -1207,18 +1303,18 @@ export default function QrScannerModal({
     }
   }, [gpsAccuracy, gpsStatus]);
 
-  // Tự động nhận diện & xác nhận tức thì khi người dùng bật Wi-Fi hoặc Vị trí GPS (Đa kênh + Heartbeat 600ms)
+  // Tự động nhận diện & phục hồi khi người dùng bật Wi-Fi, cấp quyền trình duyệt hoặc quay lại app (không spam hủy watchPosition)
   useEffect(() => {
     if (!isOpen) return;
 
     const handleQuickResume = () => {
-      // 1. Kiểm tra trạng thái Wi-Fi ngay lập tức
       const conn = (navigator as unknown as { connection?: { type?: string } }).connection;
       if (conn?.type === "wifi" || (navigator as unknown as { onLine?: boolean }).onLine) {
         setIsWifiActive(true);
       }
-      // 2. Yêu cầu làm mới vị trí GPS ngay lập tức
-      requestGpsLocation();
+      if (!clientLocationRef.current || Date.now() - clientLocationRef.current.timestamp > 30000) {
+        requestGpsLocation();
+      }
     };
 
     window.addEventListener("focus", handleQuickResume);
@@ -1230,26 +1326,50 @@ export default function QrScannerModal({
     };
     document.addEventListener("visibilitychange", handleVis);
 
-    // 3. Heartbeat polling siêu tốc (600ms): Tự động phát hiện khi người dùng gạt nút Wi-Fi / Vị trí trên thanh trạng thái Quick Settings
+    // Lắng nghe sự kiện đổi quyền Vị trí trên trình duyệt mobile (Chrome/Safari)
+    let permStatus: PermissionStatus | null = null;
+    const handlePermChange = () => {
+      if (permStatus?.state === "granted") {
+        setGpsBlockReason(null);
+        requestGpsLocation({ forceRestart: true });
+      } else if (permStatus?.state === "denied" && !clientLocationRef.current) {
+        setGpsBlockReason("browser_denied");
+        setGpsStatus("denied");
+      }
+    };
+    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "geolocation" })
+        .then((status) => {
+          permStatus = status;
+          permStatus.addEventListener?.("change", handlePermChange);
+        })
+        .catch(() => {});
+    }
+
+    // Thăm dò nhẹ mỗi 3s (CHỈ khi chưa có tọa độ và đang chờ khôi phục) bằng enableHighAccuracy: false để không nghẽn chip GPS
     let pollingInterval: ReturnType<typeof setInterval> | null = null;
-    if (!isWifiActive || gpsStatus !== "ready" || showLocationRequiredModal) {
+    if (!clientLocationRef.current && (showLocationRequiredModal || gpsStatus === "error" || gpsStatus === "idle")) {
       pollingInterval = setInterval(() => {
-        // Kiểm tra kết nối Wi-Fi
         const conn = (navigator as unknown as { connection?: { type?: string } }).connection;
         if (conn?.type === "wifi") {
           setIsWifiActive(true);
         }
 
-        // Tự động probe GPS nếu chưa sẵn sàng
         if (
           typeof navigator !== "undefined" &&
           navigator.geolocation &&
-          (gpsStatus !== "ready" || !clientLocationRef.current)
+          !clientLocationRef.current &&
+          !gpsProbeInFlightRef.current &&
+          gpsStatusRef.current !== "denied" &&
+          gpsStatusRef.current !== "unsupported"
         ) {
+          gpsProbeInFlightRef.current = true;
           navigator.geolocation.getCurrentPosition(
             (pos) => {
+              gpsProbeInFlightRef.current = false;
               const acc = Math.round(pos.coords.accuracy);
-              const coords = {
+              const coords: CachedGpsLocation = {
                 latitude: pos.coords.latitude,
                 longitude: pos.coords.longitude,
                 accuracy: pos.coords.accuracy,
@@ -1258,27 +1378,31 @@ export default function QrScannerModal({
                 altitude: pos.coords.altitude,
               };
               clientLocationRef.current = coords;
-              lastKnownGoodLocation = coords;
+              persistCachedGpsLocation(coords);
               setHasClientLocation(true);
               setGpsAccuracy(acc);
               setGpsStatus("ready");
+              setGpsBlockReason(null);
               setIsWifiActive(true);
               setShowLocationRequiredModal(false);
             },
-            () => {},
-            { enableHighAccuracy: true, timeout: 1800, maximumAge: 10000 }
+            () => {
+              gpsProbeInFlightRef.current = false;
+            },
+            { enableHighAccuracy: false, timeout: 2500, maximumAge: 60000 }
           );
         }
-      }, 600);
+      }, 3000);
     }
 
     return () => {
       window.removeEventListener("focus", handleQuickResume);
       window.removeEventListener("online", handleQuickResume);
       document.removeEventListener("visibilitychange", handleVis);
+      permStatus?.removeEventListener?.("change", handlePermChange);
       if (pollingInterval) clearInterval(pollingInterval);
     };
-  }, [isOpen, isWifiActive, gpsStatus, showLocationRequiredModal, requestGpsLocation]);
+  }, [isOpen, gpsStatus, showLocationRequiredModal, requestGpsLocation]);
 
   // Tự động kích hoạt chụp và xác thực FaceID siêu tốc ngay khi camera trước sẵn sàng (850ms để người dùng đưa điện thoại lên mặt)
   useEffect(() => {
@@ -1636,23 +1760,59 @@ export default function QrScannerModal({
           <div className="flex items-start justify-between w-full gap-2">
             {/* CỤM GÓC TRÊN BÊN TRÁI: THẺ GPS & ICON ĐÃ BẬT VỊ TRÍ + WI-FI NGAY BÊN DƯỚI */}
             <div className="flex flex-col items-start gap-1.5 shrink-0">
-              {/* THẺ GPS: Màu xanh lá nguyên bản */}
+              {/* THẺ GPS: Hiển thị đúng trạng thái định vị thực tế */}
               <button
                 type="button"
-                onClick={requestGpsLocation}
+                onClick={() => requestGpsLocation({ forceRestart: true })}
                 className={`min-h-[42px] px-3 py-1.5 rounded-2xl backdrop-blur-md flex items-center gap-2 shadow-lg active:scale-95 cursor-pointer transition-all border ${
-                  gpsStatus === "denied"
+                  gpsStatus === "denied" || gpsStatus === "unsupported"
                     ? "bg-rose-950/80 border-rose-500/50 text-rose-300"
-                    : "bg-black/65 border-emerald-500/40 text-emerald-300"
+                    : gpsStatus === "ready" || hasClientLocation
+                    ? "bg-black/65 border-emerald-500/40 text-emerald-300"
+                    : "bg-black/65 border-amber-500/40 text-amber-300"
                 }`}
                 title="Bấm để cập nhật lại vị trí GPS"
               >
-                <div className="w-7 h-7 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
-                  <MapPin className="w-4 h-4 text-emerald-400" />
+                <div
+                  className={`w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${
+                    gpsStatus === "denied" || gpsStatus === "unsupported"
+                      ? "bg-rose-500/20 border-rose-400/40"
+                      : gpsStatus === "ready" || hasClientLocation
+                      ? "bg-emerald-500/20 border-emerald-400/40"
+                      : "bg-amber-500/20 border-amber-400/40"
+                  }`}
+                >
+                  <MapPin
+                    className={`w-4 h-4 ${
+                      gpsStatus === "denied" || gpsStatus === "unsupported"
+                        ? "text-rose-400"
+                        : gpsStatus === "ready" || hasClientLocation
+                        ? "text-emerald-400"
+                        : "text-amber-400"
+                    }`}
+                  />
                 </div>
                 <div className="flex flex-col text-left leading-tight">
                   <span className="font-bold text-xs text-white tracking-wide">GPS</span>
-                  <span className="text-[10px] text-emerald-300/90 font-medium">Trong bán kính {companyRadius}m</span>
+                  <span
+                    className={`text-[10px] font-medium ${
+                      gpsStatus === "denied" || gpsStatus === "unsupported"
+                        ? "text-rose-300/90"
+                        : gpsStatus === "ready" || hasClientLocation
+                        ? "text-emerald-300/90"
+                        : "text-amber-300/90"
+                    }`}
+                  >
+                    {gpsStatus === "ready" || hasClientLocation
+                      ? `Trong bán kính ${companyRadius}m`
+                      : gpsBlockReason === "insecure_context"
+                      ? "Cần mở qua HTTPS"
+                      : gpsStatus === "denied" || gpsStatus === "unsupported"
+                      ? "Chưa cấp quyền vị trí"
+                      : gpsStatus === "error"
+                      ? "Chạm để lấy lại GPS"
+                      : "Đang định vị GPS..."}
+                  </span>
                 </div>
               </button>
 
@@ -1998,18 +2158,26 @@ export default function QrScannerModal({
               onClick={(e) => e.stopPropagation()}
               className="relative w-full max-w-[340px] bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-200 border border-slate-100 dark:border-slate-800 cursor-default"
             >
-              {/* Tiêu đề & Phụ đề */}
+              {/* Tiêu đề & Phụ đề theo đúng nguyên nhân chặn định vị */}
               <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-snug">
-                Vui lòng bật định vị
+                {gpsBlockReason === "insecure_context"
+                  ? "Cần mở bằng HTTPS"
+                  : gpsBlockReason === "browser_denied"
+                  ? "Trình duyệt chưa có quyền Vị trí"
+                  : "Vui lòng bật định vị"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Để quét QR chấm công, cần bật định vị GPS
+                {gpsBlockReason === "insecure_context"
+                  ? "Trình duyệt di động chặn GPS trên kết nối HTTP nội bộ"
+                  : gpsBlockReason === "browser_denied"
+                  ? "Máy đã bật Vị trí nhưng trình duyệt đang chặn quyền truy cập"
+                  : "Để quét QR chấm công, cần bật định vị GPS"}
               </p>
 
               {/* Graphic mô phỏng cài đặt hệ thống giống hình ảnh người dùng */}
               <div className="w-full bg-slate-50 dark:bg-slate-800/80 rounded-2xl p-4 my-5 border border-slate-100 dark:border-slate-700/60 select-none">
                 <p className="text-[11px] text-slate-400 font-medium mb-3">
-                  position service
+                  {gpsBlockReason === "browser_denied" ? "browser site settings" : "position service"}
                 </p>
 
                 {/* Dòng 1 mờ */}
@@ -2039,25 +2207,57 @@ export default function QrScannerModal({
                 </div>
               </div>
 
-              {/* Đoạn mô tả theo đúng văn phong yêu cầu */}
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-[280px] mb-5 font-normal">
-                Bạn cần đến cài đặt hệ thống, bật định vị và quay lại trang này để quét mã chấm công
+              {/* Đoạn mô tả cụ thể theo từng nguyên nhân */}
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-[290px] mb-5 font-normal">
+                {gpsBlockReason === "insecure_context"
+                  ? "Vui lòng truy cập đúng địa chỉ HTTPS (hoặc localhost) để trình duyệt cho phép lấy tọa độ GPS chấm công."
+                  : gpsBlockReason === "browser_denied"
+                  ? "Bấm biểu tượng ổ khóa trên thanh địa chỉ trình duyệt → Quyền / Cài đặt trang web → Vị trí (Location) → Cho phép, rồi bấm Thử lại bên dưới."
+                  : "Nếu máy bạn đã bật Vị trí nhưng trong phòng kín bắt sóng chậm, hãy bấm Thử lấy lại GPS hoặc kiểm tra Cài đặt hệ thống."}
               </p>
 
-              {/* Nút OK màu xanh to bản */}
+              {/* Nút hành động chính */}
               <button
                 type="button"
-                onClick={handleOpenLocationSettings}
+                onClick={
+                  gpsBlockReason === "browser_denied" || gpsBlockReason === "insecure_context"
+                    ? () => {
+                        setShowLocationRequiredModal(false);
+                        requestGpsLocation({ forceRestart: true });
+                      }
+                    : handleOpenLocationSettings
+                }
                 className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold text-sm shadow-lg shadow-blue-500/25 transition-all cursor-pointer"
               >
-                OK
+                {gpsBlockReason === "browser_denied" || gpsBlockReason === "insecure_context"
+                  ? "Thử lấy lại vị trí"
+                  : "OK"}
               </button>
+
+              {gpsBlockReason !== "insecure_context" && (
+                <button
+                  type="button"
+                  onClick={
+                    gpsBlockReason === "browser_denied"
+                      ? handleOpenLocationSettings
+                      : () => {
+                          setShowLocationRequiredModal(false);
+                          requestGpsLocation({ forceRestart: true });
+                        }
+                  }
+                  className="mt-2.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline transition-colors cursor-pointer py-1"
+                >
+                  {gpsBlockReason === "browser_denied"
+                    ? "Hoặc mở Cài đặt vị trí thiết bị"
+                    : "Thử lấy lại vị trí ngay (nếu đã bật sẵn)"}
+                </button>
+              )}
 
               {/* Nút Hủy bỏ */}
               <button
                 type="button"
                 onClick={() => setShowLocationRequiredModal(false)}
-                className="mt-3 text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer py-1"
+                className="mt-1.5 text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer py-1"
               >
                 Hủy bỏ
               </button>

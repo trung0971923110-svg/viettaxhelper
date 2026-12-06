@@ -317,3 +317,41 @@ export function validateGpsAttendanceLocation(
     error: `Bạn đang ở cách ${closestOffice.name} khoảng ${minDistance}m (Giới hạn cho phép: <= ${closestOffice.radiusMeters}m). Hành vi chấm công từ xa đã bị chặn!`,
   };
 }
+
+export type GpsBlockReason =
+  | "insecure_context"
+  | "browser_denied"
+  | "os_location_off_or_weak"
+  | "unsupported";
+
+/**
+ * Quyết định có chấp nhận tọa độ GPS mới không:
+ * - Chấp nhận ngay nếu chưa có tọa độ trước đó
+ * - Chấp nhận nếu độ chính xác tốt hơn hoặc bằng, hoặc tọa độ cũ có sai số thô (> 300m) / đã cũ (> 30s)
+ */
+export function shouldAcceptGpsUpdate(
+  current: { accuracy: number; timestamp: number } | null | undefined,
+  nextAccuracy: number,
+  nowMs: number = Date.now()
+): boolean {
+  if (!current) return true;
+  if (nextAccuracy <= current.accuracy) return true;
+  if (current.accuracy > 300) return true;
+  return nowMs - current.timestamp > 30000;
+}
+
+/**
+ * Phân loại nguyên nhân trình duyệt không lấy được GPS để hiển thị đúng hướng dẫn cho người dùng mobile.
+ */
+export function classifyGeolocationFailure(params: {
+  code?: number;
+  isSecureContext?: boolean;
+}): GpsBlockReason {
+  if (params.isSecureContext === false) {
+    return "insecure_context";
+  }
+  if (params.code === 1) {
+    return "browser_denied";
+  }
+  return "os_location_off_or_weak";
+}
