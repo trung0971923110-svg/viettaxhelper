@@ -1054,26 +1054,28 @@ function renderAttendanceNoteBadge(note?: string, rowDate?: string) {
 
   // 2. QUÊN QUẸT RA
   if (trimmed === "Quên quẹt ra" || trimmed.includes("Quên quẹt ra")) {
+    const isMiddayOut = trimmed.includes("Quên quẹt ra trưa");
     return (
       <span
         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs whitespace-nowrap cursor-default"
-        title="Nhân viên có quẹt vào nhưng quên quẹt ra cuối ca"
+        title={isMiddayOut ? trimmed : "Nhân viên có quẹt vào nhưng quên quẹt ra cuối ca"}
       >
         <Timer size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
-        <span>Quên quẹt ra</span>
+        <span>{isMiddayOut ? "Quên quẹt ra trưa" : "Quên quẹt ra"}</span>
       </span>
     );
   }
 
   // 3. QUÊN QUẸT VÀO
   if (trimmed === "Quên quẹt vào" || trimmed.includes("Quên quẹt vào")) {
+    const isAfternoonIn = trimmed.includes("Quên quẹt vào chiều");
     return (
       <span
         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 shadow-2xs whitespace-nowrap cursor-default"
-        title="Nhân viên có quẹt ra nhưng quên quẹt vào đầu ca"
+        title={isAfternoonIn ? trimmed : "Nhân viên có quẹt ra nhưng quên quẹt vào đầu ca"}
       >
         <Timer size={11} weight="bold" className="shrink-0 text-amber-600 dark:text-amber-400" />
-        <span>Quên quẹt vào</span>
+        <span>{isAfternoonIn ? "Quên quẹt vào chiều" : "Quên quẹt vào"}</span>
       </span>
     );
   }
@@ -3868,7 +3870,16 @@ export default function ErpAttendanceView({
       punches: ErpRawPunchLog[],
       fallbackEmp: { id?: string | null; employee_code?: string | null; attendance_code?: string | null; full_name?: string | null; department?: string | null },
       dateStr: string,
-      pairedOverride?: { inLog?: ErpRawPunchLog; outLog?: ErpRawPunchLog; pairs?: Array<{ inTime: string; outTime?: string | null }>; isNightCrossDay?: boolean }
+      pairedOverride?: {
+        inLog?: ErpRawPunchLog;
+        outLog?: ErpRawPunchLog;
+        missedMorningOutLog?: ErpRawPunchLog;
+        missedAfternoonOutLog?: ErpRawPunchLog;
+        missedMiddayOut?: boolean;
+        pairs?: Array<{ inTime: string; outTime?: string | null }>;
+        isNightCrossDay?: boolean;
+        hasMissingIn?: boolean;
+      }
     ): DailyRowType => {
       const parts = dateStr.split("-").map(Number);
       const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -3942,45 +3953,63 @@ export default function ErpAttendanceView({
       const sorted = [...effectivePunches].sort((a, b) => a.time.localeCompare(b.time));
       let inLog = pairedOverride?.inLog;
       let outLog = pairedOverride?.outLog;
+      let localMissedMorningOutLog = pairedOverride?.missedMorningOutLog;
+      let localMissedAfternoonOutLog = pairedOverride?.missedAfternoonOutLog;
+      let localMissedMiddayOut = Boolean(pairedOverride?.missedMiddayOut);
+      let localPairs = pairedOverride?.pairs;
       if (!inLog && !outLog && sorted.length > 0) {
-        if (sorted.length === 1) {
-          const singlePunch = sorted[0];
-          const baseShiftForDay = getEmployeeShiftForDate(
-            fallbackEmp.id || singlePunch.employeeId || "",
-            dObj,
-            null,
-            null
-          );
-          const dayShiftObj = baseShiftForDay.scheduledShiftObj || baseShiftForDay.shiftObj;
-          const isOutSingle =
-            singlePunch.machineStatus === "Ra" ||
-            inferSinglePunchRoleByShift({
-              punchTime: singlePunch.time,
-              shift: dayShiftObj,
-              approvedLeaveSession: approvedAbsence?.session,
-            }) === "Ra";
-          if (isOutSingle) outLog = singlePunch;
-          else inLog = singlePunch;
-        } else {
-          const inPunches = sorted.filter((p) => p.machineStatus === "Vào");
-          const outPunches = sorted.filter((p) => p.machineStatus === "Ra");
-          inLog = inPunches[0];
-          outLog = outPunches[outPunches.length - 1];
-          if (!inLog && !outLog) {
-            inLog = sorted[0];
-            outLog = sorted[sorted.length - 1];
-          } else if (!inLog && sorted[0].id !== outLog?.id) {
-            inLog = sorted[0];
-          } else if (!outLog && sorted[sorted.length - 1].id !== inLog?.id) {
-            outLog = sorted[sorted.length - 1];
+        const baseShiftForDay = getEmployeeShiftForDate(
+          fallbackEmp.id || sorted[0].employeeId || "",
+          dObj,
+          null,
+          null
+        );
+        const dayShiftObj = baseShiftForDay.scheduledShiftObj || baseShiftForDay.shiftObj;
+        const dayRuleShift = buildShiftRuleConfig(dayShiftObj);
+        const fallbackPaired = pairPunchesForDay(
+          sorted.map((s) => ({
+            id: s.id,
+            employee_id: s.employeeId,
+            employee_code: s.employeeCode,
+            date: s.date,
+            time: s.time,
+            machine_status: s.machineStatus,
+            orig: s,
+          })),
+          [],
+          {
+            pairingMode: dayRuleShift.pairingMode || "Vào đầu - Ra cuối",
+            shift: dayRuleShift,
+            approvedLeaveSession: approvedAbsence?.session,
           }
-        }
+        );
+        inLog = fallbackPaired.effectiveIn?.orig;
+        outLog = fallbackPaired.effectiveOut?.orig;
+        localMissedMorningOutLog = fallbackPaired.missedMorningOutLog?.orig;
+        localMissedAfternoonOutLog = fallbackPaired.missedAfternoonOutLog?.orig;
+        localMissedMiddayOut = Boolean(fallbackPaired.missedMiddayOut);
+        localPairs = [
+          ...(fallbackPaired.missedMorningOutLog
+            ? [{ inTime: "", outTime: fallbackPaired.missedMorningOutLog.time }]
+            : []),
+          ...fallbackPaired.pairs.map((pr) => ({
+            inTime: pr.inLog.time,
+            outTime: pr.outLog?.time,
+          })),
+          ...(fallbackPaired.missedAfternoonOutLog
+            ? [{ inTime: "", outTime: fallbackPaired.missedAfternoonOutLog.time }]
+            : []),
+        ];
       }
 
-      const first = sorted[0] || inLog || outLog;
+      const first = sorted[0] || inLog || outLog || localMissedMorningOutLog || localMissedAfternoonOutLog;
       const inTime = inLog?.time;
       const outTime = outLog?.time;
-      const hasAnyPunch = Boolean(inTime || outTime);
+      const missedMorningOutTime = localMissedMorningOutLog ? localMissedMorningOutLog.time.slice(0, 5) : null;
+      const missedAfternoonOutTime = localMissedAfternoonOutLog ? localMissedAfternoonOutLog.time.slice(0, 5) : null;
+      const morningOutForMissedAfternoonStr = missedAfternoonOutTime ? (localPairs?.[0]?.outTime?.slice(0, 5) || "") : "";
+      const afternoonInStr = localMissedMiddayOut ? (localPairs?.[1]?.inTime?.slice(0, 5) || "") : "";
+      const hasAnyPunch = Boolean(inTime || outTime || missedMorningOutTime || missedAfternoonOutTime);
 
       const shiftRes = getEmployeeShiftForDate(
         fallbackEmp.id || first?.employeeId || "",
@@ -4012,10 +4041,13 @@ export default function ErpAttendanceView({
       const metrics = calculateUnifiedDayAttendance({
         inTime,
         outTime,
-        pairs: pairedOverride?.pairs,
+        pairs: localPairs,
         shift: ruleShift,
         isDayOff: isScheduledDayOff,
         isHoliday,
+        missedMorningOutTime,
+        missedAfternoonOutTime,
+        missedMiddayOut: localMissedMiddayOut,
         approvedLeave: approvedLeaveArg,
       });
 
@@ -4252,6 +4284,12 @@ export default function ErpAttendanceView({
           : `Làm thêm ngoài ca ${scheduledShiftCode} [${scheduledTimeRange}]`;
       } else if (pairedOverride?.isNightCrossDay) {
         shiftNote = `Ca đêm qua 24h (Mượn lượt Ra sáng hôm sau: ${outTime})`;
+      } else if (missedMorningOutTime && inTime && outTime) {
+        shiftNote = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime}) • Chiều: ${inTime.slice(0, 5)} → ${outTime.slice(0, 5)}`;
+      } else if (missedAfternoonOutTime && inTime && outTime) {
+        shiftNote = `Quên quẹt vào chiều (Sáng: ${inTime.slice(0, 5)} → ${morningOutForMissedAfternoonStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
+      } else if (localMissedMiddayOut && inTime && outTime) {
+        shiftNote = `Quên quẹt ra trưa (Sáng vào: ${inTime.slice(0, 5)} • Chiều: ${afternoonInStr || "--:--"} → ${outTime.slice(0, 5)})`;
       } else if (autoHalfDayOutByLeave) {
         shiftNote = `Làm buổi sáng (chốt mốc kết thúc ca sáng ${autoLeaveOutTime}) + ${approvedAbsence?.absenceTypeName || "Nghỉ phép"} (Buổi chiều)`;
       } else if (autoHalfDayInByLeave) {
@@ -4260,32 +4298,44 @@ export default function ErpAttendanceView({
         shiftNote = `Làm nửa ngày + ${approvedAbsence.absenceTypeName} (${approvedAbsence.session})`;
       } else if (isShiftMismatch) {
         shiftNote = `Lệch ca: Lịch ${scheduledShiftCode} [${scheduledTimeRange}], thực tế ${actualShiftCode} [${actualTimeRange}]`;
-      } else if (pairedOverride?.pairs && pairedOverride.pairs.length > 1) {
-        shiftNote = `Chấm công ${pairedOverride.pairs.length} cặp: ${pairedOverride.pairs
+      } else if (localPairs && localPairs.length > 1) {
+        shiftNote = `Chấm công ${localPairs.length} cặp: ${localPairs
           .map((pr, idx) => `Lượt ${idx + 1} (${pr.inTime.slice(0, 5)}-${pr.outTime ? pr.outTime.slice(0, 5) : "?"})`)
           .join(", ")}`;
       }
 
       const hasOpenExtraPair = Boolean(
-        pairedOverride?.pairs &&
-          pairedOverride.pairs.length > 1 &&
-          !pairedOverride.pairs[pairedOverride.pairs.length - 1].outTime
+        localPairs &&
+          localPairs.length > 1 &&
+          !localPairs[localPairs.length - 1].outTime
       );
 
       let shiftStatusKey: DailyRowType["shiftStatusKey"];
       let shiftStatusLabel = "";
       let shiftStatusSubLabel = "";
 
-      if (inTime && outTime) {
+      if (missedMorningOutTime && inTime && outTime) {
+        shiftStatusKey = "quen_quet_vao";
+        shiftStatusLabel = "Quên quẹt vào";
+        shiftStatusSubLabel = `Ra trưa: ${missedMorningOutTime} • Chiều: ${inTime.slice(0, 5)}-${outTime.slice(0, 5)}`;
+      } else if (missedAfternoonOutTime && inTime && outTime) {
+        shiftStatusKey = "quen_quet_vao";
+        shiftStatusLabel = "Quên quẹt vào chiều";
+        shiftStatusSubLabel = `Sáng: ${inTime.slice(0, 5)}-${morningOutForMissedAfternoonStr || "--:--"} • Ra về: ${missedAfternoonOutTime}`;
+      } else if (localMissedMiddayOut && inTime && outTime) {
+        shiftStatusKey = "quen_quet_ra";
+        shiftStatusLabel = "Quên quẹt ra trưa";
+        shiftStatusSubLabel = `Sáng: ${inTime.slice(0, 5)} • Chiều: ${afternoonInStr || "--:--"}-${outTime.slice(0, 5)}`;
+      } else if (inTime && outTime) {
         if (hasOpenExtraPair) {
           if (dateStr < todayStr) {
             shiftStatusKey = "quen_quet_ra";
             shiftStatusLabel = "Quên quẹt ra";
-            shiftStatusSubLabel = `Chưa quét ra lượt ${pairedOverride?.pairs?.length}`;
+            shiftStatusSubLabel = `Chưa quét ra lượt ${localPairs?.length}`;
           } else {
             shiftStatusKey = "da_vao_ca";
             shiftStatusLabel = "Đã vào ca";
-            shiftStatusSubLabel = `Vào lượt ${pairedOverride?.pairs?.length}`;
+            shiftStatusSubLabel = `Vào lượt ${localPairs?.length}`;
           }
         } else if (standardMinutes < 210 && !metrics.isUnscheduledOt && otMinutes === 0) {
           shiftStatusKey = "thieu_gio";
@@ -4324,7 +4374,25 @@ export default function ErpAttendanceView({
       }
 
       let statusBadge: DailyRowType["statusBadge"];
-      if (inTime && outTime) {
+      if (missedMorningOutTime && inTime && outTime) {
+        statusBadge = {
+          label: `Quên quẹt Vào sáng ca ${scheduledShiftCode}`,
+          variant: "warning",
+          subLabel: `Ra trưa ${missedMorningOutTime} • Chiều ${inTime.slice(0, 5)}-${outTime.slice(0, 5)}`,
+        };
+      } else if (missedAfternoonOutTime && inTime && outTime) {
+        statusBadge = {
+          label: `Quên quẹt Vào chiều ca ${scheduledShiftCode}`,
+          variant: "warning",
+          subLabel: `Sáng ${inTime.slice(0, 5)}-${morningOutForMissedAfternoonStr || "--:--"} • Ra ${missedAfternoonOutTime}`,
+        };
+      } else if (localMissedMiddayOut && inTime && outTime) {
+        statusBadge = {
+          label: `Quên quẹt Ra trưa ca ${scheduledShiftCode}`,
+          variant: "warning",
+          subLabel: `Sáng ${inTime.slice(0, 5)} • Chiều ${afternoonInStr || "--:--"}-${outTime.slice(0, 5)}`,
+        };
+      } else if (inTime && outTime) {
         if (isOverLimit12h) {
           statusBadge = { label: `Đủ công + ${otHoursText} OT`, variant: "warning", subLabel: `Ca ${actualShiftCode} [${actualTimeRange}]` };
         } else if (isHoliday) {
@@ -4403,7 +4471,7 @@ export default function ErpAttendanceView({
         inLog,
         outLog,
         autoLeaveOutTime,
-        pairs: pairedOverride?.pairs,
+        pairs: localPairs,
         allPunches: sorted,
         absenceRecord: matchingAbsence,
         isAbsence: Boolean(approvedAbsence && approvedAbsence.session !== "Cả ngày"),
@@ -4534,7 +4602,11 @@ export default function ErpAttendanceView({
         for (const dStr of dateList) {
           const paired = pairedMap.get(dStr);
           const dayOrigPunches = paired
-            ? paired.pairs.flatMap((pr) => (pr.outLog ? [pr.inLog.orig, pr.outLog.orig] : [pr.inLog.orig]))
+            ? [
+                ...(paired.missedMorningOutLog ? [paired.missedMorningOutLog.orig] : []),
+                ...paired.pairs.flatMap((pr) => (pr.outLog ? [pr.inLog.orig, pr.outLog.orig] : [pr.inLog.orig])),
+                ...(paired.missedAfternoonOutLog ? [paired.missedAfternoonOutLog.orig] : []),
+              ]
             : [];
           dailyRows.push(
             processPunchesForDay(
@@ -4551,11 +4623,23 @@ export default function ErpAttendanceView({
                 ? {
                     inLog: paired.effectiveIn?.orig,
                     outLog: paired.effectiveOut?.orig,
-                    pairs: paired.pairs.map((pr) => ({
-                      inTime: pr.inLog.time,
-                      outTime: pr.outLog?.time,
-                    })),
+                    missedMorningOutLog: paired.missedMorningOutLog?.orig,
+                    missedAfternoonOutLog: paired.missedAfternoonOutLog?.orig,
+                    missedMiddayOut: paired.missedMiddayOut,
+                    pairs: [
+                      ...(paired.missedMorningOutLog
+                        ? [{ inTime: "", outTime: paired.missedMorningOutLog.time }]
+                        : []),
+                      ...paired.pairs.map((pr) => ({
+                        inTime: pr.inLog.time,
+                        outTime: pr.outLog?.time,
+                      })),
+                      ...(paired.missedAfternoonOutLog
+                        ? [{ inTime: "", outTime: paired.missedAfternoonOutLog.time }]
+                        : []),
+                    ],
                     isNightCrossDay: paired.isNightShiftCrossDay,
+                    hasMissingIn: paired.hasMissingIn,
                   }
                 : undefined
             )
@@ -5468,11 +5552,19 @@ export default function ErpAttendanceView({
         : null;
 
     const initPairs =
-      pairedDay && pairedDay.pairs.length > 0
-        ? pairedDay.pairs.map((pr) => ({
-            inTime: pr.inLog.time || "",
-            outTime: pr.outLog?.time || "",
-          }))
+      pairedDay && (pairedDay.pairs.length > 0 || pairedDay.missedMorningOutLog || pairedDay.missedAfternoonOutLog)
+        ? [
+            ...(pairedDay.missedMorningOutLog
+              ? [{ inTime: "", outTime: pairedDay.missedMorningOutLog.time || "" }]
+              : []),
+            ...pairedDay.pairs.map((pr) => ({
+              inTime: pr.inLog.time || "",
+              outTime: pr.outLog?.time || "",
+            })),
+            ...(pairedDay.missedAfternoonOutLog
+              ? [{ inTime: "", outTime: pairedDay.missedAfternoonOutLog.time || "" }]
+              : []),
+          ]
         : [
             {
               inTime: (log.machineStatus === "Vào" ? log.time : "") || "",
@@ -5978,6 +6070,7 @@ export default function ErpAttendanceView({
       shiftCode: string;
       timeIn: string;
       timeOut: string;
+      pairs?: Array<{ inTime: string; outTime?: string }>;
       workMinutes: number;
       ovtHours: number;
       lateMinutes: number;
@@ -6101,10 +6194,22 @@ export default function ErpAttendanceView({
         let note = "";
         let khongCC = "";
 
+        const missedMorningOutTime = pairedDay?.missedMorningOutLog?.time || null;
+        const missedAfternoonOutTime = pairedDay?.missedAfternoonOutLog?.time || null;
+        const missedAfternoonMorningOut = missedAfternoonOutTime ? (pairedDay?.pairs?.[0]?.outLog?.time?.slice(0, 5) || "") : "";
+        const missedMiddayOut = Boolean(pairedDay?.missedMiddayOut);
+        const missedMiddayAfternoonIn = missedMiddayOut ? (pairedDay?.pairs?.[1]?.inLog?.time?.slice(0, 5) || "") : "";
+
         if (pairedDay) {
           timeIn = pairedDay.effectiveIn?.time.slice(0, 5) || "";
           timeOut = pairedDay.effectiveOut?.time.slice(0, 5) || "";
-          if (timeIn && !timeOut) {
+          if (missedMorningOutTime) {
+            khongCC = "Không quẹt vào sáng";
+          } else if (missedAfternoonOutTime) {
+            khongCC = "Không quẹt vào chiều";
+          } else if (missedMiddayOut) {
+            khongCC = "Không quẹt ra trưa";
+          } else if (timeIn && !timeOut) {
             khongCC = dateStr === vnTodayStr ? "Chưa quẹt ra" : "Không quẹt ra";
           } else if (!timeIn && timeOut) {
             khongCC = "Không quẹt vào";
@@ -6142,8 +6247,69 @@ export default function ErpAttendanceView({
           ? shifts.find((s) => s.code === override.shiftCode) || initialShiftObj
           : initialShiftObj;
 
+        const effectiveMismatchError: ShiftMismatchError | null =
+          missedMorningOutTime &&
+          !override &&
+          (!mismatchError ||
+            mismatchError.type === "late_severe" ||
+            mismatchError.type === "wrong_shift" ||
+            mismatchError.type === "late_or_early")
+            ? {
+                type: "missing_punch",
+                severity: "warning",
+                title: "Quên quẹt vào",
+                message: `Quên quẹt vào sáng ca [${shiftCode}] (Ra trưa: ${missedMorningOutTime.slice(0, 5)} • Chiều: ${timeIn} → ${timeOut}).`,
+                details: `Nhân viên không có lượt quẹt vào đầu ca sáng nhưng có lượt quẹt ra nghỉ trưa lúc ${missedMorningOutTime.slice(0, 5)} và cặp vào/ra ca chiều (${timeIn} → ${timeOut}).`,
+                scheduledShiftCode: scheduledShiftCode || shiftCode || "HC",
+                scheduledShiftName: scheduledShiftObj?.name || shiftObj?.name || "Ca chuẩn",
+                scheduledTimeRange: scheduledShiftObj
+                  ? `${scheduledShiftObj.firstHalfStart.slice(0, 5)} - ${scheduledShiftObj.secondHalfEnd.slice(0, 5)}`
+                  : "07:30 - 17:00",
+                actualTimeRange: `${timeIn || "--:--"} - ${timeOut || "--:--"}`,
+                timeIn: timeIn || null,
+                timeOut: timeOut || null,
+              }
+            : missedMiddayOut && !override && !mismatchError
+            ? {
+                type: "missing_punch",
+                severity: "warning",
+                title: "Quên quẹt ra",
+                message: `Quên quẹt ra trưa ca [${shiftCode}] (Sáng vào: ${timeIn} • Chiều: ${missedMiddayAfternoonIn || "--:--"} → ${timeOut}).`,
+                details: `Nhân viên đã vào ca sáng lúc ${timeIn}, thiếu lượt quẹt ra nghỉ trưa, và có cặp vào/ra ca chiều (${missedMiddayAfternoonIn || "--:--"} → ${timeOut}).`,
+                scheduledShiftCode: scheduledShiftCode || shiftCode || "HC",
+                scheduledShiftName: scheduledShiftObj?.name || shiftObj?.name || "Ca chuẩn",
+                scheduledTimeRange: scheduledShiftObj
+                  ? `${scheduledShiftObj.firstHalfStart.slice(0, 5)} - ${scheduledShiftObj.secondHalfEnd.slice(0, 5)}`
+                  : "07:30 - 17:00",
+                actualTimeRange: `${timeIn || "--:--"} - ${timeOut || "--:--"}`,
+                timeIn: timeIn || null,
+                timeOut: timeOut || null,
+              }
+            : missedAfternoonOutTime &&
+              !override &&
+              (!mismatchError ||
+                mismatchError.type === "early_severe" ||
+                mismatchError.type === "wrong_shift" ||
+                mismatchError.type === "late_or_early")
+            ? {
+                type: "missing_punch",
+                severity: "warning",
+                title: "Quên quẹt vào",
+                message: `Quên quẹt vào chiều ca [${shiftCode}] (Sáng: ${timeIn} → ${missedAfternoonMorningOut || "--:--"} • Ra về: ${missedAfternoonOutTime.slice(0, 5)}).`,
+                details: `Nhân viên đã chấm đủ ca sáng (${timeIn} → ${missedAfternoonMorningOut || "--:--"}), thiếu lượt quẹt vào đầu ca chiều và có lượt quẹt ra về lúc ${missedAfternoonOutTime.slice(0, 5)}.`,
+                scheduledShiftCode: scheduledShiftCode || shiftCode || "HC",
+                scheduledShiftName: scheduledShiftObj?.name || shiftObj?.name || "Ca chuẩn",
+                scheduledTimeRange: scheduledShiftObj
+                  ? `${scheduledShiftObj.firstHalfStart.slice(0, 5)} - ${scheduledShiftObj.secondHalfEnd.slice(0, 5)}`
+                  : "07:30 - 17:00",
+                actualTimeRange: `${timeIn || "--:--"} - ${timeOut || "--:--"}`,
+                timeIn: timeIn || null,
+                timeOut: timeOut || null,
+              }
+            : mismatchError;
+
         const isResolvedByManager = Boolean(override);
-        const hasShiftError = Boolean(mismatchError && !isResolvedByManager);
+        const hasShiftError = Boolean(effectiveMismatchError && !isResolvedByManager);
         const remindedInfo = remindedRecords[rowId];
         const isReminded = Boolean(remindedInfo);
         const remindedAt = remindedInfo?.remindedAt;
@@ -6191,6 +6357,9 @@ export default function ErpAttendanceView({
           inTime: timeIn || null,
           outTime: timeOut || null,
           pairs: pairedDay?.pairs.map((pr) => ({ inTime: pr.inLog.time, outTime: pr.outLog?.time })),
+          missedMorningOutTime,
+          missedAfternoonOutTime,
+          missedMiddayOut,
           shift: ruleShift,
           isDayOff: !isHoliday && (isDayOff || dayIdx === 0),
           isHoliday,
@@ -6206,7 +6375,25 @@ export default function ErpAttendanceView({
 
         if (hasPunch) {
           const leaveSuffix = approvedLeave ? ` + Phép (${absFound?.absenceTypeCode || "P"} ${absFound?.session || ""})` : "";
-          if (lateMinutes > 0 && earlyMinutes > 0) note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p${leaveSuffix}`;
+          if (missedMorningOutTime) {
+            const afternoonIssueParts: string[] = [];
+            if (lateMinutes > 0) afternoonIssueParts.push(`Đi muộn chiều ${lateMinutes}p`);
+            if (earlyMinutes > 0) afternoonIssueParts.push(`Về sớm ${earlyMinutes}p`);
+            const afternoonSuffix = afternoonIssueParts.length > 0 ? ` (${afternoonIssueParts.join(", ")})` : "";
+            note = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime.slice(0, 5)}) • Chiều: ${timeIn} → ${timeOut}${afternoonSuffix}${leaveSuffix}`;
+          } else if (missedAfternoonOutTime && timeIn && timeOut) {
+            const issueParts: string[] = [];
+            if (lateMinutes > 0) issueParts.push(`Đi muộn ${lateMinutes}p`);
+            if (earlyMinutes > 0) issueParts.push(`Về sớm ${earlyMinutes}p`);
+            const issueSuffix = issueParts.length > 0 ? ` (${issueParts.join(", ")})` : "";
+            note = `Quên quẹt vào chiều (Sáng: ${timeIn} → ${missedAfternoonMorningOut || "--:--"} • Ra về: ${missedAfternoonOutTime.slice(0, 5)})${issueSuffix}${leaveSuffix}`;
+          } else if (missedMiddayOut && timeIn && timeOut) {
+            const issueParts: string[] = [];
+            if (lateMinutes > 0) issueParts.push(`Đi muộn ${lateMinutes}p`);
+            if (earlyMinutes > 0) issueParts.push(`Về sớm ${earlyMinutes}p`);
+            const issueSuffix = issueParts.length > 0 ? ` (${issueParts.join(", ")})` : "";
+            note = `Quên quẹt ra trưa (Sáng vào: ${timeIn} • Chiều: ${missedMiddayAfternoonIn || "--:--"} → ${timeOut})${issueSuffix}${leaveSuffix}`;
+          } else if (lateMinutes > 0 && earlyMinutes > 0) note = `Đi muộn ${lateMinutes}p, Về sớm ${earlyMinutes}p${leaveSuffix}`;
           else if (lateMinutes > 0) note = `Đi muộn ${lateMinutes}p${leaveSuffix}`;
           else if (earlyMinutes > 0) note = `Về sớm ${earlyMinutes}p${leaveSuffix}`;
           else if (timeIn && timeOut) note = (isHoliday ? "Đi làm Lễ (x3)" : "Đúng giờ") + leaveSuffix;
@@ -6259,6 +6446,20 @@ export default function ErpAttendanceView({
           shiftCode,
           timeIn,
           timeOut,
+          pairs: pairedDay
+            ? [
+                ...(pairedDay.missedMorningOutLog
+                  ? [{ inTime: "", outTime: pairedDay.missedMorningOutLog.time.slice(0, 5) }]
+                  : []),
+                ...pairedDay.pairs.map((pr) => ({
+                  inTime: pr.inLog.time.slice(0, 5),
+                  outTime: pr.outLog?.time ? pr.outLog.time.slice(0, 5) : "",
+                })),
+                ...(pairedDay.missedAfternoonOutLog
+                  ? [{ inTime: "", outTime: pairedDay.missedAfternoonOutLog.time.slice(0, 5) }]
+                  : []),
+              ]
+            : undefined,
           workMinutes,
           ovtHours,
           lateMinutes,
@@ -6273,7 +6474,7 @@ export default function ErpAttendanceView({
             ? `${scheduledShiftObj.firstHalfStart.slice(0, 5)} - ${scheduledShiftObj.secondHalfEnd.slice(0, 5)}`
             : "08:00 - 17:00",
           isScheduledDayOff,
-          mismatchError,
+          mismatchError: effectiveMismatchError,
           hasShiftError,
           isResolvedByManager,
           managerNote: override?.note,
@@ -10507,16 +10708,20 @@ export default function ErpAttendanceView({
                               <td className="py-2.5 px-3 border-r border-slate-100 dark:border-slate-800 text-center whitespace-nowrap">
                                 {row.pairs && row.pairs.length > 1 ? (
                                   <div className="inline-flex flex-col items-center gap-1">
-                                    {row.pairs.map((pr, pIdx) => (
-                                      <span
-                                        key={`${row.id}_in_${pIdx}`}
-                                        title={`Giờ vào lượt ${pIdx + 1}: ${pr.inTime}`}
-                                        className="inline-flex items-center gap-1 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs"
-                                      >
-                                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        {pr.inTime}
-                                      </span>
-                                    ))}
+                                    {row.pairs.map((pr, pIdx) =>
+                                      pr.inTime ? (
+                                        <span
+                                          key={`${row.id}_in_${pIdx}`}
+                                          title={`Giờ vào lượt ${pIdx + 1}: ${pr.inTime}`}
+                                          className="inline-flex items-center gap-1 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs"
+                                        >
+                                          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                          {pr.inTime}
+                                        </span>
+                                      ) : (
+                                        <span key={`${row.id}_in_${pIdx}`} title={`Thiếu giờ vào lượt ${pIdx + 1}`} className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
+                                      )
+                                    )}
                                     {row.lateMinutes > 0 && (
                                       <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5" title={`Đi muộn ${row.lateMinutes} phút so với giờ bắt đầu ca`}>
                                         Muộn {row.lateMinutes}p
@@ -11668,14 +11873,42 @@ export default function ErpAttendanceView({
                             <td className={`py-1.5 px-1 text-center font-medium ${row.dayOfWeek === "CN" ? "text-rose-600 font-bold" : ""}`}>{row.dayOfWeek}</td>
                             <td className="py-1.5 px-1 text-center font-bold text-slate-600 dark:text-slate-300">{row.shiftCode}</td>
                             <td className="py-1.5 px-1 text-center font-mono">
-                              {row.timeIn ? (
+                              {row.pairs && row.pairs.length > 1 ? (
+                                <div className="inline-flex flex-col items-center leading-tight gap-0.5">
+                                  {row.pairs.map((pr, pIdx) =>
+                                    pr.inTime ? (
+                                      <span key={`${row.id}_rep_in_${pIdx}`} className="font-bold text-slate-900 dark:text-white">
+                                        {pr.inTime}
+                                      </span>
+                                    ) : (
+                                      <span key={`${row.id}_rep_in_${pIdx}`} className="text-slate-400 dark:text-slate-500 font-normal font-mono">
+                                        --:--
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                              ) : row.timeIn ? (
                                 <span className="font-bold text-slate-900 dark:text-white">{row.timeIn}</span>
                               ) : (
                                 <span className="text-slate-400 dark:text-slate-500 font-normal font-mono">--:--</span>
                               )}
                             </td>
                             <td className="py-1.5 px-1 text-center font-mono">
-                              {row.timeOut ? (
+                              {row.pairs && row.pairs.length > 1 ? (
+                                <div className="inline-flex flex-col items-center leading-tight gap-0.5">
+                                  {row.pairs.map((pr, pIdx) =>
+                                    pr.outTime ? (
+                                      <span key={`${row.id}_rep_out_${pIdx}`} className="font-bold text-slate-900 dark:text-white">
+                                        {pr.outTime}
+                                      </span>
+                                    ) : (
+                                      <span key={`${row.id}_rep_out_${pIdx}`} className="text-slate-400 dark:text-slate-500 font-normal font-mono">
+                                        --:--
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                              ) : row.timeOut ? (
                                 <span className="font-bold text-slate-900 dark:text-white">{row.timeOut}</span>
                               ) : (
                                 <span className="text-slate-400 dark:text-slate-500 font-normal font-mono">--:--</span>
@@ -15782,23 +16015,38 @@ export default function ErpAttendanceView({
 
                 // Tính tổng thời lượng dự kiến (cộng dồn nhiều cặp nếu có >= 2 cặp)
                 let duration: ReturnType<typeof calculateAdjustDuration> = null;
+                const standardShiftMinutes =
+                  ((activeShift?.firstHalfMinutes || 0) + (activeShift?.secondHalfMinutes || 0)) ||
+                  ((activeShift?.workHours || 8) * 60) ||
+                  480;
+                const halfShiftMinutes = Math.round(standardShiftMinutes / 2);
+
+                const missingTurnWarnings: string[] = [];
                 if (isMultiPairModal) {
                   let sumMins = 0;
                   let hasValidPair = false;
                   let hasInvalidPair = false;
-                  for (const pr of modalPairs) {
+                  modalPairs.forEach((pr, idx) => {
                     if (pr.inTime && pr.outTime) {
                       const dPr = calculateAdjustDuration(pr.inTime, pr.outTime);
                       if (dPr && !dPr.isValid) {
                         hasInvalidPair = true;
-                        break;
-                      }
-                      if (dPr?.isValid) {
+                      } else if (dPr?.isValid) {
                         sumMins += dPr.diffMinutes;
                         hasValidPair = true;
                       }
+                    } else if (!pr.inTime && pr.outTime) {
+                      missingTurnWarnings.push(`Thiếu giờ Vào (Lượt ${idx + 1})`);
+                      if (activeShift?.singlePunchCounted) {
+                        sumMins += halfShiftMinutes;
+                      }
+                    } else if (pr.inTime && !pr.outTime) {
+                      missingTurnWarnings.push(`Thiếu giờ Ra (Lượt ${idx + 1})`);
+                      if (activeShift?.singlePunchCounted) {
+                        sumMins += halfShiftMinutes;
+                      }
                     }
-                  }
+                  });
                   if (hasInvalidPair) {
                     duration = { isValid: false, text: "Giờ ra sớm hơn giờ vào!" };
                   } else if (hasValidPair) {
@@ -15814,12 +16062,6 @@ export default function ErpAttendanceView({
                   duration = calculateAdjustDuration(modalPairs[0].inTime, modalPairs[0].outTime);
                 }
 
-                const standardShiftMinutes =
-                  ((activeShift?.firstHalfMinutes || 0) + (activeShift?.secondHalfMinutes || 0)) ||
-                  ((activeShift?.workHours || 8) * 60) ||
-                  480;
-                const halfShiftMinutes = Math.round(standardShiftMinutes / 2);
-
                 const hasIn = Boolean(modalPairs[0]?.inTime);
                 const hasOut = Boolean(modalPairs[modalPairs.length - 1]?.outTime);
                 const hasBoth = isMultiPairModal
@@ -15828,7 +16070,14 @@ export default function ErpAttendanceView({
 
                 // 1. Trạng thái quẹt thẻ (Đủ 2 mốc hay thiếu mốc)
                 let punchBadge: React.ReactNode = null;
-                if (hasBoth) {
+                if (isMultiPairModal && missingTurnWarnings.length > 0 && duration?.isValid) {
+                  punchBadge = (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
+                      <WarningCircle size={11} weight="fill" className="text-amber-500" />
+                      {missingTurnWarnings[0]}
+                    </span>
+                  );
+                } else if (hasBoth) {
                   if (duration?.isValid) {
                     punchBadge = (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">

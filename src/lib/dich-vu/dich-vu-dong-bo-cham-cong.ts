@@ -1421,7 +1421,10 @@ export async function calculateMonthlyAttendance(
       const empPairs = pairedGroup?.pairs || [];
       const effectiveIn = pairedGroup?.effectiveIn;
       const effectiveOut = pairedGroup?.effectiveOut;
-      const hasAnyPunch = Boolean(pairedGroup && (empPairs.length > 0 || effectiveIn || effectiveOut));
+      const missedMorningOutLog = pairedGroup?.missedMorningOutLog;
+      const missedAfternoonOutLog = pairedGroup?.missedAfternoonOutLog;
+      const missedMiddayOut = Boolean(pairedGroup?.missedMiddayOut);
+      const hasAnyPunch = Boolean(pairedGroup && (empPairs.length > 0 || effectiveIn || effectiveOut || missedMorningOutLog || missedAfternoonOutLog));
 
       // 2. Tìm đơn chấm công vắng ĐÃ DUYỆT bao gồm ngày dateStr (khớp bằng ID/code)
       const approvedLeave = leaveRecords.find(
@@ -1465,6 +1468,8 @@ export async function calculateMonthlyAttendance(
 
       // TRƯỜNG HỢP 1: CÓ QUẸT THẺ
       if (hasAnyPunch) {
+        const missedMorningOutTime = missedMorningOutLog ? missedMorningOutLog.time.slice(0, 5) : null;
+        const missedAfternoonOutTime = missedAfternoonOutLog ? missedAfternoonOutLog.time.slice(0, 5) : null;
         const metrics = calculateUnifiedDayAttendance({
           inTime: timeIn,
           outTime: timeOut,
@@ -1476,6 +1481,9 @@ export async function calculateMonthlyAttendance(
           isDayOff: resolvedIsDayOff || dayIdx === 0,
           isHoliday,
           enableUnscheduledOt: true,
+          missedMorningOutTime,
+          missedAfternoonOutTime,
+          missedMiddayOut,
           approvedLeave: approvedLeave
             ? { workWeight: leaveWeight, isPaidLeave: isPaidLeaveApproved, session: approvedLeave.session }
             : null,
@@ -1497,7 +1505,21 @@ export async function calculateMonthlyAttendance(
         const isAfternoonPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("chiều"));
         const isMorningPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("sáng"));
 
-        if (!timeIn && timeOut) {
+        if (missedMorningOutTime && timeIn && timeOut) {
+          khongCc = "Không quẹt vào sáng";
+          note = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime}) • Chiều: ${timeIn} → ${timeOut}`;
+          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+        } else if (missedAfternoonOutTime && timeIn && timeOut) {
+          const morningOutStr = empPairs[0]?.outLog?.time?.slice(0, 5) || "";
+          khongCc = "Không quẹt vào chiều";
+          note = `Quên quẹt vào chiều (Sáng: ${timeIn} → ${morningOutStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
+          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+        } else if (missedMiddayOut && timeIn && timeOut) {
+          const afternoonInStr = empPairs[1]?.inLog?.time?.slice(0, 5) || "";
+          khongCc = "Không quẹt ra trưa";
+          note = `Quên quẹt ra trưa (Sáng vào: ${timeIn} • Chiều: ${afternoonInStr || "--:--"} → ${timeOut})`;
+          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+        } else if (!timeIn && timeOut) {
           if (isMorningPaidLeave && workDay >= 1) {
             khongCc = "";
             const autoInStr = (shiftObj.secondHalfStart || "13:00").slice(0, 5);

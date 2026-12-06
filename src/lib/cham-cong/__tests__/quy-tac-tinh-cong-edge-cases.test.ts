@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   calculateUnifiedDayAttendance,
+  filterRapidDuplicatePunches,
+  inferSinglePunchRoleByShift,
+  pairPunchesForDay,
   type ShiftRuleConfig,
   type UnifiedPunchRecord,
 } from "../quy-tac-tinh-cong";
@@ -200,5 +203,184 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
       },
     });
     expect(unpaidAfternoonLeave.workDay).toBe(0);
+  });
+
+  it("infers 11:33 single punch as check-out (Ra) when afternoon paid leave is approved", () => {
+    const role = inferSinglePunchRoleByShift({
+      punchTime: "11:33:00",
+      shift: STANDARD_SHIFT,
+      approvedLeaveSession: "Buổi chiều",
+    });
+    expect(role).toBe("Ra");
+
+    const paired = pairPunchesForDay(
+      [
+        {
+          id: "p1",
+          employee_code: "NV006",
+          date: "2026-12-03",
+          time: "11:33:00",
+          machine_status: "Tự động",
+        },
+      ],
+      [],
+      {
+        pairingMode: "Theo từng cặp vào ra",
+        shift: STANDARD_SHIFT,
+        approvedLeaveSession: "Buổi chiều",
+      }
+    );
+    expect(paired.effectiveIn).toBeUndefined();
+    expect(paired.effectiveOut?.time).toBe("11:33:00");
+    expect(paired.hasMissingIn).toBe(true);
+    expect(paired.hasMissingOut).toBe(false);
+  });
+
+  it("detects missing morning check-in for 3-punch day [11:33 lunch-out, 13:00 afternoon-in, 17:05 out]", () => {
+    const punches: UnifiedPunchRecord[] = [
+      { id: "p1", employee_code: "NV006", date: "2026-12-04", time: "11:33:00", machine_status: "Vào" },
+      { id: "p2", employee_code: "NV006", date: "2026-12-04", time: "13:00:00", machine_status: "Tự động" },
+      { id: "p3", employee_code: "NV006", date: "2026-12-04", time: "17:05:00", machine_status: "Ra" },
+    ];
+
+    for (const mode of ["Vào đầu - Ra cuối", "Theo từng cặp vào ra"] as const) {
+      const paired = pairPunchesForDay(punches, [], { pairingMode: mode, shift: STANDARD_SHIFT });
+      expect(paired.hasMissingIn).toBe(true);
+      expect(paired.missedMorningOutLog?.time).toBe("11:33:00");
+      expect(paired.effectiveIn?.time).toBe("13:00:00");
+      expect(paired.effectiveOut?.time).toBe("17:05:00");
+      expect(paired.pairs).toHaveLength(1);
+    }
+
+    const withSinglePunch = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "17:05:00",
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: true },
+      missedMorningOutTime: "11:33",
+    });
+    expect(withSinglePunch.lateMinutes).toBe(0);
+    expect(withSinglePunch.earlyMinutes).toBe(0);
+    expect(withSinglePunch.standardMinutes).toBe(485);
+    expect(withSinglePunch.workDay).toBe(1);
+
+    const strictNoSinglePunch = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "17:05:00",
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+      missedMorningOutTime: "11:33",
+    });
+    expect(strictNoSinglePunch.lateMinutes).toBe(0);
+    expect(strictNoSinglePunch.standardMinutes).toBe(245);
+    expect(strictNoSinglePunch.workDay).toBe(0.5);
+  });
+
+  it("detects missing midday lunch-out in Theo từng cặp vào ra mode for [07:00, 13:00, 17:00]", () => {
+    // Kể cả khi DB cũ từng lưu 13:00=Ra và 17:00=Vào do bị đảo pha, hoặc lưu 13:00=Vào, 17:00=Ra
+    for (const statuses of [
+      ["Vào", "Ra", "Vào"],
+      ["Vào", "Vào", "Ra"],
+      ["Tự động", "Tự động", "Tự động"],
+    ] as const) {
+      const punches: UnifiedPunchRecord[] = [
+        { id: "p1", employee_code: "NV006", date: "2026-12-02", time: "07:00:00", machine_status: statuses[0] },
+        { id: "p2", employee_code: "NV006", date: "2026-12-02", time: "13:00:00", machine_status: statuses[1] },
+        { id: "p3", employee_code: "NV006", date: "2026-12-02", time: "17:00:00", machine_status: statuses[2] },
+      ];
+      const paired = pairPunchesForDay(punches, [], {
+        pairingMode: "Theo từng cặp vào ra",
+        shift: STANDARD_SHIFT,
+      });
+      expect(paired.missedMiddayOut).toBe(true);
+      expect(paired.hasMissingIn).toBe(false);
+      expect(paired.hasMissingOut).toBe(false);
+      expect(paired.effectiveIn?.time).toBe("07:00:00");
+      expect(paired.effectiveOut?.time).toBe("17:00:00");
+      expect(paired.pairs).toHaveLength(2);
+      expect(paired.pairs[0].outLog).toBeUndefined();
+      expect(paired.pairs[1].inLog.time).toBe("13:00:00");
+      expect(paired.pairs[1].outLog?.time).toBe("17:00:00");
+
+      const counted = calculateUnifiedDayAttendance({
+        inTime: paired.effectiveIn?.time,
+        outTime: paired.effectiveOut?.time,
+        pairs: paired.pairs.map((pr) => ({ inTime: pr.inLog.time, outTime: pr.outLog?.time })),
+        shift: { ...STANDARD_SHIFT, singlePunchCounted: true },
+        missedMiddayOut: paired.missedMiddayOut,
+      });
+      expect(counted.lateMinutes).toBe(0);
+      expect(counted.earlyMinutes).toBe(0);
+      expect(counted.standardMinutes).toBe(480);
+      expect(counted.workDay).toBe(1);
+
+      const strict = calculateUnifiedDayAttendance({
+        inTime: paired.effectiveIn?.time,
+        outTime: paired.effectiveOut?.time,
+        pairs: paired.pairs.map((pr) => ({ inTime: pr.inLog.time, outTime: pr.outLog?.time })),
+        shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+        missedMiddayOut: paired.missedMiddayOut,
+      });
+      expect(strict.lateMinutes).toBe(0);
+      expect(strict.earlyMinutes).toBe(0);
+      expect(strict.standardMinutes).toBe(240);
+      expect(strict.workDay).toBe(0.5);
+    }
+  });
+
+  it("keeps punches at exact same time across different employees in filterRapidDuplicatePunches", () => {
+    const mixed: UnifiedPunchRecord[] = [
+      { id: "a1", employee_id: "emp-1", employee_code: "NV001", date: "2026-12-02", time: "13:00:00" },
+      { id: "b1", employee_id: "emp-6", employee_code: "NV006", date: "2026-12-02", time: "13:00:00" },
+      { id: "b2", employee_id: "emp-6", employee_code: "NV006", date: "2026-12-02", time: "13:00:25" },
+      { id: "a2", employee_id: "emp-1", employee_code: "NV001", date: "2026-12-02", time: "17:00:00" },
+      { id: "b3", employee_id: "emp-6", employee_code: "NV006", date: "2026-12-02", time: "17:00:00" },
+    ];
+    const kept = filterRapidDuplicatePunches(mixed, 60);
+    expect(kept.map((k) => k.id)).toEqual(["a1", "b1", "a2", "b3"]);
+  });
+
+  it("detects missing afternoon check-in in Theo từng cặp vào ra mode for [07:00, 11:30, 17:00]", () => {
+    for (const lastStatus of ["Vào", "Ra", "Tự động"] as const) {
+      const punches: UnifiedPunchRecord[] = [
+        { id: "p1", employee_code: "NV006", date: "2026-12-01", time: "07:00:00", machine_status: "Vào" },
+        { id: "p2", employee_code: "NV006", date: "2026-12-01", time: "11:30:00", machine_status: "Ra" },
+        { id: "p3", employee_code: "NV006", date: "2026-12-01", time: "17:00:00", machine_status: lastStatus },
+      ];
+      const paired = pairPunchesForDay(punches, [], {
+        pairingMode: "Theo từng cặp vào ra",
+        shift: STANDARD_SHIFT,
+      });
+      expect(paired.hasMissingIn).toBe(true);
+      expect(paired.hasMissingOut).toBe(false);
+      expect(paired.missedAfternoonOutLog?.time).toBe("17:00:00");
+      expect(paired.effectiveIn?.time).toBe("07:00:00");
+      expect(paired.effectiveOut?.time).toBe("17:00:00");
+      expect(paired.pairs).toHaveLength(1);
+      expect(paired.pairs[0].inLog.time).toBe("07:00:00");
+      expect(paired.pairs[0].outLog?.time).toBe("11:30:00");
+
+      const counted = calculateUnifiedDayAttendance({
+        inTime: paired.effectiveIn?.time,
+        outTime: paired.effectiveOut?.time,
+        pairs: paired.pairs.map((pr) => ({ inTime: pr.inLog.time, outTime: pr.outLog?.time })),
+        shift: { ...STANDARD_SHIFT, singlePunchCounted: true },
+        missedAfternoonOutTime: paired.missedAfternoonOutLog?.time,
+      });
+      expect(counted.lateMinutes).toBe(0);
+      expect(counted.earlyMinutes).toBe(0);
+      expect(counted.standardMinutes).toBe(510); // 270m (07:00-11:30) + 240m (half-shift counted)
+      expect(counted.workDay).toBe(1);
+
+      const strict = calculateUnifiedDayAttendance({
+        inTime: paired.effectiveIn?.time,
+        outTime: paired.effectiveOut?.time,
+        pairs: paired.pairs.map((pr) => ({ inTime: pr.inLog.time, outTime: pr.outLog?.time })),
+        shift: { ...STANDARD_SHIFT, singlePunchCounted: false },
+        missedAfternoonOutTime: paired.missedAfternoonOutLog?.time,
+      });
+      expect(strict.lateMinutes).toBe(0);
+      expect(strict.earlyMinutes).toBe(0);
+      expect(strict.standardMinutes).toBe(270);
+      expect(strict.workDay).toBe(0.5);
+    }
   });
 });

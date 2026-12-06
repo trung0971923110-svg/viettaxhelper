@@ -548,6 +548,10 @@ async function executeAttendancePunchCore({
     let existingOutLog: RawPunchLog | undefined = undefined;
     let isCheckInScan = true;
     let isMissingMorningCheckIn = false;
+    let missedMorningOutTimeForMetrics: string | null = null;
+    let isMissingAfternoonCheckIn = false;
+    let missedAfternoonOutTimeForMetrics: string | null = null;
+    let isMissedMiddayOut = false;
     let multiPairIndex = 1;
     let punchTimeIn: string | null = vnTimeStr.slice(0, 5);
     let punchTimeOut: string | null = null;
@@ -597,17 +601,81 @@ async function executeAttendancePunchCore({
           ? pairPunchesForDay(empTodayLogs, [], {
               pairingMode: "Theo từng cặp vào ra",
               shift: baseScheduledShift,
+              approvedLeaveSession: todayLeaveSession,
             })
           : null;
       const openPairIdx = pairedBefore ? pairedBefore.pairs.findIndex((p) => !p.outLog) : -1;
 
-      if (openPairIdx >= 0) {
+      // Kiểm tra trường hợp 3 lượt quét do quên quẹt Vào sáng: [Ra trưa (~11:33), Vào chiều (~13:00)] + lượt hiện tại (~17:05)
+      const simulatedCheckOutLogs: RawPunchLog[] = [
+        ...empTodayLogs,
+        {
+          id: "pending-scan",
+          employee_id: employee.id,
+          employee_code: employee.employee_code || "NV",
+          employee_name: employee.full_name,
+          department: employee.department || "Phòng Kỹ Thuật",
+          date: todayStr,
+          time: vnTimeStr,
+          timestamp: toVnIsoTimestamp(todayStr, vnTimeStr),
+          device: deviceName,
+          machine_status: "Tự động",
+          verify_type: verifyTypeName,
+          source: "machine",
+          created_at: new Date().toISOString(),
+        },
+      ];
+      const splitMissingInCheck =
+        empTodayLogs.length === 2
+          ? pairPunchesForDay(simulatedCheckOutLogs, [], {
+              pairingMode: "Theo từng cặp vào ra",
+              shift: baseScheduledShift,
+              approvedLeaveSession: todayLeaveSession,
+            })
+          : null;
+
+      const isAfternoonInAfterMissedLunchOut = (() => {
+        if (empTodayLogs.length !== 1 || todayLeaveSession === "Buổi sáng" || todayLeaveSession === "Buổi chiều") {
+          return false;
+        }
+        const firstLog = empTodayLogs[0];
+        if (firstLog.machine_status === "Ra") return false;
+        const s1 = parseTimeStrToMinutes(baseScheduledShift.firstHalfStart);
+        const e1 = parseTimeStrToMinutes(baseScheduledShift.firstHalfEnd);
+        const s2 = parseTimeStrToMinutes(baseScheduledShift.secondHalfStart);
+        const log1M = parseTimeStrToMinutes(firstLog.time);
+        const scanM = parseTimeStrToMinutes(vnTimeStr);
+        if (s1 === null || e1 === null || s2 === null || log1M === null || scanM === null) return false;
+        if (e1 <= s1 || s2 <= e1 || s2 - e1 > 180) return false;
+        const firstHalfMid = Math.round((s1 + e1) / 2);
+        const p2Lower = Math.max(e1 + 15, s2 - 45);
+        return log1M < firstHalfMid && log1M <= e1 - 30 && scanM - log1M >= 60 && scanM >= p2Lower && scanM <= s2 + 90;
+      })();
+
+      if (splitMissingInCheck?.missedMorningOutLog) {
+        isCheckInScan = false;
+        isMissingMorningCheckIn = true;
+        multiPairIndex = 2;
+      } else if (splitMissingInCheck?.missedAfternoonOutLog) {
+        isCheckInScan = false;
+        isMissingAfternoonCheckIn = true;
+        multiPairIndex = 2;
+      } else if (splitMissingInCheck?.missedMiddayOut) {
+        isCheckInScan = false;
+        isMissedMiddayOut = true;
+        multiPairIndex = 2;
+      } else if (isAfternoonInAfterMissedLunchOut) {
+        isCheckInScan = true;
+        isMissedMiddayOut = true;
+        multiPairIndex = 2;
+      } else if (openPairIdx >= 0) {
         isCheckInScan = false;
         multiPairIndex = openPairIdx + 1;
       } else if (empTodayLogs.length === 0) {
         const inferredFirstRole = inferSinglePunchRoleByShift({
           punchTime: vnTimeStr,
           shift: baseScheduledShift,
+          approvedLeaveSession: todayLeaveSession,
         });
         isCheckInScan = inferredFirstRole !== "Ra";
         isMissingMorningCheckIn = !isCheckInScan;
@@ -639,12 +707,24 @@ async function executeAttendancePunchCore({
       const pairedAfter = pairPunchesForDay(simulatedLogs, [], {
         pairingMode: "Theo từng cặp vào ra",
         shift: baseScheduledShift,
+        approvedLeaveSession: todayLeaveSession,
       });
 
       punchTimeIn = pairedAfter.effectiveIn ? pairedAfter.effectiveIn.time.slice(0, 5) : null;
       punchTimeOut = pairedAfter.effectiveOut ? pairedAfter.effectiveOut.time.slice(0, 5) : null;
       finalCheckInTime = pairedAfter.effectiveIn?.time ?? (isCheckInScan ? vnTimeStr : null);
       finalCheckOutTime = pairedAfter.effectiveOut?.time ?? (!isCheckInScan ? vnTimeStr : null);
+      if (pairedAfter.missedMorningOutLog) {
+        isMissingMorningCheckIn = true;
+        missedMorningOutTimeForMetrics = pairedAfter.missedMorningOutLog.time.slice(0, 5);
+      }
+      if (pairedAfter.missedAfternoonOutLog) {
+        isMissingAfternoonCheckIn = true;
+        missedAfternoonOutTimeForMetrics = pairedAfter.missedAfternoonOutLog.time.slice(0, 5);
+      }
+      if (pairedAfter.missedMiddayOut) {
+        isMissedMiddayOut = true;
+      }
       pairsForMetrics = pairedAfter.pairs.map((pr) => ({
         inTime: pr.inLog.time.slice(0, 5),
         outTime: pr.outLog ? pr.outLog.time.slice(0, 5) : null,
@@ -697,27 +777,67 @@ async function executeAttendancePunchCore({
         }
       }
 
-      // 5. Nếu đã có lượt Vào -> lần quét tiếp theo luôn là RA CA.
-      //    Nếu chưa có lượt Vào -> canh theo khung giờ ca làm việc để phân biệt VÀO CA hay RA CA (trường hợp quên chấm công vào buổi sáng).
-      const inferredCurrentRole = inferSinglePunchRoleByShift({
-        punchTime: vnTimeStr,
-        shift: baseScheduledShift,
-        approvedLeaveSession: todayLeaveSession,
-      });
-      isCheckInScan = firstInLog ? false : inferredCurrentRole !== "Ra";
-      isMissingMorningCheckIn = !isCheckInScan && !firstInLog;
-      punchTimeIn = isCheckInScan
-        ? vnTimeStr.slice(0, 5)
-        : firstInLog
-        ? firstInLog.time.slice(0, 5)
-        : null;
-      punchTimeOut = isCheckInScan ? null : vnTimeStr.slice(0, 5);
-      finalCheckInTime = isCheckInScan ? vnTimeStr : (firstInLog?.time ?? null);
-      finalCheckOutTime = isCheckInScan
-        ? existingOutLog && existingOutLog.time >= vnTimeStr
-          ? existingOutLog.time
-          : null
-        : vnTimeStr;
+      // 5. Nếu chưa có lượt Vào -> canh theo khung giờ ca để phân biệt VÀO hay RA.
+      //    Nếu đã có 2 lượt [Ra trưa, Vào chiều] và quét lượt 3 cuối ca -> nhận diện là RA CA (thiếu Vào sáng).
+      const simulatedSplitCheck =
+        empTodayLogs.length === 2
+          ? pairPunchesForDay(
+              [
+                ...empTodayLogs,
+                {
+                  id: "pending-scan",
+                  employee_id: employee.id,
+                  employee_code: employee.employee_code || "NV",
+                  employee_name: employee.full_name,
+                  department: employee.department || "Phòng Kỹ Thuật",
+                  date: todayStr,
+                  time: vnTimeStr,
+                  timestamp: toVnIsoTimestamp(todayStr, vnTimeStr),
+                  device: deviceName,
+                  machine_status: "Tự động",
+                  verify_type: verifyTypeName,
+                  source: "machine",
+                  created_at: new Date().toISOString(),
+                },
+              ],
+              [],
+              {
+                pairingMode: configuredPairingMode || "Vào đầu - Ra cuối",
+                shift: baseScheduledShift,
+                approvedLeaveSession: todayLeaveSession,
+              }
+            )
+          : null;
+
+      if (simulatedSplitCheck?.missedMorningOutLog) {
+        isCheckInScan = false;
+        isMissingMorningCheckIn = true;
+        missedMorningOutTimeForMetrics = simulatedSplitCheck.missedMorningOutLog.time.slice(0, 5);
+        punchTimeIn = simulatedSplitCheck.effectiveIn ? simulatedSplitCheck.effectiveIn.time.slice(0, 5) : null;
+        punchTimeOut = vnTimeStr.slice(0, 5);
+        finalCheckInTime = simulatedSplitCheck.effectiveIn?.time ?? null;
+        finalCheckOutTime = vnTimeStr;
+      } else {
+        const inferredCurrentRole = inferSinglePunchRoleByShift({
+          punchTime: vnTimeStr,
+          shift: baseScheduledShift,
+          approvedLeaveSession: todayLeaveSession,
+        });
+        isCheckInScan = firstInLog ? false : inferredCurrentRole !== "Ra";
+        isMissingMorningCheckIn = !isCheckInScan && !firstInLog;
+        punchTimeIn = isCheckInScan
+          ? vnTimeStr.slice(0, 5)
+          : firstInLog
+          ? firstInLog.time.slice(0, 5)
+          : null;
+        punchTimeOut = isCheckInScan ? null : vnTimeStr.slice(0, 5);
+        finalCheckInTime = isCheckInScan ? vnTimeStr : (firstInLog?.time ?? null);
+        finalCheckOutTime = isCheckInScan
+          ? existingOutLog && existingOutLog.time >= vnTimeStr
+            ? existingOutLog.time
+            : null
+          : vnTimeStr;
+      }
     }
 
     const { shiftCode, shiftObj } = resolveEmployeeShift({
@@ -747,6 +867,9 @@ async function executeAttendancePunchCore({
       pairs: pairsForMetrics,
       shift: shiftObj,
       enableUnscheduledOt: overnightEval.isOvernightCheckoutForYesterday,
+      missedMorningOutTime: missedMorningOutTimeForMetrics,
+      missedAfternoonOutTime: missedAfternoonOutTimeForMetrics,
+      missedMiddayOut: isMissedMiddayOut,
       approvedLeave: targetApprovedLeaveArg,
     });
 
@@ -761,7 +884,9 @@ async function executeAttendancePunchCore({
     if (isCheckInScan) {
       scanType = "CHECK_IN";
       machineStatus = "Vào";
-      if (isMultiPairMode && multiPairIndex > 1) {
+      if (isMissedMiddayOut) {
+        statusText = `Vào lượt 2 (Thiếu giờ Ra trưa - ${shiftObj.name} [${shiftCode}])`;
+      } else if (isMultiPairMode && multiPairIndex > 1) {
         statusText = `Vào lượt ${multiPairIndex} (${shiftObj.name} [${shiftCode}])`;
       } else if (lateMinutes > 0) {
         statusText = `Đi muộn ${lateMinutes}p (${shiftObj.name} [${shiftCode}])`;
@@ -775,6 +900,18 @@ async function executeAttendancePunchCore({
           earlyMinutes > 0
             ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào (${shiftObj.name} [${shiftCode}])`
             : `Ra ca (Thiếu giờ Vào - ${shiftObj.name} [${shiftCode}])`;
+        statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
+      } else if (isMissingAfternoonCheckIn) {
+        statusText =
+          earlyMinutes > 0
+            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào chiều (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Quên quẹt vào chiều - ${shiftObj.name} [${shiftCode}])`;
+        statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
+      } else if (isMissedMiddayOut) {
+        statusText =
+          earlyMinutes > 0
+            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Ra trưa (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Quên quẹt ra trưa - ${shiftObj.name} [${shiftCode}])`;
         statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
       } else if (isMultiPairMode && multiPairIndex === 1) {
         const firstEndM = parseTimeStrToMinutes(shiftObj.firstHalfEnd);
