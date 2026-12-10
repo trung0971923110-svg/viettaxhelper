@@ -170,7 +170,7 @@ export const DEFAULT_COMPANY_ALLOWANCES: CompanyAllowanceSetting[] = [
     amount: 500000,
     enabled: true,
     legalBasis: "Khoản 2 Điều 2 Thông tư 111/2013/TT-BTC",
-    taxLimitNote: "Chịu thuế TNCN 100%, không trích BHXH",
+    taxLimitNote: "Trừ 50k/lần muộn, 100k/ngày vắng KP • Chịu thuế",
   },
   {
     id: "alw_responsibility",
@@ -302,7 +302,7 @@ export function getAllowanceMicroIcon(code: string) {
   }
 }
 
-import { isManagerOrAbove } from "@/lib/tinh-thue/tinh-phu-cap";
+import { isManagerOrAbove, calculateAttendanceAllowanceAfterDeduction } from "@/lib/tinh-thue/tinh-phu-cap";
 export { isManagerOrAbove };
 
 function applyAllowancesToEmployees(
@@ -334,6 +334,7 @@ function applyAllowancesToEmployees(
         ...emp,
         fullName: formatFullName(emp.fullName),
         allowanceItems: [],
+        attendanceDeductionAmount: 0,
       };
     }
 
@@ -351,11 +352,14 @@ function applyAllowancesToEmployees(
       return true;
     });
 
-    // Gán các phụ cấp công ty hợp lệ có tính tỷ lệ ngày công thực tế
+    let attendanceDeductionAmount = 0;
+
+    // Gán các phụ cấp công ty hợp lệ có tính tỷ lệ ngày công thực tế và trừ chuyên cần theo vi phạm
     const updatedItems = [
       ...existingCustomItems,
       ...applicableAllowances.map((a) => {
         let finalAmount = a.amount;
+        let itemNote = a.legalBasis;
         // Tiền ăn trưa tính theo số ngày làm việc thực tế (Decimal.js)
         if (a.code === "MEAL" && actDays < stdDays) {
           finalAmount = new Decimal(a.amount)
@@ -364,15 +368,24 @@ function applyAllowancesToEmployees(
             .round()
             .toNumber();
         }
-        // Phụ cấp chuyên cần: nếu công thực tế < 20 ngày hoặc có ghi chú vắng, cắt chuyên cần
-        if (a.code === "ATTENDANCE" && (actDays < 20 || (emp.note && emp.note.includes("Vắng")))) {
-          finalAmount = 0;
+        // Phụ cấp chuyên cần: trừ 50.000đ/lần đi muộn và 100.000đ/ngày nghỉ không phép (không xét ngưỡng 20 ngày công)
+        if (a.code === "ATTENDANCE") {
+          const attendanceEval = calculateAttendanceAllowanceAfterDeduction({
+            baseAmount: a.amount,
+            lateCount: emp.lateCount || 0,
+            unexcusedAbsenceDays: emp.unexcusedAbsenceDays || 0,
+          });
+          finalAmount = attendanceEval.finalAmount;
+          attendanceDeductionAmount = attendanceEval.deductionAmount;
+          if (attendanceEval.deductionAmount > 0) {
+            itemNote = attendanceEval.deductionNote;
+          }
         }
         return {
           code: a.code,
           amount: finalAmount,
           customName: a.name,
-          note: a.legalBasis,
+          note: itemNote,
         };
       }).filter((item) => item.amount > 0),
     ];
@@ -381,6 +394,7 @@ function applyAllowancesToEmployees(
       ...emp,
       fullName: formatFullName(emp.fullName),
       allowanceItems: updatedItems,
+      attendanceDeductionAmount,
     };
   });
 }
@@ -5066,6 +5080,14 @@ export default function BatchPayrollPage() {
                             ) : (
                               <span className="text-slate-300 dark:text-slate-600">-</span>
                             )}
+                            {(emp.attendanceDeductionAmount || 0) > 0 && (
+                              <div
+                                className="text-[10px] font-sans text-rose-600 dark:text-rose-400 mt-0.5"
+                                title={`Đi muộn ${emp.lateCount || 0} lần, Vắng không phép ${emp.unexcusedAbsenceDays || 0} ngày`}
+                              >
+                                -{formatVND(emp.attendanceDeductionAmount || 0)} CC
+                              </div>
+                            )}
                           </td>
                         ) : (
                           <>
@@ -5074,6 +5096,14 @@ export default function BatchPayrollPage() {
                             </td>
                             <td className="px-2.5 py-2.5 text-right pr-3 min-w-[135px] font-mono tabular-nums text-purple-700 dark:text-purple-400 bg-purple-50/20 dark:bg-purple-950/10 border-b border-slate-100 dark:border-slate-800/80">
                               {emp.taxableAllowances > 0 ? formatVND(emp.taxableAllowances) : <span className="text-slate-300 dark:text-slate-600">-</span>}
+                              {(emp.attendanceDeductionAmount || 0) > 0 && (
+                                <div
+                                  className="text-[10px] font-sans text-rose-600 dark:text-rose-400 mt-0.5"
+                                  title={`Đi muộn ${emp.lateCount || 0} lần, Vắng không phép ${emp.unexcusedAbsenceDays || 0} ngày`}
+                                >
+                                  -{formatVND(emp.attendanceDeductionAmount || 0)} CC
+                                </div>
+                              )}
                             </td>
                           </>
                         )}
@@ -5618,7 +5648,15 @@ export default function BatchPayrollPage() {
 
                                             {/* Hàng 2: Badge Đóng BHXH / Phân loại & Số tiền */}
                                             <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
-                                              {isInsurance ? (
+                                              {item.code === "ATTENDANCE" && (selectedEmployeeForPayslip.attendanceDeductionAmount || 0) > 0 ? (
+                                                <span className="text-[9px] text-rose-600 dark:text-rose-400 font-medium">
+                                                  Trừ {formatVND(selectedEmployeeForPayslip.attendanceDeductionAmount || 0)}
+                                                  {` (${[
+                                                    (selectedEmployeeForPayslip.lateCount || 0) > 0 ? `Muộn ${selectedEmployeeForPayslip.lateCount}l` : "",
+                                                    (selectedEmployeeForPayslip.unexcusedAbsenceDays || 0) > 0 ? `Vắng KP ${selectedEmployeeForPayslip.unexcusedAbsenceDays}d` : "",
+                                                  ].filter(Boolean).join(", ")})`}
+                                                </span>
+                                              ) : isInsurance ? (
                                                 <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                                   Đóng BHXH
                                                 </span>

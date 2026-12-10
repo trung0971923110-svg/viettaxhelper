@@ -11,6 +11,8 @@ import {
   adjustDayPunches,
 } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import { shiftVnDateString } from "@/lib/tien-ich/thoi-gian-vn";
+import { doesEmployeeMatchPunch, parseTimeStrToSeconds } from "@/lib/cham-cong/quy-tac-tinh-cong";
 
 const DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -166,9 +168,9 @@ export async function POST(request: Request) {
     }
 
     const month = body.date.slice(0, 7);
-    const lockState = await isPeriodLockedInSql(month);
+    const lockState = await isPeriodLockedInSql(body.date);
     if (lockState.locked) {
-      return NextResponse.json({ error: lockState.reason || `Kỳ ${month} đã bị khóa.` }, { status: 423 });
+      return NextResponse.json({ error: lockState.reason || `Ngày ${body.date} đã bị khóa.` }, { status: 423 });
     }
 
     const formattedTime = body.time.length === 5 ? `${body.time}:00` : body.time;
@@ -232,9 +234,9 @@ export async function DELETE(request: Request) {
     }
 
     const logMonth = existingLog.date.slice(0, 7);
-    const lockState = await isPeriodLockedInSql(logMonth);
+    const lockState = await isPeriodLockedInSql(existingLog.date);
     if (lockState.locked) {
-      return NextResponse.json({ error: lockState.reason || `Kỳ ${logMonth} đã bị khóa.` }, { status: 423 });
+      return NextResponse.json({ error: lockState.reason || `Ngày ${existingLog.date} đã bị khóa.` }, { status: 423 });
     }
 
     const operator = user.full_name || user.username || user.employee_code || "Admin";
@@ -286,7 +288,7 @@ export async function PATCH(request: Request) {
     if (!existingLog) {
       return NextResponse.json({ error: "Không tìm thấy lượt quẹt thẻ để cập nhật" }, { status: 404 });
     }
-    const lockState = await isPeriodLockedInSql(existingLog.date.slice(0, 7));
+    const lockState = await isPeriodLockedInSql(existingLog.date);
     if (lockState.locked) {
       return NextResponse.json({ error: lockState.reason || "Kỳ đã bị khóa." }, { status: 423 });
     }
@@ -339,9 +341,9 @@ export async function PUT(request: Request) {
     }
 
     const month = date.slice(0, 7);
-    const lockState = await isPeriodLockedInSql(month);
+    const lockState = await isPeriodLockedInSql(date);
     if (lockState.locked) {
-      return NextResponse.json({ error: lockState.reason || `Kỳ ${month} đã bị khóa.` }, { status: 423 });
+      return NextResponse.json({ error: lockState.reason || `Ngày ${date} đã bị khóa.` }, { status: 423 });
     }
 
     const operator = user.full_name || user.username || user.employee_code || "Admin";
@@ -357,6 +359,62 @@ export async function PUT(request: Request) {
       note,
       operator,
     });
+
+    // Nếu Admin điều chỉnh ca qua đêm (VD: 22:00 -> 06:00 hoặc 08:00), dọn các lượt "Ra" sáng D+1 mồ côi trước đó (nếu có)
+    const lastPair = pairs && pairs.length > 0 ? pairs[pairs.length - 1] : null;
+    const effIn = lastPair?.inTime ?? inTime ?? null;
+    const effOut = lastPair?.outTime ?? outTime ?? null;
+    const effInSec = parseTimeStrToSeconds(effIn);
+    const effOutSec = parseTimeStrToSeconds(effOut);
+    const isOvernightAdjustment =
+      effInSec !== null &&
+      effOutSec !== null &&
+      effOutSec < effInSec &&
+      ((effInSec >= 16 * 3600 && effOutSec <= 12 * 3600) || (effInSec >= 6 * 3600 && effOutSec <= 6 * 3600));
+
+    if (isOvernightAdjustment) {
+      const nextDateStr = shiftVnDateString(date, 1);
+      const nextDayLogs = await getRawPunchLogs({
+        fromDate: nextDateStr,
+        toDate: nextDateStr,
+        employeeId: employeeId || employeeCode || undefined,
+        preserveAllPunches: true,
+      });
+      const empNextLogs = nextDayLogs
+        .filter((l) =>
+          doesEmployeeMatchPunch(
+            { id: employeeId || "", employee_code: employeeCode },
+            { employee_id: l.employee_id, employee_code: l.employee_code, employee_name: l.employee_name }
+          )
+        )
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      const firstInIdx = empNextLogs.findIndex((l) => l.machine_status === "Vào");
+      const staleMorningOuts = empNextLogs.filter((l, idx) => {
+        if (firstInIdx >= 0 && idx >= firstInIdx) return false;
+        const sec = parseTimeStrToSeconds(l.time) ?? 0;
+        return l.machine_status === "Ra" && sec <= 12 * 3600;
+      });
+
+      if (staleMorningOuts.length > 0) {
+        const nextMonth = nextDateStr.slice(0, 7);
+        const nextLock = nextMonth !== month ? await isPeriodLockedInSql(nextMonth) : { locked: false };
+        if (!nextLock.locked) {
+          for (const staleLog of staleMorningOuts) {
+            await deleteRawPunchLog(
+              staleLog.id,
+              `Dọn lượt quẹt ra qua đêm cũ (${staleLog.time}) khi Admin hiệu chỉnh ca đêm ngày ${date}`,
+              operator,
+              normalizeRole(user.role)
+            );
+          }
+          await calculateMonthlyAttendance(month);
+          if (nextMonth !== month && /^\d{4}-(0[1-9]|1[0-2])$/.test(nextMonth)) {
+            await calculateMonthlyAttendance(nextMonth);
+          }
+        }
+      }
+    }
 
     return NextResponse.json({
       success: true,

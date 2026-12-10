@@ -1,0 +1,47 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A8A
+  FontColor #0F172A
+  DiamondBackgroundColor #FEF3C7
+  DiamondBorderColor #D97706
+  StartColor #0F766E
+  EndColor #1E3A8A
+}
+skinparam ArrowColor #0F766E
+skinparam ArrowThickness 2
+
+start
+:1. Tổng hợp Công Thực tế (dbo.cham_cong)
+• Ngày công chuẩn, Nghỉ phép hưởng lương (P)
+• Giờ tăng ca OT (Ngày thường 150%, Nghỉ 200%, Lễ 300%);
+
+fork
+  :2A. Tạm ứng Lương giữa tháng (EWA)
+  • Tính hạn mức theo số công đã tích lũy
+  • Nhân viên gửi đơn trên điện thoại -> Quản lý duyệt
+  • Tự động ghi nhận khoản cần khấu trừ cuối kỳ;
+fork again
+  :2B. Khấu trừ Bảo hiểm & Thu nhập chịu thuế
+  • Trích BHXH 8% + BHYT 1.5% + BHTN 1% (NLĐ)
+  • Tách riêng phần OT vượt mức được Miễn thuế TNCN
+  • Cộng phụ cấp chịu thuế / miễn thuế theo quy định;
+end fork
+
+:3. Tính Thuế TNCN & Giảm trừ Gia cảnh
+• Giảm trừ bản thân: 11 triệu/tháng
+• Giảm trừ người phụ thuộc: 4.4 triệu/người (dbo.nguoi_phu_thuoc)
+• Áp biểu lũy tiến 7 bậc (5% -> 35%) bằng Decimal.js (0đ lệch);
+
+:4. Chốt Thực lĩnh & Khóa kỳ Bảng lương
+• Thực lĩnh = Lương Net - Tiền đã tạm ứng EWA
+• Lưu dbo.bang_luong & Khóa kỳ (dbo.ky_cham_cong_khoa)
+• Xuất Phiếu lương trên điện thoại, Excel & Hỏi đáp Thuế AI;
+stop
+@enduml

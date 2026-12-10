@@ -2,7 +2,7 @@ import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { processQrAttendanceScan } from "@/lib/dich-vu/dich-vu-cham-cong-qr";
-import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
+import { getVnDateString } from "@/lib/tien-ich/thoi-gian-vn";
 import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 import { validateGpsAttendanceLocation } from "@/lib/cham-cong/xac-thuc-vi-tri-gps";
 
@@ -44,11 +44,11 @@ export async function POST(request: Request) {
     const roleUpper = normalizeRole(user.role);
     const isAdmin = roleUpper === "SUPER_ADMIN";
 
-    const currentMonth = getVnMonthString();
-    const lockState = await isPeriodLockedInSql(currentMonth);
+    const currentDate = getVnDateString();
+    const lockState = await isPeriodLockedInSql(currentDate);
     if (lockState.locked) {
       return NextResponse.json(
-        { success: false, error: lockState.reason || `Kỳ chấm công tháng ${currentMonth} đã khóa, không thể ghi nhận quét mã QR mới.` },
+        { success: false, error: lockState.reason || `Ngày chấm công ${currentDate} đã khóa, không thể ghi nhận quét mã QR mới.` },
         { status: 423 }
       );
     }

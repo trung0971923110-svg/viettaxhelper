@@ -26,6 +26,7 @@ vi.mock("@/lib/dich-vu/dich-vu-dong-bo-cham-cong", () => ({
 
 vi.mock("@/lib/dich-vu/dich-vu-dong-bo-sqlserver", () => ({
   isPeriodLockedInSql: vi.fn(async () => ({ locked: false })),
+  isDateRangeLockedInSql: vi.fn(async () => ({ locked: false })),
   saveAttendanceAuditLogInSql: vi.fn(async () => undefined),
 }));
 

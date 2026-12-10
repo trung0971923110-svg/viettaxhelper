@@ -164,6 +164,9 @@ export interface PayrollInputItem {
   position?: string;
   role?: string;
   allowNegativeTakeHome?: boolean; // Cho phép thực lĩnh âm (Clawback) cho bảng lương doanh nghiệp
+  lateCount?: number;              // Số lần chấm công muộn trong kỳ
+  unexcusedAbsenceDays?: number;   // Số ngày nghỉ không phép trong kỳ
+  attendanceDeductionAmount?: number; // Số tiền chuyên cần bị trừ do đi muộn / nghỉ không phép
   note?: string;
 }
 
@@ -243,6 +246,10 @@ export interface PayrollDetailResult {
   finalTakeHome: number;         // Lương thực lĩnh = Net - Tạm ứng - Khấu trừ khác
   isNegativeTakeHome: boolean;
   clawbackAmount: number;
+
+  lateCount?: number;
+  unexcusedAbsenceDays?: number;
+  attendanceDeductionAmount?: number;
 
   note?: string;
 }
@@ -518,6 +525,10 @@ export function calculatePayrollDetail(
     finalTakeHome: finalTakeHomeD.toNumber(),
     isNegativeTakeHome,
     clawbackAmount,
+
+    lateCount: input.lateCount,
+    unexcusedAbsenceDays: input.unexcusedAbsenceDays,
+    attendanceDeductionAmount: input.attendanceDeductionAmount,
 
     note: input.note,
   };

@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { calculateAllowances, calculateAllowancesForPayroll, STANDARD_ALLOWANCE_CATALOG } from "../tinh-phu-cap";
+import {
+  calculateAllowances,
+  calculateAllowancesForPayroll,
+  calculateAttendanceAllowanceAfterDeduction,
+  ATTENDANCE_LATE_PENALTY_PER_TIME,
+  ATTENDANCE_UNEXCUSED_ABSENCE_PENALTY,
+  STANDARD_ALLOWANCE_CATALOG,
+} from "../tinh-phu-cap";
 
 describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
   it("should have all 9 standard catalog items covering 3 groups", () => {
@@ -212,6 +219,86 @@ describe("Vietnam Standard Allowance Calculator (3 Groups)", () => {
       expect(res.totalAmount).toBe(0);
       expect(res.totalTaxExempt).toBe(0);
       expect(res.totalTaxable).toBe(0);
+    });
+  });
+
+  describe("Phụ cấp chuyên cần: Trừ tiền khi chấm công muộn hoặc nghỉ không phép", () => {
+    it("Không đi muộn và không vắng không phép -> hưởng đủ 500.000 đ", () => {
+      const res = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 0,
+        unexcusedAbsenceDays: 0,
+      });
+      expect(res.finalAmount).toBe(500_000);
+      expect(res.deductionAmount).toBe(0);
+      expect(res.latePenalty).toBe(0);
+      expect(res.absencePenalty).toBe(0);
+    });
+
+    it("Đi muộn 2 lần -> trừ 100.000 đ (50k/lần), còn 400.000 đ", () => {
+      const res = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 2,
+        unexcusedAbsenceDays: 0,
+      });
+      expect(ATTENDANCE_LATE_PENALTY_PER_TIME).toBe(50_000);
+      expect(res.latePenalty).toBe(100_000);
+      expect(res.deductionAmount).toBe(100_000);
+      expect(res.finalAmount).toBe(400_000);
+      expect(res.deductionNote).toContain("Đi muộn 2 lần");
+    });
+
+    it("Nghỉ không phép 2 ngày -> trừ 200.000 đ (100k/ngày), còn 300.000 đ", () => {
+      const res = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 0,
+        unexcusedAbsenceDays: 2,
+      });
+      expect(ATTENDANCE_UNEXCUSED_ABSENCE_PENALTY).toBe(100_000);
+      expect(res.absencePenalty).toBe(200_000);
+      expect(res.deductionAmount).toBe(200_000);
+      expect(res.finalAmount).toBe(300_000);
+      expect(res.deductionNote).toContain("Vắng không phép 2 ngày");
+    });
+
+    it("Kết hợp đi muộn 3 lần + vắng không phép 2 ngày -> trừ 350.000 đ, còn 150.000 đ", () => {
+      const res = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 3,
+        unexcusedAbsenceDays: 2,
+      });
+      expect(res.latePenalty).toBe(150_000);
+      expect(res.absencePenalty).toBe(200_000);
+      expect(res.deductionAmount).toBe(350_000);
+      expect(res.finalAmount).toBe(150_000);
+      expect(res.deductionNote).toContain("Đi muộn 3 lần");
+      expect(res.deductionNote).toContain("Vắng không phép 2 ngày");
+    });
+
+    it("Tổng phạt vượt mức chuyên cần không bị âm dưới 0 đ", () => {
+      const res = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 6,
+        unexcusedAbsenceDays: 4,
+      });
+      expect(res.deductionAmount).toBe(500_000);
+      expect(res.finalAmount).toBe(0);
+    });
+
+    it("Bảo toàn ghi chú trừ chuyên cần trong allowanceBreakdown khi tính lương", () => {
+      const evalRes = calculateAttendanceAllowanceAfterDeduction({
+        baseAmount: 500_000,
+        lateCount: 1,
+        unexcusedAbsenceDays: 1,
+      });
+      const payrollAlw = calculateAllowancesForPayroll(
+        [{ code: "ATTENDANCE", amount: evalRes.finalAmount, note: evalRes.deductionNote }],
+        10_000_000
+      );
+      const item = payrollAlw.items.find((i) => i.code === "ATTENDANCE");
+      expect(item?.totalAmount).toBe(350_000);
+      expect(item?.taxableAmount).toBe(350_000);
+      expect(item?.note).toContain("Đã trừ 150.000 đ");
     });
   });
 });

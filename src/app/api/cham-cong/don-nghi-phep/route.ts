@@ -9,7 +9,7 @@ import {
   calculateMonthlyAttendance,
 } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import { getVnMonthString, isDefaultVnHoliday } from "@/lib/tien-ich/thoi-gian-vn";
-import { isPeriodLockedInSql, saveAttendanceAuditLogInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import { isDateRangeLockedInSql, saveAttendanceAuditLogInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 
 const UpdateLeaveStatusSchema = z.object({
   action: z.literal("update_status"),
@@ -155,16 +155,14 @@ export async function POST(request: Request) {
         }
       }
 
-      // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+      // Kiểm tra khóa kỳ công (theo tháng và theo từng ngày) cho toàn bộ khoảng ngày bị ảnh hưởng
       const affectedMonths = getAffectedMonths(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
-      for (const m of affectedMonths) {
-        const lockState = await isPeriodLockedInSql(m);
-        if (lockState.locked) {
-          return NextResponse.json(
-            { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể duyệt/từ chối đơn.` },
-            { status: 423 }
-          );
-        }
+      const rangeLock = await isDateRangeLockedInSql(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
+      if (rangeLock.locked) {
+        return NextResponse.json(
+          { error: rangeLock.reason || `Khoảng ngày của đơn nghỉ có ngày/tháng đã khóa, không thể duyệt/từ chối đơn.` },
+          { status: 423 }
+        );
       }
 
       const updated = await updateLeaveRecordStatus(
@@ -258,16 +256,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Thiếu thông tin định danh nhân viên (employee_id)" }, { status: 400 });
     }
 
-    // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+    // Kiểm tra khóa kỳ công (theo tháng và theo từng ngày) cho toàn bộ khoảng ngày bị ảnh hưởng
     const affectedMonths = getAffectedMonths(fromDate, toDate);
-    for (const m of affectedMonths) {
-      const lockState = await isPeriodLockedInSql(m);
-      if (lockState.locked) {
-        return NextResponse.json(
-          { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể tạo mới đơn nghỉ.` },
-          { status: 423 }
-        );
-      }
+    const rangeLock = await isDateRangeLockedInSql(fromDate, toDate);
+    if (rangeLock.locked) {
+      return NextResponse.json(
+        { error: rangeLock.reason || `Khoảng ngày ${fromDate} → ${toDate} có ngày/tháng đã khóa, không thể tạo mới đơn nghỉ.` },
+        { status: 423 }
+      );
     }
 
     const editingId = parsedCreate.data.id;
@@ -437,16 +433,14 @@ export async function DELETE(request: Request) {
       }
     }
 
-    // Kiểm tra khóa kỳ công cho toàn bộ các tháng bị ảnh hưởng
+    // Kiểm tra khóa kỳ công (theo tháng và theo từng ngày) cho toàn bộ khoảng ngày bị ảnh hưởng
     const affectedMonths = getAffectedMonths(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
-    for (const m of affectedMonths) {
-      const lockState = await isPeriodLockedInSql(m);
-      if (lockState.locked) {
-        return NextResponse.json(
-          { error: lockState.reason || `Kỳ chấm công tháng ${m} đã khóa, không thể xóa đơn nghỉ.` },
-          { status: 423 }
-        );
-      }
+    const rangeLock = await isDateRangeLockedInSql(targetLeave.from_date, targetLeave.to_date || targetLeave.from_date);
+    if (rangeLock.locked) {
+      return NextResponse.json(
+        { error: rangeLock.reason || `Khoảng ngày của đơn nghỉ đã khóa, không thể xóa đơn nghỉ.` },
+        { status: 423 }
+      );
     }
 
     const deleted = await deleteLeaveRecord(id);

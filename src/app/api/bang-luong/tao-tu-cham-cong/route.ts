@@ -10,7 +10,11 @@ import {
   PayrollInputItem,
   processPayrollBatch,
 } from "@/lib/tinh-thue/dong-co-quy-tac-thue";
-import { isManagerOrAbove, detectContractType } from "@/lib/tinh-thue/tinh-phu-cap";
+import {
+  isManagerOrAbove,
+  detectContractType,
+  calculateAttendanceAllowanceAfterDeduction,
+} from "@/lib/tinh-thue/tinh-phu-cap";
 import { RawEmployeeRow, CalculatedEmployeePayroll, PayrollBatchSummary } from "@/types/bang-luong-hang-loat";
 import { Period } from "@/types/tien-luong";
 
@@ -105,6 +109,7 @@ async function generatePayroll(
       paidLeaveDays: Decimal;
       unpaidLeaveDays: Decimal;
       absentDays: number;
+      lateCount: number;
       otNormalHours: Decimal;
       otWeekendHours: Decimal;
       otHolidayHours: Decimal;
@@ -129,6 +134,7 @@ async function generatePayroll(
           paidLeaveDays: new Decimal(0),
           unpaidLeaveDays: new Decimal(0),
           absentDays: 0,
+          lateCount: 0,
           otNormalHours: new Decimal(0),
           otWeekendHours: new Decimal(0),
           otHolidayHours: new Decimal(0),
@@ -178,6 +184,14 @@ async function generatePayroll(
 
       if ((record.status === "absent" || (record.note && record.note.includes("Vắng không phép"))) && !hasPunch) {
         item.absentDays += 1;
+      }
+
+      const isLateRecord =
+        Number(record.late_minutes || 0) > 0 ||
+        record.status === "late" ||
+        Boolean(record.note && record.note.includes("Đi muộn"));
+      if (isLateRecord) {
+        item.lateCount += 1;
       }
 
       const otH = new Decimal(record.ovt_hours || 0);
@@ -273,7 +287,10 @@ async function generatePayroll(
         new Decimal(standardWorkDays),
         new Decimal(actualWorkDays).plus(paidLeaveDays)
       );
-      const allowanceItems: { code: string; amount: number }[] = [];
+      const lateCount = att?.lateCount || 0;
+      const unexcusedAbsenceDays = att?.absentDays || 0;
+      let attendanceDeductionAmount = 0;
+      const allowanceItems: { code: string; amount: number; note?: string }[] = [];
 
       if (totalPaidDaysD.greaterThan(0)) {
         const mealAmount = new Decimal(730000)
@@ -295,7 +312,11 @@ async function generatePayroll(
           role: emp.role ?? undefined,
         });
 
-        const hasUnexcusedAbsence = (att?.absentDays || 0) > 0;
+        const attendanceEval = calculateAttendanceAllowanceAfterDeduction({
+          baseAmount: 500000,
+          lateCount,
+          unexcusedAbsenceDays,
+        });
 
         if (managerFlag) {
           const respAmount = totalPaidDaysD.greaterThanOrEqualTo(14)
@@ -312,13 +333,23 @@ async function generatePayroll(
           posLower.includes("kỹ thuật") ||
           posLower.includes("dev")
         ) {
-          if (!hasUnexcusedAbsence && actualWorkDays >= 20) {
-            allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+          attendanceDeductionAmount = attendanceEval.deductionAmount;
+          if (attendanceEval.finalAmount > 0) {
+            allowanceItems.push({
+              code: "ATTENDANCE",
+              amount: attendanceEval.finalAmount,
+              note: attendanceEval.deductionNote,
+            });
           }
           allowanceItems.push({ code: "PHONE", amount: 300000 });
         } else {
-          if (!hasUnexcusedAbsence && actualWorkDays >= 20) {
-            allowanceItems.push({ code: "ATTENDANCE", amount: 500000 });
+          attendanceDeductionAmount = attendanceEval.deductionAmount;
+          if (attendanceEval.finalAmount > 0) {
+            allowanceItems.push({
+              code: "ATTENDANCE",
+              amount: attendanceEval.finalAmount,
+              note: attendanceEval.deductionNote,
+            });
           }
           allowanceItems.push({ code: "TRANSPORT", amount: 300000 });
         }
@@ -330,9 +361,15 @@ async function generatePayroll(
         role: emp.role,
       });
 
+      const noteParts: string[] = [];
+      if (unexcusedAbsenceDays > 0) noteParts.push(`Vắng không phép ${unexcusedAbsenceDays} ngày`);
+      if (lateCount > 0) noteParts.push(`Đi muộn ${lateCount} lần`);
+      if (attendanceDeductionAmount > 0) {
+        noteParts.push(`Trừ chuyên cần ${attendanceDeductionAmount.toLocaleString("vi-VN")} đ`);
+      }
       let note = `Tổng hợp tự động tháng ${month}`;
-      if (att && att.absentDays > 0) {
-        note = `Vắng ${att.absentDays} ngày (Công thực tế: ${actualWorkDays}/${standardWorkDays})`;
+      if (noteParts.length > 0) {
+        note = `${noteParts.join(" • ")} (Công thực tế: ${actualWorkDays}/${standardWorkDays})`;
       } else if (actualWorkDays < standardWorkDays) {
         note = `Công thực tế: ${actualWorkDays}/${standardWorkDays}`;
       }
@@ -357,6 +394,9 @@ async function generatePayroll(
         position: emp.position || undefined,
         role: emp.role || undefined,
         allowNegativeTakeHome: true,
+        lateCount,
+        unexcusedAbsenceDays,
+        attendanceDeductionAmount,
         note,
       };
     });
@@ -389,6 +429,9 @@ async function generatePayroll(
         otHolidayHours: item.otHolidayHours || 0,
         dependents: item.dependents || 0,
         advanceAmount: item.advanceAmount || 0,
+        lateCount: item.lateCount || 0,
+        unexcusedAbsenceDays: item.unexcusedAbsenceDays || 0,
+        attendanceDeductionAmount: item.attendanceDeductionAmount || 0,
         bankAccountNumber: sourceEmp?.bank_account_number || sourceEmp?.bankAccountNumber || undefined,
         bankName: sourceEmp?.bank_name || sourceEmp?.bankName || undefined,
         note: item.note,
@@ -471,6 +514,9 @@ async function generatePayroll(
         finalTakeHome: res.finalTakeHome,
         isNegativeTakeHome: res.isNegativeTakeHome,
         clawbackAmount: res.clawbackAmount,
+        lateCount: res.lateCount || 0,
+        unexcusedAbsenceDays: res.unexcusedAbsenceDays || 0,
+        attendanceDeductionAmount: res.attendanceDeductionAmount || 0,
         bankAccountNumber: sourceEmp?.bank_account_number || sourceEmp?.bankAccountNumber || undefined,
         bankName: sourceEmp?.bank_name || sourceEmp?.bankName || undefined,
         note: res.note,

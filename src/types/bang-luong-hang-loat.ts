@@ -27,6 +27,9 @@ export interface RawEmployeeRow {
   otHolidayHours: number; // Tăng ca ngày lễ (300%)
   dependents: number; // Số người phụ thuộc
   advanceAmount: number; // Tạm ứng trong kỳ
+  lateCount?: number; // Số lần chấm công muộn trong kỳ
+  unexcusedAbsenceDays?: number; // Số ngày nghỉ không phép trong kỳ
+  attendanceDeductionAmount?: number; // Số tiền chuyên cần đã bị trừ do đi muộn / nghỉ không phép
   bankAccountNumber?: string; // Số tài khoản ngân hàng chi lương
   bankName?: string; // Tên ngân hàng thụ hưởng
   note?: string;
@@ -118,7 +121,10 @@ export interface CalculatedEmployeePayroll {
   isNegativeTakeHome?: boolean; // Thực lĩnh âm (Nợ lương cần thu hồi kỳ sau)
   clawbackAmount?: number; // Số tiền nợ lương âm
 
-  // Thông tin thanh toán ngân hàng
+  // Thông tin thanh toán ngân hàng & chuyên cần
+  lateCount?: number;
+  unexcusedAbsenceDays?: number;
+  attendanceDeductionAmount?: number;
   bankAccountNumber?: string;
   bankName?: string;
   note?: string;

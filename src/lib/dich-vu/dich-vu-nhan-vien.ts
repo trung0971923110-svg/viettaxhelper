@@ -12,6 +12,7 @@ import {
   ErpShift,
   ErpSchedule,
   ErpScheduleAssignment,
+  SupplementalShiftOverride,
 } from "@/types/cham-cong";
 import {
   sendPaymentDisbursementEmail,
@@ -374,6 +375,7 @@ export interface CompanyDataStore {
   shifts?: ErpShift[];
   schedules?: ErpSchedule[];
   assignments?: ErpScheduleAssignment[];
+  supplemental_shifts?: SupplementalShiftOverride[];
   announcements?: CompanyAnnouncement[];
 }
 
@@ -395,6 +397,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     secondHalfStart: "09:30:00",
     secondHalfEnd: "11:30:00",
     secondHalfMinutes: 120,
+    otStartTimeBeforeShift: "07:30:00",
     otStartTimeAfterShift: "11:30:00",
     detectStart: "06:30:00",
     detectEnd: "12:30:00",
@@ -428,6 +431,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     secondHalfStart: "18:00:00",
     secondHalfEnd: "22:00:00",
     secondHalfMinutes: 240,
+    otStartTimeBeforeShift: "14:00:00",
     otStartTimeAfterShift: "22:00:00",
     detectStart: "12:00:00",
     detectEnd: "23:59:00",
@@ -461,6 +465,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     secondHalfStart: "13:00:00",
     secondHalfEnd: "17:00:00",
     secondHalfMinutes: 240,
+    otStartTimeBeforeShift: "07:30:00",
     otStartTimeAfterShift: "17:00:00",
     detectStart: "06:00:00",
     detectEnd: "22:00:00",
@@ -494,6 +499,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     secondHalfStart: "22:30:00",
     secondHalfEnd: "02:30:00",
     secondHalfMinutes: 240,
+    otStartTimeBeforeShift: "18:00:00",
     otStartTimeAfterShift: "02:30:00",
     detectStart: "16:00:00",
     detectEnd: "04:00:00",
@@ -527,6 +533,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     secondHalfStart: "02:00:00",
     secondHalfEnd: "06:00:00",
     secondHalfMinutes: 240,
+    otStartTimeBeforeShift: "22:00:00",
     otStartTimeAfterShift: "06:00:00",
     detectStart: "20:00:00",
     detectEnd: "08:00:00",
@@ -4055,6 +4062,7 @@ export async function getCompanyShifts(): Promise<ErpShift[]> {
         secondHalfStart: r.second_half_start || "13:00",
         secondHalfEnd: r.second_half_end || "17:00",
         secondHalfMinutes: r.second_half_minutes ?? 240,
+        otStartTimeBeforeShift: r.ot_start_time_before_shift || r.first_half_start || "07:30",
         otStartTimeAfterShift: r.ot_start_time_after_shift || "17:00",
         detectStart: r.detect_start || "06:00",
         detectEnd: r.detect_end || "19:00",
@@ -4063,7 +4071,7 @@ export async function getCompanyShifts(): Promise<ErpShift[]> {
         attendanceUnitMinutes: r.attendance_unit_minutes ?? 30,
         otUnitMinutes: r.ot_unit_minutes ?? 30,
         breakTotalMinutes: r.break_total_minutes ?? 60,
-        minOtBeforeShift: r.min_ot_before_shift ?? 0,
+        minOtBeforeShift: r.min_ot_before_shift ?? 60,
         minOtAfterShift: r.min_ot_after_shift ?? 30,
         addBreakToWorkTime: Boolean(r.add_break_to_work_time),
         singlePunchCounted: r.single_punch_counted !== undefined && r.single_punch_counted !== null ? Boolean(r.single_punch_counted) : r.category !== "LEAVE",
@@ -4130,6 +4138,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
       req.input("second_half_end", sql.NVarChar(20), s.secondHalfEnd || "17:00");
       req.input("second_half_minutes", sql.Int, s.secondHalfMinutes ?? 240);
       req.input("total_work_minutes", sql.Int, (s.firstHalfMinutes || 0) + (s.secondHalfMinutes || 0));
+      req.input("ot_start_time_before_shift", sql.NVarChar(20), s.otStartTimeBeforeShift || s.firstHalfStart || "07:30");
       req.input("ot_start_time_after_shift", sql.NVarChar(20), s.otStartTimeAfterShift || "17:00");
       req.input("detect_start", sql.NVarChar(20), s.detectStart || "06:00");
       req.input("detect_end", sql.NVarChar(20), s.detectEnd || "19:00");
@@ -4138,7 +4147,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
       req.input("attendance_unit_minutes", sql.Int, s.attendanceUnitMinutes ?? 30);
       req.input("ot_unit_minutes", sql.Int, s.otUnitMinutes ?? 30);
       req.input("break_total_minutes", sql.Int, s.breakTotalMinutes ?? 60);
-      req.input("min_ot_before_shift", sql.Int, s.minOtBeforeShift ?? 0);
+      req.input("min_ot_before_shift", sql.Int, s.minOtBeforeShift ?? 60);
       req.input("min_ot_after_shift", sql.Int, s.minOtAfterShift ?? 30);
       req.input("add_break_to_work_time", sql.Bit, s.addBreakToWorkTime ? 1 : 0);
       req.input("single_punch_counted", sql.Bit, s.singlePunchCounted !== false ? 1 : 0);
@@ -4168,6 +4177,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
             second_half_end = @second_half_end,
             second_half_minutes = @second_half_minutes,
             total_work_minutes = @total_work_minutes,
+            ot_start_time_before_shift = @ot_start_time_before_shift,
             ot_start_time_after_shift = @ot_start_time_after_shift,
             detect_start = @detect_start,
             detect_end = @detect_end,
@@ -4190,7 +4200,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
           INSERT (
             id, code, name, category, shift_type, in_out_status, work_type, pairing_mode,
             first_half_start, first_half_end, first_half_minutes, second_half_start, second_half_end,
-            second_half_minutes, total_work_minutes, ot_start_time_after_shift, detect_start,
+            second_half_minutes, total_work_minutes, ot_start_time_before_shift, ot_start_time_after_shift, detect_start,
             detect_end, allow_late_minutes, allow_early_minutes, attendance_unit_minutes,
             ot_unit_minutes, break_total_minutes, min_ot_before_shift, min_ot_after_shift,
             add_break_to_work_time, single_punch_counted, compensate_ot_to_work_time, allow_out_no_deduction,
@@ -4199,7 +4209,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
           VALUES (
             @id, @code, @name, @category, @shift_type, @in_out_status, @work_type, @pairing_mode,
             @first_half_start, @first_half_end, @first_half_minutes, @second_half_start, @second_half_end,
-            @second_half_minutes, @total_work_minutes, @ot_start_time_after_shift, @detect_start,
+            @second_half_minutes, @total_work_minutes, @ot_start_time_before_shift, @ot_start_time_after_shift, @detect_start,
             @detect_end, @allow_late_minutes, @allow_early_minutes, @attendance_unit_minutes,
             @ot_unit_minutes, @break_total_minutes, @min_ot_before_shift, @min_ot_after_shift,
             @add_break_to_work_time, @single_punch_counted, @compensate_ot_to_work_time, @allow_out_no_deduction,
@@ -4419,4 +4429,176 @@ export async function saveCompanyAssignments(assignments: ErpScheduleAssignment[
   }
 
   return assignments;
+}
+
+/**
+ * Lấy danh sách Ca bổ sung (điều phối ngoài ca đăng ký theo ngày & nhân sự) từ SQL Server / JSON.
+ */
+export async function getSupplementalShifts(): Promise<SupplementalShiftOverride[]> {
+  try {
+    const { ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const res = await pool
+      .request()
+      .query("SELECT * FROM dbo.ca_bo_sung_nhan_vien ORDER BY date DESC, updated_at DESC");
+    if (res.recordset) {
+      const mapped: SupplementalShiftOverride[] = res.recordset.map((r: Record<string, unknown>) => ({
+        id: String(r.id || ""),
+        employeeId: String(r.employee_id || ""),
+        employeeCode: r.employee_code ? String(r.employee_code) : undefined,
+        employeeName: r.employee_name ? String(r.employee_name) : undefined,
+        date: String(r.date || ""),
+        startTime: String(r.start_time || "08:00:00"),
+        endTime: String(r.end_time || "17:00:00"),
+        shiftCode: r.shift_code ? String(r.shift_code) : "CBS",
+        shiftName: r.shift_name ? String(r.shift_name) : "Ca bổ sung",
+        note: r.note ? String(r.note) : undefined,
+        createdBy: r.created_by ? String(r.created_by) : undefined,
+        updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : undefined,
+      }));
+      const store = ensureDataFile();
+      store.supplemental_shifts = mapped;
+      saveDataFile(store);
+      return mapped;
+    }
+  } catch (err) {
+    console.warn("SQL getSupplementalShifts fallback to JSON:", err);
+  }
+  const store = ensureDataFile();
+  return store.supplemental_shifts || [];
+}
+
+/**
+ * Thêm hoặc cập nhật Ca bổ sung cho 1 nhân viên trong 1 ngày cụ thể.
+ */
+export async function upsertSupplementalShift(
+  override: Omit<SupplementalShiftOverride, "id" | "updatedAt"> & { id?: string }
+): Promise<SupplementalShiftOverride> {
+  const normTime = (t: string) => {
+    const trimmed = t.trim();
+    return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
+  };
+  const nowIso = new Date().toISOString();
+  const id = override.id || `supp_${override.employeeId}_${override.date}`;
+  const record: SupplementalShiftOverride = {
+    id,
+    employeeId: override.employeeId,
+    employeeCode: override.employeeCode,
+    employeeName: override.employeeName,
+    date: override.date,
+    startTime: normTime(override.startTime),
+    endTime: normTime(override.endTime),
+    shiftCode: override.shiftCode || "CBS",
+    shiftName: override.shiftName || "Ca bổ sung",
+    note: override.note,
+    createdBy: override.createdBy,
+    updatedAt: nowIso,
+  };
+
+  const store = ensureDataFile();
+  const existing = store.supplemental_shifts || [];
+  const filtered = existing.filter(
+    (s) =>
+      !(
+        s.id === record.id ||
+        (s.date === record.date &&
+          (s.employeeId === record.employeeId ||
+            (record.employeeCode &&
+              s.employeeCode &&
+              s.employeeCode.toLowerCase() === record.employeeCode.toLowerCase())))
+      )
+  );
+  store.supplemental_shifts = [record, ...filtered];
+  saveDataFile(store);
+
+  const { isSqlServerConfigured, ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const req = pool.request();
+    req.input("id", sql.NVarChar(120), record.id);
+    req.input("employee_id", sql.NVarChar(100), record.employeeId);
+    req.input("employee_code", sql.NVarChar(50), record.employeeCode || null);
+    req.input("employee_name", sql.NVarChar(255), record.employeeName || null);
+    req.input("date", sql.NVarChar(20), record.date);
+    req.input("start_time", sql.NVarChar(20), record.startTime);
+    req.input("end_time", sql.NVarChar(20), record.endTime);
+    req.input("shift_code", sql.NVarChar(20), record.shiftCode || "CBS");
+    req.input("shift_name", sql.NVarChar(100), record.shiftName || "Ca bổ sung");
+    req.input("note", sql.NVarChar(sql.MAX), record.note || null);
+    req.input("created_by", sql.NVarChar(150), record.createdBy || null);
+
+    await req.query(`
+      MERGE dbo.ca_bo_sung_nhan_vien WITH (HOLDLOCK) AS target
+      USING (SELECT @id AS id) AS src
+      ON (target.id = src.id OR (target.employee_id = @employee_id AND target.date = @date))
+      WHEN MATCHED THEN
+        UPDATE SET
+          employee_id = @employee_id,
+          employee_code = @employee_code,
+          employee_name = @employee_name,
+          date = @date,
+          start_time = @start_time,
+          end_time = @end_time,
+          shift_code = @shift_code,
+          shift_name = @shift_name,
+          note = @note,
+          created_by = @created_by,
+          updated_at = SYSDATETIME()
+      WHEN NOT MATCHED THEN
+        INSERT (id, employee_id, employee_code, employee_name, date, start_time, end_time, shift_code, shift_name, note, created_by, updated_at)
+        VALUES (@id, @employee_id, @employee_code, @employee_name, @date, @start_time, @end_time, @shift_code, @shift_name, @note, @created_by, SYSDATETIME());
+    `);
+  } catch (err) {
+    console.warn("Lỗi lưu dbo.ca_bo_sung_nhan_vien:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể lưu Ca bổ sung lên SQL Server.");
+    }
+  }
+
+  return record;
+}
+
+/**
+ * Xóa Ca bổ sung của 1 nhân viên trong 1 ngày cụ thể.
+ */
+export async function deleteSupplementalShift(params: {
+  employeeId: string;
+  employeeCode?: string;
+  date: string;
+}): Promise<boolean> {
+  const store = ensureDataFile();
+  const codeLower = params.employeeCode?.trim().toLowerCase();
+  store.supplemental_shifts = (store.supplemental_shifts || []).filter(
+    (s) =>
+      !(
+        s.date === params.date &&
+        (s.employeeId === params.employeeId ||
+          (codeLower && s.employeeCode && s.employeeCode.trim().toLowerCase() === codeLower))
+      )
+  );
+  saveDataFile(store);
+
+  const { isSqlServerConfigured, ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+    const req = pool.request();
+    req.input("employee_id", sql.NVarChar(100), params.employeeId);
+    req.input("employee_code", sql.NVarChar(50), params.employeeCode || "");
+    req.input("date", sql.NVarChar(20), params.date);
+    await req.query(`
+      DELETE FROM dbo.ca_bo_sung_nhan_vien
+      WHERE date = @date
+        AND (employee_id = @employee_id OR (@employee_code <> '' AND LOWER(employee_code) = LOWER(@employee_code)));
+    `);
+  } catch (err) {
+    console.warn("Lỗi xóa dbo.ca_bo_sung_nhan_vien:", err);
+    if (isSqlServerConfigured()) {
+      throw new Error("Không thể xóa Ca bổ sung trên SQL Server.");
+    }
+  }
+
+  return true;
 }

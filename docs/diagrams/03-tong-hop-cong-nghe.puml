@@ -1,0 +1,63 @@
+@startuml
+skinparam dpi 200
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam nodesep 20
+skinparam ranksep 28
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A8A
+  FontColor #1E3A8A
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #0F766E
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #EFF6FF
+  BorderColor #1E3A8A
+}
+skinparam ArrowColor #0F766E
+skinparam ArrowThickness 1.8
+
+package "1. Giao diện & Truy cập (Client)" {
+  [Cloudflare Tunnel (HTTPS)] as CF
+  [Next.js 16 + React 19 + Tailwind 4] as UI
+  [Zustand & Recharts] as State
+  [QR Scanner (jsQR / ZXing / HTML5)] as QRScan
+  CF -> UI
+  UI -[hidden]d- State
+  QRScan -[hidden]d- State
+}
+
+package "2. Nghiệp vụ & Bảo mật (Backend API)" {
+  [TypeScript Strict + Zod + JWT RBAC] as Auth
+  [QR HMAC + GPS + Face 128D] as Sec
+  [Decimal.js (Tính Lương & Thuế 0đ)] as Dec
+  [Gemini AI (Thuế & Phiếu lương)] as AI
+  Auth -[hidden]d- Dec
+  Sec -[hidden]d- AI
+}
+
+package "3. Lưu trữ Dữ liệu (Data Layer)" {
+  database "SQL Server 2019 (mssql)\n17 bảng chuẩn hóa (MERGE)" as SQL
+  database "Supabase / JSON\n(Dự phòng Offline)" as Fallback
+  SQL .> Fallback : Đồng bộ
+}
+
+package "4. Báo cáo & Kiểm thử" {
+  [ExcelJS / Docx & Nodemailer] as Export
+  [Vitest (14 suites / 139 tests)] as QA
+  Export -[hidden]d- QA
+}
+
+UI --> Auth : REST API (JSON)
+QRScan --> Sec : QR + GPS + Selfie
+Dec --> SQL : Lưu trữ chính
+AI --> Export : Xuất báo cáo & Email
+@enduml

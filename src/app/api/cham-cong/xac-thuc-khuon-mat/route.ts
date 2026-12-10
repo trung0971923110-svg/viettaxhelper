@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { processFinalAttendanceAfterBiometric } from "@/lib/dich-vu/dich-vu-cham-cong-qr";
 import { verifyFaceChallengeToken } from "@/lib/sinh-trac-hoc/dich-vu-khuon-mat";
-import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
+import { getVnDateString } from "@/lib/tien-ich/thoi-gian-vn";
 import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 import { validateGpsAttendanceLocation } from "@/lib/cham-cong/xac-thuc-vi-tri-gps";
 
@@ -42,11 +42,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const currentMonth = getVnMonthString();
-    const lockState = await isPeriodLockedInSql(currentMonth);
+    const currentDate = getVnDateString();
+    const lockState = await isPeriodLockedInSql(currentDate);
     if (lockState.locked) {
       return NextResponse.json(
-        { success: false, error: lockState.reason || `Kỳ chấm công tháng ${currentMonth} đã khóa.` },
+        { success: false, error: lockState.reason || `Ngày chấm công ${currentDate} đã khóa.` },
         { status: 423 }
       );
     }

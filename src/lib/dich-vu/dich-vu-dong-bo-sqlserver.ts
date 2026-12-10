@@ -1514,6 +1514,17 @@ export async function markPayrollPaidInSql(params: {
  * 2.10. TỰ ĐỘNG KÉO CÁC LƯỢT QUẸT THẺ & CHẤM CÔNG MỚI TỪ SQL SERVER VỀ LOCAL (INWARD PULL)
  * Hỗ trợ các trường hợp máy chấm công bên ngoài hoặc phần mềm khác chèn dữ liệu trực tiếp vào SQL Server
  */
+let sqlAttendanceBatchQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Tuần tự hóa các tác vụ đồng bộ bảng cham_cong hàng loạt để tránh xung đột/deadlock khóa HOLDLOCK trên SQL Server.
+ */
+export function runWithAttendanceSqlLock<T>(task: () => Promise<T>): Promise<T> {
+  const next = sqlAttendanceBatchQueue.catch(() => undefined).then(task);
+  sqlAttendanceBatchQueue = next.catch(() => undefined);
+  return next;
+}
+
 export async function pollRecentSqlPunchesAndAttendance(): Promise<{
   newPunches: number;
   newAttendance: number;
@@ -1575,7 +1586,8 @@ export async function pollRecentSqlPunchesAndAttendance(): Promise<{
       }
     }
 
-    // 2. Quét cham_cong mới hoặc vừa cập nhật từ SQL Server
+    // 2. Quét cham_cong mới hoặc vừa cập nhật từ SQL Server (chờ xong tác vụ batch ghi nếu đang chạy)
+    await sqlAttendanceBatchQueue.catch(() => undefined);
     const localAttMap = new Map(store.attendance.map((a, i) => [a.id, i]));
     const sqlAttRes = await pool
       .request()
@@ -2265,8 +2277,12 @@ export async function ensureAttendanceSchemaInSql(pool?: sql.ConnectionPool): Pr
         ALTER TABLE dbo.ca_lam_viec ADD allow_late_minutes INT NULL;
       IF COL_LENGTH('dbo.ca_lam_viec', 'allow_early_minutes') IS NULL
         ALTER TABLE dbo.ca_lam_viec ADD allow_early_minutes INT NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'ot_start_time_before_shift') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD ot_start_time_before_shift NVARCHAR(20) NULL;
       IF COL_LENGTH('dbo.ca_lam_viec', 'ot_start_time_after_shift') IS NULL
         ALTER TABLE dbo.ca_lam_viec ADD ot_start_time_after_shift NVARCHAR(20) NULL;
+      IF COL_LENGTH('dbo.ca_lam_viec', 'min_ot_before_shift') IS NULL
+        ALTER TABLE dbo.ca_lam_viec ADD min_ot_before_shift INT NULL;
       IF COL_LENGTH('dbo.ca_lam_viec', 'min_ot_after_shift') IS NULL
         ALTER TABLE dbo.ca_lam_viec ADD min_ot_after_shift INT NULL;
       IF COL_LENGTH('dbo.ca_lam_viec', 'attendance_unit_minutes') IS NULL
@@ -2356,17 +2372,69 @@ export async function ensureAttendanceSchemaInSql(pool?: sql.ConnectionPool): Pr
         AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_giai_trinh_status_date' AND object_id = OBJECT_ID('dbo.giai_trinh_cham_cong'))
         CREATE INDEX IX_giai_trinh_status_date ON dbo.giai_trinh_cham_cong (status, date);
     END
+
+    IF OBJECT_ID('dbo.ca_bo_sung_nhan_vien', 'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.ca_bo_sung_nhan_vien (
+        id NVARCHAR(120) NOT NULL PRIMARY KEY,
+        employee_id NVARCHAR(100) NOT NULL,
+        employee_code NVARCHAR(50) NULL,
+        employee_name NVARCHAR(255) NULL,
+        date NVARCHAR(20) NOT NULL,
+        start_time NVARCHAR(20) NOT NULL,
+        end_time NVARCHAR(20) NOT NULL,
+        shift_code NVARCHAR(20) NOT NULL DEFAULT 'CBS',
+        shift_name NVARCHAR(100) NOT NULL DEFAULT N'Ca bổ sung',
+        note NVARCHAR(MAX) NULL,
+        created_by NVARCHAR(150) NULL,
+        updated_at DATETIME2 DEFAULT SYSDATETIME()
+      );
+    END
+
+    IF OBJECT_ID('dbo.ca_bo_sung_nhan_vien', 'U') IS NOT NULL
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ca_bo_sung_emp_date' AND object_id = OBJECT_ID('dbo.ca_bo_sung_nhan_vien'))
+        AND NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'IX_ca_bo_sung_emp_date' AND object_id = OBJECT_ID('dbo.ca_bo_sung_nhan_vien'))
+        CREATE INDEX IX_ca_bo_sung_emp_date ON dbo.ca_bo_sung_nhan_vien (employee_id, date);
+    END
   `);
   _attendanceSchemaEnsured = true;
 }
 
-export async function isPeriodLockedInSql(monthKey: string): Promise<{
+const MONTH_KEY_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE_KEY_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function formatPeriodDisplayLabel(key: string, targetId?: string | null): string {
+  const tid = (targetId || "").trim();
+  if (tid.includes("..")) {
+    const [dFrom, dTo] = tid.split("..");
+    if (DATE_KEY_REGEX.test(dFrom || "") && DATE_KEY_REGEX.test(dTo || "")) {
+      const [y1, m1, dd1] = dFrom.split("-");
+      const [y2, m2, dd2] = dTo.split("-");
+      return `Ngày ${dd1}/${m1}/${y1} → ${dd2}/${m2}/${y2}`;
+    }
+  }
+  const target = DATE_KEY_REGEX.test(tid) ? tid : key;
+  if (DATE_KEY_REGEX.test(target)) {
+    const [yy, mm, dd] = target.split("-");
+    return `Ngày ${dd}/${mm}/${yy}`;
+  }
+  if (MONTH_KEY_REGEX.test(target)) {
+    const [yy, mm] = target.split("-");
+    return `Tháng ${mm}/${yy}`;
+  }
+  return target;
+}
+
+export async function isPeriodLockedInSql(dateOrMonthKey: string): Promise<{
   locked: boolean;
   reason?: string;
   source?: "ATTENDANCE" | "PAYROLL";
 }> {
-  const m = (monthKey || "").slice(0, 7);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) {
+  const raw = (dateOrMonthKey || "").trim();
+  const isFullDate = DATE_KEY_REGEX.test(raw);
+  const m = raw.slice(0, 7);
+  if (!MONTH_KEY_REGEX.test(m)) {
     return { locked: false };
   }
   if (!isSqlServerConfigured()) {
@@ -2378,17 +2446,33 @@ export async function isPeriodLockedInSql(monthKey: string): Promise<{
 
     const attReq = pool.request();
     attReq.input("monthKey", sql.NVarChar(20), m);
-    const attRes = await attReq.query(`
-      SELECT TOP 1 is_locked, reason
-      FROM dbo.ky_cham_cong_khoa
-      WHERE month_key = @monthKey AND is_locked = 1;
-    `);
-    const attRow = attRes.recordset?.[0] as { is_locked?: boolean; reason?: string } | undefined;
+    if (isFullDate) {
+      attReq.input("dateKey", sql.NVarChar(20), raw);
+    }
+    const attRes = await attReq.query(
+      isFullDate
+        ? `
+          SELECT TOP 1 month_key, is_locked, reason
+          FROM dbo.ky_cham_cong_khoa
+          WHERE month_key IN (@dateKey, @monthKey) AND is_locked = 1
+          ORDER BY LEN(month_key) DESC;
+        `
+        : `
+          SELECT TOP 1 month_key, is_locked, reason
+          FROM dbo.ky_cham_cong_khoa
+          WHERE month_key = @monthKey AND is_locked = 1;
+        `
+    );
+    const attRow = attRes.recordset?.[0] as { month_key?: string; is_locked?: boolean; reason?: string } | undefined;
     if (attRow?.is_locked) {
+      const matchedKey = String(attRow.month_key || (isFullDate ? raw : m));
+      const defaultMsg = DATE_KEY_REGEX.test(matchedKey)
+        ? `Ngày chấm công ${formatPeriodDisplayLabel(matchedKey)} đã được chốt & khóa kiểm toán.`
+        : `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`;
       return {
         locked: true,
         source: "ATTENDANCE",
-        reason: attRow.reason || `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`,
+        reason: attRow.reason || defaultMsg,
       };
     }
 
@@ -2409,6 +2493,70 @@ export async function isPeriodLockedInSql(monthKey: string): Promise<{
     }
   } catch (err) {
     console.warn("Lỗi kiểm tra khóa kỳ chấm công trong SQL Server:", err);
+  }
+  return { locked: false };
+}
+
+export async function isDateRangeLockedInSql(
+  fromDate: string,
+  toDate: string
+): Promise<{
+  locked: boolean;
+  reason?: string;
+  source?: "ATTENDANCE" | "PAYROLL";
+}> {
+  if (!isSqlServerConfigured()) {
+    return { locked: false };
+  }
+  const start = (fromDate || "").trim().slice(0, 10);
+  const end = (toDate || start).trim().slice(0, 10);
+  if (!DATE_KEY_REGEX.test(start) || !DATE_KEY_REGEX.test(end)) {
+    return isPeriodLockedInSql((start || end).slice(0, 7));
+  }
+  const [minDate, maxDate] = start <= end ? [start, end] : [end, start];
+  try {
+    const pool = await getSqlPool();
+    await ensureAttendanceSchemaInSql(pool);
+
+    const startMonth = minDate.slice(0, 7);
+    const endMonth = maxDate.slice(0, 7);
+    const months: string[] = [];
+    let [y, m] = startMonth.split("-").map(Number);
+    const [ey, em] = endMonth.split("-").map(Number);
+    while (y < ey || (y === ey && m <= em)) {
+      months.push(`${y}-${String(m).padStart(2, "0")}`);
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+      if (months.length > 24) break;
+    }
+
+    for (const monthKey of months) {
+      const mLock = await isPeriodLockedInSql(monthKey);
+      if (mLock.locked) return mLock;
+    }
+
+    const dayReq = pool.request();
+    dayReq.input("minDate", sql.NVarChar(20), minDate);
+    dayReq.input("maxDate", sql.NVarChar(20), maxDate);
+    const dayRes = await dayReq.query(`
+      SELECT TOP 1 month_key, reason
+      FROM dbo.ky_cham_cong_khoa
+      WHERE is_locked = 1 AND LEN(month_key) = 10 AND month_key >= @minDate AND month_key <= @maxDate
+      ORDER BY month_key ASC;
+    `);
+    const dayRow = dayRes.recordset?.[0] as { month_key?: string; reason?: string } | undefined;
+    if (dayRow?.month_key) {
+      return {
+        locked: true,
+        source: "ATTENDANCE",
+        reason: dayRow.reason || `Ngày chấm công ${formatPeriodDisplayLabel(dayRow.month_key)} đã được chốt & khóa kiểm toán.`,
+      };
+    }
+  } catch (err) {
+    console.warn("Lỗi kiểm tra khóa khoảng ngày chấm công trong SQL Server:", err);
   }
   return { locked: false };
 }
@@ -2454,7 +2602,9 @@ export async function saveAttendanceAuditLogInSql(params: {
 
 export async function lockOrUnlockAttendancePeriodInSql(params: {
   action: "LOCK" | "UNLOCK";
-  month: string;
+  scope?: "month" | "day";
+  month?: string;
+  dates?: string[];
   actorName: string;
   actorRole: string;
   reason: string;
@@ -2462,53 +2612,90 @@ export async function lockOrUnlockAttendancePeriodInSql(params: {
   try {
     const pool = await getSqlPool();
     await ensureAttendanceSchemaInSql(pool);
+    const scope = params.scope || (params.dates && params.dates.length > 0 ? "day" : "month");
+    const targetKeys =
+      scope === "day"
+        ? Array.from(new Set((params.dates || []).filter((d) => DATE_KEY_REGEX.test(d)))).sort()
+        : params.month && MONTH_KEY_REGEX.test(params.month)
+        ? [params.month]
+        : [];
+
+    if (targetKeys.length === 0) {
+      return { success: false, error: "Không có ngày hoặc tháng hợp lệ để chốt/mở khóa." };
+    }
+
     const tx = new sql.Transaction(pool);
     await tx.begin();
     try {
-      const req = new sql.Request(tx);
-      req.input("month_key", sql.NVarChar(20), params.month);
-      req.input("is_locked", sql.Bit, params.action === "LOCK" ? 1 : 0);
-      req.input("actor", sql.NVarChar(255), params.actorName.slice(0, 255));
-      req.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
-      req.input("reason", sql.NVarChar(sql.MAX), params.reason);
+      for (const key of targetKeys) {
+        const req = new sql.Request(tx);
+        req.input("month_key", sql.NVarChar(20), key);
+        req.input("is_locked", sql.Bit, params.action === "LOCK" ? 1 : 0);
+        req.input("actor", sql.NVarChar(255), params.actorName.slice(0, 255));
+        req.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
+        req.input("reason", sql.NVarChar(sql.MAX), params.reason);
 
-      await req.query(`
-        MERGE INTO dbo.ky_cham_cong_khoa WITH (HOLDLOCK) AS target
-        USING (SELECT @month_key AS month_key) AS src
-        ON target.month_key = src.month_key
-        WHEN MATCHED THEN
-          UPDATE SET
-            is_locked = @is_locked,
-            locked_by = @actor,
-            locked_role = @role,
-            reason = @reason,
-            locked_at = CASE WHEN @is_locked = 1 THEN GETDATE() ELSE target.locked_at END,
-            unlocked_at = CASE WHEN @is_locked = 0 THEN GETDATE() ELSE target.unlocked_at END,
-            updated_at = GETDATE()
-        WHEN NOT MATCHED THEN
-          INSERT (month_key, is_locked, locked_by, locked_role, reason, locked_at, unlocked_at, updated_at)
-          VALUES (
-            @month_key,
-            @is_locked,
-            @actor,
-            @role,
-            @reason,
-            CASE WHEN @is_locked = 1 THEN GETDATE() ELSE NULL END,
-            CASE WHEN @is_locked = 0 THEN GETDATE() ELSE NULL END,
-            GETDATE()
-          );
-      `);
+        await req.query(`
+          MERGE INTO dbo.ky_cham_cong_khoa WITH (HOLDLOCK) AS target
+          USING (SELECT @month_key AS month_key) AS src
+          ON target.month_key = src.month_key
+          WHEN MATCHED THEN
+            UPDATE SET
+              is_locked = @is_locked,
+              locked_by = @actor,
+              locked_role = @role,
+              reason = @reason,
+              locked_at = CASE WHEN @is_locked = 1 THEN GETDATE() ELSE target.locked_at END,
+              unlocked_at = CASE WHEN @is_locked = 0 THEN GETDATE() ELSE target.unlocked_at END,
+              updated_at = GETDATE()
+          WHEN NOT MATCHED THEN
+            INSERT (month_key, is_locked, locked_by, locked_role, reason, locked_at, unlocked_at, updated_at)
+            VALUES (
+              @month_key,
+              @is_locked,
+              @actor,
+              @role,
+              @reason,
+              CASE WHEN @is_locked = 1 THEN GETDATE() ELSE NULL END,
+              CASE WHEN @is_locked = 0 THEN GETDATE() ELSE NULL END,
+              GETDATE()
+            );
+        `);
+      }
+
+      const auditAction =
+        scope === "day"
+          ? params.action === "LOCK"
+            ? "LOCK_DAY"
+            : "UNLOCK_DAY"
+          : params.action === "LOCK"
+          ? "LOCK_PERIOD"
+          : "UNLOCK_PERIOD";
+      const auditMonthKey =
+        scope === "day"
+          ? targetKeys.length === 1
+            ? targetKeys[0]
+            : targetKeys[0].slice(0, 7)
+          : targetKeys[0];
+      const auditTargetId =
+        targetKeys.length > 1 ? `${targetKeys[0]}..${targetKeys[targetKeys.length - 1]}` : targetKeys[0];
 
       const audReq = new sql.Request(tx);
       audReq.input("id", sql.NVarChar(100), `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
-      audReq.input("action", sql.NVarChar(50), params.action === "LOCK" ? "LOCK_PERIOD" : "UNLOCK_PERIOD");
-      audReq.input("month_key", sql.NVarChar(20), params.month);
+      audReq.input("action", sql.NVarChar(50), auditAction);
+      audReq.input("month_key", sql.NVarChar(20), auditMonthKey);
+      audReq.input("target_id", sql.NVarChar(100), auditTargetId);
       audReq.input("performed_by", sql.NVarChar(255), params.actorName.slice(0, 255));
       audReq.input("role", sql.NVarChar(50), params.actorRole.slice(0, 50));
       audReq.input("reason", sql.NVarChar(sql.MAX), params.reason);
+      audReq.input(
+        "details",
+        sql.NVarChar(sql.MAX),
+        scope === "day" ? JSON.stringify({ scope: "day", dates: targetKeys }) : null
+      );
       await audReq.query(`
         INSERT INTO dbo.nhat_ky_kiem_toan_cham_cong (id, action, month_key, target_id, performed_by, role, reason, details, created_at)
-        VALUES (@id, @action, @month_key, @month_key, @performed_by, @role, @reason, NULL, GETDATE());
+        VALUES (@id, @action, @month_key, @target_id, @performed_by, @role, @reason, @details, GETDATE());
       `);
 
       await tx.commit();
@@ -2529,6 +2716,7 @@ export async function lockOrUnlockAttendancePeriodInSql(params: {
 
 export async function getLockedAttendancePeriodsFromSql(): Promise<{
   lockedMonths: string[];
+  lockedDates: string[];
   auditLogs: Array<{
     id: string;
     action: string;
@@ -2545,28 +2733,30 @@ export async function getLockedAttendancePeriodsFromSql(): Promise<{
     await ensureAttendanceSchemaInSql(pool);
     const [lockRes, logRes] = await Promise.all([
       pool.request().query("SELECT month_key FROM dbo.ky_cham_cong_khoa WHERE is_locked = 1 ORDER BY month_key DESC"),
-      pool.request().query("SELECT TOP 50 id, action, month_key, performed_by, role, reason, created_at FROM dbo.nhat_ky_kiem_toan_cham_cong ORDER BY created_at DESC"),
+      pool.request().query("SELECT TOP 50 id, action, month_key, target_id, performed_by, role, reason, created_at FROM dbo.nhat_ky_kiem_toan_cham_cong ORDER BY created_at DESC"),
     ]);
 
-    const lockedMonths = (lockRes.recordset || []).map((r: { month_key: string }) => String(r.month_key));
+    const allLockedKeys = (lockRes.recordset || []).map((r: { month_key: string }) => String(r.month_key));
+    const lockedMonths = allLockedKeys.filter((k) => MONTH_KEY_REGEX.test(k));
+    const lockedDates = allLockedKeys.filter((k) => DATE_KEY_REGEX.test(k));
     const auditLogs = (logRes.recordset || []).map((r: Record<string, unknown>) => {
       const mk = String(r.month_key || "");
-      const [yy, mm] = mk.split("-");
+      const tid = r.target_id ? String(r.target_id) : "";
       return {
         id: String(r.id),
         action: String(r.action || ""),
         monthKey: mk,
-        monthLabel: mm && yy ? `Tháng ${mm}/${yy}` : mk,
+        monthLabel: formatPeriodDisplayLabel(mk, tid),
         performedBy: String(r.performed_by || "Admin"),
         role: String(r.role || "ADMIN"),
         reason: String(r.reason || ""),
         timestamp: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
       };
     });
-    return { lockedMonths, auditLogs };
+    return { lockedMonths, lockedDates, auditLogs };
   } catch (err) {
     console.warn("Lỗi đọc kỳ chấm công khóa từ SQL Server:", err);
-    return { lockedMonths: [], auditLogs: [] };
+    return { lockedMonths: [], lockedDates: [], auditLogs: [] };
   }
 }
 

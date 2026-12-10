@@ -5,6 +5,7 @@ import {
   getCompanyShifts,
   getCompanySchedules,
   getCompanyAssignments,
+  getSupplementalShifts,
 } from "./dich-vu-nhan-vien";
 import {
   RawPunchLog,
@@ -15,12 +16,17 @@ import {
 } from "@/types/cham-cong";
 import { supabase, isSupabaseConfigured } from "@/lib/ket-noi-supabase";
 import { getSqlPool, sql } from "@/lib/ket-noi-sqlserver";
-import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
+import {
+  resolveEmployeeShift,
+  parseTimeToMinutes,
+  isTimeWithinSupplementalWindow,
+} from "./dich-vu-phan-ca-lam-viec";
 import {
   isSqlServerConfigured,
   syncSinglePunchLogToSql,
   syncSingleAttendanceToSql,
   syncBatchAttendanceToSql,
+  runWithAttendanceSqlLock,
   deletePunchLogFromSql,
   updatePunchLogNoteInSql,
   syncSingleLeaveToSql,
@@ -1312,6 +1318,7 @@ export async function calculateMonthlyAttendance(
     rawLogs,
     allLeaves,
     companyHolidays,
+    supplementalShifts,
   ] = await Promise.all([
     getEmployees(),
     getCompanyShifts(),
@@ -1320,6 +1327,7 @@ export async function calculateMonthlyAttendance(
     getRawPunchLogs({ month, preserveAllPunches: true }),
     getLeaveRecords({ month }),
     getCompanyHolidaysFromSql(),
+    getSupplementalShifts(),
   ]);
 
   const holidayDateSet = new Set(companyHolidays.map((h) => h.date));
@@ -1372,12 +1380,15 @@ export async function calculateMonthlyAttendance(
       const dObj = new Date(Date.UTC(pParts[0], pParts[1] - 1, pParts[2], 12, 0, 0));
       const baseShift = resolveEmployeeShift({
         empId: emp.id,
+        employeeCode: emp.employee_code,
         dateObj: dObj,
+        dateStr: ds,
         timeIn: null,
         timeOut: null,
         shifts: dynamicShifts,
         schedules: dynamicSchedules,
         assignments: dynamicAssignments,
+        supplementalShifts,
       });
       const sObj = baseShift.scheduledShiftObj || baseShift.shiftObj;
       if (sObj) {
@@ -1451,15 +1462,18 @@ export async function calculateMonthlyAttendance(
       let khongCc = "";
       let status: ProcessedAttendanceDay["status"] = "on_time";
 
-      // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp)
+      // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp / Ca bổ sung)
       const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
         empId: emp.id,
+        employeeCode: emp.employee_code,
         dateObj,
+        dateStr,
         timeIn,
         timeOut,
         shifts: dynamicShifts,
         schedules: dynamicSchedules,
         assignments: dynamicAssignments,
+        supplementalShifts,
       });
 
       let shiftCode = resolvedShiftCode;
@@ -1559,6 +1573,13 @@ export async function calculateMonthlyAttendance(
           } else if (earlyMinutes > 0) {
             note = `Về sớm ${earlyMinutes}p (${shiftObj.name})`;
             status = "early_leave";
+          } else if (
+            shiftCode === "CBS" &&
+            isTimeWithinSupplementalWindow(timeIn, shiftObj.firstHalfStart, shiftObj.secondHalfEnd) &&
+            isTimeWithinSupplementalWindow(timeOut, shiftObj.firstHalfStart, shiftObj.secondHalfEnd)
+          ) {
+            note = `Hợp lệ • Ca bổ sung (${shiftObj.firstHalfStart.slice(0, 5)} - ${shiftObj.secondHalfEnd.slice(0, 5)})`;
+            status = "on_time";
           } else {
             note = isHoliday ? `Làm việc ngày lễ (${shiftObj.name})` : `Đúng giờ (${shiftObj.name})`;
             status = "on_time";
@@ -1698,7 +1719,9 @@ export async function calculateMonthlyAttendance(
   // Đồng bộ hàng loạt sang Microsoft SQL Server 2019 (ACID Transaction + dọn bản ghi stale của tháng)
   const shouldSyncSql = options?.syncSql ?? true;
   if (shouldSyncSql && isSqlServerConfigured()) {
-    const okSql = await syncBatchAttendanceToSql(newAttendanceRecords, { monthToPrune: month });
+    const okSql = await runWithAttendanceSqlLock(() =>
+      syncBatchAttendanceToSql(newAttendanceRecords, { monthToPrune: month })
+    );
     if (!okSql) {
       throw new Error(`Không thể đồng bộ bảng tổng hợp công tháng ${month} sang SQL Server.`);
     }

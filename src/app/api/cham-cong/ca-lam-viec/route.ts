@@ -7,6 +7,7 @@ import {
   saveCompanySchedules,
   getCompanyAssignments,
   saveCompanyAssignments,
+  getSupplementalShifts,
 } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { ErpShift, ErpSchedule, ErpScheduleAssignment } from "@/types/cham-cong";
 
@@ -55,10 +56,11 @@ function sanitizeServerSchedules(schedules: ErpSchedule[], shifts: ErpShift[]): 
 
 export async function GET() {
   try {
-    const [shifts, schedules, assignments] = await Promise.all([
+    const [shifts, schedules, assignments, supplementalShifts] = await Promise.all([
       getCompanyShifts(),
       getCompanySchedules(),
       getCompanyAssignments(),
+      getSupplementalShifts(),
     ]);
 
     const sanitizedSchedules = sanitizeServerSchedules(schedules, shifts);
@@ -68,6 +70,7 @@ export async function GET() {
       shifts,
       schedules: sanitizedSchedules,
       assignments,
+      supplementalShifts,
       timestamp: new Date().toISOString(),
     });
   } catch (err: unknown) {

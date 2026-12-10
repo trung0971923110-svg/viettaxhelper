@@ -41,12 +41,17 @@ export async function PUT(
     const allRecords = await getAttendanceRecords();
     const existing = allRecords.find((r) => r.id === id);
     const targetDate = parsed.data.date || existing?.date;
-    const targetMonth = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate.slice(0, 7) : undefined;
-    if (targetMonth) {
-      const lockState = await isPeriodLockedInSql(targetMonth);
+    const targetKey =
+      targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)
+        ? targetDate
+        : targetDate && /^\d{4}-\d{2}$/.test(targetDate.slice(0, 7))
+        ? targetDate.slice(0, 7)
+        : undefined;
+    if (targetKey) {
+      const lockState = await isPeriodLockedInSql(targetKey);
       if (lockState.locked) {
         return NextResponse.json(
-          { error: lockState.reason || `Kỳ chấm công tháng ${targetMonth} đã khóa, không thể sửa đổi.` },
+          { error: lockState.reason || `Ngày/kỳ chấm công ${targetKey} đã khóa, không thể sửa đổi.` },
           { status: 423 }
         );
       }
@@ -66,7 +71,7 @@ export async function PUT(
 
     await saveAttendanceAuditLogInSql({
       action: "UPDATE_ATTENDANCE_RECORD",
-      month: targetMonth,
+      month: targetDate ? targetDate.slice(0, 7) : undefined,
       targetId: id,
       actorName: user.full_name || user.username || "Admin",
       actorRole: roleUpper,

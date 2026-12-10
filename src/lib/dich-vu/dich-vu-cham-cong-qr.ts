@@ -7,6 +7,7 @@ import {
   getCompanyShifts,
   getCompanySchedules,
   getCompanyAssignments,
+  getSupplementalShifts,
   updateEmployee,
 } from "./dich-vu-nhan-vien";
 import {
@@ -27,7 +28,11 @@ import {
   markFaceChallengeCompleted,
   verifyEmployeeFaceBiometric,
 } from "@/lib/sinh-trac-hoc/dich-vu-khuon-mat";
-import { resolveEmployeeShift, parseTimeToMinutes } from "./dich-vu-phan-ca-lam-viec";
+import {
+  resolveEmployeeShift,
+  parseTimeToMinutes,
+  isTimeWithinSupplementalWindow,
+} from "./dich-vu-phan-ca-lam-viec";
 import {
   getVnDateParts,
   getVnDateObject,
@@ -433,7 +438,7 @@ async function executeAttendancePunchCore({
     // 4. Đọc song song lượt quẹt trong ngày (kèm ngày hôm qua nếu đang trong khung 00:00-10:00 để nhận diện Ra ca qua đêm) + cấu hình ca/lịch trình/phân công + đơn nghỉ đã duyệt
     const yesterdayStr = shiftVnDateString(todayStr, -1);
     const shouldCheckOvernight = currentMinutes <= 10 * 60;
-    const [allWindowLogs, dynamicShifts, dynamicSchedules, dynamicAssignments, approvedLeavesWindow] = await Promise.all([
+    const [allWindowLogs, dynamicShifts, dynamicSchedules, dynamicAssignments, approvedLeavesWindow, supplementalShifts] = await Promise.all([
       getRawPunchLogs({
         fromDate: shouldCheckOvernight ? yesterdayStr : todayStr,
         toDate: todayStr,
@@ -444,6 +449,7 @@ async function executeAttendancePunchCore({
       getCompanySchedules(),
       getCompanyAssignments(),
       getLeaveRecords({ employeeId: employee.id }).catch(() => []),
+      getSupplementalShifts(),
     ]);
 
     const matchesEmployeeLeave = (dateToMatch: string) =>
@@ -472,12 +478,15 @@ async function executeAttendancePunchCore({
     // Xác định ca làm việc dự kiến theo lịch của nhân viên trước khi phân tích Vào/Ra
     const baseShiftRes = resolveEmployeeShift({
       empId: employee.id,
+      employeeCode: employee.employee_code,
       dateObj: vnDateObj,
+      dateStr: todayStr,
       timeIn: null,
       timeOut: null,
       shifts: dynamicShifts,
       schedules: dynamicSchedules,
       assignments: dynamicAssignments,
+      supplementalShifts,
     });
     const baseScheduledShift = baseShiftRes.scheduledShiftObj || baseShiftRes.shiftObj;
     const yesterdayDateObj = new Date(vnDateObj.getTime() - 24 * 60 * 60 * 1000);
@@ -485,12 +494,15 @@ async function executeAttendancePunchCore({
       shouldCheckOvernight && empYesterdayLogs.length > 0 && empTodayLogs.length === 0
         ? resolveEmployeeShift({
             empId: employee.id,
+            employeeCode: employee.employee_code,
             dateObj: yesterdayDateObj,
+            dateStr: yesterdayStr,
             timeIn: null,
             timeOut: null,
             shifts: dynamicShifts,
             schedules: dynamicSchedules,
             assignments: dynamicAssignments,
+            supplementalShifts,
           })
         : null;
     const yesterdayBaseShift = yesterdayBaseShiftRes
@@ -842,12 +854,15 @@ async function executeAttendancePunchCore({
 
     const { shiftCode, shiftObj } = resolveEmployeeShift({
       empId: employee.id,
+      employeeCode: employee.employee_code,
       dateObj: attendanceTargetDateObj,
+      dateStr: attendanceTargetDate,
       timeIn: punchTimeIn,
       timeOut: punchTimeOut,
       shifts: dynamicShifts,
       schedules: dynamicSchedules,
       assignments: dynamicAssignments,
+      supplementalShifts,
     });
 
     const targetApprovedLeave = overnightEval.isOvernightCheckoutForYesterday
@@ -944,6 +959,20 @@ async function executeAttendancePunchCore({
       } else if (isMultiPairMode) {
         statusText = `Ra lượt ${multiPairIndex} (${shiftObj.name} [${shiftCode}])`;
       }
+    }
+
+    if (
+      shiftCode === "CBS" &&
+      lateMinutes === 0 &&
+      earlyMinutes === 0 &&
+      otHours === 0 &&
+      isTimeWithinSupplementalWindow(vnTimeStr, shiftObj.firstHalfStart, shiftObj.secondHalfEnd)
+    ) {
+      const suppRange = `${shiftObj.firstHalfStart.slice(0, 5)} - ${shiftObj.secondHalfEnd.slice(0, 5)}`;
+      statusType = "on_time";
+      statusText = isCheckInScan
+        ? `Hợp lệ • Vào Ca bổ sung [CBS] (${suppRange})`
+        : `Hợp lệ • Ra Ca bổ sung [CBS] (${suppRange})`;
     }
 
     const isProxyScan = Boolean(sourceUser && sourceUser.id && sourceUser.id !== employee.id);

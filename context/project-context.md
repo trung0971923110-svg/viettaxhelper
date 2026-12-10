@@ -1795,3 +1795,44 @@
       - **Nghiệm thu Kỹ thuật (Verification Before Completion)**:
         - `npx tsc --noEmit`: Exit code 0 (Zero errors, Zero `any`).
         - `vitest run`: 13 test files passed 100% (120/120 unit tests).
+
+    - **Phiên 276: Sửa Lỗi Ghi Nhận Ca Đêm (`22:00 → 06:00`), Điều Chỉnh Giờ Ra & Tăng Ca Đêm**:
+      - **Nguyên nhân gốc rễ**:
+        1. `pairPunchesForDay` trong `src/lib/cham-cong/quy-tac-tinh-cong.ts` chỉ cộng `+86400s` (qua ngày) khi `out.date !== in.date`. Khi Admin điều chỉnh ca đêm (`adjustDayPunches` lưu cả `22:00 Vào` và `06:00/08:00 Ra` cùng một ngày), `adjOut - sIn < 900` làm mất giờ ra (`Quên quẹt ra`, `4h00`).
+        2. Chế độ `Theo từng cặp vào ra` chưa xoay lượt `Ra` sáng cùng ngày xuống sau lượt `Vào` tối, và nhánh `singlePunchIsDayCheckout` từng nhầm `22:00 Vào` trên lịch tự động `LT1` là `Ra` thay vì mượn `Ra` sáng `D+1`.
+        3. Tính tăng ca đêm `hasMultiPairs` trừ nhầm `pOut - otStartMins` khi nghỉ giữa giờ trước tăng ca đêm (`17:00-22:00`, làm `22:00-02:00`); `detectShiftMismatch` (`src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`) và `calculateAdjustDuration` (`src/components/cham-cong/giao-dien-cham-cong-erp.tsx`) chưa chuẩn hóa đầy đủ giờ qua nửa đêm.
+      - **Các tệp đã cập nhật**:
+        - `src/lib/cham-cong/quy-tac-tinh-cong.ts`
+        - `src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`
+        - `src/app/api/cham-cong/nhat-ky-cham-cong/route.ts`
+        - `src/components/cham-cong/giao-dien-cham-cong-erp.tsx`
+        - `src/lib/cham-cong/__tests__/quy-tac-tinh-cong-edge-cases.test.ts`
+      - **Nghiệm thu**: `npx tsc --noEmit` (exit 0), `eslint` (0 lỗi), `vitest run` (14/14 files, 143/143 tests passed), kiểm thử API & trình duyệt thực tế cho `NV010 - Ngô Quang Huy` ngày `01/12/2026` (`22:00:00 → 06:00:00`: `8h00`, `1.0 công`; thử điều chỉnh `08:00:00`: `8h00` + `+2h 00m OT Đêm`).
+
+    - **Phiên 277: Báo cáo Tổng hợp Toàn công ty / Phòng ban / Cá nhân & Chốt Khóa Công Theo Tháng hoặc Theo Ngày**:
+      - **Báo cáo Tổng hợp (`src/components/cham-cong/giao-dien-cham-cong-erp.tsx`)**:
+        * Khi chọn **Toàn bộ nhân sự** hoặc một **Phòng ban** trên cây nhân sự (hoặc bấm `Xem tất cả nhân sự ✕`), Tab Tổng hợp Báo cáo giữ nguyên phạm vi toàn công ty / phòng ban ở chế độ `BC Tổng hợp` với banner tóm tắt, nhóm theo bộ phận (nếu bật), dòng `Tổng cộng` (`Decimal.js`) và xuất Excel theo chế độ tổng hợp.
+        * Khi **nhấn vào từng nhân viên** (trên cây nhân sự hoặc nhấn trực tiếp vào dòng nhân viên trong bảng), chuyển sang `BC Chi tiết` của nhân viên đó.
+      - **Chốt & Khóa công theo Tháng hoặc theo Ngày**:
+        * SQL Server (`src/lib/dich-vu/dich-vu-dong-bo-sqlserver.ts` & `/api/cham-cong/khoa-ky`): hỗ trợ lưu và kiểm tra cả `YYYY-MM` (theo tháng) lẫn `YYYY-MM-DD` (theo ngày cụ thể / khoảng ngày), kèm Audit Trail (`LOCK_PERIOD`, `UNLOCK_PERIOD`, `LOCK_DAY`, `UNLOCK_DAY`) và ép kiểm tra khóa theo ngày trên các API chấm công/nghỉ phép/điều chỉnh; đồng thời bổ sung `runWithAttendanceSqlLock` (`dich-vu-dong-bo-sqlserver.ts` & `dich-vu-dong-bo-cham-cong.ts`) tuần tự hóa ghi `cham_cong` để triệt tiêu lỗi `ETIMEOUT` 15s khi gọi đồng thời `/api/cham-cong/tinh-toan` và `dong-bo-sqlserver?action=pull`.
+        * UI (`giao-dien-cham-cong-erp.tsx`): nâng cấp Modal Chốt & Khóa (chọn **Chốt theo tháng** hoặc **Chốt theo ngày** 1 ngày / khoảng ngày), Modal Mở khóa (theo tháng hoặc theo ngày), badge `Đã chốt X ngày` trên header và khóa chỉnh sửa theo ngày ở Modal Sửa giờ.
+
+    - **Phiên 278: Trừ Tiền Chuyên Cần Khi Chấm Công Muộn Hoặc Nghỉ Không Phép Tính Lương**:
+      - **Quy tắc nghiệp vụ (`Decimal.js` 100%)**:
+        * Áp dụng hàm `calculateAttendanceAllowanceAfterDeduction` trong `src/lib/tinh-thue/tinh-phu-cap.ts`: trừ cố định `50.000 đ / lần chấm công muộn` (`ATTENDANCE_LATE_PENALTY_PER_TIME`) và `100.000 đ / ngày nghỉ không phép` (`ATTENDANCE_UNEXCUSED_ABSENCE_PENALTY`), tối đa bằng mức phụ cấp chuyên cần (không âm dưới `0 đ`).
+        * Bỏ ngưỡng cứng `công thực tế >= 20 ngày` cũ tại cả API `/api/bang-luong/tao-tu-cham-cong` lẫn `applyAllowancesToEmployees` trong `src/app/bang-luong-hang-loat/page.tsx`.
+      - **Các tệp đã cập nhật**: `src/types/bang-luong-hang-loat.ts`, `src/lib/tinh-thue/tinh-phu-cap.ts`, `src/lib/tinh-thue/dong-co-quy-tac-thue.ts`, `src/lib/tinh-thue/dong-co-bang-luong-hang-loat.ts`, `src/app/api/bang-luong/tao-tu-cham-cong/route.ts`, `src/app/bang-luong-hang-loat/page.tsx`, `src/components/bang-luong/modal-phieu-luong.tsx`, `src/lib/tinh-thue/__tests__/tinh-phu-cap.test.ts`.
+
+    - **Phiên 279: Tính Năng "Ca Bổ Sung" Điều Phối Ngoài Ca Đăng Ký**:
+      - **Lưu trữ & API**: Thêm `SupplementalShiftOverride` (`src/types/cham-cong.ts`), bảng `dbo.ca_bo_sung_nhan_vien` (`src/lib/dich-vu/dich-vu-dong-bo-sqlserver.ts`), hàm `getSupplementalShifts` / `upsertSupplementalShift` / `deleteSupplementalShift` (`src/lib/dich-vu/dich-vu-nhan-vien.ts`), API `/api/cham-cong/ca-bo-sung` (`GET/POST/DELETE` kèm RBAC, Zod, kiểm tra khóa ngày và Audit Log) và đồng bộ qua `/api/cham-cong/ca-lam-viec`.
+      - **Động cơ Ca & QR**: Cập nhật `resolveEmployeeShift` + `detectShiftMismatch` (`src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`), `calculateMonthlyAttendance` (`src/lib/dich-vu/dich-vu-dong-bo-cham-cong.ts`), và `processQrAttendanceScan` (`src/lib/dich-vu/dich-vu-cham-cong-qr.ts`) để khi nhân viên chấm công trong khung giờ `Ca bổ sung [CBS]` đã tùy chỉnh trước thì báo **Hợp lệ** (`on_time`), không báo lệch ca hay chấm công ngày nghỉ.
+      - **Giao diện Modal & Bảng công (`src/components/cham-cong/giao-dien-cham-cong-erp.tsx`)**: Thêm checkbox **`Ca bổ sung`** kèm 2 ô chỉnh `Giờ bắt đầu ca` / `Giờ kết thúc ca` trong Modal `Điều chỉnh giờ chấm công Vào / Ra`, hỗ trợ lưu trước khi nhân viên quét chấm công và ghi nhận `Hợp lệ • Ca bổ sung` khi chấm công trong khung giờ tùy chỉnh.
+
+    - **Phiên 280: Sửa Lỗi Tính Tăng Ca Trước Ca (`minOtBeforeShift`) cho Ca Đêm `CD` & Mọi Ca Làm Việc**:
+      - **Nguyên nhân gốc rễ**:
+        1. `ShiftRuleConfig` (`src/lib/cham-cong/quy-tac-tinh-cong.ts`), `ShiftInfo` (`src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`), `buildShiftRuleConfig` / `ruleShift` (`src/components/cham-cong/giao-dien-cham-cong-erp.tsx`) chưa truyền `minOtBeforeShift` (mặc định `60` phút), còn `dich-vu-nhan-vien.ts` fallback về `0`.
+        2. `calculateUnifiedDayAttendance` chỉ kiểm tra OT sau ca (`otStartMins + minOtAfterShift`), nên trường hợp đi sớm trước ca 1h và về muộn sau ca 1h (ví dụ `Ca CD [22:00 - 06:00]`: vào `21:00:00`, ra `07:00:00 +1 ngày`) bị cộng dồn 1h trước ca vào giờ chuẩn (`9h00` + `+1h 00m OT Đêm`) thay vì `8h00` chuẩn + `+2h 00m OT Đêm`.
+      - **Cách khắc phục**: Bổ sung `minOtBeforeShift?: number` vào `ShiftRuleConfig` và `ShiftInfo`; trích xuất `computeSegmentMinutes` trong `calculateUnifiedDayAttendance` để tính cả `rawBeforeOt` (trước `shiftStartMins`, đạt ngưỡng `>= minOtBeforeShift`) và `rawAfterOt` (sau `otStartMins`, đạt ngưỡng `>= minOtAfterShift`) ở cả nhánh đơn cặp và đa cặp; cập nhật các vị trí truyền cấu hình ca và test hồi quy tại `quy-tac-tinh-cong-edge-cases.test.ts`.
+      - **Nghiệm thu**: `npx tsc --noEmit` exit `0`, `npx vitest run` (`14/14` file, `151/151` tests passed), và xác minh trực tiếp trên giao diện `/cham-cong` (`NV010 - Ngô Quang Huy` ngày `10/12/2026` hiển thị `8h00` + `+2h 00m OT Đêm`).
+      - **Bổ sung cấu hình đồng bộ cho tất cả các ca**: Thêm trường `otStartTimeBeforeShift` (`TG tính OT trước ca :`) đối xứng với `otStartTimeAfterShift` (`TG tính OT sau ca :`) trên SQL Server (`dbo.ca_lam_viec.ot_start_time_before_shift`), API/dịch vụ (`dich-vu-nhan-vien.ts`, `dich-vu-phan-ca-lam-viec.ts`), động cơ `calculateUnifiedDayAttendance`, toàn bộ 5 ca mặc định (`C1`, `C2`, `HC`, `C3`, `CD`), `Ca bổ sung`, và thẻ `3.1 Thời gian nửa ca đầu & OT` tại trang `/he-thong`; xác minh trực tiếp tất cả 5 ca trên `/he-thong` và `vitest`/`tsc`/`eslint` đạt `0` lỗi.
+      - **Chuẩn hóa định dạng 24h & Quy tắc Đi muộn/Về sớm Ca bổ sung (`CBS`)**: Chuyển 2 ô `Giờ bắt đầu ca` / `Giờ kết thúc ca` trong Modal sang định dạng text `24h` `HH:mm:ss` (badge `24h`, `Timer`, `formatTime24hInput`, `sanitizeTime24hOnBlur`); thống nhất dung sai `allowLateMinutes: 5`, `allowEarlyMinutes: 5` trong `buildSupplementalShiftInfo`, bỏ ngoại lệ bỏ qua lỗi đi muộn/về sớm ở `detectShiftMismatch`, `calculateMonthlyAttendance`, `processQrAttendanceScan` và `giao-dien-cham-cong-erp.tsx` để `CBS` áp dụng đi muộn / về sớm / tăng ca và trừ chuyên cần giống mọi ca chuẩn khác.

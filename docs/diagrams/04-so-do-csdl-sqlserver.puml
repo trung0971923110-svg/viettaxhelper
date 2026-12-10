@@ -1,0 +1,133 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam nodesep 22
+skinparam ranksep 28
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #1E3A8A
+  HeaderFontColor #FFFFFF
+  FontColor #0F172A
+  BorderColor #1E3A8A
+  AttributeFontSize 11
+}
+skinparam ArrowColor #0F766E
+skinparam ArrowThickness 1.8
+
+hide circle
+hide methods
+
+entity "dbo.phong_ban" as pb {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  code : NVARCHAR(50)
+  name : NVARCHAR(255)
+  head_employee_id : NVARCHAR(100)
+}
+
+entity "dbo.nhan_vien" as nv {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  employee_code : NVARCHAR(50)
+  full_name : NVARCHAR(255)
+  department : NVARCHAR(100)
+  role : NVARCHAR(50)
+  base_salary : DECIMAL(18,2)
+  face_descriptor : NVARCHAR(MAX)
+}
+
+entity "dbo.ca_lam_viec" as ca {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  code : NVARCHAR(50)
+  pairing_mode : NVARCHAR(100)
+  first_half_start / end : NVARCHAR
+  second_half_start / end : NVARCHAR
+  single_punch_counted : BIT
+}
+
+entity "dbo.nhat_ky_quet_the" as log {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * employee_id : NVARCHAR(100) <<FK>>
+  date : NVARCHAR(50)
+  time : NVARCHAR(50)
+  machine_status : NVARCHAR(20)
+  verify_type : NVARCHAR(100)
+}
+
+entity "dbo.cham_cong" as cc {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * employee_id : NVARCHAR(100) <<FK>>
+  date : NVARCHAR(50)
+  work_hours : DECIMAL(5,2)
+  work_day : DECIMAL(5,2)
+  ot_hours : DECIMAL(5,2)
+  late_minutes : INT
+}
+
+entity "dbo.nghi_phep" as np {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * employee_id : NVARCHAR(100) <<FK>>
+  from_date / to_date : NVARCHAR
+  session : NVARCHAR(50)
+  leave_type : NVARCHAR(50)
+  status : NVARCHAR(50)
+}
+
+entity "dbo.nguoi_phu_thuoc" as npt {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * user_id : NVARCHAR(100) <<FK>>
+  dependent_name : NVARCHAR(255)
+  relationship : NVARCHAR(100)
+  tax_code : NVARCHAR(50)
+}
+
+entity "dbo.tam_ung_luong" as ewa {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * employee_id : NVARCHAR(100) <<FK>>
+  month : NVARCHAR(50)
+  accrued_days : DECIMAL(10,2)
+  advance_amount : DECIMAL(18,2)
+  status : NVARCHAR(50)
+}
+
+entity "dbo.bang_luong" as bl {
+  * id : NVARCHAR(100) <<PK>>
+  --
+  * user_id : NVARCHAR(100) <<FK>>
+  month : NVARCHAR(50)
+  gross_salary : DECIMAL(18,2)
+  tax_amount : DECIMAL(18,2)
+  advance_deducted : DECIMAL(18,2)
+  net_salary : DECIMAL(18,2)
+}
+
+entity "dbo.ky_cham_cong_khoa" as lock {
+  * month_key : NVARCHAR(20) <<PK>>
+  --
+  is_locked : BIT
+  locked_by : NVARCHAR(255)
+}
+
+pb ||--o{ nv : "quản lý"
+nv ||--o{ log : "quẹt QR"
+nv ||--o{ cc : "tổng hợp công"
+ca ||--o{ cc : "áp dụng ca"
+nv ||--o{ np : "xin nghỉ"
+nv ||--o{ npt : "đăng ký NPT"
+nv ||--o{ ewa : "tạm ứng EWA"
+nv ||--o{ bl : "tính lương"
+cc .. lock : "khóa kỳ tháng"
+log -[hidden]d- npt
+cc -[hidden]d- ewa
+np -[hidden]d- bl
+@enduml

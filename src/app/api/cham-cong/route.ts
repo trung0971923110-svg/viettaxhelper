@@ -3,7 +3,7 @@ import { z } from "zod";
 import { extractUserFromRequest, normalizeRole } from "@/lib/xac-thuc/phan-quyen";
 import { getAttendanceRecords, checkIn, checkOut } from "@/lib/dich-vu/dich-vu-nhan-vien";
 import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
-import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
+import { getVnDateString } from "@/lib/tien-ich/thoi-gian-vn";
 
 const AttendanceActionSchema = z.object({
   action: z.enum(["check_in", "check_out"]),
@@ -93,10 +93,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const vnMonth = getVnMonthString();
-    const lockState = await isPeriodLockedInSql(vnMonth);
+    const vnDate = getVnDateString();
+    const lockState = await isPeriodLockedInSql(vnDate);
     if (lockState.locked) {
-      return NextResponse.json({ error: lockState.reason || `Kỳ ${vnMonth} đã khóa.` }, { status: 423 });
+      return NextResponse.json({ error: lockState.reason || `Ngày ${vnDate} đã khóa.` }, { status: 423 });
     }
 
     const proxyNote = note

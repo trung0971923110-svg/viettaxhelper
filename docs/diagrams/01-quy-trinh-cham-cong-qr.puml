@@ -1,0 +1,39 @@
+@startuml
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam sequence {
+  ArrowColor #0F766E
+  ArrowThickness 2
+  ParticipantBorderColor #1E3A8A
+  ParticipantBackgroundColor #EFF6FF
+  ParticipantFontColor #0F172A
+  ParticipantFontStyle bold
+  LifeLineBorderColor #94A3B8
+  BoxBorderColor #CBD5E1
+  BoxBackgroundColor #F8FAFC
+}
+
+actor "Nhân viên\n(Điện thoại)" as NV
+participant "Màn hình Kiosk\n(Tại sảnh công ty)" as Kiosk
+participant "Máy chủ Nghiệp vụ\n(VietTaxHelper API)" as API
+database "SQL Server\n(nhat_ky & cham_cong)" as DB
+
+Kiosk -> Kiosk : Tạo mã QR động đổi mỗi 5 giây\n(Gắn chữ ký bảo mật + Thời hạn 10 giây)
+NV -> Kiosk : 1. Mở camera quét mã QR trên màn hình
+NV -> API : 2. Gửi mã QR + Tọa độ GPS / Wi-Fi văn phòng
+API -> API : 3. Kiểm tra hạn mã QR & Bán kính vị trí\n(Chặn chụp ảnh gửi từ xa / app giả lập)
+
+alt Vị trí & Mã QR hợp lệ
+  API --> NV : 4. Yêu cầu xác thực khuôn mặt chính chủ
+  NV -> API : Chụp selfie nhanh xác nhận đúng người quẹt
+  API -> DB : 5. Tự đối chiếu ca làm & gán trạng thái Vào / Ra\nLưu nhật ký gốc + Cập nhật bảng công ngày
+  DB --> API : Xác nhận lưu thành công
+  API --> NV : 6. Hiển thị biên lai công tức thì (Giờ vào/ra, Công)
+else Ngoài vùng công ty hoặc Mã QR hết hạn
+  API --> NV : Từ chối ghi nhận & Thông báo lý do cụ thể
+end
+@enduml

@@ -2,11 +2,18 @@ import { describe, it, expect } from "vitest";
 import {
   calculateUnifiedDayAttendance,
   filterRapidDuplicatePunches,
+  groupEmployeePunchesByDayWithOvernight,
   inferSinglePunchRoleByShift,
   pairPunchesForDay,
   type ShiftRuleConfig,
   type UnifiedPunchRecord,
 } from "../quy-tac-tinh-cong";
+import {
+  detectShiftMismatch,
+  resolveEmployeeShift,
+  buildSupplementalShiftInfo,
+  isTimeWithinSupplementalWindow,
+} from "../../dich-vu/dich-vu-phan-ca-lam-viec";
 import { Decimal } from "decimal.js";
 
 const STANDARD_SHIFT: ShiftRuleConfig = {
@@ -382,5 +389,530 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
       expect(strict.standardMinutes).toBe(270);
       expect(strict.workDay).toBe(0.5);
     }
+  });
+
+  it("pairs and calculates night shift CD [22:00 - 06:00] when Admin saves both punches on same date", () => {
+    const cdShift: ShiftRuleConfig = {
+      code: "CD",
+      name: "Ca đêm",
+      pairingMode: "Vào đầu - Ra cuối",
+      firstHalfStart: "22:00:00",
+      firstHalfEnd: "02:00:00",
+      secondHalfStart: "02:00:00",
+      secondHalfEnd: "06:00:00",
+      otStartTimeAfterShift: "06:00:00",
+      allowLateMinutes: 5,
+      allowEarlyMinutes: 5,
+      breakTotalMinutes: 0,
+      minOtAfterShift: 30,
+      workHours: 8,
+      workCoefficient: 1,
+      singlePunchCounted: true,
+      attendanceUnitMinutes: 1,
+      otUnitMinutes: 1,
+    };
+
+    const sameDayAdjusted: UnifiedPunchRecord[] = [
+      { id: "in-1", employee_code: "NV010", date: "2026-12-01", time: "22:00:00", machine_status: "Vào" },
+      { id: "out-1", employee_code: "NV010", date: "2026-12-01", time: "06:00:00", machine_status: "Ra" },
+    ];
+
+    for (const mode of ["Vào đầu - Ra cuối", "Theo từng cặp vào ra", "Lần đầu trong ngày"] as const) {
+      const paired = pairPunchesForDay(sameDayAdjusted, [], {
+        pairingMode: mode,
+        isNightShift: true,
+        shift: { ...cdShift, pairingMode: mode },
+      });
+      expect(paired.hasMissingOut).toBe(false);
+      expect(paired.hasMissingIn).toBe(false);
+      expect(paired.effectiveIn?.time).toBe("22:00:00");
+      expect(paired.effectiveOut?.time).toBe("06:00:00");
+      expect(paired.pairs).toHaveLength(1);
+      expect(paired.pairs[0].outLog?.time).toBe("06:00:00");
+    }
+
+    // Kể cả khi lịch tự động không bật sẵn isNightShift và machine_status là Tự động
+    const autoPunches: UnifiedPunchRecord[] = [
+      { id: "a1", employee_code: "NV010", date: "2026-12-01", time: "06:00:00", machine_status: "Tự động" },
+      { id: "a2", employee_code: "NV010", date: "2026-12-01", time: "22:00:00", machine_status: "Tự động" },
+    ];
+    const autoPaired = pairPunchesForDay(autoPunches, [], { pairingMode: "Vào đầu - Ra cuối" });
+    expect(autoPaired.effectiveIn?.time).toBe("22:00:00");
+    expect(autoPaired.effectiveOut?.time).toBe("06:00:00");
+
+    const metrics = calculateUnifiedDayAttendance({
+      inTime: "22:00",
+      outTime: "06:00",
+      shift: cdShift,
+    });
+    expect(metrics.standardMinutes).toBe(480);
+    expect(metrics.otMinutes).toBe(0);
+    expect(metrics.workHours).toBe(8);
+    expect(metrics.workDay).toBe(1);
+    expect(metrics.lateMinutes).toBe(0);
+    expect(metrics.earlyMinutes).toBe(0);
+  });
+
+  it("calculates night shift + night overtime (CD 22:00 -> 08:00, C3 18:00 -> 04:00, and cross-day LT1)", () => {
+    const cdShift: ShiftRuleConfig = {
+      code: "CD",
+      name: "Ca đêm",
+      pairingMode: "Vào đầu - Ra cuối",
+      firstHalfStart: "22:00:00",
+      firstHalfEnd: "02:00:00",
+      secondHalfStart: "02:00:00",
+      secondHalfEnd: "06:00:00",
+      otStartTimeAfterShift: "06:00:00",
+      allowLateMinutes: 5,
+      allowEarlyMinutes: 5,
+      breakTotalMinutes: 0,
+      minOtAfterShift: 30,
+      workHours: 8,
+      workCoefficient: 1,
+      singlePunchCounted: true,
+    };
+
+    const cdOtSameDate = pairPunchesForDay(
+      [
+        { id: "in-1", date: "2026-12-01", time: "22:00:00", machine_status: "Vào" },
+        { id: "out-1", date: "2026-12-01", time: "08:00:00", machine_status: "Ra" },
+      ],
+      [],
+      { pairingMode: "Vào đầu - Ra cuối", isNightShift: true, shift: cdShift }
+    );
+    expect(cdOtSameDate.effectiveIn?.time).toBe("22:00:00");
+    expect(cdOtSameDate.effectiveOut?.time).toBe("08:00:00");
+
+    const cdOtMetrics = calculateUnifiedDayAttendance({
+      inTime: "22:00",
+      outTime: "08:00",
+      shift: cdShift,
+    });
+    expect(cdOtMetrics.standardMinutes).toBe(480);
+    expect(cdOtMetrics.otMinutes).toBe(120);
+    expect(cdOtMetrics.otHours).toBe(2);
+    expect(cdOtMetrics.workDay).toBe(1);
+
+    // Cross-day QR scan on CD + night OT (22:00 on Dec 1, 08:00 on Dec 2, next day also CD or HC)
+    const crossDayGrouped = groupEmployeePunchesByDayWithOvernight(
+      [
+        { id: "x1", employee_code: "NV010", date: "2026-12-01", time: "22:00:00", machine_status: "Vào" },
+        { id: "x2", employee_code: "NV010", date: "2026-12-02", time: "08:00:00", machine_status: "Ra" },
+        { id: "x3", employee_code: "NV010", date: "2026-12-02", time: "22:00:00", machine_status: "Vào" },
+      ],
+      {
+        pairingMode: "Vào đầu - Ra cuối",
+        nightShiftDates: new Set(["2026-12-01", "2026-12-02"]),
+        shiftByDate: new Map([
+          ["2026-12-01", cdShift],
+          ["2026-12-02", cdShift],
+        ]),
+      }
+    );
+    expect(crossDayGrouped.get("2026-12-01")?.effectiveOut?.time).toBe("08:00:00");
+    expect(crossDayGrouped.get("2026-12-01")?.isNightShiftCrossDay).toBe(true);
+    expect(crossDayGrouped.get("2026-12-02")?.effectiveIn?.time).toBe("22:00:00");
+    expect(crossDayGrouped.get("2026-12-02")?.effectiveOut).toBeUndefined();
+
+    // Also test cross-day borrowing when nextShift on LT1 defaults to HC [07:30-17:00] and checkout is 08:00 Ra
+    const lt1CrossDay = pairPunchesForDay(
+      [{ id: "y1", date: "2026-12-01", time: "22:00:00", machine_status: "Vào" }],
+      [{ id: "y2", date: "2026-12-02", time: "08:00:00", machine_status: "Ra" }],
+      { pairingMode: "Vào đầu - Ra cuối", shift: STANDARD_SHIFT, nextShift: STANDARD_SHIFT }
+    );
+    expect(lt1CrossDay.effectiveOut?.time).toBe("08:00:00");
+    expect(lt1CrossDay.isNightShiftCrossDay).toBe(true);
+
+    // Ca tối C3 [18:00 - 02:30] + 1.5h OT đến 04:00
+    const c3Shift: ShiftRuleConfig = {
+      code: "C3",
+      firstHalfStart: "18:00:00",
+      firstHalfEnd: "22:00:00",
+      secondHalfStart: "22:30:00",
+      secondHalfEnd: "02:30:00",
+      otStartTimeAfterShift: "02:30:00",
+      breakTotalMinutes: 30,
+      minOtAfterShift: 30,
+      workHours: 8,
+    };
+    const c3Metrics = calculateUnifiedDayAttendance({ inTime: "18:00", outTime: "04:00", shift: c3Shift });
+    expect(c3Metrics.standardMinutes).toBe(480);
+    expect(c3Metrics.otMinutes).toBe(90);
+    expect(c3Metrics.otHours).toBe(1.5);
+  });
+
+  it("calculates day-shift night overtime accurately (multi-pair night OT and past-midnight OT)", () => {
+    // Tách ca: sáng 07:30-11:30, chiều 13:00-17:00, tối tăng ca đêm 22:00-02:00 -> 8h chuẩn + 4h OT (không cộng nhầm khoảng nghỉ 17:00-22:00)
+    const multiPairWithNightOt = calculateUnifiedDayAttendance({
+      inTime: "07:30",
+      outTime: "02:00",
+      pairs: [
+        { inTime: "07:30", outTime: "11:30" },
+        { inTime: "13:00", outTime: "17:00" },
+        { inTime: "22:00", outTime: "02:00" },
+      ],
+      shift: { ...STANDARD_SHIFT, pairingMode: "Theo từng cặp vào ra", breakTotalMinutes: 90 },
+    });
+    expect(multiPairWithNightOt.standardMinutes).toBe(480);
+    expect(multiPairWithNightOt.otMinutes).toBe(240);
+    expect(multiPairWithNightOt.otHours).toBe(4);
+    expect(multiPairWithNightOt.workDay).toBe(1);
+
+    // Same-date pairing for day-shift overtime past midnight [07:30 -> 01:30]
+    const pastMidnightPair = pairPunchesForDay(
+      [
+        { id: "m1", date: "2026-12-01", time: "07:30:00", machine_status: "Vào" },
+        { id: "m2", date: "2026-12-01", time: "01:30:00", machine_status: "Ra" },
+      ],
+      [],
+      { pairingMode: "Vào đầu - Ra cuối", shift: STANDARD_SHIFT }
+    );
+    expect(pastMidnightPair.effectiveIn?.time).toBe("07:30:00");
+    expect(pastMidnightPair.effectiveOut?.time).toBe("01:30:00");
+  });
+
+  it("handles daytime punches on scheduled CD day without false +24h late penalty and detects CD mismatch properly", () => {
+    const cdShift: ShiftRuleConfig = {
+      code: "CD",
+      name: "Ca đêm",
+      pairingMode: "Theo từng cặp vào ra",
+      firstHalfStart: "22:00:00",
+      firstHalfEnd: "02:00:00",
+      secondHalfStart: "02:00:00",
+      secondHalfEnd: "06:00:00",
+      otStartTimeAfterShift: "06:00:00",
+      allowLateMinutes: 5,
+      allowEarlyMinutes: 5,
+      breakTotalMinutes: 0,
+      minOtAfterShift: 30,
+      workHours: 8,
+    };
+    const daytimeOnCd = calculateUnifiedDayAttendance({
+      inTime: "07:00",
+      outTime: "17:30",
+      pairs: [
+        { inTime: "07:00", outTime: "11:30" },
+        { inTime: "13:00", outTime: "17:30" },
+      ],
+      shift: cdShift,
+    });
+    expect(daytimeOnCd.isUnscheduledOt).toBe(true);
+    expect(daytimeOnCd.lateMinutes).toBe(0);
+    expect(daytimeOnCd.otMinutes).toBe(540); // 9h ngoài ca
+
+    // Late check-in after midnight on CD [01:00 -> 06:00]: should be 180m late, NOT 1440m early
+    const lateMidnightMismatch = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: {
+        id: "shift-cd",
+        code: "CD",
+        name: "Ca đêm",
+        firstHalfStart: "22:00:00",
+        firstHalfEnd: "02:00:00",
+        secondHalfStart: "02:00:00",
+        secondHalfEnd: "06:00:00",
+      },
+      isScheduledDayOff: false,
+      timeIn: "01:00:00",
+      timeOut: "06:00:00",
+    });
+    expect(lateMidnightMismatch?.type).toBe("late_severe");
+    expect(lateMidnightMismatch?.diffMinutes).toBe(180);
+
+    // Full CD with 2h night OT [22:00 -> 08:00]: no mismatch error
+    const otCdMismatch = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: {
+        id: "shift-cd",
+        code: "CD",
+        name: "Ca đêm",
+        firstHalfStart: "22:00:00",
+        firstHalfEnd: "02:00:00",
+        secondHalfStart: "02:00:00",
+        secondHalfEnd: "06:00:00",
+      },
+      isScheduledDayOff: false,
+      timeIn: "22:00:00",
+      timeOut: "08:00:00",
+    });
+    expect(otCdMismatch).toBeNull();
+  });
+
+  it("Ca bổ sung (CBS): nhận diện hợp lệ khi chấm công trong khung giờ tùy chỉnh trước (kể cả Chủ Nhật / ngoài ca đăng ký)", () => {
+    const sundayDate = new Date("2026-12-06T00:00:00");
+    const supplementalShifts = [
+      {
+        id: "supp_nv010_2026-12-06",
+        employeeId: "nv010-id",
+        employeeCode: "NV010",
+        date: "2026-12-06",
+        startTime: "14:00:00",
+        endTime: "18:00:00",
+        shiftCode: "CBS",
+        shiftName: "Ca bổ sung",
+      },
+    ];
+
+    const resolved = resolveEmployeeShift({
+      empId: "nv010-id",
+      employeeCode: "NV010",
+      dateObj: sundayDate,
+      dateStr: "2026-12-06",
+      timeIn: "14:05",
+      timeOut: "18:00",
+      supplementalShifts,
+    });
+
+    expect(resolved.shiftCode).toBe("CBS");
+    expect(resolved.isSupplementalShift).toBe(true);
+    expect(resolved.isScheduledDayOff).toBe(false);
+    expect(resolved.mismatchError).toBeNull();
+    expect(resolved.shiftObj.workHours).toBe(4);
+
+    // Chấm công trong khung giờ đã tùy chỉnh -> hợp lệ
+    expect(isTimeWithinSupplementalWindow("14:00:00", "14:00:00", "18:00:00")).toBe(true);
+    expect(isTimeWithinSupplementalWindow("15:30:00", "14:00:00", "18:00:00")).toBe(true);
+    expect(isTimeWithinSupplementalWindow("18:10:00", "14:00:00", "18:00:00")).toBe(true);
+    // Ngoài khung giờ (cách > 60p) -> false
+    expect(isTimeWithinSupplementalWindow("07:30:00", "14:00:00", "18:00:00")).toBe(false);
+
+    // Tính công đủ 1.0 công cho Ca bổ sung 4h khi đi đủ 14:00 -> 18:00
+    const metrics = calculateUnifiedDayAttendance({
+      inTime: "14:00",
+      outTime: "18:00",
+      shift: resolved.shiftObj,
+    });
+    expect(metrics.workDay).toBe(1);
+    expect(metrics.workHours).toBe(4);
+    expect(metrics.lateMinutes).toBe(0);
+
+    // Ca bổ sung qua đêm (21:00 -> 03:00 hôm sau)
+    const overnightSupp = buildSupplementalShiftInfo({
+      id: "supp_overnight",
+      employeeId: "nv010-id",
+      date: "2026-12-07",
+      startTime: "21:00:00",
+      endTime: "03:00:00",
+    });
+    expect(overnightSupp.workHours).toBe(6);
+    expect(isTimeWithinSupplementalWindow("02:30:00", "21:00:00", "03:00:00")).toBe(true);
+    expect(
+      detectShiftMismatch({
+        scheduledShiftCode: "CBS",
+        scheduledShiftObj: overnightSupp,
+        isScheduledDayOff: false,
+        timeIn: "21:03",
+        timeOut: "03:05",
+      })
+    ).toBeNull();
+    expect(
+      detectShiftMismatch({
+        scheduledShiftCode: "CBS",
+        scheduledShiftObj: overnightSupp,
+        isScheduledDayOff: false,
+        timeIn: "21:10",
+        timeOut: "03:05",
+      })
+    ).toMatchObject({ type: "late_or_early", diffMinutes: 10 });
+
+    // Đi muộn / về sớm / tăng ca trên Ca bổ sung (07:00 - 17:00) áp dụng giống các ca khác
+    const daytimeSupp = buildSupplementalShiftInfo({
+      id: "supp_daytime",
+      employeeId: "nv010-id",
+      date: "2026-12-08",
+      startTime: "07:00:00",
+      endTime: "17:00:00",
+    });
+    expect(daytimeSupp.allowLateMinutes).toBe(5);
+    expect(daytimeSupp.allowEarlyMinutes).toBe(5);
+
+    const suppLateMetrics = calculateUnifiedDayAttendance({
+      inTime: "07:25:00",
+      outTime: "17:00:00",
+      shift: daytimeSupp,
+    });
+    expect(suppLateMetrics.lateMinutes).toBe(25);
+    expect(suppLateMetrics.earlyMinutes).toBe(0);
+
+    const suppEarlyMetrics = calculateUnifiedDayAttendance({
+      inTime: "07:00:00",
+      outTime: "16:25:00",
+      shift: daytimeSupp,
+    });
+    expect(suppEarlyMetrics.earlyMinutes).toBe(35);
+
+    expect(
+      detectShiftMismatch({
+        scheduledShiftCode: "CBS",
+        scheduledShiftObj: daytimeSupp,
+        isScheduledDayOff: false,
+        timeIn: "07:35:00",
+        timeOut: "17:00:00",
+      })?.type
+    ).toBe("late_severe");
+
+    expect(
+      detectShiftMismatch({
+        scheduledShiftCode: "CBS",
+        scheduledShiftObj: daytimeSupp,
+        isScheduledDayOff: false,
+        timeIn: "07:00:00",
+        timeOut: "16:25:00",
+      })?.type
+    ).toBe("early_severe");
+
+    const suppPrePostOt = calculateUnifiedDayAttendance({
+      inTime: "06:00:00",
+      outTime: "18:00:00",
+      shift: daytimeSupp,
+    });
+    expect(suppPrePostOt.standardMinutes).toBe(600);
+    expect(suppPrePostOt.otMinutes).toBe(120);
+  });
+
+  it("tính đúng tăng ca trước ca + sau ca cho Ca đêm CD [22:00 - 06:00] (đi sớm 21:00 -> về 07:00 = 8h chuẩn + 2h OT)", () => {
+    const cdShiftWithPreOt: ShiftRuleConfig = {
+      code: "CD",
+      name: "Ca đêm",
+      pairingMode: "Vào đầu - Ra cuối",
+      firstHalfStart: "22:00:00",
+      firstHalfEnd: "02:00:00",
+      secondHalfStart: "02:00:00",
+      secondHalfEnd: "06:00:00",
+      otStartTimeAfterShift: "06:00:00",
+      allowLateMinutes: 5,
+      allowEarlyMinutes: 5,
+      breakTotalMinutes: 0,
+      minOtBeforeShift: 60,
+      minOtAfterShift: 30,
+      workHours: 8,
+      workCoefficient: 1,
+      attendanceUnitMinutes: 1,
+      otUnitMinutes: 1,
+    };
+
+    // Đơn cặp: 21:00 -> 07:00 (+1 ngày) => 8h chuẩn + 1h OT trước ca + 1h OT sau ca = +2h OT
+    const singlePair = calculateUnifiedDayAttendance({
+      inTime: "21:00:00",
+      outTime: "07:00:00",
+      shift: cdShiftWithPreOt,
+    });
+    expect(singlePair.standardMinutes).toBe(480);
+    expect(singlePair.otMinutes).toBe(120);
+    expect(singlePair.workHours).toBe(8);
+    expect(singlePair.otHours).toBe(2);
+    expect(singlePair.workDay).toBe(1);
+    expect(singlePair.lateMinutes).toBe(0);
+    expect(singlePair.earlyMinutes).toBe(0);
+
+    // Đa cặp ("Theo từng cặp vào ra"): 21:00 -> 07:00
+    const multiPair = calculateUnifiedDayAttendance({
+      inTime: "21:00:00",
+      outTime: "07:00:00",
+      pairs: [
+        { inTime: "21:00:00", outTime: "02:00:00" },
+        { inTime: "02:00:00", outTime: "07:00:00" },
+      ],
+      shift: { ...cdShiftWithPreOt, pairingMode: "Theo từng cặp vào ra" },
+    });
+    expect(multiPair.standardMinutes).toBe(480);
+    expect(multiPair.otMinutes).toBe(120);
+    expect(multiPair.otHours).toBe(2);
+    expect(multiPair.workDay).toBe(1);
+
+    // Đi sớm 30p (chưa đạt ngưỡng minOtBeforeShift = 60p) + về 07:00 -> chỉ tính +1h OT sau ca
+    const belowPreThreshold = calculateUnifiedDayAttendance({
+      inTime: "21:30:00",
+      outTime: "07:00:00",
+      shift: cdShiftWithPreOt,
+    });
+    expect(belowPreThreshold.otMinutes).toBe(60);
+    expect(belowPreThreshold.otHours).toBe(1);
+
+    // Ca ngày HC [07:30 - 17:00]: vào sớm 06:30 + về muộn 18:00 -> 8h chuẩn + 2h OT
+    const dayShiftPrePost = calculateUnifiedDayAttendance({
+      inTime: "06:30:00",
+      outTime: "18:00:00",
+      shift: { ...STANDARD_SHIFT, minOtBeforeShift: 60 },
+    });
+    expect(dayShiftPrePost.standardMinutes).toBe(480);
+    expect(dayShiftPrePost.otMinutes).toBe(120);
+    expect(dayShiftPrePost.otHours).toBe(2);
+
+    // Kiểm tra otStartTimeBeforeShift & otStartTimeAfterShift trên đủ 5 ca (C1, C2, HC tùy biến mốc trước, C3, CD)
+    const c1Metrics = calculateUnifiedDayAttendance({
+      inTime: "06:30:00",
+      outTime: "12:30:00",
+      shift: {
+        code: "C1",
+        firstHalfStart: "07:30:00",
+        firstHalfEnd: "09:30:00",
+        secondHalfStart: "09:30:00",
+        secondHalfEnd: "11:30:00",
+        otStartTimeBeforeShift: "07:30:00",
+        otStartTimeAfterShift: "11:30:00",
+        minOtBeforeShift: 60,
+        minOtAfterShift: 30,
+        breakTotalMinutes: 0,
+        workHours: 4,
+      },
+    });
+    expect(c1Metrics.standardMinutes).toBe(240);
+    expect(c1Metrics.otMinutes).toBe(120);
+
+    const c2Metrics = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "23:00:00",
+      shift: {
+        code: "C2",
+        firstHalfStart: "14:00:00",
+        firstHalfEnd: "18:00:00",
+        secondHalfStart: "18:00:00",
+        secondHalfEnd: "22:00:00",
+        otStartTimeBeforeShift: "14:00:00",
+        otStartTimeAfterShift: "22:00:00",
+        minOtBeforeShift: 60,
+        minOtAfterShift: 30,
+        breakTotalMinutes: 0,
+        workHours: 8,
+      },
+    });
+    expect(c2Metrics.standardMinutes).toBe(480);
+    expect(c2Metrics.otMinutes).toBe(120);
+
+    const c3MetricsPrePost = calculateUnifiedDayAttendance({
+      inTime: "17:00:00",
+      outTime: "03:30:00",
+      shift: {
+        code: "C3",
+        firstHalfStart: "18:00:00",
+        firstHalfEnd: "22:00:00",
+        secondHalfStart: "22:30:00",
+        secondHalfEnd: "02:30:00",
+        otStartTimeBeforeShift: "18:00:00",
+        otStartTimeAfterShift: "02:30:00",
+        minOtBeforeShift: 60,
+        minOtAfterShift: 30,
+        breakTotalMinutes: 30,
+        workHours: 8,
+      },
+    });
+    expect(c3MetricsPrePost.standardMinutes).toBe(480);
+    expect(c3MetricsPrePost.otMinutes).toBe(120);
+
+    // Mốc TG tính OT trước ca tùy chỉnh (HC vào ca 07:30 nhưng chỉ tính OT trước 07:00 -> đi 06:00 -> 18:00 = 1h trước + 1h sau = 120p OT)
+    const customBeforeThreshold = calculateUnifiedDayAttendance({
+      inTime: "06:00:00",
+      outTime: "18:00:00",
+      shift: {
+        ...STANDARD_SHIFT,
+        otStartTimeBeforeShift: "07:00:00",
+        otStartTimeAfterShift: "17:00:00",
+        minOtBeforeShift: 60,
+        minOtAfterShift: 30,
+      },
+    });
+    expect(customBeforeThreshold.otMinutes).toBe(120);
+    expect(customBeforeThreshold.otHours).toBe(2);
   });
 });

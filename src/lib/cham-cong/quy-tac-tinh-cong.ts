@@ -19,7 +19,9 @@ export interface ShiftRuleConfig {
   allowEarlyMinutes?: number;
   workHours?: number;
   workCoefficient?: number;
+  otStartTimeBeforeShift?: string;
   otStartTimeAfterShift?: string;
+  minOtBeforeShift?: number;
   minOtAfterShift?: number;
   singlePunchCounted?: boolean;
   attendanceUnitMinutes?: number;
@@ -108,6 +110,39 @@ export function doesEmployeeMatchPunch(
   if (empCode && pId && empCode === pId.toLowerCase()) return true;
   if (empAttCode && pAtt && empAttCode === pAtt) return true;
   if (empAttCode && pCode && empAttCode === pCode) return true;
+  return false;
+}
+
+/**
+ * Kiểm tra cặp (Vào -> Ra) có vắt qua nửa đêm không (bao gồm cả trường hợp
+ * 2 lượt quẹt được lưu trên cùng một ngày `date`, VD: Admin điều chỉnh ca đêm 22:00 -> 06:00).
+ */
+export function isOvernightOutAfterIn(params: {
+  inSec: number;
+  outSec: number;
+  inDate?: string | null;
+  outDate?: string | null;
+  isNightShiftContext?: boolean;
+}): boolean {
+  const { inSec, outSec, inDate, outDate, isNightShiftContext } = params;
+  if (inDate && outDate && outDate !== inDate) {
+    return true;
+  }
+  if (outSec >= inSec) {
+    return false;
+  }
+  // Ca đêm / ca tối bắt đầu chiều-tối (>= 16:00) và về sáng hôm sau (<= 12:00)
+  if (inSec >= 16 * 3600 && outSec <= 12 * 3600) {
+    return true;
+  }
+  // Ca ngày tăng ca xuyên qua nửa đêm (VD: 07:30 -> 01:30 hoặc 02:00 rạng sáng)
+  if (inSec >= 6 * 3600 && outSec <= 6 * 3600) {
+    return true;
+  }
+  // Ngữ cảnh ca đêm đã được xác định từ lịch trình / tham số
+  if (isNightShiftContext && outSec <= 14 * 3600) {
+    return true;
+  }
   return false;
 }
 
@@ -506,10 +541,13 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
         nextShiftStart === null || candMin <= nextShiftStart - 90 || nextSorted.length >= 2;
       const isPreDawnCheckout = isEarlyMorningWindow && isBeforeNextShiftOrHasMore;
 
+      const candidateIsExplicitOut = candidateOut.machine_status === "Ra";
       const singlePunchIsDayCheckout =
         !options?.isNightShift &&
         hasExplicitDayShift &&
         sortedDay.length === 1 &&
+        !candidateIsExplicitOut &&
+        (firstTodayMin < 20 * 60 || (nextShiftStart !== null && candMin >= nextShiftStart - 60)) &&
         inferSinglePunchRoleByShift({
           punchTime: firstToday.time,
           shift: options?.shift,
@@ -620,13 +658,35 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
 
   // CHẾ ĐỘ 2: THEO TỪNG CẶP VÀO RA (hỗ trợ multi-punch / ca gãy trong ngày)
   if (mode === "Theo từng cặp vào ra") {
-    const working = [...sortedDay];
+    let working = [...sortedDay];
+    if (!overnightOut && working.length >= 2) {
+      // Nếu cùng ngày có lượt "Ra" sáng/rạng sáng (<= 12:00) đứng trước lượt "Vào" chiều-tối (>= 16:00)
+      // (VD: Admin lưu 22:00 Vào và 06:00 Ra cùng date), xoay các lượt Ra buổi sáng xuống sau để ghép đúng Vào -> Ra qua đêm.
+      const firstEveningInIdx = working.findIndex((p) => {
+        const sec = parseTimeStrToSeconds(p.time) ?? 0;
+        return p.machine_status !== "Ra" && sec >= 16 * 3600;
+      });
+      const hasEarlierMorningIn = working.some((p, idx) => {
+        if (firstEveningInIdx < 0 || idx >= firstEveningInIdx) return false;
+        const sec = parseTimeStrToSeconds(p.time) ?? 0;
+        return p.machine_status === "Vào" || (p.machine_status !== "Ra" && sec < 12 * 3600);
+      });
+      if (firstEveningInIdx > 0 && !hasEarlierMorningIn) {
+        const leadingMorningOuts = working
+          .slice(0, firstEveningInIdx)
+          .filter((p) => (parseTimeStrToSeconds(p.time) ?? 0) <= 12 * 3600);
+        if (leadingMorningOuts.length === firstEveningInIdx) {
+          working = [...working.slice(firstEveningInIdx), ...leadingMorningOuts];
+        }
+      }
+    }
     if (overnightOut) working.push(overnightOut);
 
     const pairs: Array<{ inLog: T; outLog?: T }> = [];
     let pendingIn: T | null = null;
     let hasMissingIn = false;
     let firstOrphanOutBeforePair: T | undefined;
+    const isNightShiftHint = Boolean(options?.isNightShift);
 
     for (const punch of working) {
       const isOvernightOutPunch = Boolean(overnightOut && punch.id === overnightOut.id);
@@ -640,7 +700,15 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
         if (pendingIn) {
           const sIn = parseTimeStrToSeconds(pendingIn.time) ?? 0;
           const sOut = parseTimeStrToSeconds(punch.time) ?? 0;
-          const adjOut = punch.date !== pendingIn.date ? sOut + 86400 : sOut;
+          const adjOut = isOvernightOutAfterIn({
+            inSec: sIn,
+            outSec: sOut,
+            inDate: pendingIn.date,
+            outDate: punch.date,
+            isNightShiftContext: isNightShiftHint,
+          })
+            ? sOut + 86400
+            : sOut;
           if (adjOut - sIn >= 60) {
             pairs.push({ inLog: pendingIn, outLog: punch });
             pendingIn = null;
@@ -658,7 +726,15 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
         } else {
           const sIn = parseTimeStrToSeconds(pendingIn.time) ?? 0;
           const sOut = parseTimeStrToSeconds(punch.time) ?? 0;
-          const adjOut = punch.date !== pendingIn.date ? sOut + 86400 : sOut;
+          const adjOut = isOvernightOutAfterIn({
+            inSec: sIn,
+            outSec: sOut,
+            inDate: pendingIn.date,
+            outDate: punch.date,
+            isNightShiftContext: isNightShiftHint,
+          })
+            ? sOut + 86400
+            : sOut;
           if (adjOut - sIn >= 60) {
             pairs.push({ inLog: pendingIn, outLog: punch });
             pendingIn = null;
@@ -689,12 +765,31 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
 
   // CHẾ ĐỘ 3: LẦN ĐẦU TRONG NGÀY (chỉ lấy Vào đầu + Ra đầu hợp lệ cách >= dedupGap)
   if (mode === "Lần đầu trong ngày") {
+    const isNightShiftHint = Boolean(options?.isNightShift);
     const inLogs = sortedDay.filter((l) => l.machine_status === "Vào");
-    const firstIn = inLogs.length > 0 ? inLogs[0] : (sortedDay[0].machine_status !== "Ra" ? sortedDay[0] : undefined);
+    const eveningAutoIn =
+      inLogs.length === 0 &&
+      sortedDay.every((l) => l.machine_status !== "Ra") &&
+      sortedDay.find((l) => (parseTimeStrToSeconds(l.time) ?? 0) >= 16 * 3600);
+    const firstIn =
+      inLogs.length > 0
+        ? inLogs[0]
+        : eveningAutoIn &&
+          sortedDay.some(
+            (l) => l.id !== eveningAutoIn.id && (parseTimeStrToSeconds(l.time) ?? 0) <= 12 * 3600
+          )
+        ? eveningAutoIn
+        : sortedDay[0].machine_status !== "Ra"
+        ? sortedDay[0]
+        : undefined;
     const allOutPool = overnightOut ? [...sortedDay, overnightOut] : sortedDay;
-    const outLogs = allOutPool.filter(
+    const explicitOutLogs = allOutPool.filter(
       (l) => l.machine_status === "Ra" || (overnightOut && l.id === overnightOut.id)
     );
+    const outLogs =
+      explicitOutLogs.length > 0
+        ? explicitOutLogs
+        : allOutPool.filter((l) => firstIn && l.id !== firstIn.id);
 
     if (!firstIn) {
       const onlyOut = outLogs[0] || sortedDay[0];
@@ -712,7 +807,15 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     const firstValidOut = outLogs.find((o) => {
       if (o.id === firstIn.id) return false;
       const sOut = parseTimeStrToSeconds(o.time) ?? 0;
-      const adj = o.date !== firstIn.date ? sOut + 86400 : sOut;
+      const adj = isOvernightOutAfterIn({
+        inSec: sIn,
+        outSec: sOut,
+        inDate: firstIn.date,
+        outDate: o.date,
+        isNightShiftContext: isNightShiftHint,
+      })
+        ? sOut + 86400
+        : sOut;
       return adj - sIn >= dedupGap;
     }) || (allOutPool.length >= 2 && allOutPool[1].id !== firstIn.id && Math.abs((parseTimeStrToSeconds(allOutPool[1].time) ?? 0) - sIn) >= dedupGap ? allOutPool[1] : undefined);
 
@@ -727,6 +830,7 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
   }
 
   // CHẾ ĐỘ 1 (MẶC ĐỊNH): VÀO ĐẦU - RA CUỐI
+  const isNightShiftHint = Boolean(options?.isNightShift);
   const inLogs = sortedDay.filter((l) => l.machine_status === "Vào");
   const outLogs = sortedDay.filter((l) => l.machine_status === "Ra");
 
@@ -742,11 +846,21 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
     };
   }
 
-  const firstIn = inLogs.length > 0 ? inLogs[0] : sortedDay[0];
+  const eveningAutoIn =
+    inLogs.length === 0 &&
+    outLogs.length === 0 &&
+    sortedDay.find((l) => (parseTimeStrToSeconds(l.time) ?? 0) >= 16 * 3600);
+  const morningAutoOut =
+    eveningAutoIn &&
+    sortedDay.find((l) => l.id !== eveningAutoIn.id && (parseTimeStrToSeconds(l.time) ?? 0) <= 12 * 3600);
+
+  const firstIn = inLogs.length > 0 ? inLogs[0] : (morningAutoOut ? eveningAutoIn! : sortedDay[0]);
   let lastOut: T | undefined = overnightOut
     ? overnightOut
     : outLogs.length > 0
     ? outLogs[outLogs.length - 1]
+    : morningAutoOut
+    ? morningAutoOut
     : undefined;
 
   if (!lastOut && sortedDay.length > 1) {
@@ -759,7 +873,15 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
   if (lastOut && lastOut.id !== firstIn.id) {
     const sIn = parseTimeStrToSeconds(firstIn.time) ?? 0;
     const sOut = parseTimeStrToSeconds(lastOut.time) ?? 0;
-    const adjOut = lastOut.date !== firstIn.date ? sOut + 86400 : sOut;
+    const adjOut = isOvernightOutAfterIn({
+      inSec: sIn,
+      outSec: sOut,
+      inDate: firstIn.date,
+      outDate: lastOut.date,
+      isNightShiftContext: isNightShiftHint,
+    })
+      ? sOut + 86400
+      : sOut;
     if (adjOut - sIn < dedupGap) {
       lastOut = undefined;
     }
@@ -860,11 +982,21 @@ export function calculateUnifiedDayAttendance(params: {
     ? Math.max(shift.workCoefficient || 1.0, 2.0)
     : shift.workCoefficient || 1.0;
 
+  let otBeforeStartMins = parseTimeStrToMinutes(shift.otStartTimeBeforeShift) ?? shiftStartMins;
+  if (otBeforeStartMins > shiftStartMins && otBeforeStartMins >= 12 * 60 && shiftStartMins < 12 * 60) {
+    otBeforeStartMins -= 24 * 60;
+  }
   let otStartMins = parseTimeStrToMinutes(shift.otStartTimeAfterShift) ?? shiftEndMins;
   if (shiftEndMins > 24 * 60 && otStartMins < shiftStartMins) {
     otStartMins += 24 * 60;
   }
+  const minOtBeforeShift = shift.minOtBeforeShift ?? 60;
   const minOtAfterShift = shift.minOtAfterShift ?? 30;
+  const computeSegmentMinutes = (segStart: number, segEnd: number): number => {
+    if (segEnd <= segStart) return 0;
+    const segBreak = computeApplicableBreakMinutes(segStart, segEnd, shift);
+    return Math.max(0, segEnd - segStart - segBreak);
+  };
 
   const validCompletePairs = (params.pairs || []).filter((p) => Boolean(p.inTime && p.outTime));
   const hasMultiPairs = validCompletePairs.length > 1;
@@ -1212,36 +1344,78 @@ export function calculateUnifiedDayAttendance(params: {
   let isUnscheduledOt = false;
 
   if (hasMultiPairs) {
-    let accumulatedMins = 0;
-    validCompletePairs.forEach((pair, idx) => {
-      const pInRaw = parseTimeStrToMinutes(pair.inTime) ?? 0;
-      const pOutRaw = parseTimeStrToMinutes(pair.outTime) ?? 0;
-      const pIn = normalizeOvernightMinute(pInRaw, shiftStartMins, shiftEndMins);
-      let pOut = normalizeOvernightMinute(pOutRaw, shiftStartMins, shiftEndMins);
-      if (pOut < pIn) pOut += 24 * 60;
+    const enableUnscheduledOt = params.enableUnscheduledOt !== false;
+    const nightShiftEndBase = shiftEndMins > 24 * 60 ? shiftEndMins - 24 * 60 : shiftEndMins;
+    const allPairsDaytimeWhileNightShift =
+      enableUnscheduledOt &&
+      shiftEndMins > 24 * 60 &&
+      validCompletePairs.every((p) => {
+        const i = parseTimeStrToMinutes(p.inTime) ?? 0;
+        const o = parseTimeStrToMinutes(p.outTime) ?? 0;
+        return i >= nightShiftEndBase && o >= i && o <= shiftStartMins - 150;
+      });
 
-      const pairBreak = computeApplicableBreakMinutes(pIn, pOut, shift);
-      accumulatedMins += Math.max(0, pOut - pIn - pairBreak);
+    if (allPairsDaytimeWhileNightShift) {
+      let accumulatedOtMins = 0;
+      validCompletePairs.forEach((pair) => {
+        const pIn = parseTimeStrToMinutes(pair.inTime) ?? 0;
+        const pOut = parseTimeStrToMinutes(pair.outTime) ?? 0;
+        const pairBreak = computeApplicableBreakMinutes(pIn, pOut, shift);
+        accumulatedOtMins += Math.max(0, pOut - pIn - pairBreak);
+      });
+      isUnscheduledOt = true;
+      otMinutes = accumulatedOtMins;
+      standardMinutes = 0;
+    } else {
+      let accumulatedMins = 0;
+      let rawBeforeOtFromPairs = 0;
+      let rawAfterOtFromPairs = 0;
+      validCompletePairs.forEach((pair, idx) => {
+        const pInRaw = parseTimeStrToMinutes(pair.inTime) ?? 0;
+        const pOutRaw = parseTimeStrToMinutes(pair.outTime) ?? 0;
+        const pIn = normalizeOvernightMinute(pInRaw, shiftStartMins, shiftEndMins);
+        let pOut = normalizeOvernightMinute(pOutRaw, shiftStartMins, shiftEndMins);
+        if (pOut < pIn) pOut += 24 * 60;
 
-      if (idx === 0 && !isDayOff && !isHoliday && pIn > effectiveShiftStartMins + allowLateMins) {
-        lateMinutes = pIn - effectiveShiftStartMins;
-      }
-      if (idx === validCompletePairs.length - 1) {
-        if (!isDayOff && !isHoliday && !shift.allowOutNoDeduction && pOut < effectiveShiftEndMins - allowEarlyMins) {
-          earlyMinutes = effectiveShiftEndMins - pOut;
+        accumulatedMins += computeSegmentMinutes(pIn, pOut);
+
+        if (idx === 0 && !isDayOff && !isHoliday && pIn > effectiveShiftStartMins + allowLateMins) {
+          lateMinutes = pIn - effectiveShiftStartMins;
         }
-        if (pOut >= otStartMins + minOtAfterShift) {
-          otMinutes = pOut - otStartMins;
+        if (idx === validCompletePairs.length - 1) {
+          if (!isDayOff && !isHoliday && !shift.allowOutNoDeduction && pOut < effectiveShiftEndMins - allowEarlyMins) {
+            earlyMinutes = effectiveShiftEndMins - pOut;
+          }
         }
-      }
-    });
-    standardMinutes = Math.max(0, accumulatedMins - otMinutes);
+        // Tính chính xác thời gian làm thêm trước ca (trước mốc otBeforeStartMins) và sau ca (sau mốc otStartMins)
+        rawBeforeOtFromPairs += computeSegmentMinutes(pIn, Math.min(pOut, otBeforeStartMins));
+        rawAfterOtFromPairs += computeSegmentMinutes(Math.max(pIn, otStartMins), pOut);
+      });
+      const beforeOt = rawBeforeOtFromPairs >= minOtBeforeShift ? rawBeforeOtFromPairs : 0;
+      const afterOt = rawAfterOtFromPairs >= minOtAfterShift ? rawAfterOtFromPairs : 0;
+      otMinutes = beforeOt + afterOt;
+      standardMinutes = Math.max(0, accumulatedMins - otMinutes);
+    }
   } else {
-    const inM = normalizeOvernightMinute(inMOrigin as number, shiftStartMins, shiftEndMins);
-    let outM = normalizeOvernightMinute(outMOrigin as number, shiftStartMins, shiftEndMins);
+    const enableUnscheduledOt = params.enableUnscheduledOt !== false;
+    const nightShiftEndBase = shiftEndMins > 24 * 60 ? shiftEndMins - 24 * 60 : shiftEndMins;
+    const isDaytimeOnNightShift =
+      enableUnscheduledOt &&
+      shiftEndMins > 24 * 60 &&
+      inMOrigin !== null &&
+      outMOrigin !== null &&
+      inMOrigin >= nightShiftEndBase &&
+      outMOrigin >= inMOrigin &&
+      outMOrigin <= shiftStartMins - 150;
+
+    const inM = isDaytimeOnNightShift
+      ? (inMOrigin as number)
+      : normalizeOvernightMinute(inMOrigin as number, shiftStartMins, shiftEndMins);
+    let outM = isDaytimeOnNightShift
+      ? (outMOrigin as number)
+      : normalizeOvernightMinute(outMOrigin as number, shiftStartMins, shiftEndMins);
     if (outM < inM) outM += 24 * 60;
 
-    const enableUnscheduledOt = params.enableUnscheduledOt !== false;
     isUnscheduledOt =
       enableUnscheduledOt &&
       (inM >= shiftEndMins + 150 || outM <= shiftStartMins - 150);
@@ -1251,8 +1425,7 @@ export function calculateUnifiedDayAttendance(params: {
       otMinutes = Math.max(0, outM - inM - pairBreak);
       standardMinutes = 0;
     } else {
-      const pairBreak = computeApplicableBreakMinutes(inM, outM, shift);
-      const rawElapsed = Math.max(0, outM - inM - pairBreak);
+      const rawElapsed = computeSegmentMinutes(inM, outM);
 
       if (!isDayOff && !isHoliday) {
         if (inM > effectiveShiftStartMins + allowLateMins) {
@@ -1263,9 +1436,12 @@ export function calculateUnifiedDayAttendance(params: {
         }
       }
 
-      if (outM >= otStartMins + minOtAfterShift) {
-        otMinutes = outM - otStartMins;
-      }
+      // Tính làm thêm trước ca (>= minOtBeforeShift) và sau ca (>= minOtAfterShift) để không gộp nhầm vào giờ chuẩn
+      const rawBeforeOt = computeSegmentMinutes(inM, Math.min(outM, otBeforeStartMins));
+      const rawAfterOt = computeSegmentMinutes(Math.max(inM, otStartMins), outM);
+      const beforeOt = rawBeforeOt >= minOtBeforeShift ? rawBeforeOt : 0;
+      const afterOt = rawAfterOt >= minOtAfterShift ? rawAfterOt : 0;
+      otMinutes = beforeOt + afterOt;
       standardMinutes = Math.max(0, rawElapsed - otMinutes);
     }
   }

@@ -1,6 +1,20 @@
 // src/lib/services/shift-resolver-service.ts
 // Thuật toán nhận diện ca làm việc thông minh (Smart Shift Auto-Detection)
 // Tương thích chuẩn hệ thống Wise Eye / TAS-ERP
+import Decimal from "decimal.js";
+
+export interface SupplementalShiftConfig {
+  id: string;
+  employeeId: string;
+  employeeCode?: string;
+  employeeName?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  shiftCode?: string;
+  shiftName?: string;
+  note?: string;
+}
 
 export interface ShiftInfo {
   id: string;
@@ -20,7 +34,9 @@ export interface ShiftInfo {
   workHours?: number;
   workCoefficient?: number;
   workType?: string;
+  otStartTimeBeforeShift?: string;
   otStartTimeAfterShift?: string;
+  minOtBeforeShift?: number;
   minOtAfterShift?: number;
   singlePunchCounted?: boolean;
   pairingMode?: string;
@@ -81,7 +97,9 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     breakTotalMinutes: 0,
     workHours: 8.0,
     workCoefficient: 1.0,
+    otStartTimeBeforeShift: "06:00:00",
     otStartTimeAfterShift: "14:00:00",
+    minOtBeforeShift: 60,
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -102,7 +120,9 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     breakTotalMinutes: 60,
     workHours: 8.0,
     workCoefficient: 1.0,
+    otStartTimeBeforeShift: "07:30:00",
     otStartTimeAfterShift: "17:00:00",
+    minOtBeforeShift: 60,
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -123,7 +143,9 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     breakTotalMinutes: 0,
     workHours: 8.0,
     workCoefficient: 1.0,
+    otStartTimeBeforeShift: "14:00:00",
     otStartTimeAfterShift: "22:00:00",
+    minOtBeforeShift: 60,
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -144,7 +166,9 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     breakTotalMinutes: 30,
     workHours: 8.0,
     workCoefficient: 1.0,
+    otStartTimeBeforeShift: "18:00:00",
     otStartTimeAfterShift: "02:30:00",
+    minOtBeforeShift: 60,
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -165,7 +189,9 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     breakTotalMinutes: 0,
     workHours: 8.0,
     workCoefficient: 1.0,
+    otStartTimeBeforeShift: "22:00:00",
     otStartTimeAfterShift: "06:00:00",
+    minOtBeforeShift: 60,
     minOtAfterShift: 30,
     singlePunchCounted: true,
   },
@@ -176,6 +202,88 @@ export function parseTimeToMinutes(t?: string | null): number | null {
   const parts = t.trim().split(":").map(Number);
   if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
   return parts[0] * 60 + parts[1];
+}
+
+function formatMinutesAsTime(mins: number): string {
+  const norm = ((mins % (24 * 60)) + 24 * 60) % (24 * 60);
+  const h = Math.floor(norm / 60);
+  const m = norm % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
+}
+
+function formatDateObjToKey(dateObj: Date): string {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Kiểm tra một mốc thời gian (HH:mm hoặc HH:mm:ss) có nằm trong khung giờ Ca bổ sung
+ * đã tùy chỉnh trước hay không (bao gồm biên độ +-60 phút hỗ trợ vào sớm/ra trễ nhẹ và ca qua đêm).
+ */
+export function isTimeWithinSupplementalWindow(
+  timeStr?: string | null,
+  startTime?: string | null,
+  endTime?: string | null,
+  bufferMinutes: number = 60
+): boolean {
+  const tM0 = parseTimeToMinutes(timeStr);
+  const sM = parseTimeToMinutes(startTime);
+  const eM0 = parseTimeToMinutes(endTime);
+  if (tM0 === null || sM === null || eM0 === null) return false;
+
+  const isOvernight = eM0 <= sM;
+  const eM = isOvernight ? eM0 + 24 * 60 : eM0;
+  let tM = tM0;
+  if (isOvernight && tM < sM - bufferMinutes) {
+    tM += 24 * 60;
+  }
+  return tM >= sM - bufferMinutes && tM <= eM + bufferMinutes;
+}
+
+/**
+ * Tạo ShiftInfo động từ cấu hình Ca bổ sung cho nhân viên.
+ */
+export function buildSupplementalShiftInfo(override: SupplementalShiftConfig): ShiftInfo {
+  const norm = (t: string, fallback: string) => {
+    const tr = (t || fallback).trim();
+    return tr.length === 5 ? `${tr}:00` : tr;
+  };
+  const startStr = norm(override.startTime, "08:00:00");
+  const endStr = norm(override.endTime, "17:00:00");
+  const sM = parseTimeToMinutes(startStr) ?? 8 * 60;
+  let eM = parseTimeToMinutes(endStr) ?? 17 * 60;
+  if (eM <= sM) eM += 24 * 60;
+
+  const durationMins = Math.max(30, eM - sM);
+  const midStr = formatMinutesAsTime(Math.round((sM + eM) / 2));
+  const workHours = new Decimal(durationMins).dividedBy(60).toDecimalPlaces(2).toNumber();
+
+  return {
+    id: override.id || `shift-cbs-${override.date}`,
+    code: override.shiftCode || "CBS",
+    name: override.shiftName || "Ca bổ sung",
+    category: "WORK",
+    shiftType: "Ca bổ sung",
+    firstHalfStart: startStr,
+    firstHalfEnd: midStr,
+    secondHalfStart: midStr,
+    secondHalfEnd: endStr,
+    detectStart: formatMinutesAsTime(sM - 60),
+    detectEnd: formatMinutesAsTime(eM + 60),
+    allowLateMinutes: 5,
+    allowEarlyMinutes: 5,
+    breakTotalMinutes: 0,
+    workHours,
+    workCoefficient: 1.0,
+    otStartTimeBeforeShift: startStr,
+    otStartTimeAfterShift: endStr,
+    minOtBeforeShift: 60,
+    minOtAfterShift: 30,
+    singlePunchCounted: true,
+    pairingMode: "Vào đầu - Ra cuối",
+  };
 }
 
 /**
@@ -325,16 +433,29 @@ export function detectShiftMismatch({
   let sEndM = parseTimeToMinutes(s.secondHalfEnd) ?? 1020;
   if (sEndM < sStartM) sEndM += 24 * 60; // Ca đêm
 
-  const inM = parseTimeToMinutes(timeIn);
+  let inM = parseTimeToMinutes(timeIn);
   let outM = parseTimeToMinutes(timeOut);
+  const isDaytimeOnNightShift =
+    sEndM > 24 * 60 &&
+    inM !== null &&
+    outM !== null &&
+    inM >= sEndM - 24 * 60 &&
+    outM >= inM &&
+    outM <= sStartM - 150;
+  if (!isDaytimeOnNightShift && sEndM > 24 * 60) {
+    const nightCutoff = Math.min(12 * 60, sStartM - 120);
+    if (inM !== null && inM < nightCutoff) inM += 24 * 60;
+    if (outM !== null && outM < nightCutoff) outM += 24 * 60;
+  }
   if (inM !== null && outM !== null && outM < inM) outM += 24 * 60;
 
   const scheduledRange = `${s.firstHalfStart.slice(0, 5)} - ${s.secondHalfEnd.slice(0, 5)}`;
   const actualRange = `${timeIn || "--:--"} - ${timeOut || "--:--"}`;
 
-  // 2. Kiểm tra lệch ca làm hoàn toàn (Wrong Shift)
+  // 2. Kiểm tra lệch ca làm hoàn toàn (Wrong Shift) — Bỏ qua nếu là Ca bổ sung (CBS),
+  //    còn thiếu punch / đi muộn / về sớm vẫn áp dụng giống các ca làm việc chuẩn khác.
   const bestMatched = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
-  if (bestMatched.code !== scheduledShiftCode) {
+  if (scheduledShiftCode !== "CBS" && bestMatched.code !== scheduledShiftCode) {
     const bStartM = parseTimeToMinutes(bestMatched.firstHalfStart) ?? 480;
     if (inM !== null) {
       const diffWithSched = Math.abs(inM - sStartM);
@@ -483,20 +604,26 @@ export function detectShiftMismatch({
  */
 export function resolveEmployeeShift({
   empId,
+  employeeCode,
   dateObj,
+  dateStr,
   timeIn,
   timeOut,
   assignments = [],
   schedules = [],
   shifts = DEFAULT_WORK_SHIFTS,
+  supplementalShifts = [],
 }: {
   empId: string;
+  employeeCode?: string | null;
   dateObj: Date;
+  dateStr?: string;
   timeIn?: string | null;
   timeOut?: string | null;
   assignments?: AssignmentInfo[];
   schedules?: ScheduleInfo[];
   shifts?: ShiftInfo[];
+  supplementalShifts?: SupplementalShiftConfig[];
 }): {
   shiftCode: string;
   shiftObj: ShiftInfo;
@@ -506,8 +633,42 @@ export function resolveEmployeeShift({
   scheduledShiftCode: string;
   scheduledShiftObj: ShiftInfo;
   isScheduledDayOff: boolean;
+  isSupplementalShift?: boolean;
   mismatchError: ShiftMismatchError | null;
 } {
+  const targetDateKey = dateStr || formatDateObjToKey(dateObj);
+  const empCodeLower = (employeeCode || "").trim().toLowerCase();
+  const matchedSupp = supplementalShifts.find(
+    (s) =>
+      s.date === targetDateKey &&
+      (s.employeeId === empId ||
+        (empCodeLower && s.employeeCode && s.employeeCode.trim().toLowerCase() === empCodeLower))
+  );
+
+  if (matchedSupp) {
+    const suppShiftObj = buildSupplementalShiftInfo(matchedSupp);
+    const mismatchError = detectShiftMismatch({
+      scheduledShiftCode: suppShiftObj.code,
+      scheduledShiftObj: suppShiftObj,
+      isScheduledDayOff: false,
+      timeIn,
+      timeOut,
+      candidateShifts: [suppShiftObj],
+    });
+    return {
+      shiftCode: suppShiftObj.code,
+      shiftObj: suppShiftObj,
+      isDayOff: false,
+      isPreScheduled: true,
+      scheduleName: `Ca bổ sung (${suppShiftObj.firstHalfStart.slice(0, 5)} - ${suppShiftObj.secondHalfEnd.slice(0, 5)})`,
+      scheduledShiftCode: suppShiftObj.code,
+      scheduledShiftObj: suppShiftObj,
+      isScheduledDayOff: false,
+      isSupplementalShift: true,
+      mismatchError,
+    };
+  }
+
   const dayIdx = dateObj.getDay(); // 0 = CN, 1 = T2, 2 = T3, 3 = T4, 4 = T5, 5 = T6, 6 = T7
   const empAssign = assignments.find((a) => a.employeeId === empId);
   const empSchedule = schedules.find((s) => s.id === empAssign?.scheduleId) || schedules[0];

@@ -145,8 +145,13 @@ export function calculateAllowances(
   options?: AllowanceCalculationOptions
 ): AllowanceSummaryResult {
   // Chuẩn hóa đầu vào về dạng Array
-  const normalizedItems: { code: string; amount: number; customName?: string }[] = Array.isArray(allowances)
-    ? allowances.map((a) => ({ code: a.code, amount: Math.max(0, Number(a.amount) || 0), customName: a.customName }))
+  const normalizedItems: { code: string; amount: number; customName?: string; customNote?: string }[] = Array.isArray(allowances)
+    ? allowances.map((a) => ({
+        code: a.code,
+        amount: Math.max(0, Number(a.amount) || 0),
+        customName: a.customName,
+        customNote: a.note,
+      }))
     : Object.entries(allowances).map(([code, amount]) => ({
         code,
         amount: Math.max(0, Number(amount) || 0),
@@ -225,7 +230,7 @@ export function calculateAllowances(
       // Nhóm chịu thuế nhưng KHÔNG đóng BHXH (Chuyên cần, Nuôi con nhỏ, Khác)
       taxableD = amtD;
       insuranceD = new Decimal(0);
-      note = "Chịu thuế TNCN 100%, không tính đóng BHXH.";
+      note = item.customNote || "Chịu thuế TNCN 100%, không tính đóng BHXH.";
     }
 
     totalAmountD = totalAmountD.plus(amtD);
@@ -447,4 +452,66 @@ export function isManagerOrAbove(
 
   return false;
 }
+
+export const ATTENDANCE_LATE_PENALTY_PER_TIME = 50_000;
+export const ATTENDANCE_UNEXCUSED_ABSENCE_PENALTY = 100_000;
+
+export interface AttendanceAllowanceDeductionInput {
+  baseAmount: number;
+  lateCount?: number;
+  unexcusedAbsenceDays?: number;
+  latePenaltyPerTime?: number;
+  absencePenaltyPerDay?: number;
+}
+
+export interface AttendanceAllowanceDeductionResult {
+  baseAmount: number;
+  finalAmount: number;
+  deductionAmount: number;
+  latePenalty: number;
+  absencePenalty: number;
+  lateCount: number;
+  unexcusedAbsenceDays: number;
+  deductionNote: string;
+}
+
+/**
+ * Tính phụ cấp chuyên cần sau khi trừ mức phạt cố định cho chấm công muộn và nghỉ không phép (Decimal.js 100%).
+ * Mặc định: trừ 50.000 đ/lần đi muộn và 100.000 đ/ngày nghỉ không phép, tối đa bằng mức phụ cấp chuyên cần.
+ */
+export function calculateAttendanceAllowanceAfterDeduction(
+  input: AttendanceAllowanceDeductionInput
+): AttendanceAllowanceDeductionResult {
+  const baseD = new Decimal(Math.max(0, input.baseAmount || 0)).round();
+  const safeLateCount = Math.max(0, Math.floor(input.lateCount || 0));
+  const safeAbsenceDays = Math.max(0, input.unexcusedAbsenceDays || 0);
+  const lateRateD = new Decimal(Math.max(0, input.latePenaltyPerTime ?? ATTENDANCE_LATE_PENALTY_PER_TIME));
+  const absenceRateD = new Decimal(Math.max(0, input.absencePenaltyPerDay ?? ATTENDANCE_UNEXCUSED_ABSENCE_PENALTY));
+
+  const rawLatePenaltyD = new Decimal(safeLateCount).times(lateRateD).round();
+  const rawAbsencePenaltyD = new Decimal(safeAbsenceDays).times(absenceRateD).round();
+  const totalDeductionD = Decimal.min(baseD, rawLatePenaltyD.plus(rawAbsencePenaltyD)).round();
+  const finalAmountD = Decimal.max(0, baseD.minus(totalDeductionD)).round();
+
+  const reasons: string[] = [];
+  if (safeLateCount > 0) reasons.push(`Đi muộn ${safeLateCount} lần`);
+  if (safeAbsenceDays > 0) reasons.push(`Vắng không phép ${safeAbsenceDays} ngày`);
+
+  const deductionNote =
+    totalDeductionD.greaterThan(0) && reasons.length > 0
+      ? `Đã trừ ${totalDeductionD.toNumber().toLocaleString("vi-VN")} đ (${reasons.join(", ")}) • Chịu thuế TNCN 100%.`
+      : "Chịu thuế TNCN 100%, không tính đóng BHXH.";
+
+  return {
+    baseAmount: baseD.toNumber(),
+    finalAmount: finalAmountD.toNumber(),
+    deductionAmount: totalDeductionD.toNumber(),
+    latePenalty: rawLatePenaltyD.toNumber(),
+    absencePenalty: rawAbsencePenaltyD.toNumber(),
+    lateCount: safeLateCount,
+    unexcusedAbsenceDays: safeAbsenceDays,
+    deductionNote,
+  };
+}
+
 

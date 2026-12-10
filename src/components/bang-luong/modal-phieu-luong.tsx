@@ -407,7 +407,15 @@ export default function PayrollPayslipModal({
                             </div>
 
                             <div className="flex items-center justify-between pl-5 mt-1 text-[10px]">
-                              {isInsurance ? (
+                              {item.code === "ATTENDANCE" && (employee.attendanceDeductionAmount || 0) > 0 ? (
+                                <span className="text-[9px] text-rose-600 dark:text-rose-400 font-medium">
+                                  Trừ {formatVND(employee.attendanceDeductionAmount || 0)}
+                                  {` (${[
+                                    (employee.lateCount || 0) > 0 ? `Muộn ${employee.lateCount}l` : "",
+                                    (employee.unexcusedAbsenceDays || 0) > 0 ? `Vắng KP ${employee.unexcusedAbsenceDays}d` : "",
+                                  ].filter(Boolean).join(", ")})`}
+                                </span>
+                              ) : isInsurance ? (
                                 <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                                   Đóng BHXH
                                 </span>

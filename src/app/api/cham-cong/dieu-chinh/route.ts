@@ -106,12 +106,13 @@ export async function POST(request: Request) {
       }
     }
 
-    const targetMonth = (targetAdj.date || "").slice(0, 7);
-    if (/^\d{4}-\d{2}$/.test(targetMonth)) {
-      const lockState = await isPeriodLockedInSql(targetMonth);
+    const targetDate = (targetAdj.date || "").trim();
+    const targetMonth = targetDate.slice(0, 7);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || /^\d{4}-\d{2}$/.test(targetMonth)) {
+      const lockState = await isPeriodLockedInSql(/^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : targetMonth);
       if (lockState.locked) {
         return NextResponse.json(
-          { success: false, message: lockState.reason || `Kỳ chấm công tháng ${targetMonth} đã khóa, không thể duyệt đơn giải trình.` },
+          { success: false, message: lockState.reason || `Ngày/kỳ chấm công ${targetDate || targetMonth} đã khóa, không thể duyệt đơn giải trình.` },
           { status: 423 }
         );
       }

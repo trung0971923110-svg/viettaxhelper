@@ -309,6 +309,10 @@ export function calculateEmployeePayroll(
     isNegativeTakeHome,
     clawbackAmount,
 
+    lateCount: raw.lateCount,
+    unexcusedAbsenceDays: raw.unexcusedAbsenceDays,
+    attendanceDeductionAmount: raw.attendanceDeductionAmount,
+
     bankAccountNumber: raw.bankAccountNumber,
     bankName: raw.bankName,
     note: raw.note,

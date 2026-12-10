@@ -318,6 +318,7 @@ export interface ErpShift {
   secondHalfStart: string;
   secondHalfEnd: string;
   secondHalfMinutes: number;
+  otStartTimeBeforeShift?: string;
   otStartTimeAfterShift: string;
   detectStart: string;
   detectEnd: string;
@@ -373,6 +374,21 @@ export interface ErpScheduleAssignment {
   scheduleId: string;
   scheduleName: string;
   effectiveDate: string;
+}
+
+export interface SupplementalShiftOverride {
+  id: string;
+  employeeId: string;
+  employeeCode?: string;
+  employeeName?: string;
+  date: string;       // YYYY-MM-DD
+  startTime: string;  // HH:mm:ss
+  endTime: string;    // HH:mm:ss
+  shiftCode?: string; // Mặc định "CBS"
+  shiftName?: string; // Mặc định "Ca bổ sung"
+  note?: string;
+  createdBy?: string;
+  updatedAt?: string;
 }
 
 // -------------------------------------------------------------
