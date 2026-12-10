@@ -41,6 +41,7 @@ import {
 } from "@/lib/tien-ich/thoi-gian-vn";
 import {
   calculateUnifiedDayAttendance,
+  classifySinglePunchHalfOnSplitShift,
   inferSinglePunchRoleByShift,
   pairPunchesForDay,
   parseTimeStrToSeconds,
@@ -852,6 +853,17 @@ async function executeAttendancePunchCore({
       }
     }
 
+    const targetApprovedLeave = overnightEval.isOvernightCheckoutForYesterday
+      ? matchesEmployeeLeave(yesterdayStr)
+      : todayApprovedLeave;
+    const targetApprovedLeaveArg = targetApprovedLeave
+      ? {
+          workWeight: targetApprovedLeave.session === "Buổi sáng" || targetApprovedLeave.session === "Buổi chiều" ? 0.5 : 1.0,
+          isPaidLeave: targetApprovedLeave.is_paid_leave !== false,
+          session: targetApprovedLeave.session,
+        }
+      : null;
+
     const { shiftCode, shiftObj } = resolveEmployeeShift({
       empId: employee.id,
       employeeCode: employee.employee_code,
@@ -863,18 +875,9 @@ async function executeAttendancePunchCore({
       schedules: dynamicSchedules,
       assignments: dynamicAssignments,
       supplementalShifts,
+      missedMorningOutTime: missedMorningOutTimeForMetrics,
+      approvedLeave: targetApprovedLeaveArg,
     });
-
-    const targetApprovedLeave = overnightEval.isOvernightCheckoutForYesterday
-      ? matchesEmployeeLeave(yesterdayStr)
-      : todayApprovedLeave;
-    const targetApprovedLeaveArg = targetApprovedLeave
-      ? {
-          workWeight: targetApprovedLeave.session === "Buổi sáng" || targetApprovedLeave.session === "Buổi chiều" ? 0.5 : 1.0,
-          isPaidLeave: targetApprovedLeave.is_paid_leave !== false,
-          session: targetApprovedLeave.session,
-        }
-      : null;
 
     const metrics = calculateUnifiedDayAttendance({
       inTime: punchTimeIn,
@@ -896,11 +899,24 @@ async function executeAttendancePunchCore({
     const earlyMinutes = metrics.earlyMinutes;
     const otHours = metrics.otHours;
 
+    const singleSplitHalf = classifySinglePunchHalfOnSplitShift({
+      inTime: punchTimeIn,
+      outTime: punchTimeOut,
+      shift: shiftObj,
+      approvedLeaveSession: targetApprovedLeaveArg?.isPaidLeave ? targetApprovedLeaveArg.session : null,
+    });
+
     if (isCheckInScan) {
       scanType = "CHECK_IN";
       machineStatus = "Vào";
       if (isMissedMiddayOut) {
         statusText = `Vào lượt 2 (Thiếu giờ Ra trưa - ${shiftObj.name} [${shiftCode}])`;
+      } else if (singleSplitHalf?.kind === "afternoon_in") {
+        statusText =
+          lateMinutes > 0
+            ? `Vào lượt 2 (Đi muộn ${lateMinutes}p • Sáng nghỉ KL - ${shiftObj.name} [${shiftCode}])`
+            : `Vào lượt 2 (${shiftObj.name} [${shiftCode}] • Sáng nghỉ KL)`;
+        statusType = lateMinutes > 0 ? "late" : "on_time";
       } else if (isMultiPairMode && multiPairIndex > 1) {
         statusText = `Vào lượt ${multiPairIndex} (${shiftObj.name} [${shiftCode}])`;
       } else if (lateMinutes > 0) {
@@ -910,7 +926,13 @@ async function executeAttendancePunchCore({
     } else {
       scanType = "CHECK_OUT";
       machineStatus = "Ra";
-      if (isMissingMorningCheckIn) {
+      if (isMissingMorningCheckIn && singleSplitHalf?.kind === "morning_out") {
+        statusText =
+          earlyMinutes > 0
+            ? `Về sớm ${earlyMinutes}p • Quên chấm sáng (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`
+            : `Ra ca sáng • Quên chấm sáng (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`;
+        statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
+      } else if (isMissingMorningCheckIn) {
         statusText =
           earlyMinutes > 0
             ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào (${shiftObj.name} [${shiftCode}])`

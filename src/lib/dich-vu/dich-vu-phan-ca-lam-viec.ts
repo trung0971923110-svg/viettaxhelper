@@ -286,22 +286,83 @@ export function buildSupplementalShiftInfo(override: SupplementalShiftConfig): S
   };
 }
 
+export interface HalfDayLeaveContext {
+  session?: string | null;
+  workWeight?: number | null;
+  isPaidLeave?: boolean | null;
+}
+
+function getEffectiveShiftWindowForLeave(
+  shift: ShiftInfo,
+  approvedLeaveSession?: string | null
+): {
+  fullStart: number;
+  fullEnd: number;
+  effStart: number;
+  effEnd: number;
+  e1Norm: number | null;
+  s2Norm: number | null;
+  hasValidTwoHalves: boolean;
+  isHalfDayLeave: boolean;
+} {
+  const s1 = parseTimeToMinutes(shift.firstHalfStart) ?? 480;
+  let s2End = parseTimeToMinutes(shift.secondHalfEnd) ?? 1020;
+  if (s2End <= s1) s2End += 24 * 60;
+  const isNight = s2End > 24 * 60;
+
+  const normalizeMid = (raw?: string | null): number | null => {
+    const parsed = parseTimeToMinutes(raw);
+    if (parsed === null) return null;
+    let val = parsed;
+    if (isNight && val < s1 - 120) val += 24 * 60;
+    return val >= s1 && val <= s2End ? val : null;
+  };
+
+  const e1Norm = normalizeMid(shift.firstHalfEnd);
+  const s2Norm = normalizeMid(shift.secondHalfStart);
+  const hasValidTwoHalves =
+    e1Norm !== null &&
+    s2Norm !== null &&
+    e1Norm > s1 &&
+    s2Norm < s2End &&
+    e1Norm <= s2Norm;
+
+  const sess = (approvedLeaveSession || "").toLowerCase();
+  const isMorningLeave = sess.includes("sáng");
+  const isAfternoonLeave = !isMorningLeave && sess.includes("chiều");
+  const isHalfDayLeave = isMorningLeave || isAfternoonLeave;
+
+  if (isMorningLeave && hasValidTwoHalves) {
+    return { fullStart: s1, fullEnd: s2End, effStart: s2Norm!, effEnd: s2End, e1Norm, s2Norm, hasValidTwoHalves, isHalfDayLeave: true };
+  }
+  if (isAfternoonLeave && hasValidTwoHalves) {
+    return { fullStart: s1, fullEnd: s2End, effStart: s1, effEnd: e1Norm!, e1Norm, s2Norm, hasValidTwoHalves, isHalfDayLeave: true };
+  }
+  return { fullStart: s1, fullEnd: s2End, effStart: s1, effEnd: s2End, e1Norm, s2Norm, hasValidTwoHalves, isHalfDayLeave };
+}
+
 /**
- * Tự động chọn ca làm việc tối ưu nhất dựa trên giờ quẹt thẻ (Vào / Ra).
+ * Tự động chọn ca làm việc tối ưu nhất dựa trên giờ quẹt thẻ (Vào / Ra),
+ * có đối chiếu với đơn vắng nửa buổi đã duyệt (ví dụ: nghỉ sáng có phép + làm 13:00-17:00 => đối chiếu thành Ca Hành chính)
+ * và lượt ra trưa khi quên quẹt vào đầu ca sáng (ví dụ: ra trưa 11:30 + chiều 13:00-17:00 => Ca Hành chính).
  */
 export function detectBestShift(
   timeIn?: string | null,
   timeOut?: string | null,
   candidateShifts: ShiftInfo[] = DEFAULT_WORK_SHIFTS,
-  defaultShiftCode: string = "HC"
+  defaultShiftCode: string = "HC",
+  approvedLeave?: HalfDayLeaveContext | null,
+  missedMorningOutTime?: string | null
 ): ShiftInfo {
   const activeCandidates = candidateShifts.filter((s) => s.category !== "LEAVE");
   if (activeCandidates.length === 0) {
     return DEFAULT_WORK_SHIFTS[1]; // HC fallback
   }
 
+  const missedMorningOutM = parseTimeToMinutes(missedMorningOutTime);
+
   // Nếu không có bất kỳ lần quẹt thẻ nào: trả về ca mặc định
-  if (!timeIn && !timeOut) {
+  if (!timeIn && !timeOut && missedMorningOutM === null) {
     const foundDefault = activeCandidates.find((s) => s.code === defaultShiftCode);
     return foundDefault || activeCandidates[0];
   }
@@ -313,34 +374,40 @@ export function detectBestShift(
   let minScore = Infinity;
 
   for (const shift of activeCandidates) {
-    const sStart = parseTimeToMinutes(shift.firstHalfStart) ?? 480;
-    let sEnd = parseTimeToMinutes(shift.secondHalfEnd) ?? 1020;
-    // Xử lý ca đêm (vd C3 tan lúc 02:30 sáng hôm sau)
-    if (sEnd < sStart) sEnd += 24 * 60;
+    const win = getEffectiveShiftWindowForLeave(shift, approvedLeave?.session);
+    const hasMorningOutForSplitShift = missedMorningOutM !== null && win.hasValidTwoHalves && !win.isHalfDayLeave;
+    const sStart = hasMorningOutForSplitShift ? win.s2Norm! : win.effStart;
+    const sEnd = win.effEnd;
 
-    const detStart = shift.detectStart ? (parseTimeToMinutes(shift.detectStart) ?? sStart - 120) : sStart - 120;
-    let detEnd = shift.detectEnd ? (parseTimeToMinutes(shift.detectEnd) ?? sEnd + 120) : sEnd + 120;
+    const detStart = shift.detectStart ? (parseTimeToMinutes(shift.detectStart) ?? win.fullStart - 120) : win.fullStart - 120;
+    let detEnd = shift.detectEnd ? (parseTimeToMinutes(shift.detectEnd) ?? win.fullEnd + 120) : win.fullEnd + 120;
     if (detEnd < detStart) detEnd += 24 * 60;
 
     let score = 0;
 
     if (inM !== null && outM !== null) {
       // Có cả Vào và Ra: Ghép cặp tính độ khớp cả 2 đầu
-      let adjustedOut = outM;
-      if (adjustedOut < inM) adjustedOut += 24 * 60;
+      const effectiveIn =
+        (inM < detStart && detStart >= 12 * 60) || (sStart >= 24 * 60 && inM < 12 * 60)
+          ? inM + 24 * 60
+          : inM;
+      let adjustedOut = effectiveIn > inM ? outM + 24 * 60 : outM;
+      if (adjustedOut < effectiveIn) adjustedOut += 24 * 60;
 
-      const diffIn = Math.abs(inM - sStart);
+      const diffIn = Math.abs(effectiveIn - sStart);
       const diffOut = Math.abs(adjustedOut - sEnd);
       score = diffIn + diffOut;
 
       // Ưu tiên nếu giờ vào nằm trong khung phát hiện của ca
-      const effectiveIn = (inM < detStart && detStart >= 12 * 60) ? inM + 24 * 60 : inM;
       if (effectiveIn >= detStart && effectiveIn <= detEnd) {
         score -= 30;
       }
     } else if (inM !== null) {
       // Chỉ có quẹt Vào (Check-in)
-      const effectiveIn = (inM < detStart && detStart >= 12 * 60) ? inM + 24 * 60 : inM;
+      const effectiveIn =
+        (inM < detStart && detStart >= 12 * 60) || (sStart >= 24 * 60 && inM < 12 * 60)
+          ? inM + 24 * 60
+          : inM;
       score = Math.abs(effectiveIn - sStart);
 
       // Thưởng điểm nếu nằm trúng khung giờ vào hợp lệ của ca
@@ -350,10 +417,35 @@ export function detectBestShift(
     } else if (outM !== null) {
       // Chỉ có quẹt Ra (Check-out)
       let adjustedOut = outM;
-      if (sEnd > 24 * 60 && outM < 12 * 60) adjustedOut += 24 * 60;
+      if ((win.fullEnd > 24 * 60 || sEnd > 24 * 60) && outM < 12 * 60) adjustedOut += 24 * 60;
 
       score = Math.abs(adjustedOut - sEnd);
       if (adjustedOut >= sEnd - 180 && adjustedOut <= detEnd) {
+        score -= 40;
+      }
+    }
+
+    // Khi có lượt ra trưa (quên quẹt vào sáng): đối chiếu thêm mốc ra nửa đầu [firstHalfEnd]
+    // và ưu tiên ca cả ngày chia 2 nửa hợp lệ (vd: HC 07:30-11:30 | 13:00-17:00) thay vì ca chiều/đơn lẻ
+    if (missedMorningOutM !== null) {
+      if (win.hasValidTwoHalves && win.e1Norm !== null) {
+        let adjMorningOut = missedMorningOutM;
+        if (win.fullEnd > 24 * 60 && adjMorningOut < win.fullStart - 120) adjMorningOut += 24 * 60;
+        score += Math.abs(adjMorningOut - win.e1Norm);
+        const fullSpanNet = win.fullEnd - win.fullStart - (shift.breakTotalMinutes ?? 0);
+        score -= fullSpanNet >= 420 ? 60 : 20;
+      } else {
+        score += 120;
+      }
+    }
+
+    // Khi có đơn nghỉ nửa buổi đã duyệt: ưu tiên ca cả ngày chia 2 nửa hợp lệ (vd: HC [07:30-11:30 | 13:00-17:00])
+    // hơn các ca nửa ngày hoặc ca không có mốc tách nửa ca hợp lệ (vd: mốc 00:00:00).
+    if (win.isHalfDayLeave) {
+      const fullSpanNet = win.fullEnd - win.fullStart - (shift.breakTotalMinutes ?? 0);
+      if (!win.hasValidTwoHalves) {
+        score += 120;
+      } else if (fullSpanNet >= 420) {
         score -= 40;
       }
     }
@@ -400,6 +492,8 @@ export function detectShiftMismatch({
   timeIn,
   timeOut,
   candidateShifts = DEFAULT_WORK_SHIFTS,
+  approvedLeaveSession,
+  missedMorningOutTime,
 }: {
   scheduledShiftCode: string;
   scheduledShiftObj?: ShiftInfo;
@@ -407,6 +501,8 @@ export function detectShiftMismatch({
   timeIn?: string | null;
   timeOut?: string | null;
   candidateShifts?: ShiftInfo[];
+  approvedLeaveSession?: string | null;
+  missedMorningOutTime?: string | null;
 }): ShiftMismatchError | null {
   const hasPunch = Boolean(timeIn || timeOut);
   if (!hasPunch) return null; // Không quẹt thẻ thì không tính là lỗi không phù hợp giờ ca
@@ -429,21 +525,24 @@ export function detectShiftMismatch({
   }
 
   const s = scheduledShiftObj || DEFAULT_WORK_SHIFTS[1]; // Fallback HC
-  const sStartM = parseTimeToMinutes(s.firstHalfStart) ?? 480;
-  let sEndM = parseTimeToMinutes(s.secondHalfEnd) ?? 1020;
-  if (sEndM < sStartM) sEndM += 24 * 60; // Ca đêm
+  const leaveWin = getEffectiveShiftWindowForLeave(s, approvedLeaveSession);
+  const fullStartM = leaveWin.fullStart;
+  const fullEndM = leaveWin.fullEnd;
+  const hasMissedMorningOutSplit = Boolean(missedMorningOutTime && leaveWin.hasValidTwoHalves && !leaveWin.isHalfDayLeave);
+  const sStartM = hasMissedMorningOutSplit ? leaveWin.s2Norm! : leaveWin.effStart;
+  const sEndM = leaveWin.effEnd;
 
   let inM = parseTimeToMinutes(timeIn);
   let outM = parseTimeToMinutes(timeOut);
   const isDaytimeOnNightShift =
-    sEndM > 24 * 60 &&
+    fullEndM > 24 * 60 &&
     inM !== null &&
     outM !== null &&
-    inM >= sEndM - 24 * 60 &&
+    inM >= fullEndM - 24 * 60 &&
     outM >= inM &&
-    outM <= sStartM - 150;
-  if (!isDaytimeOnNightShift && sEndM > 24 * 60) {
-    const nightCutoff = Math.min(12 * 60, sStartM - 120);
+    outM <= fullStartM - 150;
+  if (!isDaytimeOnNightShift && fullEndM > 24 * 60) {
+    const nightCutoff = Math.min(12 * 60, fullStartM - 120);
     if (inM !== null && inM < nightCutoff) inM += 24 * 60;
     if (outM !== null && outM < nightCutoff) outM += 24 * 60;
   }
@@ -454,7 +553,14 @@ export function detectShiftMismatch({
 
   // 2. Kiểm tra lệch ca làm hoàn toàn (Wrong Shift) — Bỏ qua nếu là Ca bổ sung (CBS),
   //    còn thiếu punch / đi muộn / về sớm vẫn áp dụng giống các ca làm việc chuẩn khác.
-  const bestMatched = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
+  const bestMatched = detectBestShift(
+    timeIn,
+    timeOut,
+    candidateShifts,
+    scheduledShiftCode,
+    approvedLeaveSession ? { session: approvedLeaveSession } : null,
+    missedMorningOutTime
+  );
   if (scheduledShiftCode !== "CBS" && bestMatched.code !== scheduledShiftCode) {
     const bStartM = parseTimeToMinutes(bestMatched.firstHalfStart) ?? 480;
     if (inM !== null) {
@@ -481,7 +587,22 @@ export function detectShiftMismatch({
     }
   }
 
-  // 3. Thiếu giờ quẹt thẻ (Chỉ có vào không có ra, hoặc chỉ có ra không có vào)
+  // 3. Thiếu giờ quẹt thẻ (Chỉ có vào không có ra, hoặc chỉ có ra không có vào, hoặc quên quẹt vào đầu ca sáng)
+  if (missedMorningOutTime && timeIn && timeOut) {
+    return {
+      type: "missing_punch",
+      severity: "warning",
+      title: "Quên quẹt vào",
+      message: `Quên vào lúc ${s.firstHalfStart.slice(0, 5)} ca [${scheduledShiftCode}] (Ra trưa: ${missedMorningOutTime.slice(0, 5)} • Chiều: ${timeIn} → ${timeOut}).`,
+      details: `Nhân viên quên quẹt vào đầu ca sáng lúc ${s.firstHalfStart.slice(0, 5)}, có lượt ra nghỉ trưa lúc ${missedMorningOutTime.slice(0, 5)} và cặp vào/ra ca chiều (${timeIn} → ${timeOut}).`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+    };
+  }
   if (timeIn && !timeOut) {
     return {
       type: "missing_punch",
@@ -613,6 +734,8 @@ export function resolveEmployeeShift({
   schedules = [],
   shifts = DEFAULT_WORK_SHIFTS,
   supplementalShifts = [],
+  approvedLeave = null,
+  missedMorningOutTime = null,
 }: {
   empId: string;
   employeeCode?: string | null;
@@ -624,6 +747,8 @@ export function resolveEmployeeShift({
   schedules?: ScheduleInfo[];
   shifts?: ShiftInfo[];
   supplementalShifts?: SupplementalShiftConfig[];
+  approvedLeave?: HalfDayLeaveContext | null;
+  missedMorningOutTime?: string | null;
 }): {
   shiftCode: string;
   shiftObj: ShiftInfo;
@@ -770,12 +895,14 @@ export function resolveEmployeeShift({
       timeIn,
       timeOut,
       candidateShifts,
+      approvedLeaveSession: approvedLeave?.session,
+      missedMorningOutTime,
     });
 
     // Tự động nhận diện nếu nhân viên tăng ca ngày nghỉ (trong ngày không xếp ca) thì x2
     const hasPunch = Boolean(timeIn || timeOut);
     const matchedShift = hasPunch
-      ? detectBestShift(timeIn, timeOut, candidateShifts, "HC")
+      ? detectBestShift(timeIn, timeOut, candidateShifts, "HC", approvedLeave, missedMorningOutTime)
       : scheduledShiftObj;
 
     return {
@@ -818,8 +945,8 @@ export function resolveEmployeeShift({
     };
   }
 
-  // CÓ GIỜ QUẸT THẺ TRONG CHẾ ĐỘ TỰ ĐỘNG: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT
-  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode);
+  // CÓ GIỜ QUẸT THẺ TRONG CHẾ ĐỘ TỰ ĐỘNG: TỰ ĐỘNG TÌM CA PHÙ HỢP NHẤT (ĐỐI CHIẾU VỚI ĐƠN VẮNG NỬA BUỔI NẾU CÓ)
+  const matchedShift = detectBestShift(timeIn, timeOut, candidateShifts, scheduledShiftCode, approvedLeave, missedMorningOutTime);
 
   // Nếu lịch xếp ngày nghỉ tuần nhưng nhân viên có chấm công -> Tự động x2
   if (isScheduledDayOff) {
@@ -830,6 +957,8 @@ export function resolveEmployeeShift({
       timeIn,
       timeOut,
       candidateShifts,
+      approvedLeaveSession: approvedLeave?.session,
+      missedMorningOutTime,
     });
     return {
       shiftCode: matchedShift.code,
@@ -856,6 +985,8 @@ export function resolveEmployeeShift({
     timeIn,
     timeOut,
     candidateShifts,
+    approvedLeaveSession: approvedLeave?.session,
+    missedMorningOutTime,
   });
 
   return {

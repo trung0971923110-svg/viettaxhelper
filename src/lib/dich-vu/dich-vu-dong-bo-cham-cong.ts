@@ -45,6 +45,7 @@ import {
   doesEmployeeMatchPunch,
   groupEmployeePunchesByDayWithOvernight,
   calculateUnifiedDayAttendance,
+  classifySinglePunchHalfOnSplitShift,
   filterRapidDuplicatePunches,
   parseTimeStrToMinutes,
   type ShiftRuleConfig,
@@ -708,7 +709,7 @@ export async function adjustDayPunches(
   let multiSavedLogs: RawPunchLog[] | null = null;
   let multiDeletedIds: string[] = [];
 
-  if (Array.isArray(params.pairs) && params.pairs.length > 0) {
+  if (Array.isArray(params.pairs) && (params.pairs.length > 0 || (params.in_time === null && params.out_time === null))) {
     const padTime = (t: string) => (t.length === 5 ? `${t}:00` : t);
     const desiredSpecs: Array<{ status: "Vào" | "Ra"; time: string; note: string }> = [];
     params.pairs.forEach((pair, pIdx) => {
@@ -761,6 +762,13 @@ export async function adjustDayPunches(
     }
     inLog = multiSavedLogs.find((l) => l.machine_status === "Vào");
     outLog = [...multiSavedLogs].reverse().find((l) => l.machine_status === "Ra");
+  } else if (params.in_time === null && params.out_time === null) {
+    // Xóa toàn bộ lượt chấm công trong ngày (bao gồm Vào, Ra và Tự động) khi Admin để trống cả 2 ô
+    const existingIdsSet = new Set(dayLogs.map((l) => l.id));
+    store.raw_punch_logs = store.raw_punch_logs.filter((l) => !existingIdsSet.has(l.id));
+    multiDeletedIds = Array.from(existingIdsSet);
+    inLog = undefined;
+    outLog = undefined;
   } else {
     inLog = dayLogs.find((l) => l.machine_status === "Vào");
     outLog = dayLogs.find((l) => l.machine_status === "Ra");
@@ -875,11 +883,12 @@ export async function adjustDayPunches(
         `);
       };
 
-      const extraDeletedIds = multiSavedLogs
-        ? multiDeletedIds
-        : dayLogs
-            .filter((l) => (params.in_time === null && l.machine_status === "Vào") || (params.out_time === null && l.machine_status === "Ra"))
-            .map((l) => l.id);
+      const extraDeletedIds =
+        multiSavedLogs || (params.in_time === null && params.out_time === null)
+          ? multiDeletedIds
+          : dayLogs
+              .filter((l) => (params.in_time === null && l.machine_status === "Vào") || (params.out_time === null && l.machine_status === "Ra"))
+              .map((l) => l.id);
       const allDeleteIds = Array.from(new Set([...(deletedInId ? [deletedInId] : []), ...(deletedOutId ? [deletedOutId] : []), ...extraDeletedIds]));
 
       for (const delId of allDeleteIds) {
@@ -1462,7 +1471,10 @@ export async function calculateMonthlyAttendance(
       let khongCc = "";
       let status: ProcessedAttendanceDay["status"] = "on_time";
 
-      // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp / Ca bổ sung)
+      const missedMorningOutTime = missedMorningOutLog ? missedMorningOutLog.time.slice(0, 5) : null;
+      const missedAfternoonOutTime = missedAfternoonOutLog ? missedAfternoonOutLog.time.slice(0, 5) : null;
+
+      // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp / Ca bổ sung / đối chiếu đơn vắng nửa buổi / lượt ra trưa)
       const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
         empId: emp.id,
         employeeCode: emp.employee_code,
@@ -1474,6 +1486,14 @@ export async function calculateMonthlyAttendance(
         schedules: dynamicSchedules,
         assignments: dynamicAssignments,
         supplementalShifts,
+        missedMorningOutTime,
+        approvedLeave: approvedLeave
+          ? {
+              session: approvedLeave.session,
+              isPaidLeave: approvedLeave.is_paid_leave !== false,
+              workWeight: approvedLeave.session === "Buổi sáng" || approvedLeave.session === "Buổi chiều" ? 0.5 : 1.0,
+            }
+          : null,
       });
 
       let shiftCode = resolvedShiftCode;
@@ -1482,8 +1502,6 @@ export async function calculateMonthlyAttendance(
 
       // TRƯỜNG HỢP 1: CÓ QUẸT THẺ
       if (hasAnyPunch) {
-        const missedMorningOutTime = missedMorningOutLog ? missedMorningOutLog.time.slice(0, 5) : null;
-        const missedAfternoonOutTime = missedAfternoonOutLog ? missedAfternoonOutLog.time.slice(0, 5) : null;
         const metrics = calculateUnifiedDayAttendance({
           inTime: timeIn,
           outTime: timeOut,
@@ -1520,9 +1538,10 @@ export async function calculateMonthlyAttendance(
         const isMorningPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("sáng"));
 
         if (missedMorningOutTime && timeIn && timeOut) {
-          khongCc = "Không quẹt vào sáng";
-          note = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime}) • Chiều: ${timeIn} → ${timeOut}`;
-          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+          const morningStartStr = (shiftObj.firstHalfStart || "07:30").slice(0, 5);
+          khongCc = `Quên vào lúc ${morningStartStr}`;
+          note = `Quên vào lúc ${morningStartStr} (Ra trưa: ${missedMorningOutTime}) • Chiều: ${timeIn} → ${timeOut}`;
+          status = "early_leave";
         } else if (missedAfternoonOutTime && timeIn && timeOut) {
           const morningOutStr = empPairs[0]?.outLog?.time?.slice(0, 5) || "";
           khongCc = "Không quẹt vào chiều";
@@ -1534,21 +1553,41 @@ export async function calculateMonthlyAttendance(
           note = `Quên quẹt ra trưa (Sáng vào: ${timeIn} • Chiều: ${afternoonInStr || "--:--"} → ${timeOut})`;
           status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
         } else if (!timeIn && timeOut) {
+          const splitHalf = classifySinglePunchHalfOnSplitShift({
+            inTime: null,
+            outTime: timeOut,
+            shift: shiftObj,
+            approvedLeaveSession: approvedLeave?.session,
+          });
           if (isMorningPaidLeave && workDay >= 1) {
             khongCc = "";
             const autoInStr = (shiftObj.secondHalfStart || "13:00").slice(0, 5);
             note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p` : `Làm chiều (chốt ${autoInStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi sáng)`;
             status = earlyMinutes > 0 ? "early_leave" : "on_time";
+          } else if (splitHalf?.kind === "morning_out") {
+            khongCc = "Không quẹt vào";
+            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p • ` : ""}Quên chấm sáng (Ra ${timeOut}) • Chiều nghỉ không lương`;
+            status = earlyMinutes > 0 ? "early_leave" : shiftObj.singlePunchCounted ? "on_time" : "absent";
           } else {
             khongCc = "Không quẹt vào";
             note = "Quên quẹt vào";
             status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
           }
         } else if (timeIn && !timeOut) {
+          const splitHalf = classifySinglePunchHalfOnSplitShift({
+            inTime: timeIn,
+            outTime: null,
+            shift: shiftObj,
+            approvedLeaveSession: approvedLeave?.session,
+          });
           if (isAfternoonPaidLeave && workDay >= 1) {
             khongCc = "";
             const autoOutStr = (shiftObj.firstHalfEnd || "11:30").slice(0, 5);
             note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p` : `Làm sáng (chốt ${autoOutStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi chiều)`;
+            status = lateMinutes > 0 ? "late" : "on_time";
+          } else if (splitHalf?.kind === "afternoon_in") {
+            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p • ` : ""}Vào lượt 2 (${dateStr === todayStr ? "Đang làm chiều" : "Quên chấm về"}) • Sáng nghỉ không lương`;
             status = lateMinutes > 0 ? "late" : "on_time";
           } else {
             khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";

@@ -109,6 +109,7 @@ import {
 } from "@/lib/tien-ich/thoi-gian-vn";
 import {
   calculateUnifiedDayAttendance,
+  classifySinglePunchHalfOnSplitShift,
   doesEmployeeMatchPunch,
   groupEmployeePunchesByDayWithOvernight,
   inferSinglePunchRoleByShift,
@@ -2626,7 +2627,9 @@ export default function ErpAttendanceView({
     dateObj: Date,
     timeIn?: string | null,
     timeOut?: string | null,
-    employeeCode?: string | null
+    employeeCode?: string | null,
+    approvedLeave?: { session?: string | null; isPaidLeave?: boolean | null; workWeight?: number | null } | null,
+    missedMorningOutTime?: string | null
   ) => {
     const dateKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(
       dateObj.getDate()
@@ -2641,6 +2644,8 @@ export default function ErpAttendanceView({
       assignments,
       schedules,
       supplementalShifts,
+      missedMorningOutTime,
+      approvedLeave,
       shifts: shifts.map(s => ({
         ...s,
         firstHalfStart: s.firstHalfStart || "08:00:00",
@@ -4086,6 +4091,7 @@ export default function ErpAttendanceView({
     shiftStatusKey?: "chua_vao_ca" | "da_vao_ca" | "da_ket_thuc_ca" | "gio_lam_them" | "nghi_tuan" | "nghi_phep" | "cong_tac" | "che_do" | "khong_luong" | "vang" | "quen_quet_ra" | "quen_quet_vao" | "thieu_gio";
     shiftStatusLabel?: string;
     shiftStatusSubLabel?: string;
+    missedMorningStartStr?: string;
     statusBadge: {
       label: string;
       variant: "valid" | "warning" | "error" | "empty";
@@ -4248,7 +4254,8 @@ export default function ErpAttendanceView({
           dObj,
           null,
           null,
-          fallbackEmp.employee_code || sorted[0].employeeCode
+          fallbackEmp.employee_code || sorted[0].employeeCode,
+          approvedLeaveArg
         );
         const dayShiftObj = baseShiftForDay.scheduledShiftObj || baseShiftForDay.shiftObj;
         const dayRuleShift = buildShiftRuleConfig(dayShiftObj);
@@ -4302,7 +4309,9 @@ export default function ErpAttendanceView({
         dObj,
         inTime,
         outTime,
-        fallbackEmp.employee_code || first?.employeeCode
+        fallbackEmp.employee_code || first?.employeeCode,
+        approvedLeaveArg,
+        missedMorningOutTime
       );
       const scheduledShiftCode = shiftRes.scheduledShiftCode || "HC";
       const scheduledShiftObj = shiftRes.scheduledShiftObj || shiftRes.shiftObj;
@@ -4586,6 +4595,17 @@ export default function ErpAttendanceView({
       const autoHalfDayOutByLeave = Boolean(isAfternoonPaidLeave && inTime && !outTime && metrics.workDay >= 1.0);
       const autoHalfDayInByLeave = Boolean(isMorningPaidLeave && !inTime && outTime && metrics.workDay >= 1.0);
       const autoLeaveOutTime = autoHalfDayOutByLeave ? (ruleShift.firstHalfEnd || "11:30:00").slice(0, 5) : undefined;
+      const singleSplitHalf = classifySinglePunchHalfOnSplitShift({
+        inTime,
+        outTime,
+        shift: ruleShift,
+        approvedLeaveSession: approvedLeaveArg?.isPaidLeave ? approvedLeaveArg.session : null,
+      });
+
+      const missedMorningStartStr =
+        missedMorningOutTime && inTime && outTime
+          ? (ruleShift.firstHalfStart || "07:30").slice(0, 5)
+          : undefined;
 
       let shiftNote = "";
       if (isHoliday) {
@@ -4609,7 +4629,7 @@ export default function ErpAttendanceView({
             ? `Ca đêm qua 24h (${inTime?.slice(0, 5) || "--:--"} → ${outTime?.slice(0, 5) || "--:--"} +1d) • Tăng ca đêm ${otHoursText}`
             : `Ca đêm qua 24h (Giờ ra sáng hôm sau: ${outTime})`;
       } else if (missedMorningOutTime && inTime && outTime) {
-        shiftNote = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime}) • Chiều: ${inTime.slice(0, 5)} → ${outTime.slice(0, 5)}`;
+        shiftNote = `Quên vào lúc ${missedMorningStartStr} (Ra trưa: ${missedMorningOutTime}) • Chiều: ${inTime.slice(0, 5)} → ${outTime.slice(0, 5)}`;
       } else if (missedAfternoonOutTime && inTime && outTime) {
         shiftNote = `Quên quẹt vào chiều (Sáng: ${inTime.slice(0, 5)} → ${morningOutForMissedAfternoonStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
       } else if (localMissedMiddayOut && inTime && outTime) {
@@ -4640,7 +4660,7 @@ export default function ErpAttendanceView({
 
       if (missedMorningOutTime && inTime && outTime) {
         shiftStatusKey = "quen_quet_vao";
-        shiftStatusLabel = "Quên quẹt vào";
+        shiftStatusLabel = `Quên vào lúc ${missedMorningStartStr}`;
         shiftStatusSubLabel = `Ra trưa: ${missedMorningOutTime} • Chiều: ${inTime.slice(0, 5)}-${outTime.slice(0, 5)}`;
       } else if (missedAfternoonOutTime && inTime && outTime) {
         shiftStatusKey = "quen_quet_vao";
@@ -4679,7 +4699,14 @@ export default function ErpAttendanceView({
         shiftStatusLabel = "Đã kết thúc ca";
         shiftStatusSubLabel = `Phép sáng • Quét về ${outTime}`;
       } else if (inTime && !outTime) {
-        if (dateStr < todayStr) {
+        if (singleSplitHalf?.kind === "afternoon_in") {
+          shiftStatusKey = dateStr < todayStr ? "quen_quet_ra" : "da_vao_ca";
+          shiftStatusLabel = dateStr < todayStr ? "Quên quẹt ra" : "Vào lượt 2";
+          shiftStatusSubLabel = `Vào lượt 2 (${inTime}) • Sáng nghỉ không lương`;
+          if (!shiftNote) {
+            shiftNote = `Vào lượt 2 (${inTime.slice(0, 5)} → ${ruleShift.secondHalfEnd?.slice(0, 5) || "17:00"}) • ${dateStr < todayStr ? "Quên chấm về" : "Chưa chấm về"} (Sáng nghỉ không lương)`;
+          }
+        } else if (dateStr < todayStr) {
           shiftStatusKey = "quen_quet_ra";
           shiftStatusLabel = "Quên quẹt ra";
           shiftStatusSubLabel = `Quét vào: ${inTime} • Thiếu giờ ra`;
@@ -4691,7 +4718,14 @@ export default function ErpAttendanceView({
       } else if (!inTime && outTime) {
         shiftStatusKey = "quen_quet_vao";
         shiftStatusLabel = "Quên quẹt vào";
-        shiftStatusSubLabel = `Quét về: ${outTime} • Thiếu giờ vào`;
+        if (singleSplitHalf?.kind === "morning_out") {
+          shiftStatusSubLabel = `Ra sáng: ${outTime} • Chiều nghỉ không lương`;
+          if (!shiftNote) {
+            shiftNote = `Làm sáng (${ruleShift.firstHalfStart?.slice(0, 5) || "07:30"} → ${outTime.slice(0, 5)}) • Quên chấm sáng (Chiều nghỉ không lương)`;
+          }
+        } else {
+          shiftStatusSubLabel = `Quét về: ${outTime} • Thiếu giờ vào`;
+        }
       } else {
         shiftStatusKey = "chua_vao_ca";
         shiftStatusLabel = "Chưa vào ca";
@@ -4700,7 +4734,7 @@ export default function ErpAttendanceView({
       let statusBadge: DailyRowType["statusBadge"];
       if (missedMorningOutTime && inTime && outTime) {
         statusBadge = {
-          label: `Quên quẹt Vào sáng ca ${scheduledShiftCode}`,
+          label: `Quên vào lúc ${missedMorningStartStr} ca ${scheduledShiftCode}`,
           variant: "warning",
           subLabel: `Ra trưa ${missedMorningOutTime} • Chiều ${inTime.slice(0, 5)}-${outTime.slice(0, 5)}`,
         };
@@ -4758,9 +4792,13 @@ export default function ErpAttendanceView({
       } else if (autoHalfDayInByLeave) {
         statusBadge = { label: `Đủ công (Phép sáng + Chiều)`, variant: "valid", subLabel: `Ca ${actualShiftCode} [${actualTimeRange}]` };
       } else if (inTime && !outTime) {
-        statusBadge = { label: `Chưa quẹt Ra ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
+        statusBadge = singleSplitHalf?.kind === "afternoon_in"
+          ? { label: `Vào lượt 2 • Sáng nghỉ KL`, variant: "warning", subLabel: `${inTime.slice(0, 5)} → ${ruleShift.secondHalfEnd?.slice(0, 5) || "17:00"} (Quên chấm về)` }
+          : { label: `Chưa quẹt Ra ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
       } else {
-        statusBadge = { label: `Quên quẹt Vào ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
+        statusBadge = singleSplitHalf?.kind === "morning_out"
+          ? { label: `Quên chấm sáng • Chiều nghỉ KL`, variant: "warning", subLabel: `${ruleShift.firstHalfStart?.slice(0, 5) || "07:30"} → ${outTime?.slice(0, 5) || "11:30"}` }
+          : { label: `Quên quẹt Vào ca ${scheduledShiftCode}`, variant: "warning", subLabel: `Ca ${scheduledShiftCode} [${scheduledTimeRange}]` };
       }
 
       const device = inLog?.device || outLog?.device || first?.device || "QR Chấm Công";
@@ -4805,6 +4843,7 @@ export default function ErpAttendanceView({
         shiftStatusKey,
         shiftStatusLabel,
         shiftStatusSubLabel,
+        missedMorningStartStr,
         statusBadge,
         legalWarning,
         inLog,
@@ -6078,14 +6117,19 @@ export default function ErpAttendanceView({
         showToast("Giờ bắt đầu và giờ kết thúc Ca bổ sung không được trùng nhau.", "error");
         return;
       }
-    } else if (!hasAnyPunchInput && !adjustHadSupplemental) {
-      showToast("Vui lòng nhập ít nhất thời gian vào hoặc thời gian ra.", "error");
-      return;
     }
 
     setAdjustPunchModal((prev) => ({ ...prev, isSaving: true }));
 
     const dateStr = adjustPunchModal.date;
+    const empCodeLowerForCheck = adjustPunchModal.employeeCode.trim().toLowerCase();
+    const empIdLowerForCheck = adjustPunchModal.employeeId.trim().toLowerCase();
+    const hadExistingPunchesOnDay = rawPunchLogs.some(
+      (l) =>
+        l.date === dateStr &&
+        ((l.employeeCode && l.employeeCode.trim().toLowerCase() === empCodeLowerForCheck) ||
+          (l.employeeId && l.employeeId.trim().toLowerCase() === empIdLowerForCheck))
+    );
     const usePairsPayload =
       adjustPunchModal.pairs.length > 1 || Boolean(adjustPunchModal.hadMultiPairs);
 
@@ -6161,8 +6205,8 @@ export default function ErpAttendanceView({
         }
       }
 
-      // Nếu chỉ cấu hình Ca bổ sung trước khi nhân viên chấm công (chưa nhập giờ vào/ra) -> xong ngay
-      if (!hasAnyPunchInput) {
+      // Nếu chỉ cấu hình/hủy Ca bổ sung mà ngày đó không có giờ chấm công cần xóa -> xong ngay
+      if (!hasAnyPunchInput && (adjustIsSupplemental || adjustHadSupplemental) && !hadExistingPunchesOnDay) {
         showToast(
           adjustIsSupplemental
             ? `Đã lưu Ca bổ sung (${cleanSuppStart} - ${cleanSuppEnd}) cho [${adjustPunchModal.employeeCode}] ngày ${dateStr}. Áp dụng đi muộn / về sớm & OT giống các ca khác!`
@@ -6173,7 +6217,7 @@ export default function ErpAttendanceView({
         return;
       }
 
-      // Gọi API PUT atomic trước, chỉ cập nhật UI theo dữ liệu thật (kèm UUID thật từ server)
+      // Gọi API PUT atomic trước, chỉ cập nhật UI theo dữ liệu thật (kèm UUID thật từ server; nếu để trống cả 2 ô sẽ xóa giờ chấm công cũ trong ngày)
       const res = await fetch("/api/cham-cong/nhat-ky-cham-cong", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -6185,8 +6229,8 @@ export default function ErpAttendanceView({
           date: dateStr,
           inTime: firstInVal,
           outTime: lastOutVal,
-          ...(usePairsPayload ? { pairs: nonEmptyPairs } : {}),
-          note: adjustPunchModal.note || "Admin điều chỉnh giờ chấm công",
+          ...(!hasAnyPunchInput ? { pairs: [] } : usePairsPayload ? { pairs: nonEmptyPairs } : {}),
+          note: adjustPunchModal.note || (hasAnyPunchInput ? "Admin điều chỉnh giờ chấm công" : `Admin xóa / để trống giờ ngày ${dateStr}`),
         }),
       });
 
@@ -6246,7 +6290,9 @@ export default function ErpAttendanceView({
       }
 
       showToast(
-        `Đã cập nhật giờ vào/ra thành công cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
+        hasAnyPunchInput
+          ? `Đã cập nhật giờ vào/ra thành công cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
+          : `Đã lưu để trống (xóa dữ liệu chấm công) cho [${adjustPunchModal.employeeCode}] ${adjustPunchModal.employeeName} ngày ${dateStr}!`
       );
       setAdjustPunchModal((prev) => ({ ...prev, isOpen: false, isSaving: false }));
       if (onRefreshData) await onRefreshData();
@@ -6544,6 +6590,7 @@ export default function ErpAttendanceView({
       workDay: number;
       note: string;
       khongCC: string;
+      missedMorningStartStr?: string;
       scheduledShiftCode: string;
       scheduledShiftName: string;
       scheduledShiftTime: string;
@@ -6697,6 +6744,14 @@ export default function ErpAttendanceView({
           if (override.timeOut !== undefined && override.timeOut !== "") timeOut = override.timeOut;
         }
 
+        const absLeaveArg =
+          absFound && absFound.status === "Đã duyệt"
+            ? {
+                session: absFound.session || "Cả ngày",
+                workWeight: absFound.session === "Buổi sáng" || absFound.session === "Buổi chiều" ? 0.5 : 1.0,
+                isPaidLeave: absFound.isPaidLeave !== false,
+              }
+            : null;
         const {
           plannedCode,
           isDayOff,
@@ -6705,12 +6760,16 @@ export default function ErpAttendanceView({
           scheduledShiftObj,
           isScheduledDayOff,
           mismatchError,
-        } = getEmployeeShiftForDate(emp.id, dateObj, timeIn, timeOut);
+        } = getEmployeeShiftForDate(emp.id, dateObj, timeIn, timeOut, emp.employee_code, absLeaveArg, missedMorningOutTime);
 
         let shiftCode = override?.shiftCode || plannedCode;
         const shiftObj = override?.shiftCode
           ? shifts.find((s) => s.code === override.shiftCode) || initialShiftObj
           : initialShiftObj;
+        const morningStartForMissedStr = missedMorningOutTime ? (shiftObj?.firstHalfStart || "07:30").slice(0, 5) : undefined;
+        if (missedMorningOutTime && morningStartForMissedStr) {
+          khongCC = `Quên vào lúc ${morningStartForMissedStr}`;
+        }
 
         const effectiveMismatchError: ShiftMismatchError | null =
           missedMorningOutTime &&
@@ -6723,8 +6782,8 @@ export default function ErpAttendanceView({
                 type: "missing_punch",
                 severity: "warning",
                 title: "Quên quẹt vào",
-                message: `Quên quẹt vào sáng ca [${shiftCode}] (Ra trưa: ${missedMorningOutTime.slice(0, 5)} • Chiều: ${timeIn} → ${timeOut}).`,
-                details: `Nhân viên không có lượt quẹt vào đầu ca sáng nhưng có lượt quẹt ra nghỉ trưa lúc ${missedMorningOutTime.slice(0, 5)} và cặp vào/ra ca chiều (${timeIn} → ${timeOut}).`,
+                message: `Quên vào lúc ${morningStartForMissedStr || "07:30"} ca [${shiftCode}] (Ra trưa: ${missedMorningOutTime.slice(0, 5)} • Chiều: ${timeIn} → ${timeOut}).`,
+                details: `Nhân viên quên quẹt vào đầu ca sáng lúc ${morningStartForMissedStr || "07:30"}, có lượt quẹt ra nghỉ trưa lúc ${missedMorningOutTime.slice(0, 5)} và cặp vào/ra ca chiều (${timeIn} → ${timeOut}).`,
                 scheduledShiftCode: scheduledShiftCode || shiftCode || "HC",
                 scheduledShiftName: scheduledShiftObj?.name || shiftObj?.name || "Ca chuẩn",
                 scheduledTimeRange: scheduledShiftObj
@@ -6847,7 +6906,7 @@ export default function ErpAttendanceView({
             if (lateMinutes > 0) afternoonIssueParts.push(`Đi muộn chiều ${lateMinutes}p`);
             if (earlyMinutes > 0) afternoonIssueParts.push(`Về sớm ${earlyMinutes}p`);
             const afternoonSuffix = afternoonIssueParts.length > 0 ? ` (${afternoonIssueParts.join(", ")})` : "";
-            note = `Quên quẹt vào sáng (Ra trưa: ${missedMorningOutTime.slice(0, 5)}) • Chiều: ${timeIn} → ${timeOut}${afternoonSuffix}${leaveSuffix}`;
+            note = `Quên vào lúc ${morningStartForMissedStr || "07:30"} (Ra trưa: ${missedMorningOutTime.slice(0, 5)}) • Chiều: ${timeIn} → ${timeOut}${afternoonSuffix}${leaveSuffix}`;
           } else if (missedAfternoonOutTime && timeIn && timeOut) {
             const issueParts: string[] = [];
             if (lateMinutes > 0) issueParts.push(`Đi muộn ${lateMinutes}p`);
@@ -6866,10 +6925,20 @@ export default function ErpAttendanceView({
           else if (timeIn && timeOut) note = (isHoliday ? "Đi làm Lễ (x3)" : "Đúng giờ") + leaveSuffix;
           else if (timeIn) {
             const isAutoClosedAfternoon = Boolean(approvedLeave?.isPaidLeave && approvedLeave.workWeight === 0.5 && workDay >= 1 && (absFound?.session || "").toLowerCase().includes("chiều"));
-            note = (isAutoClosedAfternoon ? `Làm sáng (chốt ${(ruleShift.firstHalfEnd || "11:30").slice(0, 5)})` : "Quên quẹt ra") + leaveSuffix;
+            const splitHalfIn = classifySinglePunchHalfOnSplitShift({ inTime: timeIn, outTime: null, shift: ruleShift, approvedLeaveSession: approvedLeave?.isPaidLeave ? absFound?.session : null });
+            note = (isAutoClosedAfternoon
+              ? `Làm sáng (chốt ${(ruleShift.firstHalfEnd || "11:30").slice(0, 5)})`
+              : splitHalfIn?.kind === "afternoon_in"
+              ? `Vào lượt 2 (Quên chấm về) • Sáng nghỉ KL`
+              : "Quên quẹt ra") + leaveSuffix;
           } else if (timeOut) {
             const isAutoClosedMorning = Boolean(approvedLeave?.isPaidLeave && approvedLeave.workWeight === 0.5 && workDay >= 1 && (absFound?.session || "").toLowerCase().includes("sáng"));
-            note = (isAutoClosedMorning ? `Làm chiều (chốt ${(ruleShift.secondHalfStart || "13:00").slice(0, 5)})` : "Quên quẹt vào") + leaveSuffix;
+            const splitHalfOut = classifySinglePunchHalfOnSplitShift({ inTime: null, outTime: timeOut, shift: ruleShift, approvedLeaveSession: approvedLeave?.isPaidLeave ? absFound?.session : null });
+            note = (isAutoClosedMorning
+              ? `Làm chiều (chốt ${(ruleShift.secondHalfStart || "13:00").slice(0, 5)})`
+              : splitHalfOut?.kind === "morning_out"
+              ? `Quên chấm sáng (Ra ${timeOut}) • Chiều nghỉ KL`
+              : "Quên quẹt vào") + leaveSuffix;
           }
           if (approvedLeave) {
             khongCC = `Phép ${approvedLeave.workWeight === 0.5 ? "0.5" : "1.0"} (${absFound?.absenceTypeCode || "P"})`;
@@ -6935,6 +7004,7 @@ export default function ErpAttendanceView({
           workDay,
           note,
           khongCC,
+          missedMorningStartStr: missedMorningOutTime ? morningStartForMissedStr : undefined,
           scheduledShiftCode,
           scheduledShiftName: scheduledShiftObj?.name || "Ca chuẩn",
           scheduledShiftTime: scheduledShiftObj
@@ -11323,6 +11393,14 @@ export default function ErpAttendanceView({
                                           <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                           {pr.inTime}
                                         </span>
+                                      ) : pIdx === 0 && row.missedMorningStartStr ? (
+                                        <span
+                                          key={`${row.id}_in_${pIdx}`}
+                                          title={`Quên chấm vào đầu ca lúc ${row.missedMorningStartStr}`}
+                                          className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 shadow-2xs"
+                                        >
+                                          Quên vào lúc {row.missedMorningStartStr}
+                                        </span>
                                       ) : (
                                         <span key={`${row.id}_in_${pIdx}`} title={`Thiếu giờ vào lượt ${pIdx + 1}`} className="font-mono text-slate-300 dark:text-slate-600 font-semibold">-</span>
                                       )
@@ -11421,6 +11499,10 @@ export default function ErpAttendanceView({
                                       >
                                         x{row.workCoefficient} ({row.workDay ?? (row.workCoefficient * (row.standardMinutes >= 450 ? 1 : 0.5))} công)
                                       </span>
+                                    ) : row.missedMorningStartStr && row.workDay !== undefined ? (
+                                      <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-0.5 font-mono">
+                                        {row.workDay} công
+                                      </span>
                                     ) : null}
                                   </div>
                                 ) : (
@@ -11478,9 +11560,9 @@ export default function ErpAttendanceView({
                                     <span>Quên quẹt ra</span>
                                   </span>
                                 ) : row.shiftStatusKey === "quen_quet_vao" ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold shadow-2xs" title="Thiếu giờ quẹt thẻ vào đầu ca. Cần gửi giải trình bổ sung giờ chấm công.">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold shadow-2xs" title={row.shiftNote || "Thiếu giờ quẹt thẻ vào đầu ca. Cần gửi giải trình bổ sung giờ chấm công."}>
                                     <WarningCircle size={12} weight="fill" className="text-amber-600 dark:text-amber-400 shrink-0" />
-                                    <span>Quên quẹt vào</span>
+                                    <span>{row.shiftStatusLabel || "Quên quẹt vào"}</span>
                                   </span>
                                 ) : row.shiftStatusKey === "thieu_gio" ? (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold shadow-2xs" title={`Thời gian làm việc (${row.durationText}) ít hơn thời lượng chuẩn ca`}>
@@ -12506,6 +12588,10 @@ export default function ErpAttendanceView({
                                     pr.inTime ? (
                                       <span key={`${row.id}_rep_in_${pIdx}`} className="font-bold text-slate-900 dark:text-white">
                                         {pr.inTime}
+                                      </span>
+                                    ) : pIdx === 0 && row.missedMorningStartStr ? (
+                                      <span key={`${row.id}_rep_in_${pIdx}`} className="text-[10px] font-bold text-amber-700 dark:text-amber-400 font-mono">
+                                        Quên {row.missedMorningStartStr}
                                       </span>
                                     ) : (
                                       <span key={`${row.id}_rep_in_${pIdx}`} className="text-slate-400 dark:text-slate-500 font-normal font-mono">
@@ -16592,12 +16678,27 @@ export default function ErpAttendanceView({
                 const empDateObj = adjustPunchModal.date
                   ? new Date(adjustPunchModal.date + "T00:00:00")
                   : new Date();
+                const modalApprovedAbs = absenceRecords.find((ar) => {
+                  if (ar.status !== "Đã duyệt") return false;
+                  const matchEmp = doesEmployeeMatchPunch(
+                    { id: adjustPunchModal.employeeId, employee_code: adjustPunchModal.employeeCode },
+                    { employee_id: ar.employeeId, employee_code: ar.employeeCode }
+                  );
+                  return matchEmp && ar.fromDate <= adjustPunchModal.date && adjustPunchModal.date <= ar.toDate;
+                });
                 const empShiftRes = getEmployeeShiftForDate(
                   adjustPunchModal.employeeId,
                   empDateObj,
                   adjustPunchModal.inTime,
                   adjustPunchModal.outTime,
-                  adjustPunchModal.employeeCode
+                  adjustPunchModal.employeeCode,
+                  modalApprovedAbs
+                    ? {
+                        session: modalApprovedAbs.session || "Cả ngày",
+                        workWeight: modalApprovedAbs.session === "Buổi sáng" || modalApprovedAbs.session === "Buổi chiều" ? 0.5 : 1.0,
+                        isPaidLeave: modalApprovedAbs.isPaidLeave !== false,
+                      }
+                    : null
                 );
 
                 const autoShift = empShiftRes?.shiftObj || empShiftRes?.scheduledShiftObj || shifts.find((s) => s.code === "HC") || shifts[0];
@@ -17172,7 +17273,7 @@ export default function ErpAttendanceView({
                                 ...prev,
                                 pairs: [
                                   ...(prev.pairs.length > 0 ? prev.pairs : [{ inTime: prev.inTime, outTime: prev.outTime }]),
-                                  { inTime: secondHalfStart, outTime: end },
+                                  { inTime: "", outTime: "" },
                                 ],
                               }))
                             }

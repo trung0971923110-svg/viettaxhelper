@@ -9,10 +9,12 @@ import {
   type UnifiedPunchRecord,
 } from "../quy-tac-tinh-cong";
 import {
+  detectBestShift,
   detectShiftMismatch,
   resolveEmployeeShift,
   buildSupplementalShiftInfo,
   isTimeWithinSupplementalWindow,
+  DEFAULT_WORK_SHIFTS,
 } from "../../dich-vu/dich-vu-phan-ca-lam-viec";
 import { Decimal } from "decimal.js";
 
@@ -259,6 +261,7 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
       expect(paired.pairs).toHaveLength(1);
     }
 
+    // Quên vào sáng 07:30 (chỉ có 11:33 Ra trưa + 13:00-17:05 chiều, không có phép sáng) => chỉ tính 0.5 công buổi chiều (không tặng 0.5 công sáng)
     const withSinglePunch = calculateUnifiedDayAttendance({
       inTime: "13:00:00",
       outTime: "17:05:00",
@@ -267,8 +270,19 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     });
     expect(withSinglePunch.lateMinutes).toBe(0);
     expect(withSinglePunch.earlyMinutes).toBe(0);
-    expect(withSinglePunch.standardMinutes).toBe(485);
-    expect(withSinglePunch.workDay).toBe(1);
+    expect(withSinglePunch.standardMinutes).toBe(245);
+    expect(withSinglePunch.workDay).toBe(0.5);
+
+    // Nếu có đơn nghỉ phép có lương buổi sáng đã duyệt thì mới cộng hưởng đủ 1.0 công
+    const withPaidMorningLeave = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "17:05:00",
+      shift: { ...STANDARD_SHIFT, singlePunchCounted: true },
+      missedMorningOutTime: "11:33",
+      approvedLeave: { workWeight: 0.5, isPaidLeave: true, session: "Buổi sáng" },
+    });
+    expect(withPaidMorningLeave.standardMinutes).toBe(485);
+    expect(withPaidMorningLeave.workDay).toBe(1);
 
     const strictNoSinglePunch = calculateUnifiedDayAttendance({
       inTime: "13:00:00",
@@ -279,6 +293,38 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     expect(strictNoSinglePunch.lateMinutes).toBe(0);
     expect(strictNoSinglePunch.standardMinutes).toBe(245);
     expect(strictNoSinglePunch.workDay).toBe(0.5);
+
+    // Chế độ LT1 có Ca C2 bị lưu 13:00-00:00|00:00-17:00 + dữ liệu [11:30 Ra, 13:00 Vào, 17:00 Ra] => nhận diện HC, 0p muộn (không báo Muộn 780p), 4h = 0.5 công
+    const c2BrokenMid = {
+      ...DEFAULT_WORK_SHIFTS[2],
+      firstHalfStart: "13:00:00",
+      firstHalfEnd: "00:00:00",
+      secondHalfStart: "00:00:00",
+      secondHalfEnd: "17:00:00",
+    };
+    const lt1Resolved = resolveEmployeeShift({
+      empId: "kt001-id",
+      employeeCode: "KT001",
+      dateObj: new Date("2026-12-02T00:00:00"),
+      dateStr: "2026-12-02",
+      timeIn: "13:00:00",
+      timeOut: "17:00:00",
+      missedMorningOutTime: "11:30",
+      shifts: [DEFAULT_WORK_SHIFTS[0], DEFAULT_WORK_SHIFTS[1], c2BrokenMid, DEFAULT_WORK_SHIFTS[3], DEFAULT_WORK_SHIFTS[4]],
+    });
+    expect(lt1Resolved.shiftCode).toBe("HC");
+    expect(lt1Resolved.mismatchError?.type).toBe("missing_punch");
+
+    // Kể cả khi ép tính trên C2 có mốc giữa ca "00:00:00" vẫn không bao giờ bị trừ thành Muộn 780p
+    const c2SafeMetrics = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "17:00:00",
+      missedMorningOutTime: "11:30",
+      shift: c2BrokenMid,
+    });
+    expect(c2SafeMetrics.lateMinutes).toBe(0);
+    expect(c2SafeMetrics.workHours).toBe(4);
+    expect(c2SafeMetrics.workDay).toBe(0.5);
   });
 
   it("detects missing midday lunch-out in Theo từng cặp vào ra mode for [07:00, 13:00, 17:00]", () => {
@@ -768,6 +814,152 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     });
     expect(suppPrePostOt.standardMinutes).toBe(600);
     expect(suppPrePostOt.otMinutes).toBe(120);
+  });
+
+  it("Tự động nhận diện ca đối chiếu với đơn vắng nửa buổi (nghỉ sáng 13h-17h => HC, nghỉ chiều 07h30-11h30 => HC, tương tự C2/C3/CD)", () => {
+    const c2With00Mid = {
+      ...DEFAULT_WORK_SHIFTS[2],
+      firstHalfStart: "13:00:00",
+      firstHalfEnd: "00:00:00",
+      secondHalfStart: "00:00:00",
+      secondHalfEnd: "17:00:00",
+    };
+    const shiftsWithBrokenC2 = [
+      DEFAULT_WORK_SHIFTS[0], // C1
+      DEFAULT_WORK_SHIFTS[1], // HC [07:30-11:30 | 13:00-17:00]
+      c2With00Mid,
+      DEFAULT_WORK_SHIFTS[3], // C3
+      DEFAULT_WORK_SHIFTS[4], // CD
+    ];
+
+    // 1. Vắng Buổi sáng (0.5 phép) + đi làm 13:00 -> 17:00 trong LT1 => phải nhận diện thành Ca HC (không chọn C2)
+    const morningLeaveRes = resolveEmployeeShift({
+      empId: "kt001-id",
+      employeeCode: "KT001",
+      dateObj: new Date("2026-12-10T00:00:00"),
+      dateStr: "2026-12-10",
+      timeIn: "13:00:00",
+      timeOut: "17:00:00",
+      shifts: shiftsWithBrokenC2,
+      approvedLeave: { session: "Buổi sáng", workWeight: 0.5, isPaidLeave: true },
+    });
+    expect(morningLeaveRes.shiftCode).toBe("HC");
+    expect(morningLeaveRes.mismatchError).toBeNull();
+
+    const hcMorningMetrics = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: "17:00:00",
+      shift: morningLeaveRes.shiftObj,
+      approvedLeave: { session: "Buổi sáng", workWeight: 0.5, isPaidLeave: true },
+    });
+    expect(hcMorningMetrics.lateMinutes).toBe(0);
+    expect(hcMorningMetrics.earlyMinutes).toBe(0);
+    expect(hcMorningMetrics.workHours).toBe(8);
+    expect(hcMorningMetrics.workDay).toBe(1);
+
+    // 2. Vắng Buổi chiều (0.5 phép) + đi làm 07:30 -> 11:30 => đối chiếu thành Ca HC
+    const afternoonLeaveRes = resolveEmployeeShift({
+      empId: "kt001-id",
+      employeeCode: "KT001",
+      dateObj: new Date("2026-12-10T00:00:00"),
+      dateStr: "2026-12-10",
+      timeIn: "07:30:00",
+      timeOut: "11:30:00",
+      shifts: shiftsWithBrokenC2,
+      approvedLeave: { session: "Buổi chiều", workWeight: 0.5, isPaidLeave: true },
+    });
+    expect(afternoonLeaveRes.shiftCode).toBe("HC");
+    expect(afternoonLeaveRes.mismatchError).toBeNull();
+
+    // 3. Áp dụng tương tự cho các ca chuẩn khác: C2 [14:00-22:00], C3 [18:00-02:30], CD [22:00-06:00]
+    expect(
+      detectBestShift("18:00:00", "22:00:00", DEFAULT_WORK_SHIFTS, "HC", { session: "Buổi sáng" }).code
+    ).toBe("C2");
+    expect(
+      detectBestShift("22:30:00", "02:30:00", DEFAULT_WORK_SHIFTS, "HC", { session: "Buổi sáng" }).code
+    ).toBe("C3");
+    expect(
+      detectBestShift("02:00:00", "06:00:00", DEFAULT_WORK_SHIFTS, "HC", { session: "Buổi sáng" }).code
+    ).toBe("CD");
+    expect(
+      detectBestShift("22:00:00", "02:00:00", DEFAULT_WORK_SHIFTS, "HC", { session: "Buổi chiều" }).code
+    ).toBe("CD");
+  });
+
+  it("Ca HC quét 1 lần 13:00 nhận diện Vào lượt 2 (quên chấm về, sáng nghỉ KL) và 11:30 nhận diện Ra sáng (quên chấm sáng, chiều nghỉ KL), không báo Sớm 240p/330p", () => {
+    const hcWithSingleCounted: ShiftRuleConfig = {
+      ...STANDARD_SHIFT,
+      singlePunchCounted: true,
+    };
+
+    // 1. Quét 1 lần lúc 13:00:00 KHÔNG có đơn nghỉ sáng được duyệt
+    expect(inferSinglePunchRoleByShift({ punchTime: "13:00:00", shift: hcWithSingleCounted })).toBe("Vào");
+
+    for (const prevStatus of ["Tự động", "Vào", "Ra"] as const) {
+      const pairedAfternoon = pairPunchesForDay(
+        [{ id: "p13", date: "2026-12-03", time: "13:00:00", machine_status: prevStatus, verify_type: "Mã QR Động" }],
+        [],
+        { pairingMode: "Vào đầu - Ra cuối", shift: hcWithSingleCounted }
+      );
+      expect(pairedAfternoon.effectiveIn?.time).toBe("13:00:00");
+      expect(pairedAfternoon.effectiveOut).toBeUndefined();
+      expect(pairedAfternoon.hasMissingOut).toBe(true);
+      expect(pairedAfternoon.hasMissingIn).toBe(false);
+    }
+
+    const metrics13h = calculateUnifiedDayAttendance({
+      inTime: "13:00:00",
+      outTime: null,
+      shift: hcWithSingleCounted,
+      approvedLeave: null,
+    });
+    expect(metrics13h.earlyMinutes).toBe(0);
+    expect(metrics13h.lateMinutes).toBe(0);
+    expect(metrics13h.standardMinutes).toBe(240);
+    expect(metrics13h.workHours).toBe(4);
+    expect(metrics13h.workDay).toBe(0.5);
+
+    // Nếu vào lượt 2 lúc 13:15:00 -> đi muộn 15p so với 13:00 (không tính muộn so với 07:30)
+    const metrics13h15 = calculateUnifiedDayAttendance({
+      inTime: "13:15:00",
+      outTime: null,
+      shift: hcWithSingleCounted,
+    });
+    expect(metrics13h15.lateMinutes).toBe(15);
+    expect(metrics13h15.earlyMinutes).toBe(0);
+
+    // 2. Quét 1 lần lúc 11:30:00 KHÔNG có đơn nghỉ chiều được duyệt
+    expect(inferSinglePunchRoleByShift({ punchTime: "11:30:00", shift: hcWithSingleCounted })).toBe("Ra");
+
+    const pairedMorning = pairPunchesForDay(
+      [{ id: "p1130", date: "2026-12-02", time: "11:30:00", machine_status: "Tự động" }],
+      [],
+      { pairingMode: "Vào đầu - Ra cuối", shift: hcWithSingleCounted }
+    );
+    expect(pairedMorning.effectiveIn).toBeUndefined();
+    expect(pairedMorning.effectiveOut?.time).toBe("11:30:00");
+    expect(pairedMorning.hasMissingIn).toBe(true);
+
+    const metrics11h30 = calculateUnifiedDayAttendance({
+      inTime: null,
+      outTime: "11:30:00",
+      shift: hcWithSingleCounted,
+      approvedLeave: null,
+    });
+    expect(metrics11h30.earlyMinutes).toBe(0);
+    expect(metrics11h30.lateMinutes).toBe(0);
+    expect(metrics11h30.standardMinutes).toBe(240);
+    expect(metrics11h30.workHours).toBe(4);
+    expect(metrics11h30.workDay).toBe(0.5);
+
+    // Nếu về lúc 11:10:00 -> về sớm 20p so với 11:30 (không báo sớm 350p)
+    const metrics11h10 = calculateUnifiedDayAttendance({
+      inTime: null,
+      outTime: "11:10:00",
+      shift: hcWithSingleCounted,
+    });
+    expect(metrics11h10.earlyMinutes).toBe(20);
+    expect(metrics11h10.lateMinutes).toBe(0);
   });
 
   it("tính đúng tăng ca trước ca + sau ca cho Ca đêm CD [22:00 - 06:00] (đi sớm 21:00 -> về 07:00 = 8h chuẩn + 2h OT)", () => {

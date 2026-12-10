@@ -39,6 +39,7 @@ export interface UnifiedPunchRecord {
   date: string;
   time: string;
   machine_status?: string | null;
+  source?: string | null;
 }
 
 export interface EmployeeMatchTarget {
@@ -160,6 +161,20 @@ export function normalizeOvernightMinute(
   return mins;
 }
 
+function resolveValidHalfBoundary(
+  rawStr: string | undefined,
+  shiftStartMins: number,
+  shiftEndMins: number,
+  fallbackMins: number
+): number {
+  const parsed = parseTimeStrToMinutes(rawStr);
+  if (parsed === null) return fallbackMins;
+  const norm = normalizeOvernightMinute(parsed, shiftStartMins, shiftEndMins);
+  // Chặn mốc giả "00:00:00" trên ca ban ngày hoặc mốc nằm ngoài [shiftStartMins, shiftEndMins]
+  if (norm < shiftStartMins || norm > shiftEndMins) return fallbackMins;
+  return norm;
+}
+
 /**
  * Tính số phút nghỉ trưa/giữa ca cần khấu trừ dựa trên giao cắt thực tế với [inM, outM].
  * Tránh lỗi làm nửa buổi sáng (VD: 07:30-11:30 = 240p) bị trừ cứng 60p khiến công bị 0.
@@ -252,9 +267,22 @@ export function inferSinglePunchRoleByShift(params: {
   let shiftStart = firstStart;
   let shiftEnd = secondEndRaw <= firstStart ? secondEndRaw + 24 * 60 : secondEndRaw;
 
-  const session = (params.approvedLeaveSession || "").trim();
-  const isMorningLeave = session === "Buổi sáng";
-  const isAfternoonLeave = session === "Buổi chiều";
+  const session = (params.approvedLeaveSession || "").trim().toLowerCase();
+  const isMorningLeave = session.includes("sáng");
+  const isAfternoonLeave = !isMorningLeave && session.includes("chiều");
+
+  if (!isMorningLeave && !isAfternoonLeave) {
+    const bounds = extractSplitShiftBounds(shift);
+    if (bounds) {
+      const lunchMid = Math.round((bounds.firstEnd + bounds.secondStart) / 2);
+      const adjPunch = normalizeOvernightMinute(punchMins, bounds.firstStart, bounds.shiftEnd);
+      if (adjPunch < lunchMid) {
+        return adjPunch >= bounds.firstHalfMid ? "Ra" : "Vào";
+      }
+      // Từ nửa nghỉ trưa đến giữa ca chiều (VD: 12:15 -> 14:59 cho ca HC, gồm 13:00): nhận diện là VÀO LƯỢT 2 (Vào ca chiều)
+      return adjPunch < bounds.secondHalfMid ? "Vào" : "Ra";
+    }
+  }
 
   if (isMorningLeave && secondStart !== null) {
     shiftStart = secondStart <= firstStart ? secondStart + 24 * 60 : secondStart;
@@ -262,32 +290,74 @@ export function inferSinglePunchRoleByShift(params: {
     shiftEnd = firstEnd <= firstStart ? firstEnd + 24 * 60 : firstEnd;
   }
 
-  let midpoint: number;
-  if (
-    !isMorningLeave &&
-    !isAfternoonLeave &&
-    firstEnd !== null &&
-    secondStart !== null
-  ) {
-    const normFirstEnd = firstEnd <= firstStart ? firstEnd + 24 * 60 : firstEnd;
-    const normSecondStart = secondStart <= firstStart ? secondStart + 24 * 60 : secondStart;
-    if (
-      normFirstEnd > shiftStart &&
-      normFirstEnd < shiftEnd &&
-      normSecondStart >= normFirstEnd &&
-      normSecondStart < shiftEnd &&
-      normSecondStart - normFirstEnd <= 180
-    ) {
-      midpoint = Math.round((normFirstEnd + normSecondStart) / 2);
-    } else {
-      midpoint = Math.round((shiftStart + shiftEnd) / 2);
-    }
-  } else {
-    midpoint = Math.round((shiftStart + shiftEnd) / 2);
-  }
-
+  const midpoint = Math.round((shiftStart + shiftEnd) / 2);
   const adjPunch = normalizeOvernightMinute(punchMins, shiftStart, shiftEnd);
   return adjPunch >= midpoint ? "Ra" : "Vào";
+}
+
+export type SinglePunchSplitHalf = "afternoon_in" | "morning_out" | null;
+
+/**
+ * Phân loại 1 lần chấm công đơn lẻ trên ca tách buổi (VD: HC 07:30-11:30 | 13:00-17:00)
+ * khi không có đơn nghỉ nửa buổi đã duyệt khớp tương ứng:
+ * - "afternoon_in": vào Lượt 2 (ca chiều 13:00 -> quên chấm về 17:00; sáng nghỉ không lương)
+ * - "morning_out": ra cuối nửa đầu (11:30 -> quên chấm vào 07:30; chiều nghỉ không lương)
+ */
+export function classifySinglePunchHalfOnSplitShift(params: {
+  inTime?: string | null;
+  outTime?: string | null;
+  shift?: ShiftRuleConfig | null;
+  approvedLeaveSession?: string | null;
+}): {
+  kind: SinglePunchSplitHalf;
+  firstStart: number;
+  firstEnd: number;
+  secondStart: number;
+  shiftEnd: number;
+} | null {
+  const bounds = extractSplitShiftBounds(params.shift);
+  if (!bounds) return null;
+
+  const hasIn = Boolean(params.inTime);
+  const hasOut = Boolean(params.outTime);
+  if (hasIn === hasOut) return null; // Chỉ áp dụng khi có đúng 1 lượt quẹt (hoặc Vào hoặc Ra)
+
+  const sess = (params.approvedLeaveSession || "").trim().toLowerCase();
+  const isMorningLeave = sess.includes("sáng");
+  const isAfternoonLeave = !isMorningLeave && sess.includes("chiều");
+  const lunchMid = Math.round((bounds.firstEnd + bounds.secondStart) / 2);
+
+  if (hasIn && !hasOut && !isMorningLeave) {
+    const rawIn = parseTimeStrToMinutes(params.inTime);
+    if (rawIn === null) return null;
+    const normIn = normalizeOvernightMinute(rawIn, bounds.firstStart, bounds.shiftEnd);
+    if (normIn >= lunchMid && normIn < bounds.shiftEnd) {
+      return {
+        kind: "afternoon_in",
+        firstStart: bounds.firstStart,
+        firstEnd: bounds.firstEnd,
+        secondStart: bounds.secondStart,
+        shiftEnd: bounds.shiftEnd,
+      };
+    }
+  }
+
+  if (!hasIn && hasOut && !isAfternoonLeave) {
+    const rawOut = parseTimeStrToMinutes(params.outTime);
+    if (rawOut === null) return null;
+    const normOut = normalizeOvernightMinute(rawOut, bounds.firstStart, bounds.shiftEnd);
+    if (normOut >= bounds.firstHalfMid && normOut <= lunchMid) {
+      return {
+        kind: "morning_out",
+        firstStart: bounds.firstStart,
+        firstEnd: bounds.firstEnd,
+        secondStart: bounds.secondStart,
+        shiftEnd: bounds.shiftEnd,
+      };
+    }
+  }
+
+  return null;
 }
 
 function extractSplitShiftBounds(shift?: ShiftRuleConfig | null) {
@@ -592,7 +662,22 @@ export function pairPunchesForDay<T extends UnifiedPunchRecord>(
   // Nhận diện lại theo khung giờ ca làm việc để tránh gắn nhầm lượt Ra cuối ngày thành Vào muộn.
   if (sortedDay.length === 1 && !overnightOut) {
     const onlyPunch = sortedDay[0];
-    const isExplicitOut = onlyPunch.machine_status === "Ra";
+    const leaveSessLower = (options?.approvedLeaveSession || "").trim().toLowerCase();
+    const isAfternoonLeaveSession = leaveSessLower.includes("chiều");
+    const splitBounds = options?.shift ? extractSplitShiftBounds(options.shift) : null;
+    const punchMinRaw = parseTimeStrToMinutes(onlyPunch.time);
+    const isAutoAfternoonCheckInWindow = Boolean(
+      splitBounds &&
+        !isAfternoonLeaveSession &&
+        onlyPunch.source !== "manual" &&
+        punchMinRaw !== null &&
+        (() => {
+          const adj = normalizeOvernightMinute(punchMinRaw, splitBounds.firstStart, splitBounds.shiftEnd);
+          const lunchMid = Math.round((splitBounds.firstEnd + splitBounds.secondStart) / 2);
+          return adj >= lunchMid && adj < splitBounds.secondHalfMid;
+        })()
+    );
+    const isExplicitOut = onlyPunch.machine_status === "Ra" && !isAutoAfternoonCheckInWindow;
     const inferredRole = isExplicitOut
       ? "Ra"
       : options?.shift
@@ -964,12 +1049,20 @@ export function calculateUnifiedDayAttendance(params: {
         approvedLeave.session?.toLowerCase().includes("chiều"))
   );
 
+  const normalizeValidMidpoint = (rawStr: string | undefined, fallbackMin: number): number => {
+    const parsed = parseTimeStrToMinutes(rawStr);
+    if (parsed === null) return fallbackMin;
+    const norm = normalizeOvernightMinute(parsed, shiftStartMins, shiftEndMins);
+    return norm >= shiftStartMins && norm <= shiftEndMins ? norm : fallbackMin;
+  };
+  const fallbackMid = Math.round((shiftStartMins + shiftEndMins) / 2);
+
   const effectiveShiftStartMins = isMorningLeave
-    ? normalizeOvernightMinute(parseTimeStrToMinutes(shift.secondHalfStart) ?? 13 * 60, shiftStartMins, shiftEndMins)
+    ? normalizeValidMidpoint(shift.secondHalfStart, fallbackMid)
     : shiftStartMins;
 
   const effectiveShiftEndMins = isAfternoonLeave
-    ? normalizeOvernightMinute(parseTimeStrToMinutes(shift.firstHalfEnd) ?? 12 * 60, shiftStartMins, shiftEndMins)
+    ? normalizeValidMidpoint(shift.firstHalfEnd, fallbackMid)
     : shiftEndMins;
 
   const allowLateMins = shift.allowLateMinutes ?? 5;
@@ -1050,17 +1143,35 @@ export function calculateUnifiedDayAttendance(params: {
   if (!hasMultiPairs && (inMOrigin === null || outMOrigin === null)) {
     const singleIn = inMOrigin !== null ? normalizeOvernightMinute(inMOrigin, shiftStartMins, shiftEndMins) : null;
     const singleOut = outMOrigin !== null ? normalizeOvernightMinute(outMOrigin, shiftStartMins, shiftEndMins) : null;
-    const lateMinutes =
-      !isDayOff && !isHoliday && singleIn !== null && singleIn > effectiveShiftStartMins + allowLateMins
-        ? Math.max(0, singleIn - effectiveShiftStartMins)
-        : 0;
-    const earlyMinutes =
-      !isDayOff && !isHoliday && !shift.allowOutNoDeduction && singleOut !== null && singleOut < effectiveShiftEndMins - allowEarlyMins
-        ? Math.max(0, effectiveShiftEndMins - singleOut)
-        : 0;
+    const splitSingle = classifySinglePunchHalfOnSplitShift({
+      inTime: params.inTime,
+      outTime: params.outTime,
+      shift,
+      approvedLeaveSession: approvedLeave?.session,
+    });
 
+    let lateMinutes = 0;
+    let earlyMinutes = 0;
+    if (!isDayOff && !isHoliday) {
+      if (singleIn !== null) {
+        const refStart = splitSingle?.kind === "afternoon_in" ? splitSingle.secondStart : effectiveShiftStartMins;
+        if (singleIn > refStart + allowLateMins) {
+          lateMinutes = Math.max(0, singleIn - refStart);
+        }
+      }
+      if (!shift.allowOutNoDeduction && singleOut !== null) {
+        const refEnd = splitSingle?.kind === "morning_out" ? splitSingle.firstEnd : effectiveShiftEndMins;
+        if (singleOut < refEnd - allowEarlyMins) {
+          earlyMinutes = Math.max(0, refEnd - singleOut);
+        }
+      }
+    }
+
+    const halfMinutes = Math.round(targetMinutes / 2);
     let baseWorkDay = shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
-    let standardMinutes = shift.singlePunchCounted ? Math.round(targetMinutes / 2) : 0;
+    let standardMinutes = shift.singlePunchCounted
+      ? Math.max(0, halfMinutes - (splitSingle?.kind === "afternoon_in" ? lateMinutes : splitSingle?.kind === "morning_out" ? earlyMinutes : 0))
+      : 0;
 
     // Liên kết trực tiếp đơn nghỉ nửa ngày (Sáng/Chiều) với khung giờ ca:
     // - Nghỉ phép có lương Buổi chiều + có Vào sáng nhưng thiếu Ra trưa -> chốt Ra theo mốc kết thúc ca sáng (firstHalfEnd)
@@ -1106,17 +1217,16 @@ export function calculateUnifiedDayAttendance(params: {
     };
   }
 
-  // Trường hợp quên quẹt Vào sáng nhưng có đủ [Ra trưa] + [Vào chiều -> Ra chiều]
+  // Trường hợp quên quẹt Vào sáng (ví dụ quên vào lúc 07:30) nhưng có đủ [Ra trưa] + [Vào chiều -> Ra chiều]
   if (!hasMultiPairs && params.missedMorningOutTime && inMOrigin !== null && outMOrigin !== null) {
     const inM = normalizeOvernightMinute(inMOrigin, shiftStartMins, shiftEndMins);
     let outM = normalizeOvernightMinute(outMOrigin, shiftStartMins, shiftEndMins);
     if (outM < inM) outM += 24 * 60;
 
-    const secondHalfStartM = normalizeOvernightMinute(
-      parseTimeStrToMinutes(shift.secondHalfStart) ?? Math.round((shiftStartMins + shiftEndMins) / 2),
-      shiftStartMins,
-      shiftEndMins
-    );
+    const splitBounds = extractSplitShiftBounds(shift);
+    const secondHalfStartM = splitBounds
+      ? splitBounds.secondStart
+      : resolveValidHalfBoundary(shift.secondHalfStart, shiftStartMins, shiftEndMins, effectiveShiftStartMins);
     const pairBreak = computeApplicableBreakMinutes(inM, outM, shift);
     const rawElapsed = Math.max(0, outM - inM - pairBreak);
 
@@ -1145,8 +1255,10 @@ export function calculateUnifiedDayAttendance(params: {
       otMinutes = Math.floor(otMinutes / otUnitSplit) * otUnitSplit;
     }
 
-    const morningStd = shift.singlePunchCounted ? Math.round(targetMinutes / 2) : 0;
-    const morningDay = shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
+    // Quên quẹt vào đầu ca sáng (07:30) không đủ cặp Vào-Ra sáng => chỉ tính 0.5 công buổi chiều (trừ khi có đơn phép sáng có lương được duyệt)
+    const hasPaidMorningLeave = Boolean(isMorningLeave && approvedLeave?.isPaidLeave);
+    const morningStd = hasPaidMorningLeave ? Math.round(targetMinutes / 2) : 0;
+    const morningDay = hasPaidMorningLeave ? 0.5 * baseWorkCoeff : 0;
     const afternoonDay =
       afternoonStd >= targetMinutes * 0.4
         ? 0.5 * baseWorkCoeff
@@ -1190,10 +1302,11 @@ export function calculateUnifiedDayAttendance(params: {
     let out2M = normalizeOvernightMinute(out2Raw, shiftStartMins, shiftEndMins);
     if (out2M < in2M) out2M += 24 * 60;
 
-    const secondHalfStartM = normalizeOvernightMinute(
-      parseTimeStrToMinutes(shift.secondHalfStart) ?? Math.round((shiftStartMins + shiftEndMins) / 2),
+    const secondHalfStartM = resolveValidHalfBoundary(
+      shift.secondHalfStart,
       shiftStartMins,
-      shiftEndMins
+      shiftEndMins,
+      Math.round((shiftStartMins + shiftEndMins) / 2)
     );
     const pairBreak = computeApplicableBreakMinutes(in2M, out2M, shift);
     const rawAfternoon = Math.max(0, out2M - in2M - pairBreak);
@@ -1267,10 +1380,11 @@ export function calculateUnifiedDayAttendance(params: {
     let out2M = normalizeOvernightMinute(missedAfternoonOutM, shiftStartMins, shiftEndMins);
     if (out2M < out1M) out2M += 24 * 60;
 
-    const firstHalfEndM = normalizeOvernightMinute(
-      parseTimeStrToMinutes(shift.firstHalfEnd) ?? Math.round((shiftStartMins + shiftEndMins) / 2),
+    const firstHalfEndM = resolveValidHalfBoundary(
+      shift.firstHalfEnd,
       shiftStartMins,
-      shiftEndMins
+      shiftEndMins,
+      Math.round((shiftStartMins + shiftEndMins) / 2)
     );
     const pairBreak = computeApplicableBreakMinutes(in1M, out1M, shift);
     const rawMorning = Math.max(0, out1M - in1M - pairBreak);
