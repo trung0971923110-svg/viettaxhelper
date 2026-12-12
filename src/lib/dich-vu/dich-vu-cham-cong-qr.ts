@@ -906,11 +906,23 @@ async function executeAttendancePunchCore({
       approvedLeaveSession: targetApprovedLeaveArg?.isPaidLeave ? targetApprovedLeaveArg.session : null,
     });
 
+    const qrStartHHmm = (shiftObj.firstHalfStart || "07:30").slice(0, 5);
+    const qrMiddayOutHHmm = (
+      shiftObj.firstHalfEnd && shiftObj.firstHalfEnd !== "00:00:00"
+        ? shiftObj.firstHalfEnd
+        : shiftObj.secondHalfEnd || "11:30"
+    ).slice(0, 5);
+    const qrAfternoonInHHmm = (
+      shiftObj.secondHalfStart && shiftObj.secondHalfStart !== "00:00:00"
+        ? shiftObj.secondHalfStart
+        : shiftObj.firstHalfStart || "13:00"
+    ).slice(0, 5);
+
     if (isCheckInScan) {
       scanType = "CHECK_IN";
       machineStatus = "Vào";
       if (isMissedMiddayOut) {
-        statusText = `Vào lượt 2 (Thiếu giờ Ra trưa - ${shiftObj.name} [${shiftCode}])`;
+        statusText = `Vào lượt 2 (Quên ra lúc ${qrMiddayOutHHmm} - ${shiftObj.name} [${shiftCode}])`;
       } else if (singleSplitHalf?.kind === "afternoon_in") {
         statusText =
           lateMinutes > 0
@@ -929,26 +941,26 @@ async function executeAttendancePunchCore({
       if (isMissingMorningCheckIn && singleSplitHalf?.kind === "morning_out") {
         statusText =
           earlyMinutes > 0
-            ? `Về sớm ${earlyMinutes}p • Quên chấm sáng (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`
-            : `Ra ca sáng • Quên chấm sáng (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`;
+            ? `Về sớm ${earlyMinutes}p • Quên vào lúc ${qrStartHHmm} (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`
+            : `Ra ca sáng • Quên vào lúc ${qrStartHHmm} (${shiftObj.name} [${shiftCode}] • Chiều nghỉ KL)`;
         statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
       } else if (isMissingMorningCheckIn) {
         statusText =
           earlyMinutes > 0
-            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào (${shiftObj.name} [${shiftCode}])`
-            : `Ra ca (Thiếu giờ Vào - ${shiftObj.name} [${shiftCode}])`;
+            ? `Về sớm ${earlyMinutes}p • Quên vào lúc ${qrStartHHmm} (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Quên vào lúc ${qrStartHHmm} - ${shiftObj.name} [${shiftCode}])`;
         statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
       } else if (isMissingAfternoonCheckIn) {
         statusText =
           earlyMinutes > 0
-            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Vào chiều (${shiftObj.name} [${shiftCode}])`
-            : `Ra ca (Quên quẹt vào chiều - ${shiftObj.name} [${shiftCode}])`;
+            ? `Về sớm ${earlyMinutes}p • Quên vào lúc ${qrAfternoonInHHmm} (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Quên vào lúc ${qrAfternoonInHHmm} - ${shiftObj.name} [${shiftCode}])`;
         statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
       } else if (isMissedMiddayOut) {
         statusText =
           earlyMinutes > 0
-            ? `Về sớm ${earlyMinutes}p • Thiếu giờ Ra trưa (${shiftObj.name} [${shiftCode}])`
-            : `Ra ca (Quên quẹt ra trưa - ${shiftObj.name} [${shiftCode}])`;
+            ? `Về sớm ${earlyMinutes}p • Quên ra lúc ${qrMiddayOutHHmm} (${shiftObj.name} [${shiftCode}])`
+            : `Ra ca (Quên ra lúc ${qrMiddayOutHHmm} - ${shiftObj.name} [${shiftCode}])`;
         statusType = earlyMinutes > 0 ? "early_leave" : "on_time";
       } else if (isMultiPairMode && multiPairIndex === 1) {
         const firstEndM = parseTimeStrToMinutes(shiftObj.firstHalfEnd);

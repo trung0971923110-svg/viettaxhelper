@@ -292,6 +292,72 @@ export interface HalfDayLeaveContext {
   isPaidLeave?: boolean | null;
 }
 
+export function isOvernightSplitShift(shift?: {
+  code?: string | null;
+  firstHalfStart?: string | null;
+  secondHalfEnd?: string | null;
+} | null): boolean {
+  if (!shift) return false;
+  const s1 = parseTimeToMinutes(shift.firstHalfStart);
+  const e2 = parseTimeToMinutes(shift.secondHalfEnd);
+  return Boolean((s1 !== null && e2 !== null && e2 <= s1) || shift.code === "CD" || shift.code === "C3");
+}
+
+/**
+ * Định dạng nhãn buổi nghỉ thân thiện theo ca làm việc (đặc biệt ca đêm CD / ca tối C3 qua nửa đêm):
+ * - Giữ nguyên giá trị lưu trữ DB ("Cả ngày" / "Buổi sáng" / "Buổi chiều") để tương thích ngược,
+ *   nhưng hiển thị rõ "Nửa ca đầu (22:00 - 02:00)" / "Nửa ca sau (02:00 - 06:00)" / "Cả ca đêm (22:00 - 06:00)".
+ */
+export function formatLeaveSessionForShift(
+  session?: string | null,
+  shift?: {
+    code?: string | null;
+    firstHalfStart?: string | null;
+    firstHalfEnd?: string | null;
+    secondHalfStart?: string | null;
+    secondHalfEnd?: string | null;
+  } | null
+): {
+  label: string;
+  halfRange: string;
+  workHalfHint?: string;
+} {
+  const raw = (session || "Cả ngày").trim();
+  if (!shift || !isOvernightSplitShift(shift)) {
+    return {
+      label: raw,
+      halfRange:
+        raw === "Buổi sáng"
+          ? `${(shift?.firstHalfStart || "07:30").slice(0, 5)} - ${(shift?.firstHalfEnd || "11:30").slice(0, 5)}`
+          : raw === "Buổi chiều"
+          ? `${(shift?.secondHalfStart || "13:00").slice(0, 5)} - ${(shift?.secondHalfEnd || "17:00").slice(0, 5)}`
+          : `${(shift?.firstHalfStart || "07:30").slice(0, 5)} - ${(shift?.secondHalfEnd || "17:00").slice(0, 5)}`,
+    };
+  }
+  const s1 = (shift.firstHalfStart || "22:00").slice(0, 5);
+  const e1 = (shift.firstHalfEnd || "02:00").slice(0, 5);
+  const s2 = (shift.secondHalfStart || "02:00").slice(0, 5);
+  const e2 = (shift.secondHalfEnd || "06:00").slice(0, 5);
+  if (raw === "Buổi sáng" || raw.toLowerCase().includes("sáng")) {
+    return {
+      label: `Nửa ca đầu (${s1} - ${e1})`,
+      halfRange: `${s1} - ${e1}`,
+      workHalfHint: `Làm nửa ca sau (${s2} → ${e2})`,
+    };
+  }
+  if (raw === "Buổi chiều" || raw.toLowerCase().includes("chiều")) {
+    return {
+      label: `Nửa ca sau (${s2} - ${e2})`,
+      halfRange: `${s2} - ${e2}`,
+      workHalfHint: `Làm nửa ca đầu (${s1} → ${e1})`,
+    };
+  }
+  return {
+    label: `Cả ca đêm (${s1} - ${e2})`,
+    halfRange: `${s1} - ${e2}`,
+  };
+}
+
 function getEffectiveShiftWindowForLeave(
   shift: ShiftInfo,
   approvedLeaveSession?: string | null
@@ -585,6 +651,28 @@ export function detectShiftMismatch({
         };
       }
     }
+  }
+
+  // 2b. Làm hoàn toàn ngoài khung giờ ca (ví dụ quẹt ban ngày 07:00-17:30 khi xếp Ca đêm CD 22:00-06:00)
+  //     => Gắn là tăng ca ngoài giờ / sai ca (wrong_shift), tránh đối chiếu nhầm sang "Về quá sớm".
+  if (
+    scheduledShiftCode !== "CBS" &&
+    (isDaytimeOnNightShift ||
+      (inM !== null && outM !== null && (outM <= fullStartM - 150 || inM >= fullEndM + 150)))
+  ) {
+    return {
+      type: "wrong_shift",
+      severity: "warning",
+      title: "Ngoài giờ ca",
+      message: `Chấm công (${actualRange}) nằm ngoài khung giờ ca [${scheduledShiftCode}: ${scheduledRange}] (tính tăng ca ngoài giờ).`,
+      details: `Lịch phân công là ca ${scheduledShiftCode} (${scheduledRange}), nhưng giờ quẹt thực tế là ${actualRange} nằm hoàn toàn ngoài khung giờ ca.`,
+      scheduledShiftCode,
+      scheduledShiftName: s.name,
+      scheduledTimeRange: scheduledRange,
+      actualTimeRange: actualRange,
+      timeIn,
+      timeOut,
+    };
   }
 
   // 3. Thiếu giờ quẹt thẻ (Chỉ có vào không có ra, hoặc chỉ có ra không có vào, hoặc quên quẹt vào đầu ca sáng)

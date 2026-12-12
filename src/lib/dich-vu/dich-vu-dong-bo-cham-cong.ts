@@ -20,6 +20,7 @@ import {
   resolveEmployeeShift,
   parseTimeToMinutes,
   isTimeWithinSupplementalWindow,
+  formatLeaveSessionForShift,
 } from "./dich-vu-phan-ca-lam-viec";
 import {
   isSqlServerConfigured,
@@ -1537,20 +1538,32 @@ export async function calculateMonthlyAttendance(
         const isAfternoonPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("chiều"));
         const isMorningPaidLeave = Boolean(isHalfDayPaidLeave && approvedLeave?.session?.toLowerCase().includes("sáng"));
 
+        const syncStartHHmm = (shiftObj.firstHalfStart || "07:30").slice(0, 5);
+        const syncMiddayOutHHmm = (
+          shiftObj.firstHalfEnd && shiftObj.firstHalfEnd !== "00:00:00"
+            ? shiftObj.firstHalfEnd
+            : shiftObj.secondHalfEnd || "11:30"
+        ).slice(0, 5);
+        const syncAfternoonInHHmm = (
+          shiftObj.secondHalfStart && shiftObj.secondHalfStart !== "00:00:00"
+            ? shiftObj.secondHalfStart
+            : shiftObj.firstHalfStart || "13:00"
+        ).slice(0, 5);
+        const syncEndHHmm = (shiftObj.secondHalfEnd || "17:00").slice(0, 5);
+
         if (missedMorningOutTime && timeIn && timeOut) {
-          const morningStartStr = (shiftObj.firstHalfStart || "07:30").slice(0, 5);
-          khongCc = `Quên vào lúc ${morningStartStr}`;
-          note = `Quên vào lúc ${morningStartStr} (Ra trưa: ${missedMorningOutTime}) • Chiều: ${timeIn} → ${timeOut}`;
+          khongCc = `Quên vào lúc ${syncStartHHmm}`;
+          note = `Quên vào lúc ${syncStartHHmm} (Ra trưa: ${missedMorningOutTime}) • Chiều: ${timeIn} → ${timeOut}`;
           status = "early_leave";
         } else if (missedAfternoonOutTime && timeIn && timeOut) {
           const morningOutStr = empPairs[0]?.outLog?.time?.slice(0, 5) || "";
-          khongCc = "Không quẹt vào chiều";
-          note = `Quên quẹt vào chiều (Sáng: ${timeIn} → ${morningOutStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
+          khongCc = `Quên vào lúc ${syncAfternoonInHHmm}`;
+          note = `Quên vào lúc ${syncAfternoonInHHmm} (Sáng: ${timeIn} → ${morningOutStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
           status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
         } else if (missedMiddayOut && timeIn && timeOut) {
           const afternoonInStr = empPairs[1]?.inLog?.time?.slice(0, 5) || "";
-          khongCc = "Không quẹt ra trưa";
-          note = `Quên quẹt ra trưa (Sáng vào: ${timeIn} • Chiều: ${afternoonInStr || "--:--"} → ${timeOut})`;
+          khongCc = `Quên ra lúc ${syncMiddayOutHHmm}`;
+          note = `Quên ra lúc ${syncMiddayOutHHmm} (Sáng vào: ${timeIn} • Chiều: ${afternoonInStr || "--:--"} → ${timeOut})`;
           status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
         } else if (!timeIn && timeOut) {
           const splitHalf = classifySinglePunchHalfOnSplitShift({
@@ -1561,16 +1574,16 @@ export async function calculateMonthlyAttendance(
           });
           if (isMorningPaidLeave && workDay >= 1) {
             khongCc = "";
-            const autoInStr = (shiftObj.secondHalfStart || "13:00").slice(0, 5);
-            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p` : `Làm chiều (chốt ${autoInStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi sáng)`;
+            const morningLeaveLabel = formatLeaveSessionForShift(approvedLeave?.session || "Buổi sáng", shiftObj).label;
+            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p` : `Làm chiều (chốt ${syncAfternoonInHHmm})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (${morningLeaveLabel})`;
             status = earlyMinutes > 0 ? "early_leave" : "on_time";
           } else if (splitHalf?.kind === "morning_out") {
-            khongCc = "Không quẹt vào";
-            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p • ` : ""}Quên chấm sáng (Ra ${timeOut}) • Chiều nghỉ không lương`;
+            khongCc = `Quên vào lúc ${syncStartHHmm}`;
+            note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p • ` : ""}Quên vào lúc ${syncStartHHmm} (Ra ${timeOut}) • Chiều nghỉ không lương`;
             status = earlyMinutes > 0 ? "early_leave" : shiftObj.singlePunchCounted ? "on_time" : "absent";
           } else {
-            khongCc = "Không quẹt vào";
-            note = "Quên quẹt vào";
+            khongCc = `Quên vào lúc ${syncStartHHmm}`;
+            note = `Quên vào lúc ${syncStartHHmm}`;
             status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
           }
         } else if (timeIn && !timeOut) {
@@ -1582,20 +1595,20 @@ export async function calculateMonthlyAttendance(
           });
           if (isAfternoonPaidLeave && workDay >= 1) {
             khongCc = "";
-            const autoOutStr = (shiftObj.firstHalfEnd || "11:30").slice(0, 5);
-            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p` : `Làm sáng (chốt ${autoOutStr})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (Buổi chiều)`;
+            const afternoonLeaveLabel = formatLeaveSessionForShift(approvedLeave?.session || "Buổi chiều", shiftObj).label;
+            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p` : `Làm sáng (chốt ${syncMiddayOutHHmm})`} + Nghỉ ${approvedLeave?.leave_type || "P"} (${afternoonLeaveLabel})`;
             status = lateMinutes > 0 ? "late" : "on_time";
           } else if (splitHalf?.kind === "afternoon_in") {
-            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
-            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p • ` : ""}Vào lượt 2 (${dateStr === todayStr ? "Đang làm chiều" : "Quên chấm về"}) • Sáng nghỉ không lương`;
+            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : `Quên ra lúc ${syncEndHHmm}`;
+            note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p • ` : ""}Vào lượt 2 (${dateStr === todayStr ? "Đang làm chiều" : `Quên ra lúc ${syncEndHHmm}`}) • Sáng nghỉ không lương`;
             status = lateMinutes > 0 ? "late" : "on_time";
           } else {
-            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : "Không quẹt ra";
+            khongCc = dateStr === todayStr ? "Chưa quẹt ra" : `Quên ra lúc ${syncEndHHmm}`;
             note = lateMinutes > 0
               ? `Đi muộn ${lateMinutes}p (${shiftObj.name})`
               : dateStr === todayStr
               ? "Đã quẹt vào"
-              : "Quên quẹt ra";
+              : `Quên ra lúc ${syncEndHHmm}`;
             status = lateMinutes > 0 ? "late" : "on_time";
           }
         } else {
@@ -1624,7 +1637,10 @@ export async function calculateMonthlyAttendance(
             status = "on_time";
           }
           if (approvedLeave) {
-            note += ` + Nghỉ ${approvedLeave.leave_type} (${approvedLeave.session || "Nửa ngày"})`;
+            const leaveSessionLabel = approvedLeave.session
+              ? formatLeaveSessionForShift(approvedLeave.session, shiftObj).label
+              : "Nửa ngày";
+            note += ` + Nghỉ ${approvedLeave.leave_type} (${leaveSessionLabel})`;
           }
         }
       }

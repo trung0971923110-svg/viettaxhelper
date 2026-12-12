@@ -14,6 +14,8 @@ import {
   resolveEmployeeShift,
   buildSupplementalShiftInfo,
   isTimeWithinSupplementalWindow,
+  isOvernightSplitShift,
+  formatLeaveSessionForShift,
   DEFAULT_WORK_SHIFTS,
 } from "../../dich-vu/dich-vu-phan-ca-lam-viec";
 import { Decimal } from "decimal.js";
@@ -682,6 +684,40 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
       timeOut: "08:00:00",
     });
     expect(otCdMismatch).toBeNull();
+
+    // Daytime punches on fixed CD schedule (e.g., 07:00-17:30 or 13:00-17:00): should be wrong_shift ("Ngoài giờ ca"), NOT early_severe ("Về quá sớm")
+    const cdOnlyCandidate = [
+      {
+        id: "shift-cd",
+        code: "CD",
+        name: "Ca đêm",
+        firstHalfStart: "22:00:00",
+        firstHalfEnd: "02:00:00",
+        secondHalfStart: "02:00:00",
+        secondHalfEnd: "06:00:00",
+      },
+    ];
+    const daytime0717Mismatch = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: cdOnlyCandidate[0],
+      isScheduledDayOff: false,
+      timeIn: "07:00:00",
+      timeOut: "17:30:00",
+      candidateShifts: cdOnlyCandidate,
+    });
+    expect(daytime0717Mismatch?.type).toBe("wrong_shift");
+    expect(daytime0717Mismatch?.title).toBe("Ngoài giờ ca");
+
+    const daytime1317Mismatch = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: cdOnlyCandidate[0],
+      isScheduledDayOff: false,
+      timeIn: "13:00:00",
+      timeOut: "17:00:00",
+      candidateShifts: cdOnlyCandidate,
+    });
+    expect(daytime1317Mismatch?.type).toBe("wrong_shift");
+    expect(daytime1317Mismatch?.title).toBe("Ngoài giờ ca");
   });
 
   it("Ca bổ sung (CBS): nhận diện hợp lệ khi chấm công trong khung giờ tùy chỉnh trước (kể cả Chủ Nhật / ngoài ca đăng ký)", () => {
@@ -1106,5 +1142,53 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     });
     expect(customBeforeThreshold.otMinutes).toBe(120);
     expect(customBeforeThreshold.otHours).toBe(2);
+  });
+});
+
+describe("isOvernightSplitShift & formatLeaveSessionForShift", () => {
+  const cdShift = DEFAULT_WORK_SHIFTS.find((s) => s.code === "CD")!;
+  const c3Shift = DEFAULT_WORK_SHIFTS.find((s) => s.code === "C3")!;
+  const hcShift = DEFAULT_WORK_SHIFTS.find((s) => s.code === "HC")!;
+
+  it("identifies overnight shifts (CD, C3) vs daytime shifts (HC)", () => {
+    expect(isOvernightSplitShift(cdShift)).toBe(true);
+    expect(isOvernightSplitShift(c3Shift)).toBe(true);
+    expect(isOvernightSplitShift(hcShift)).toBe(false);
+    expect(isOvernightSplitShift(null)).toBe(false);
+  });
+
+  it("formats night-shift leave sessions into Nửa ca đầu / Nửa ca sau / Cả ca đêm with shift times", () => {
+    const firstHalf = formatLeaveSessionForShift("Buổi sáng", cdShift);
+    expect(firstHalf.label).toBe("Nửa ca đầu (22:00 - 02:00)");
+    expect(firstHalf.halfRange).toBe("22:00 - 02:00");
+    expect(firstHalf.workHalfHint).toContain("02:00 → 06:00");
+
+    const secondHalf = formatLeaveSessionForShift("Buổi chiều", cdShift);
+    expect(secondHalf.label).toBe("Nửa ca sau (02:00 - 06:00)");
+    expect(secondHalf.halfRange).toBe("02:00 - 06:00");
+    expect(secondHalf.workHalfHint).toContain("22:00 → 02:00");
+
+    const fullNight = formatLeaveSessionForShift("Cả ngày", cdShift);
+    expect(fullNight.label).toBe("Cả ca đêm (22:00 - 06:00)");
+    expect(fullNight.halfRange).toBe("22:00 - 06:00");
+    expect(fullNight.workHalfHint).toBeUndefined();
+
+    const c3FirstHalf = formatLeaveSessionForShift("Buổi sáng", c3Shift);
+    expect(c3FirstHalf.label).toBe("Nửa ca đầu (18:00 - 22:00)");
+  });
+
+  it("preserves traditional Buổi sáng / Buổi chiều / Cả ngày labels for daytime shifts", () => {
+    expect(formatLeaveSessionForShift("Buổi sáng", hcShift)).toEqual({
+      label: "Buổi sáng",
+      halfRange: "07:30 - 11:30",
+    });
+    expect(formatLeaveSessionForShift("Buổi chiều", hcShift)).toEqual({
+      label: "Buổi chiều",
+      halfRange: "13:00 - 17:00",
+    });
+    expect(formatLeaveSessionForShift("Cả ngày", hcShift)).toEqual({
+      label: "Cả ngày",
+      halfRange: "07:30 - 17:00",
+    });
   });
 });
