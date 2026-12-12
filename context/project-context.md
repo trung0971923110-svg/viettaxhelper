@@ -1879,3 +1879,15 @@
         * `src/lib/dich-vu/dich-vu-dong-bo-cham-cong.ts`: chuẩn hóa chuỗi `note` khi đồng bộ đơn nghỉ nửa ca đêm.
         * `src/lib/cham-cong/__tests__/quy-tac-tinh-cong-edge-cases.test.ts`: bổ sung test cho `isOvernightSplitShift` và `formatLeaveSessionForShift`.
       - **Nghiệm thu**: `npx vitest run` (`14/14` tệp, `156/156` test pass), `npx tsc --noEmit` (exit `0` sau khi dọn file cache lỗi `.next/dev/types/validator.ts`), `npx eslint` (`0` lỗi), và xác minh trực tiếp trên `/cham-cong` (`NV010 - Ngô Quang Huy` và `KT001 - Kế Toán 1`, `0` lỗi console/HTTP).
+
+    - **Phiên 285: Sửa Lỗi Nhận Diện Nhầm `Ca C1` & Hiển Thị Sai `Quên ra lúc 11:30` Khi Có Đủ `[07:30 → 11:30]` Và Mở Lượt Chiều `[13:00 → ?]`**:
+      - **Nguyên nhân gốc rễ**:
+        1. `detectBestShift` / `resolveEmployeeShift` (`src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`) trước đây chỉ nhận `timeIn` (`07:30`) và `timeOut` (`11:30`), bỏ qua lượt `Vào lượt 2` mở ở cuối ngày (`openExtraInTime = 13:00`), khiến chế độ tự động `LT1` khớp nhầm vào `Ca C1 [07:30 - 11:30]` thay vì `Ca HC [07:30 - 17:00]`.
+        2. Nhánh `hasOpenExtraPair` tại `giao-dien-cham-cong-erp.tsx` gán cứng `Quên ra lúc ${shiftEndHHmm}` (lấy `11:30` của `C1`), dù nhân viên đã có giờ `Ra` là `11:30:00` và đang thiếu giờ `Ra` sau lượt `13:00:00`.
+        3. `calculateUnifiedDayAttendance` (`src/lib/cham-cong/quy-tac-tinh-cong.ts`) và `BC Chi tiết` so sánh `11:30` với `17:00` thành `Về sớm 330p` thay vì đối chiếu `11:30` với `firstHalfEnd` của ca gãy.
+      - **Giải pháp kỹ thuật**:
+        * `src/lib/dich-vu/dich-vu-phan-ca-lam-viec.ts`: bổ sung `openExtraInTime` vào `detectBestShift`, `detectShiftMismatch` và `resolveEmployeeShift` để ưu tiên ca 2 nửa (`Ca HC [07:30 - 17:00]`) khi có đủ cặp sáng `[07:30 → 11:30]` + lượt vào chiều `[13:00]`, đồng thời trả cảnh báo `Quên ra lúc 17:00 ca [HC]` (hoặc `Quên ra cuối lượt` nếu giờ kết thúc ca `<= openExtraInTime`).
+        * `src/lib/cham-cong/quy-tac-tinh-cong.ts`: khi có `openTrailingPair` trên ca tách 2 nửa, giữ nguyên `4h00` (`0.5 công`) từ cặp hoàn chỉnh và đối chiếu `earlyMinutes` của `11:30` theo `firstHalfEnd` (`0p`), kiểm tra muộn lượt 2 theo `secondHalfStart`.
+        * `src/components/cham-cong/giao-dien-cham-cong-erp.tsx` & `src/lib/dich-vu/dich-vu-dong-bo-cham-cong.ts`: truyền `openExtraInTime`, cập nhật trạng thái `Dữ liệu vào/ra`, `BC Chi tiết` và ghi chú đồng bộ hiển thị **`Quên ra lúc 17:00`** (hoặc `Quên ra lượt 2` nếu ca không có mốc tan sau giờ vào lượt 2), tuyệt đối không hiện `Quên ra lúc 11:30` khi `11:30` đã quẹt hoặc `openExtraIn >= shiftEnd`.
+        * `src/lib/cham-cong/__tests__/quy-tac-tinh-cong-edge-cases.test.ts`: bổ sung unit test cho `resolveEmployeeShift` & `calculateUnifiedDayAttendance` với `[07:30 -> 11:30, 13:00 -> null]`.
+      - **Nghiệm thu**: `npx vitest run` (`14/14` tệp, `157/157` test pass), `npx tsc --noEmit` (exit `0`), `npx eslint` (`0` lỗi), và kiểm tra trực tiếp `[KT001] Kế Toán 1` ngày `05/12/2026` trên `/cham-cong` (`Dữ liệu vào/ra` & `BC Chi tiết`, `0` lỗi console/HTTP).

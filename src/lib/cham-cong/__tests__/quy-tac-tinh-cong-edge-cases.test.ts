@@ -1192,3 +1192,57 @@ describe("isOvernightSplitShift & formatLeaveSessionForShift", () => {
     });
   });
 });
+
+describe("Open afternoon pair [07:30->11:30, 13:00->?] on split/auto shifts", () => {
+  it("resolves to HC [07:30-17:00] instead of C1 [07:30-11:30] when 13:00 open check-in exists and flags Quên ra lúc 17:00", () => {
+    const c1 = DEFAULT_WORK_SHIFTS.find((s) => s.code === "C1")!;
+    const hc = DEFAULT_WORK_SHIFTS.find((s) => s.code === "HC")!;
+    const satDate = new Date(2026, 11, 5); // 2026-12-05 Saturday
+
+    // Chỉ có 07:30 -> 11:30 (không có lượt 13:00) -> nhận diện Ca sáng C1
+    const morningOnly = resolveEmployeeShift({
+      empId: "emp-kt1",
+      dateObj: satDate,
+      dateStr: "2026-12-05",
+      timeIn: "07:30:00",
+      timeOut: "11:30:00",
+      shifts: [c1, hc],
+      schedules: [{ id: "sched-lt1", code: "LT1", name: "Lịch trình 1 (Tự động)", inOutMode: "Chọn giờ tự động", saturdayShift: "HC" }],
+      assignments: [{ employeeId: "emp-kt1", scheduleId: "sched-lt1" }],
+    });
+    expect(morningOnly.shiftCode).toBe("C1");
+
+    // Có 07:30 -> 11:30 VÀ có Vào lượt 2 lúc 13:00 -> nhận diện Ca HC [07:30-17:00] & báo Quên ra lúc 17:00
+    const withAfternoonIn = resolveEmployeeShift({
+      empId: "emp-kt1",
+      dateObj: satDate,
+      dateStr: "2026-12-05",
+      timeIn: "07:30:00",
+      timeOut: "11:30:00",
+      openExtraInTime: "13:00:00",
+      shifts: [c1, hc],
+      schedules: [{ id: "sched-lt1", code: "LT1", name: "Lịch trình 1 (Tự động)", inOutMode: "Chọn giờ tự động", saturdayShift: "HC" }],
+      assignments: [{ employeeId: "emp-kt1", scheduleId: "sched-lt1" }],
+    });
+    expect(withAfternoonIn.shiftCode).toBe("HC");
+    expect(withAfternoonIn.mismatchError?.type).toBe("missing_punch");
+    expect(withAfternoonIn.mismatchError?.message).toContain("Quên ra lúc 17:00");
+    expect(withAfternoonIn.mismatchError?.message).not.toContain("Quên ra lúc 11:30");
+
+    // Tính công khi [07:30->11:30] + [13:00->null]: 4h00 (0.5 công) và earlyMinutes = 0 (không báo Về sớm 330p)
+    const metrics = calculateUnifiedDayAttendance({
+      inTime: "07:30:00",
+      outTime: "11:30:00",
+      pairs: [
+        { inTime: "07:30:00", outTime: "11:30:00" },
+        { inTime: "13:00:00", outTime: null },
+      ],
+      shift: { ...STANDARD_SHIFT, pairingMode: "Theo từng cặp vào ra" },
+    });
+    expect(metrics.standardMinutes).toBe(240);
+    expect(metrics.workHours).toBe(4);
+    expect(metrics.workDay).toBe(0.5);
+    expect(metrics.earlyMinutes).toBe(0);
+    expect(metrics.lateMinutes).toBe(0);
+  });
+});

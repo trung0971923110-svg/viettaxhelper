@@ -1474,6 +1474,14 @@ export async function calculateMonthlyAttendance(
 
       const missedMorningOutTime = missedMorningOutLog ? missedMorningOutLog.time.slice(0, 5) : null;
       const missedAfternoonOutTime = missedAfternoonOutLog ? missedAfternoonOutLog.time.slice(0, 5) : null;
+      const hasOpenExtraPair = Boolean(
+        empPairs.length > 1 &&
+          empPairs[empPairs.length - 1].inLog?.time &&
+          !empPairs[empPairs.length - 1].outLog
+      );
+      const openExtraInTime = hasOpenExtraPair
+        ? (empPairs[empPairs.length - 1].inLog.time.slice(0, 5) || null)
+        : null;
 
       // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp / Ca bổ sung / đối chiếu đơn vắng nửa buổi / lượt ra trưa)
       const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
@@ -1488,6 +1496,7 @@ export async function calculateMonthlyAttendance(
         assignments: dynamicAssignments,
         supplementalShifts,
         missedMorningOutTime,
+        openExtraInTime,
         approvedLeave: approvedLeave
           ? {
               session: approvedLeave.session,
@@ -1564,6 +1573,20 @@ export async function calculateMonthlyAttendance(
           const afternoonInStr = empPairs[1]?.inLog?.time?.slice(0, 5) || "";
           khongCc = `Quên ra lúc ${syncMiddayOutHHmm}`;
           note = `Quên ra lúc ${syncMiddayOutHHmm} (Sáng vào: ${timeIn} • Chiều: ${afternoonInStr || "--:--"} → ${timeOut})`;
+          status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
+        } else if (hasOpenExtraPair && openExtraInTime && timeIn && timeOut) {
+          const openInM = parseTimeToMinutes(openExtraInTime);
+          const syncEndM = parseTimeToMinutes(syncEndHHmm);
+          const isValidFutureSyncEnd = Boolean(
+            openInM !== null &&
+              syncEndM !== null &&
+              (syncEndM > openInM || Boolean(pairedGroup?.isNightShiftCrossDay))
+          );
+          const missingOutSyncText = isValidFutureSyncEnd
+            ? `Quên ra lúc ${syncEndHHmm}`
+            : `Quên ra lượt ${empPairs.length}`;
+          khongCc = dateStr === todayStr ? "Chưa quẹt ra" : missingOutSyncText;
+          note = `${dateStr === todayStr ? `Vào lượt ${empPairs.length}: ${openExtraInTime}` : missingOutSyncText} (Sáng: ${timeIn} → ${timeOut} • Vào lượt ${empPairs.length}: ${openExtraInTime})`;
           status = shiftObj.singlePunchCounted ? "early_leave" : "absent";
         } else if (!timeIn && timeOut) {
           const splitHalf = classifySinglePunchHalfOnSplitShift({

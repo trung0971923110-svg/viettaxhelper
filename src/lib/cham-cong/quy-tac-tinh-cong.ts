@@ -1541,11 +1541,25 @@ export function calculateUnifiedDayAttendance(params: {
     } else {
       const rawElapsed = computeSegmentMinutes(inM, outM);
 
+      const openTrailingPair = (params.pairs || []).find((p, idx) => idx > 0 && Boolean(p.inTime) && !p.outTime);
+      const splitBoundsTrailing = openTrailingPair ? extractSplitShiftBounds(shift) : null;
+
       if (!isDayOff && !isHoliday) {
         if (inM > effectiveShiftStartMins + allowLateMins) {
           lateMinutes = inM - effectiveShiftStartMins;
         }
-        if (!shift.allowOutNoDeduction && outM < effectiveShiftEndMins - allowEarlyMins) {
+        if (openTrailingPair && splitBoundsTrailing && outM <= splitBoundsTrailing.secondStart) {
+          if (!shift.allowOutNoDeduction && outM < splitBoundsTrailing.firstEnd - allowEarlyMins) {
+            earlyMinutes = splitBoundsTrailing.firstEnd - outM;
+          }
+          const trailingInRaw = parseTimeStrToMinutes(openTrailingPair.inTime);
+          if (trailingInRaw !== null) {
+            const trailingInM = normalizeOvernightMinute(trailingInRaw, shiftStartMins, shiftEndMins);
+            if (trailingInM > splitBoundsTrailing.secondStart + allowLateMins) {
+              lateMinutes += trailingInM - splitBoundsTrailing.secondStart;
+            }
+          }
+        } else if (!shift.allowOutNoDeduction && outM < effectiveShiftEndMins - allowEarlyMins) {
           earlyMinutes = effectiveShiftEndMins - outM;
         }
       }

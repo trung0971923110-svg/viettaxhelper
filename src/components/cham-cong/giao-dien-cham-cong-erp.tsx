@@ -2645,7 +2645,8 @@ export default function ErpAttendanceView({
     timeOut?: string | null,
     employeeCode?: string | null,
     approvedLeave?: { session?: string | null; isPaidLeave?: boolean | null; workWeight?: number | null } | null,
-    missedMorningOutTime?: string | null
+    missedMorningOutTime?: string | null,
+    openExtraInTime?: string | null
   ) => {
     const dateKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(
       dateObj.getDate()
@@ -2661,6 +2662,7 @@ export default function ErpAttendanceView({
       schedules,
       supplementalShifts,
       missedMorningOutTime,
+      openExtraInTime,
       approvedLeave,
       shifts: shifts.map(s => ({
         ...s,
@@ -4319,6 +4321,13 @@ export default function ErpAttendanceView({
       const morningOutForMissedAfternoonStr = missedAfternoonOutTime ? (localPairs?.[0]?.outTime?.slice(0, 5) || "") : "";
       const afternoonInStr = localMissedMiddayOut ? (localPairs?.[1]?.inTime?.slice(0, 5) || "") : "";
       const hasAnyPunch = Boolean(inTime || outTime || missedMorningOutTime || missedAfternoonOutTime);
+      const hasOpenExtraPair = Boolean(
+        localPairs &&
+          localPairs.length > 1 &&
+          localPairs[localPairs.length - 1].inTime &&
+          !localPairs[localPairs.length - 1].outTime
+      );
+      const openExtraInTime = hasOpenExtraPair ? (localPairs?.[localPairs.length - 1]?.inTime || null) : null;
 
       const shiftRes = getEmployeeShiftForDate(
         fallbackEmp.id || first?.employeeId || "",
@@ -4327,7 +4336,8 @@ export default function ErpAttendanceView({
         outTime,
         fallbackEmp.employee_code || first?.employeeCode,
         approvedLeaveArg,
-        missedMorningOutTime
+        missedMorningOutTime,
+        openExtraInTime
       );
       const scheduledShiftCode = shiftRes.scheduledShiftCode || "HC";
       const scheduledShiftObj = shiftRes.scheduledShiftObj || shiftRes.shiftObj;
@@ -4630,6 +4640,14 @@ export default function ErpAttendanceView({
           : ruleShift.firstHalfStart || "13:00"
       ).slice(0, 5);
       const shiftEndHHmm = (ruleShift.secondHalfEnd || "17:00").slice(0, 5);
+      const openExtraInHHmm = openExtraInTime ? openExtraInTime.slice(0, 5) : "";
+      const openExtraInM = parseTimeStrToMinutes(openExtraInTime);
+      const shiftEndMinsForOpen = parseTimeStrToMinutes(shiftEndHHmm);
+      const isValidFutureEndForOpen = Boolean(
+        openExtraInM !== null &&
+          shiftEndMinsForOpen !== null &&
+          (shiftEndMinsForOpen > openExtraInM || pairedOverride?.isNightCrossDay)
+      );
       const missedMorningStartStr =
         missedMorningOutTime && inTime && outTime ? shiftStartHHmm : undefined;
 
@@ -4660,6 +4678,10 @@ export default function ErpAttendanceView({
         shiftNote = `Quên vào lúc ${afternoonInHHmm} (Sáng: ${inTime.slice(0, 5)} → ${morningOutForMissedAfternoonStr || "--:--"} • Ra về: ${missedAfternoonOutTime})`;
       } else if (localMissedMiddayOut && inTime && outTime) {
         shiftNote = `Quên ra lúc ${middayOutHHmm} (Sáng vào: ${inTime.slice(0, 5)} • Chiều: ${afternoonInStr || "--:--"} → ${outTime.slice(0, 5)})`;
+      } else if (hasOpenExtraPair && inTime && outTime && dateStr < todayStr) {
+        shiftNote = isValidFutureEndForOpen
+          ? `Quên ra lúc ${shiftEndHHmm} (Sáng: ${inTime.slice(0, 5)} → ${outTime.slice(0, 5)} • Vào lượt ${localPairs?.length}: ${openExtraInHHmm})`
+          : `Quên ra lượt ${localPairs?.length} (Lượt 1: ${inTime.slice(0, 5)} → ${outTime.slice(0, 5)} • Vào lượt ${localPairs?.length}: ${openExtraInHHmm})`;
       } else if (autoHalfDayOutByLeave) {
         const leaveSessLbl = formatLeaveSessionForShift(approvedAbsence?.session || "Buổi chiều", actualShiftObj || scheduledShiftObj).label;
         shiftNote = `Làm ${isNightWork ? "nửa ca đầu" : "buổi sáng"} (chốt mốc kết thúc nửa ca ${autoLeaveOutTime}) + ${approvedAbsence?.absenceTypeName || "Nghỉ phép"} (${leaveSessLbl})`;
@@ -4676,12 +4698,6 @@ export default function ErpAttendanceView({
           .map((pr, idx) => `Lượt ${idx + 1} (${pr.inTime.slice(0, 5)}-${pr.outTime ? pr.outTime.slice(0, 5) : "?"})`)
           .join(", ")}`;
       }
-
-      const hasOpenExtraPair = Boolean(
-        localPairs &&
-          localPairs.length > 1 &&
-          !localPairs[localPairs.length - 1].outTime
-      );
 
       let shiftStatusKey: DailyRowType["shiftStatusKey"];
       let shiftStatusLabel = "";
@@ -4703,8 +4719,10 @@ export default function ErpAttendanceView({
         if (hasOpenExtraPair) {
           if (dateStr < todayStr) {
             shiftStatusKey = "quen_quet_ra";
-            shiftStatusLabel = `Quên ra lúc ${shiftEndHHmm}`;
-            shiftStatusSubLabel = `Chưa quét ra lượt ${localPairs?.length}`;
+            shiftStatusLabel = isValidFutureEndForOpen
+              ? `Quên ra lúc ${shiftEndHHmm}`
+              : `Quên ra lượt ${localPairs?.length}`;
+            shiftStatusSubLabel = `Vào lượt ${localPairs?.length}: ${openExtraInHHmm}`;
           } else {
             shiftStatusKey = "da_vao_ca";
             shiftStatusLabel = "Đã vào ca";
@@ -4786,7 +4804,15 @@ export default function ErpAttendanceView({
           subLabel: `Sáng ${inTime.slice(0, 5)} • Chiều ${afternoonInStr || "--:--"}-${outTime.slice(0, 5)}`,
         };
       } else if (inTime && outTime) {
-        if (isOverLimit12h) {
+        if (hasOpenExtraPair && dateStr < todayStr) {
+          statusBadge = {
+            label: isValidFutureEndForOpen
+              ? `Quên ra lúc ${shiftEndHHmm} ca ${actualShiftCode}`
+              : `Quên ra lượt ${localPairs?.length}`,
+            variant: "warning",
+            subLabel: `Lượt 1 ${inTime.slice(0, 5)}-${outTime.slice(0, 5)} • Vào ${openExtraInHHmm}`,
+          };
+        } else if (isOverLimit12h) {
           statusBadge = { label: `Đủ công + ${otHoursText} OT`, variant: "warning", subLabel: `Ca ${actualShiftCode} [${actualTimeRange}]` };
         } else if (isSupplementalWindowValid) {
           statusBadge = {
@@ -6745,6 +6771,15 @@ export default function ErpAttendanceView({
         const missedAfternoonMorningOut = missedAfternoonOutTime ? (pairedDay?.pairs?.[0]?.outLog?.time?.slice(0, 5) || "") : "";
         const missedMiddayOut = Boolean(pairedDay?.missedMiddayOut);
         const missedMiddayAfternoonIn = missedMiddayOut ? (pairedDay?.pairs?.[1]?.inLog?.time?.slice(0, 5) || "") : "";
+        const hasOpenExtraPairRpt = Boolean(
+          pairedDay?.pairs &&
+            pairedDay.pairs.length > 1 &&
+            pairedDay.pairs[pairedDay.pairs.length - 1].inLog?.time &&
+            !pairedDay.pairs[pairedDay.pairs.length - 1].outLog
+        );
+        const openExtraInTimeRpt = hasOpenExtraPairRpt
+          ? (pairedDay?.pairs?.[pairedDay.pairs.length - 1]?.inLog?.time || null)
+          : null;
 
         if (pairedDay) {
           timeIn = pairedDay.effectiveIn?.time.slice(0, 5) || "";
@@ -6755,6 +6790,8 @@ export default function ErpAttendanceView({
             khongCC = "Không quẹt vào chiều";
           } else if (missedMiddayOut) {
             khongCC = "Không quẹt ra trưa";
+          } else if (hasOpenExtraPairRpt) {
+            khongCC = dateStr === vnTodayStr ? "Chưa quẹt ra" : "Không quẹt ra";
           } else if (timeIn && !timeOut) {
             khongCC = dateStr === vnTodayStr ? "Chưa quẹt ra" : "Không quẹt ra";
           } else if (!timeIn && timeOut) {
@@ -6794,7 +6831,7 @@ export default function ErpAttendanceView({
           scheduledShiftObj,
           isScheduledDayOff,
           mismatchError,
-        } = getEmployeeShiftForDate(emp.id, dateObj, timeIn, timeOut, emp.employee_code, absLeaveArg, missedMorningOutTime);
+        } = getEmployeeShiftForDate(emp.id, dateObj, timeIn, timeOut, emp.employee_code, absLeaveArg, missedMorningOutTime, openExtraInTimeRpt);
 
         let shiftCode = override?.shiftCode || plannedCode;
         const shiftObj = override?.shiftCode
@@ -6812,6 +6849,13 @@ export default function ErpAttendanceView({
             : shiftObj?.firstHalfStart || "13:00"
         ).slice(0, 5);
         const rptEndHHmm = (shiftObj?.secondHalfEnd || "17:00").slice(0, 5);
+        const openInRptM = parseTimeStrToMinutes(openExtraInTimeRpt);
+        const rptEndM = parseTimeStrToMinutes(rptEndHHmm);
+        const isValidFutureRptEnd = Boolean(
+          openInRptM !== null &&
+            rptEndM !== null &&
+            (rptEndM > openInRptM || Boolean(pairedDay?.isNightShiftCrossDay))
+        );
         const morningStartForMissedStr = missedMorningOutTime ? rptStartHHmm : undefined;
         if (missedMorningOutTime && morningStartForMissedStr) {
           khongCC = `Quên vào lúc ${morningStartForMissedStr}`;
@@ -6819,6 +6863,14 @@ export default function ErpAttendanceView({
           khongCC = `Quên vào lúc ${rptAfternoonInHHmm}`;
         } else if (missedMiddayOut) {
           khongCC = `Quên ra lúc ${rptMiddayOutHHmm}`;
+        } else if (hasOpenExtraPairRpt && openExtraInTimeRpt) {
+          khongCC = isValidFutureRptEnd
+            ? dateStr === vnTodayStr
+              ? `Chưa ra lúc ${rptEndHHmm}`
+              : `Quên ra lúc ${rptEndHHmm}`
+            : dateStr === vnTodayStr
+            ? `Chưa ra lượt ${pairedDay?.pairs.length}`
+            : `Quên ra lượt ${pairedDay?.pairs.length}`;
         } else if (timeIn && !timeOut) {
           khongCC = dateStr === vnTodayStr ? `Chưa ra lúc ${rptEndHHmm}` : `Quên ra lúc ${rptEndHHmm}`;
         } else if (!timeIn && timeOut) {
@@ -6982,6 +7034,15 @@ export default function ErpAttendanceView({
             if (earlyMinutes > 0) issueParts.push(`Về sớm ${earlyMinutes}p`);
             const issueSuffix = issueParts.length > 0 ? ` (${issueParts.join(", ")})` : "";
             detailSummary = `Quên ra lúc ${rptMiddayOutHHmm} (Sáng vào: ${timeIn} • Chiều: ${missedMiddayAfternoonIn || "--:--"} → ${timeOut})${issueSuffix}`;
+          } else if (hasOpenExtraPairRpt && openExtraInTimeRpt && timeIn && timeOut) {
+            const issueParts: string[] = [];
+            if (lateMinutes > 0) issueParts.push(`Đi muộn ${lateMinutes}p`);
+            if (earlyMinutes > 0) issueParts.push(`Về sớm ${earlyMinutes}p`);
+            const issueSuffix = issueParts.length > 0 ? ` (${issueParts.join(", ")})` : "";
+            const missingOutRptText = isValidFutureRptEnd
+              ? `Quên ra lúc ${rptEndHHmm}`
+              : `Quên ra lượt ${pairedDay?.pairs.length}`;
+            detailSummary = `${missingOutRptText} (Sáng: ${timeIn} → ${timeOut} • Vào lượt ${pairedDay?.pairs.length}: ${openExtraInTimeRpt.slice(0, 5)})${issueSuffix}`;
           } else if (lateMinutes > 0 && earlyMinutes > 0) {
             detailSummary = `Muộn ${lateMinutes}p, Sớm ${earlyMinutes}p`;
           } else if (lateMinutes > 0) {
