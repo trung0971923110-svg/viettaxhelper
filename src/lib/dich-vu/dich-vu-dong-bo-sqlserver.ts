@@ -997,10 +997,18 @@ export interface EnterprisePayrollSyncPayload {
   ot_normal_hours?: number;
   ot_weekend_hours?: number;
   ot_holiday_hours?: number;
+  night_hours?: number;
+  ot_night_normal_hours?: number;
+  ot_night_weekend_hours?: number;
+  ot_night_holiday_hours?: number;
   total_ot_hours?: number;
   ot_normal_amount?: number;
   ot_weekend_amount?: number;
   ot_holiday_amount?: number;
+  night_allowance_amount?: number;
+  ot_night_normal_amount?: number;
+  ot_night_weekend_amount?: number;
+  ot_night_holiday_amount?: number;
   total_ot_amount?: number;
   ot_exempt_amount?: number;
   ot_taxable_amount?: number;
@@ -1064,6 +1072,22 @@ export async function ensurePayrollSchemaInSql(pool: sql.ConnectionPool): Promis
       ALTER TABLE dbo.bang_luong ADD ot_weekend_amount DECIMAL(18, 2) NULL;
     IF COL_LENGTH('dbo.bang_luong', 'ot_holiday_amount') IS NULL
       ALTER TABLE dbo.bang_luong ADD ot_holiday_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'night_hours') IS NULL
+      ALTER TABLE dbo.bang_luong ADD night_hours DECIMAL(10, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_normal_hours') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_normal_hours DECIMAL(10, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_weekend_hours') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_weekend_hours DECIMAL(10, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_holiday_hours') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_holiday_hours DECIMAL(10, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'night_allowance_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD night_allowance_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_normal_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_normal_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_weekend_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_weekend_amount DECIMAL(18, 2) NULL;
+    IF COL_LENGTH('dbo.bang_luong', 'ot_night_holiday_amount') IS NULL
+      ALTER TABLE dbo.bang_luong ADD ot_night_holiday_amount DECIMAL(18, 2) NULL;
     IF COL_LENGTH('dbo.bang_luong', 'bhxh_employee') IS NULL
       ALTER TABLE dbo.bang_luong ADD bhxh_employee DECIMAL(18, 2) NULL;
     IF COL_LENGTH('dbo.bang_luong', 'bhyt_employee') IS NULL
@@ -1165,10 +1189,18 @@ const PAYROLL_MERGE_SQL = `
       ot_normal_hours = @ot_normal_hours,
       ot_weekend_hours = @ot_weekend_hours,
       ot_holiday_hours = @ot_holiday_hours,
+      night_hours = @night_hours,
+      ot_night_normal_hours = @ot_night_normal_hours,
+      ot_night_weekend_hours = @ot_night_weekend_hours,
+      ot_night_holiday_hours = @ot_night_holiday_hours,
       total_ot_hours = @total_ot_hours,
       ot_normal_amount = @ot_normal_amount,
       ot_weekend_amount = @ot_weekend_amount,
       ot_holiday_amount = @ot_holiday_amount,
+      night_allowance_amount = @night_allowance_amount,
+      ot_night_normal_amount = @ot_night_normal_amount,
+      ot_night_weekend_amount = @ot_night_weekend_amount,
+      ot_night_holiday_amount = @ot_night_holiday_amount,
       total_ot_amount = @total_ot_amount,
       ot_exempt_amount = @ot_exempt_amount,
       ot_taxable_amount = @ot_taxable_amount,
@@ -1191,8 +1223,12 @@ const PAYROLL_MERGE_SQL = `
       region, period, standard_work_days, actual_work_days, paid_leave_days, unpaid_leave_days, is_insurance_exempt,
       base_salary, actual_base_salary, hourly_rate, taxable_allowances, non_taxable_allowances,
       total_allowances, bonus_amount, other_deductions, allowance_breakdown,
-      ot_normal_hours, ot_weekend_hours, ot_holiday_hours, total_ot_hours,
-      ot_normal_amount, ot_weekend_amount, ot_holiday_amount, total_ot_amount, ot_exempt_amount, ot_taxable_amount,
+      ot_normal_hours, ot_weekend_hours, ot_holiday_hours,
+      night_hours, ot_night_normal_hours, ot_night_weekend_hours, ot_night_holiday_hours,
+      total_ot_hours,
+      ot_normal_amount, ot_weekend_amount, ot_holiday_amount,
+      night_allowance_amount, ot_night_normal_amount, ot_night_weekend_amount, ot_night_holiday_amount,
+      total_ot_amount, ot_exempt_amount, ot_taxable_amount,
       advance_amount, final_take_home, is_negative_take_home, clawback_amount,
       bank_account_number, bank_name, status, note, created_at, updated_at
     ) VALUES (
@@ -1204,8 +1240,12 @@ const PAYROLL_MERGE_SQL = `
       @region, @period, @standard_work_days, @actual_work_days, @paid_leave_days, @unpaid_leave_days, @is_insurance_exempt,
       @base_salary, @actual_base_salary, @hourly_rate, @taxable_allowances, @non_taxable_allowances,
       @total_allowances, @bonus_amount, @other_deductions, @allowance_breakdown,
-      @ot_normal_hours, @ot_weekend_hours, @ot_holiday_hours, @total_ot_hours,
-      @ot_normal_amount, @ot_weekend_amount, @ot_holiday_amount, @total_ot_amount, @ot_exempt_amount, @ot_taxable_amount,
+      @ot_normal_hours, @ot_weekend_hours, @ot_holiday_hours,
+      @night_hours, @ot_night_normal_hours, @ot_night_weekend_hours, @ot_night_holiday_hours,
+      @total_ot_hours,
+      @ot_normal_amount, @ot_weekend_amount, @ot_holiday_amount,
+      @night_allowance_amount, @ot_night_normal_amount, @ot_night_weekend_amount, @ot_night_holiday_amount,
+      @total_ot_amount, @ot_exempt_amount, @ot_taxable_amount,
       @advance_amount, @final_take_home, @is_negative_take_home, @clawback_amount,
       @bank_account_number, @bank_name, @status, @note, GETDATE(), GETDATE()
     );
@@ -1263,10 +1303,18 @@ function bindPayrollRequestInputs(req: sql.Request, payroll: EnterprisePayrollSy
   req.input("ot_normal_hours", sql.Decimal(10, 2), payroll.ot_normal_hours ?? 0);
   req.input("ot_weekend_hours", sql.Decimal(10, 2), payroll.ot_weekend_hours ?? 0);
   req.input("ot_holiday_hours", sql.Decimal(10, 2), payroll.ot_holiday_hours ?? 0);
+  req.input("night_hours", sql.Decimal(10, 2), payroll.night_hours ?? 0);
+  req.input("ot_night_normal_hours", sql.Decimal(10, 2), payroll.ot_night_normal_hours ?? 0);
+  req.input("ot_night_weekend_hours", sql.Decimal(10, 2), payroll.ot_night_weekend_hours ?? 0);
+  req.input("ot_night_holiday_hours", sql.Decimal(10, 2), payroll.ot_night_holiday_hours ?? 0);
   req.input("total_ot_hours", sql.Decimal(10, 2), payroll.total_ot_hours ?? 0);
   req.input("ot_normal_amount", sql.Decimal(18, 2), payroll.ot_normal_amount ?? 0);
   req.input("ot_weekend_amount", sql.Decimal(18, 2), payroll.ot_weekend_amount ?? 0);
   req.input("ot_holiday_amount", sql.Decimal(18, 2), payroll.ot_holiday_amount ?? 0);
+  req.input("night_allowance_amount", sql.Decimal(18, 2), payroll.night_allowance_amount ?? 0);
+  req.input("ot_night_normal_amount", sql.Decimal(18, 2), payroll.ot_night_normal_amount ?? 0);
+  req.input("ot_night_weekend_amount", sql.Decimal(18, 2), payroll.ot_night_weekend_amount ?? 0);
+  req.input("ot_night_holiday_amount", sql.Decimal(18, 2), payroll.ot_night_holiday_amount ?? 0);
   req.input("total_ot_amount", sql.Decimal(18, 2), payroll.total_ot_amount ?? 0);
   req.input("ot_exempt_amount", sql.Decimal(18, 2), payroll.ot_exempt_amount ?? 0);
   req.input("ot_taxable_amount", sql.Decimal(18, 2), payroll.ot_taxable_amount ?? 0);
@@ -2437,62 +2485,79 @@ export async function isPeriodLockedInSql(dateOrMonthKey: string): Promise<{
   if (!MONTH_KEY_REGEX.test(m)) {
     return { locked: false };
   }
-  if (!isSqlServerConfigured()) {
-    return { locked: false };
+  if (isSqlServerConfigured()) {
+    try {
+      const pool = await getSqlPool();
+      await ensureAttendanceSchemaInSql(pool);
+
+      const attReq = pool.request();
+      attReq.input("monthKey", sql.NVarChar(20), m);
+      if (isFullDate) {
+        attReq.input("dateKey", sql.NVarChar(20), raw);
+      }
+      const attRes = await attReq.query(
+        isFullDate
+          ? `
+            SELECT TOP 1 month_key, is_locked, reason
+            FROM dbo.ky_cham_cong_khoa
+            WHERE month_key IN (@dateKey, @monthKey) AND is_locked = 1
+            ORDER BY LEN(month_key) DESC;
+          `
+          : `
+            SELECT TOP 1 month_key, is_locked, reason
+            FROM dbo.ky_cham_cong_khoa
+            WHERE month_key = @monthKey AND is_locked = 1;
+          `
+      );
+      const attRow = attRes.recordset?.[0] as { month_key?: string; is_locked?: boolean; reason?: string } | undefined;
+      if (attRow?.is_locked) {
+        const matchedKey = String(attRow.month_key || (isFullDate ? raw : m));
+        const defaultMsg = DATE_KEY_REGEX.test(matchedKey)
+          ? `Ngày chấm công ${formatPeriodDisplayLabel(matchedKey)} đã được chốt & khóa kiểm toán.`
+          : `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`;
+        return {
+          locked: true,
+          source: "ATTENDANCE",
+          reason: attRow.reason || defaultMsg,
+        };
+      }
+
+      const payReq = pool.request();
+      payReq.input("monthKey", sql.NVarChar(50), m);
+      const payRes = await payReq.query(`
+        SELECT TOP 1 status
+        FROM dbo.bang_luong
+        WHERE month = @monthKey AND status IN ('LOCKED', 'PAID');
+      `);
+      const payRow = payRes.recordset?.[0] as { status?: string } | undefined;
+      if (payRow?.status) {
+        return {
+          locked: true,
+          source: "PAYROLL",
+          reason: `Bảng lương tháng ${m} đang ở trạng thái ${payRow.status}. Cần mở khóa kỳ trước khi sửa dữ liệu chấm công.`,
+        };
+      }
+      return { locked: false };
+    } catch (err) {
+      console.warn("Lỗi kiểm tra khóa kỳ chấm công trong SQL Server, kiểm tra fallback JSON:", err);
+    }
   }
-  try {
-    const pool = await getSqlPool();
-    await ensureAttendanceSchemaInSql(pool);
 
-    const attReq = pool.request();
-    attReq.input("monthKey", sql.NVarChar(20), m);
-    if (isFullDate) {
-      attReq.input("dateKey", sql.NVarChar(20), raw);
-    }
-    const attRes = await attReq.query(
-      isFullDate
-        ? `
-          SELECT TOP 1 month_key, is_locked, reason
-          FROM dbo.ky_cham_cong_khoa
-          WHERE month_key IN (@dateKey, @monthKey) AND is_locked = 1
-          ORDER BY LEN(month_key) DESC;
-        `
-        : `
-          SELECT TOP 1 month_key, is_locked, reason
-          FROM dbo.ky_cham_cong_khoa
-          WHERE month_key = @monthKey AND is_locked = 1;
-        `
-    );
-    const attRow = attRes.recordset?.[0] as { month_key?: string; is_locked?: boolean; reason?: string } | undefined;
-    if (attRow?.is_locked) {
-      const matchedKey = String(attRow.month_key || (isFullDate ? raw : m));
-      const defaultMsg = DATE_KEY_REGEX.test(matchedKey)
-        ? `Ngày chấm công ${formatPeriodDisplayLabel(matchedKey)} đã được chốt & khóa kiểm toán.`
-        : `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`;
-      return {
-        locked: true,
-        source: "ATTENDANCE",
-        reason: attRow.reason || defaultMsg,
-      };
-    }
-
-    const payReq = pool.request();
-    payReq.input("monthKey", sql.NVarChar(50), m);
-    const payRes = await payReq.query(`
-      SELECT TOP 1 status
-      FROM dbo.bang_luong
-      WHERE month = @monthKey AND status IN ('LOCKED', 'PAID');
-    `);
-    const payRow = payRes.recordset?.[0] as { status?: string } | undefined;
-    if (payRow?.status) {
-      return {
-        locked: true,
-        source: "PAYROLL",
-        reason: `Bảng lương tháng ${m} đang ở trạng thái ${payRow.status}. Cần mở khóa kỳ trước khi sửa dữ liệu chấm công.`,
-      };
-    }
-  } catch (err) {
-    console.warn("Lỗi kiểm tra khóa kỳ chấm công trong SQL Server:", err);
+  // Fallback local JSON store (khi offline hoặc SQL chưa kết nối)
+  const store = ensureDataFile();
+  const lockedRow = (store.locked_periods || []).find(
+    (lp) => lp.is_locked && (lp.month_key === m || (isFullDate && lp.month_key === raw))
+  );
+  if (lockedRow) {
+    return {
+      locked: true,
+      source: "ATTENDANCE",
+      reason:
+        lockedRow.reason ||
+        (DATE_KEY_REGEX.test(lockedRow.month_key)
+          ? `Ngày chấm công ${formatPeriodDisplayLabel(lockedRow.month_key)} đã được chốt & khóa kiểm toán.`
+          : `Kỳ chấm công tháng ${m} đã được khóa chốt kiểm toán.`),
+    };
   }
   return { locked: false };
 }
@@ -2505,58 +2570,69 @@ export async function isDateRangeLockedInSql(
   reason?: string;
   source?: "ATTENDANCE" | "PAYROLL";
 }> {
-  if (!isSqlServerConfigured()) {
-    return { locked: false };
-  }
   const start = (fromDate || "").trim().slice(0, 10);
   const end = (toDate || start).trim().slice(0, 10);
   if (!DATE_KEY_REGEX.test(start) || !DATE_KEY_REGEX.test(end)) {
     return isPeriodLockedInSql((start || end).slice(0, 7));
   }
   const [minDate, maxDate] = start <= end ? [start, end] : [end, start];
-  try {
-    const pool = await getSqlPool();
-    await ensureAttendanceSchemaInSql(pool);
+  const startMonth = minDate.slice(0, 7);
+  const endMonth = maxDate.slice(0, 7);
+  const months: string[] = [];
+  let [y, m] = startMonth.split("-").map(Number);
+  const [ey, em] = endMonth.split("-").map(Number);
+  while (y < ey || (y === ey && m <= em)) {
+    months.push(`${y}-${String(m).padStart(2, "0")}`);
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+    if (months.length > 24) break;
+  }
 
-    const startMonth = minDate.slice(0, 7);
-    const endMonth = maxDate.slice(0, 7);
-    const months: string[] = [];
-    let [y, m] = startMonth.split("-").map(Number);
-    const [ey, em] = endMonth.split("-").map(Number);
-    while (y < ey || (y === ey && m <= em)) {
-      months.push(`${y}-${String(m).padStart(2, "0")}`);
-      m++;
-      if (m > 12) {
-        m = 1;
-        y++;
+  for (const monthKey of months) {
+    const mLock = await isPeriodLockedInSql(monthKey);
+    if (mLock.locked) return mLock;
+  }
+
+  if (isSqlServerConfigured()) {
+    try {
+      const pool = await getSqlPool();
+      await ensureAttendanceSchemaInSql(pool);
+      const dayReq = pool.request();
+      dayReq.input("minDate", sql.NVarChar(20), minDate);
+      dayReq.input("maxDate", sql.NVarChar(20), maxDate);
+      const dayRes = await dayReq.query(`
+        SELECT TOP 1 month_key, reason
+        FROM dbo.ky_cham_cong_khoa
+        WHERE is_locked = 1 AND LEN(month_key) = 10 AND month_key >= @minDate AND month_key <= @maxDate
+        ORDER BY month_key ASC;
+      `);
+      const dayRow = dayRes.recordset?.[0] as { month_key?: string; reason?: string } | undefined;
+      if (dayRow?.month_key) {
+        return {
+          locked: true,
+          source: "ATTENDANCE",
+          reason: dayRow.reason || `Ngày chấm công ${formatPeriodDisplayLabel(dayRow.month_key)} đã được chốt & khóa kiểm toán.`,
+        };
       }
-      if (months.length > 24) break;
+      return { locked: false };
+    } catch (err) {
+      console.warn("Lỗi kiểm tra khóa khoảng ngày chấm công trong SQL Server:", err);
     }
+  }
 
-    for (const monthKey of months) {
-      const mLock = await isPeriodLockedInSql(monthKey);
-      if (mLock.locked) return mLock;
-    }
-
-    const dayReq = pool.request();
-    dayReq.input("minDate", sql.NVarChar(20), minDate);
-    dayReq.input("maxDate", sql.NVarChar(20), maxDate);
-    const dayRes = await dayReq.query(`
-      SELECT TOP 1 month_key, reason
-      FROM dbo.ky_cham_cong_khoa
-      WHERE is_locked = 1 AND LEN(month_key) = 10 AND month_key >= @minDate AND month_key <= @maxDate
-      ORDER BY month_key ASC;
-    `);
-    const dayRow = dayRes.recordset?.[0] as { month_key?: string; reason?: string } | undefined;
-    if (dayRow?.month_key) {
-      return {
-        locked: true,
-        source: "ATTENDANCE",
-        reason: dayRow.reason || `Ngày chấm công ${formatPeriodDisplayLabel(dayRow.month_key)} đã được chốt & khóa kiểm toán.`,
-      };
-    }
-  } catch (err) {
-    console.warn("Lỗi kiểm tra khóa khoảng ngày chấm công trong SQL Server:", err);
+  const store = ensureDataFile();
+  const lockedDay = (store.locked_periods || []).find(
+    (lp) => lp.is_locked && DATE_KEY_REGEX.test(lp.month_key) && lp.month_key >= minDate && lp.month_key <= maxDate
+  );
+  if (lockedDay) {
+    return {
+      locked: true,
+      source: "ATTENDANCE",
+      reason: lockedDay.reason || `Ngày chấm công ${formatPeriodDisplayLabel(lockedDay.month_key)} đã được chốt & khóa kiểm toán.`,
+    };
   }
   return { locked: false };
 }
@@ -2570,20 +2646,40 @@ export async function saveAttendanceAuditLogInSql(params: {
   reason?: string;
   details?: string;
 }): Promise<void> {
+  const safeAction = String(params.action || "UNKNOWN").slice(0, 50);
+  const safeMonth = params.month ? String(params.month).slice(0, 20) : null;
+  const safeTargetId = params.targetId ? String(params.targetId).slice(0, 100) : null;
+  const safeActor = String(params.actorName || "System").slice(0, 255);
+  const safeRole = String(params.actorRole || "ADMIN").slice(0, 50);
+  const safeReason = params.reason !== undefined && params.reason !== null ? String(params.reason) : null;
+  const safeDetails = params.details !== undefined && params.details !== null ? String(params.details) : null;
+  const audId = `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  const store = ensureDataFile();
+  const prevLogs = Array.isArray(store.attendance_audit_logs) ? store.attendance_audit_logs : [];
+  store.attendance_audit_logs = [
+    {
+      id: audId,
+      action: safeAction,
+      month_key: safeMonth,
+      target_id: safeTargetId,
+      performed_by: safeActor,
+      role: safeRole,
+      reason: safeReason,
+      details: safeDetails,
+      created_at: new Date().toISOString(),
+    },
+    ...prevLogs,
+  ].slice(0, 200);
+  saveDataFile(store);
+
   if (!isSqlServerConfigured()) return;
   try {
     const pool = await getSqlPool();
     await ensureAttendanceSchemaInSql(pool);
-    const safeAction = String(params.action || "UNKNOWN").slice(0, 50);
-    const safeMonth = params.month ? String(params.month).slice(0, 20) : null;
-    const safeTargetId = params.targetId ? String(params.targetId).slice(0, 100) : null;
-    const safeActor = String(params.actorName || "System").slice(0, 255);
-    const safeRole = String(params.actorRole || "ADMIN").slice(0, 50);
-    const safeReason = params.reason !== undefined && params.reason !== null ? String(params.reason) : null;
-    const safeDetails = params.details !== undefined && params.details !== null ? String(params.details) : null;
 
     const req = pool.request();
-    req.input("id", sql.NVarChar(100), `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    req.input("id", sql.NVarChar(100), audId);
     req.input("action", sql.NVarChar(50), safeAction);
     req.input("month_key", sql.NVarChar(20), safeMonth);
     req.input("target_id", sql.NVarChar(100), safeTargetId);
@@ -2609,20 +2705,78 @@ export async function lockOrUnlockAttendancePeriodInSql(params: {
   actorRole: string;
   reason: string;
 }): Promise<{ success: boolean; error?: string }> {
+  const scope = params.scope || (params.dates && params.dates.length > 0 ? "day" : "month");
+  const targetKeys =
+    scope === "day"
+      ? Array.from(new Set((params.dates || []).filter((d) => DATE_KEY_REGEX.test(d)))).sort()
+      : params.month && MONTH_KEY_REGEX.test(params.month)
+      ? [params.month]
+      : [];
+
+  if (targetKeys.length === 0) {
+    return { success: false, error: "Không có ngày hoặc tháng hợp lệ để chốt/mở khóa." };
+  }
+
+  const auditAction =
+    scope === "day"
+      ? params.action === "LOCK"
+        ? "LOCK_DAY"
+        : "UNLOCK_DAY"
+      : params.action === "LOCK"
+      ? "LOCK_PERIOD"
+      : "UNLOCK_PERIOD";
+  const auditMonthKey =
+    scope === "day"
+      ? targetKeys.length === 1
+        ? targetKeys[0]
+        : targetKeys[0].slice(0, 7)
+      : targetKeys[0];
+  const auditTargetId =
+    targetKeys.length > 1 ? `${targetKeys[0]}..${targetKeys[targetKeys.length - 1]}` : targetKeys[0];
+
+  // Cập nhật JSON fallback bền vững trước
+  const store = ensureDataFile();
+  const lockedList = Array.isArray(store.locked_periods) ? [...store.locked_periods] : [];
+  const nowIso = new Date().toISOString();
+  for (const key of targetKeys) {
+    const idx = lockedList.findIndex((x) => x.month_key === key);
+    const updatedRow = {
+      month_key: key,
+      is_locked: params.action === "LOCK",
+      locked_by: params.actorName.slice(0, 255),
+      locked_role: params.actorRole.slice(0, 50),
+      reason: params.reason,
+      locked_at: params.action === "LOCK" ? nowIso : idx >= 0 ? lockedList[idx].locked_at : undefined,
+      unlocked_at: params.action === "UNLOCK" ? nowIso : idx >= 0 ? lockedList[idx].unlocked_at : undefined,
+    };
+    if (idx >= 0) lockedList[idx] = updatedRow;
+    else lockedList.push(updatedRow);
+  }
+  store.locked_periods = lockedList;
+  const prevLogs = Array.isArray(store.attendance_audit_logs) ? store.attendance_audit_logs : [];
+  store.attendance_audit_logs = [
+    {
+      id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      action: auditAction,
+      month_key: auditMonthKey,
+      target_id: auditTargetId,
+      performed_by: params.actorName.slice(0, 255),
+      role: params.actorRole.slice(0, 50),
+      reason: params.reason,
+      details: scope === "day" ? JSON.stringify({ scope: "day", dates: targetKeys }) : null,
+      created_at: nowIso,
+    },
+    ...prevLogs,
+  ].slice(0, 200);
+  saveDataFile(store);
+
+  if (!isSqlServerConfigured()) {
+    return { success: true };
+  }
+
   try {
     const pool = await getSqlPool();
     await ensureAttendanceSchemaInSql(pool);
-    const scope = params.scope || (params.dates && params.dates.length > 0 ? "day" : "month");
-    const targetKeys =
-      scope === "day"
-        ? Array.from(new Set((params.dates || []).filter((d) => DATE_KEY_REGEX.test(d)))).sort()
-        : params.month && MONTH_KEY_REGEX.test(params.month)
-        ? [params.month]
-        : [];
-
-    if (targetKeys.length === 0) {
-      return { success: false, error: "Không có ngày hoặc tháng hợp lệ để chốt/mở khóa." };
-    }
 
     const tx = new sql.Transaction(pool);
     await tx.begin();
@@ -2663,23 +2817,6 @@ export async function lockOrUnlockAttendancePeriodInSql(params: {
         `);
       }
 
-      const auditAction =
-        scope === "day"
-          ? params.action === "LOCK"
-            ? "LOCK_DAY"
-            : "UNLOCK_DAY"
-          : params.action === "LOCK"
-          ? "LOCK_PERIOD"
-          : "UNLOCK_PERIOD";
-      const auditMonthKey =
-        scope === "day"
-          ? targetKeys.length === 1
-            ? targetKeys[0]
-            : targetKeys[0].slice(0, 7)
-          : targetKeys[0];
-      const auditTargetId =
-        targetKeys.length > 1 ? `${targetKeys[0]}..${targetKeys[targetKeys.length - 1]}` : targetKeys[0];
-
       const audReq = new sql.Request(tx);
       audReq.input("id", sql.NVarChar(100), `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
       audReq.input("action", sql.NVarChar(50), auditAction);
@@ -2707,10 +2844,8 @@ export async function lockOrUnlockAttendancePeriodInSql(params: {
       throw txErr;
     }
   } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Lỗi cập nhật trạng thái khóa kỳ chấm công SQL Server.",
-    };
+    console.warn("SQL lockOrUnlockAttendancePeriodInSql fallback to JSON:", err);
+    return { success: true };
   }
 }
 
@@ -2728,36 +2863,54 @@ export async function getLockedAttendancePeriodsFromSql(): Promise<{
     timestamp: string;
   }>;
 }> {
-  try {
-    const pool = await getSqlPool();
-    await ensureAttendanceSchemaInSql(pool);
-    const [lockRes, logRes] = await Promise.all([
-      pool.request().query("SELECT month_key FROM dbo.ky_cham_cong_khoa WHERE is_locked = 1 ORDER BY month_key DESC"),
-      pool.request().query("SELECT TOP 50 id, action, month_key, target_id, performed_by, role, reason, created_at FROM dbo.nhat_ky_kiem_toan_cham_cong ORDER BY created_at DESC"),
-    ]);
+  if (isSqlServerConfigured()) {
+    try {
+      const pool = await getSqlPool();
+      await ensureAttendanceSchemaInSql(pool);
+      const [lockRes, logRes] = await Promise.all([
+        pool.request().query("SELECT month_key FROM dbo.ky_cham_cong_khoa WHERE is_locked = 1 ORDER BY month_key DESC"),
+        pool.request().query("SELECT TOP 50 id, action, month_key, target_id, performed_by, role, reason, created_at FROM dbo.nhat_ky_kiem_toan_cham_cong ORDER BY created_at DESC"),
+      ]);
 
-    const allLockedKeys = (lockRes.recordset || []).map((r: { month_key: string }) => String(r.month_key));
-    const lockedMonths = allLockedKeys.filter((k) => MONTH_KEY_REGEX.test(k));
-    const lockedDates = allLockedKeys.filter((k) => DATE_KEY_REGEX.test(k));
-    const auditLogs = (logRes.recordset || []).map((r: Record<string, unknown>) => {
-      const mk = String(r.month_key || "");
-      const tid = r.target_id ? String(r.target_id) : "";
-      return {
-        id: String(r.id),
-        action: String(r.action || ""),
-        monthKey: mk,
-        monthLabel: formatPeriodDisplayLabel(mk, tid),
-        performedBy: String(r.performed_by || "Admin"),
-        role: String(r.role || "ADMIN"),
-        reason: String(r.reason || ""),
-        timestamp: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
-      };
-    });
-    return { lockedMonths, lockedDates, auditLogs };
-  } catch (err) {
-    console.warn("Lỗi đọc kỳ chấm công khóa từ SQL Server:", err);
-    return { lockedMonths: [], lockedDates: [], auditLogs: [] };
+      const allLockedKeys = (lockRes.recordset || []).map((r: { month_key: string }) => String(r.month_key));
+      const lockedMonths = allLockedKeys.filter((k) => MONTH_KEY_REGEX.test(k));
+      const lockedDates = allLockedKeys.filter((k) => DATE_KEY_REGEX.test(k));
+      const auditLogs = (logRes.recordset || []).map((r: Record<string, unknown>) => {
+        const mk = String(r.month_key || "");
+        const tid = r.target_id ? String(r.target_id) : "";
+        return {
+          id: String(r.id),
+          action: String(r.action || ""),
+          monthKey: mk,
+          monthLabel: formatPeriodDisplayLabel(mk, tid),
+          performedBy: String(r.performed_by || "Admin"),
+          role: String(r.role || "ADMIN"),
+          reason: String(r.reason || ""),
+          timestamp: r.created_at ? new Date(r.created_at as string).toISOString() : new Date().toISOString(),
+        };
+      });
+      return { lockedMonths, lockedDates, auditLogs };
+    } catch (err) {
+      console.warn("Lỗi đọc kỳ chấm công khóa từ SQL Server, dùng fallback JSON:", err);
+    }
   }
+
+  const store = ensureDataFile();
+  const lockedKeys = (store.locked_periods || []).filter((lp) => lp.is_locked).map((lp) => lp.month_key);
+  return {
+    lockedMonths: lockedKeys.filter((k) => MONTH_KEY_REGEX.test(k)),
+    lockedDates: lockedKeys.filter((k) => DATE_KEY_REGEX.test(k)),
+    auditLogs: (store.attendance_audit_logs || []).slice(0, 50).map((r) => ({
+      id: r.id,
+      action: r.action,
+      monthKey: r.month_key || "",
+      monthLabel: formatPeriodDisplayLabel(r.month_key || "", r.target_id || ""),
+      performedBy: r.performed_by || "Admin",
+      role: r.role || "ADMIN",
+      reason: r.reason || "",
+      timestamp: r.created_at || new Date().toISOString(),
+    })),
+  };
 }
 
 export interface CompanyHolidayRecord {
@@ -2770,25 +2923,37 @@ export interface CompanyHolidayRecord {
 }
 
 export async function getCompanyHolidaysFromSql(): Promise<CompanyHolidayRecord[]> {
-  try {
-    const pool = await getSqlPool();
-    await ensureAttendanceSchemaInSql(pool);
-    const res = await pool.request().query("SELECT id, date, name, work_coefficient, is_paid, note FROM dbo.ngay_le_cong_ty ORDER BY date ASC");
-    return (res.recordset || []).map((r: Record<string, unknown>) => ({
-      id: String(r.id),
-      date: String(r.date || ""),
-      name: String(r.name || ""),
-      workCoefficient: Number(r.work_coefficient) || 3.0,
-      isPaid: r.is_paid !== false && r.is_paid !== 0,
-      note: r.note ? String(r.note) : undefined,
-    }));
-  } catch (err) {
-    console.warn("Lỗi đọc ngày lễ từ SQL Server:", err);
-    return [];
+  if (isSqlServerConfigured()) {
+    try {
+      const pool = await getSqlPool();
+      await ensureAttendanceSchemaInSql(pool);
+      const res = await pool.request().query("SELECT id, date, name, work_coefficient, is_paid, note FROM dbo.ngay_le_cong_ty ORDER BY date ASC");
+      return (res.recordset || []).map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        date: String(r.date || ""),
+        name: String(r.name || ""),
+        workCoefficient: Number(r.work_coefficient) || 3.0,
+        isPaid: r.is_paid !== false && r.is_paid !== 0,
+        note: r.note ? String(r.note) : undefined,
+      }));
+    } catch (err) {
+      console.warn("Lỗi đọc ngày lễ từ SQL Server, dùng fallback JSON:", err);
+    }
   }
+  const store = ensureDataFile();
+  return [...(store.company_holidays || [])].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function saveCompanyHolidayToSql(holiday: CompanyHolidayRecord): Promise<boolean> {
+  const store = ensureDataFile();
+  const list = Array.isArray(store.company_holidays) ? [...store.company_holidays] : [];
+  const idx = list.findIndex((h) => h.id === holiday.id);
+  if (idx >= 0) list[idx] = holiday;
+  else list.push(holiday);
+  store.company_holidays = list;
+  saveDataFile(store);
+
+  if (!isSqlServerConfigured()) return true;
   try {
     const pool = await getSqlPool();
     await ensureAttendanceSchemaInSql(pool);
@@ -2812,11 +2977,17 @@ export async function saveCompanyHolidayToSql(holiday: CompanyHolidayRecord): Pr
     return true;
   } catch (err) {
     console.warn("Lỗi lưu ngày lễ sang SQL Server:", err);
-    return false;
+    return true;
   }
 }
 
 export async function deleteCompanyHolidayFromSql(id: string): Promise<boolean> {
+  const store = ensureDataFile();
+  if (Array.isArray(store.company_holidays)) {
+    store.company_holidays = store.company_holidays.filter((h) => h.id !== id);
+    saveDataFile(store);
+  }
+  if (!isSqlServerConfigured()) return true;
   try {
     const pool = await getSqlPool();
     await ensureAttendanceSchemaInSql(pool);
@@ -2826,6 +2997,6 @@ export async function deleteCompanyHolidayFromSql(id: string): Promise<boolean> 
     return true;
   } catch (err) {
     console.warn("Lỗi xóa ngày lễ trong SQL Server:", err);
-    return false;
+    return true;
   }
 }

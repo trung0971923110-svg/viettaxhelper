@@ -195,8 +195,7 @@ export async function POST(request: Request) {
       if (
         isElevated &&
         (body.status === "approved" || body.status === "disbursed") &&
-        (accruedDays <= 0 || targetLimit <= 0) &&
-        !body.allow_overlimit_override
+        (accruedDays <= 0 || targetLimit <= 0)
       ) {
         return NextResponse.json(
           {
@@ -213,8 +212,7 @@ export async function POST(request: Request) {
         (body.status === "approved" || body.status === "disbursed") &&
         targetLimit > 0 &&
         approvedAmt !== undefined &&
-        approvedAmt > targetLimit &&
-        !body.allow_overlimit_override
+        approvedAmt > targetLimit
       ) {
         return NextResponse.json(
           {

@@ -1423,10 +1423,10 @@ export default function SalaryAdvanceManagementPage() {
       </div>
 
       {/* 4. BẢNG DANH SÁCH YÊU CẦU TẠM ỨNG LƯƠNG */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden min-h-[220px]">
+      <div className="w-full min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden min-h-[220px]">
         {/* VIEW 1: TRÊN MÁY TÍNH (Bảng Table đa cột) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="hidden md:block w-full overflow-x-auto scrollbar-thin">
+          <table className="w-full min-w-[920px] text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/90 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 <th className="py-3 px-4">Mã Đơn / GD</th>

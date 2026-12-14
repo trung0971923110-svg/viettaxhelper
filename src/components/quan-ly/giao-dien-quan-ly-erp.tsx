@@ -799,6 +799,8 @@ export default function ErpManagementView({
   const [isDetailOpen, setIsDetailOpen] = useState<boolean>(true);
   const [isExcelDropdownOpen, setIsExcelDropdownOpen] = useState<boolean>(false);
   const excelDropdownRef = useRef<HTMLDivElement>(null);
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const fullNameInputRef = useRef<HTMLInputElement>(null);
 
   // 3. Bộ lọc Tree view phòng ban bên trái
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string | null>(null);
@@ -1217,6 +1219,10 @@ export default function ErpManagementView({
     setIsCreatingNewEmployee(true);
     setSelectedId("");
     setIsDetailOpen(true);
+    requestAnimationFrame(() => {
+      detailPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      fullNameInputRef.current?.focus();
+    });
     showToast("Đã mở form thêm nhân viên mới. Vui lòng nhập thông tin và bấm Lưu.");
   };
 
@@ -2612,7 +2618,7 @@ export default function ErpManagementView({
         {/* ===================================================================== */}
         {/* KHU VỰC PHẢI: NỘI DUNG THEO TAB ĐANG CHỌN                            */}
         {/* ===================================================================== */}
-        <div className="flex-1 min-h-0 flex flex-col self-stretch overflow-hidden bg-white dark:bg-slate-900">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col self-stretch overflow-hidden bg-white dark:bg-slate-900">
           {activeMainTab === "khai-bao-chuc-vu" ? (
             /* GIAO DIỆN KHAI BÁO CHỨC VỤ HIỆN ĐẠI CHUẨN ERP QUẢN TRỊ & TIỀN LƯƠNG */
             <div className="flex flex-col md:flex-row flex-1 min-h-0 self-stretch bg-slate-50/60 dark:bg-slate-900/40 overflow-hidden">
@@ -2998,9 +3004,9 @@ export default function ErpManagementView({
 
                   {/* Nội dung bảng nhân sự hoặc Empty State */}
                   {assignedEmployeesToPosition.length > 0 ? (
-                    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                      <div className="flex-1 overflow-x-auto overflow-y-auto">
-                        <table className="w-full text-left text-xs border-collapse">
+                    <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
+                      <div className="flex-1 w-full overflow-x-auto overflow-y-auto scrollbar-thin">
+                        <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                           <thead>
                             <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider sticky top-0 z-10">
                               <th className="py-2.5 px-3 text-center w-12 font-mono">STT</th>
@@ -3489,9 +3495,9 @@ export default function ErpManagementView({
 
                 {/* Nội dung bảng nhân sự hoặc Empty State */}
                 {assignedEmployeesToDept.length > 0 ? (
-                  <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                    <div className="flex-1 overflow-x-auto overflow-y-auto">
-                      <table className="w-full text-left text-xs border-collapse table-fixed">
+                  <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
+                    <div className="flex-1 w-full overflow-x-auto overflow-y-auto scrollbar-thin">
+                      <table className="w-full min-w-[780px] text-left text-xs border-collapse table-fixed">
                         <thead>
                           <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider sticky top-0 z-10">
                             <th className="py-2.5 px-3 text-center w-12 font-mono">STT</th>
@@ -3669,7 +3675,7 @@ export default function ErpManagementView({
             </div>
           ) : (
             /* GIAO DIỆN NHÂN VIÊN: BẢNG LƯỚI & LÝ LỊCH CHI TIẾT (CỐ ĐỊNH Ở ĐÁY) */
-            <div className="flex-1 min-h-0 flex flex-col self-stretch overflow-hidden bg-white dark:bg-slate-900">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col self-stretch overflow-hidden bg-white dark:bg-slate-900">
           
           {/* Subheader thông tin danh sách nhân sự (Cố định, không di chuyển khi cuộn chuột) */}
           <div className="shrink-0 flex items-center justify-between px-3.5 py-2 bg-slate-50/95 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 z-10">
@@ -3839,8 +3845,8 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {/* =================================================================== */}
           {/* B1. DATA GRID: BẢNG DANH SÁCH NHÂN VIÊN (TỰ ĐỘNG MỞ RỘNG TOÀN BỘ DIỆN TÍCH) */}
-          <div className={`overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin flex-1 min-h-[140px] sm:min-h-[160px] ${isDetailOpen ? "border-b border-slate-200 dark:border-slate-800" : ""}`}>
-            <table className="w-full text-left text-xs border-collapse bg-white dark:bg-slate-900">
+          <div className={`w-full min-w-0 overflow-auto bg-slate-50/50 dark:bg-slate-950/50 scrollbar-thin flex-1 min-h-[140px] sm:min-h-[160px] ${isDetailOpen ? "border-b border-slate-200 dark:border-slate-800" : ""}`}>
+            <table className="w-full min-w-[900px] text-left text-xs border-collapse bg-white dark:bg-slate-900">
               <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-850/95 backdrop-blur-xs text-slate-600 dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 z-10 select-none shadow-2xs">
                 <tr>
                   <th className="w-10 px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 text-center">
@@ -3998,7 +4004,7 @@ export default function ErpManagementView({
           {/* =================================================================== */}
           {isDetailOpen && (
             <>
-              <div className="shrink-0 mt-auto p-2 sm:p-2.5 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 shadow-inner">
+              <div ref={detailPanelRef} className="shrink-0 mt-auto p-2 sm:p-2.5 bg-slate-50/70 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 shadow-inner">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-2.5">
                   {/* Cột A: Khung Ảnh Nhân Viên (2 cột) */}
                   <div className="md:col-span-2 flex flex-col items-center justify-between p-2.5 bg-white dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs h-full min-h-[220px]">
@@ -4091,6 +4097,7 @@ export default function ErpManagementView({
                               Họ tên:
                             </label>
                             <input
+                              ref={fullNameInputRef}
                               type="text"
                               value={formFullName}
                               onChange={(e) => setFormFullName(e.target.value)}
@@ -5537,8 +5544,24 @@ export default function ErpManagementView({
       )}
 
       {/* Modal 7: Chuyển bộ phận */}
-      {activeModal === "transferDept" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      {activeModal === "transferDept" && (() => {
+        const singleSelectedEmp =
+          selectedIds.length === 1
+            ? employeeList.find((e) => e.id === selectedIds[0]) || selectedEmp
+            : selectedEmp;
+        const currentTransferCode = singleSelectedEmp?.code || formCode;
+        const currentTransferName = singleSelectedEmp?.fullName || formFullName;
+        const currentTransferDept = singleSelectedEmp?.dept || formDept;
+        return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chuyển Bộ Phận Nhân Sự"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+        >
           <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
@@ -5562,20 +5585,21 @@ export default function ErpManagementView({
                   </>
                 ) : (
                   <>
-                    <p className="text-slate-600 dark:text-slate-400">Nhân viên: <span className="font-bold text-slate-900 dark:text-slate-100">{formCode} - {formFullName}</span></p>
-                    <p className="text-slate-600 dark:text-slate-400">Bộ phận hiện tại: <span className="font-semibold text-blue-600 dark:text-blue-400">{formDept}</span></p>
+                    <p className="text-slate-600 dark:text-slate-400">Nhân viên: <span className="font-bold text-slate-900 dark:text-slate-100">{currentTransferCode} - {currentTransferName}</span></p>
+                    <p className="text-slate-600 dark:text-slate-400">Bộ phận hiện tại: <span className="font-semibold text-blue-600 dark:text-blue-400">{currentTransferDept}</span></p>
                   </>
                 )}
               </div>
               <div>
                 <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-200">Chọn bộ phận mới chuyển tới:</label>
                 <select
+                  key={singleSelectedEmp?.id || selectedIds.join(",")}
                   id="targetDeptSelect"
-                  defaultValue={formDept}
+                  defaultValue={currentTransferDept}
                   className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 >
-                  {formDept && !departments.some((d) => d.name === formDept) && (
-                    <option value={formDept}>{formDept}</option>
+                  {currentTransferDept && !departments.some((d) => d.name === currentTransferDept) && (
+                    <option value={currentTransferDept}>{currentTransferDept}</option>
                   )}
                   {departments.map((d) => (
                     <option key={d.id} value={d.name}>
@@ -5620,7 +5644,7 @@ export default function ErpManagementView({
                         error?: string;
                       };
                       if (!res.ok || data.success === false) {
-                        lastError = data.message || data.error || "Không thể chuyển bộ phận trên SQL Server.";
+                        lastError = data.message || data.error || "Không thể chuyển bộ phận trên máy chủ.";
                       } else {
                         succeededIds.push(empId);
                       }
@@ -5661,7 +5685,8 @@ export default function ErpManagementView({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
 
 

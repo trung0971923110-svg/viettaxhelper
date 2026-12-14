@@ -1117,9 +1117,9 @@ function AdminOrganizationContent() {
             </div>
 
             {/* BẢNG NHÂN SỰ (TABLE) */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+            <div className="w-full min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 shadow-sm overflow-hidden">
+              <div className="w-full overflow-x-auto scrollbar-thin">
+                <table className="w-full min-w-[920px] text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">
                       <th className="py-3 px-3 w-10 text-center">Kéo</th>
@@ -1145,7 +1145,11 @@ function AdminOrganizationContent() {
                       </tr>
                     ) : (
                       filteredUsers.map((u) => {
-                        const isSystemAdmin = u.id === "admin-system" || u.username === "admin";
+                        const isSystemAdmin =
+                          u.id === "admin-system" ||
+                          u.id === "86046d6b-8d36-4a28-a223-6175b9113bf9" ||
+                          u.username === "admin" ||
+                          u.employee_code === "ADMIN01";
                         const isUpdating = updatingUserId === u.id;
                         const roleMeta = ROLE_OPTIONS.find((r) => r.role === u.role) || ROLE_OPTIONS[3];
 

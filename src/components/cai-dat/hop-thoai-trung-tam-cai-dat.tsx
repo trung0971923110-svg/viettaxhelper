@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -344,11 +344,13 @@ export default function SettingsCenterModal({
   }, [initialTab]);
 
   // Load profile from API
-  const loadProfile = useCallback(async () => {
+  const loadedProfileUserRef = useRef<string | null>(null);
+  const loadProfile = useCallback(async (signal?: AbortSignal) => {
     try {
       setFetchingProfile(true);
       const res = await fetch("/api/nguoi-dung/ho-so", {
         headers: { "Cache-Control": "no-cache" },
+        signal,
       });
       const data = await res.json();
 
@@ -397,6 +399,7 @@ export default function SettingsCenterModal({
         setAddressInput("");
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       console.error("[SettingsCenterModal] Lỗi load profile:", err);
     } finally {
       setFetchingProfile(false);
@@ -424,21 +427,24 @@ export default function SettingsCenterModal({
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      loadProfile();
-      // Detect current theme
-      if (typeof window !== "undefined") {
-        const savedTheme = localStorage.getItem("theme");
-        if (savedTheme === "system") {
-          setThemeMode("system");
-        } else if (savedTheme === "dark" || document.documentElement.classList.contains("dark")) {
-          setThemeMode("dark");
-        } else {
-          setThemeMode("light");
-        }
+    if (!isOpen) return;
+    const currentKey = user?.id || user?.username || "anon";
+    if (loadedProfileUserRef.current !== currentKey) {
+      loadedProfileUserRef.current = currentKey;
+      void loadProfile();
+    }
+    // Detect current theme
+    if (typeof window !== "undefined") {
+      const savedTheme = localStorage.getItem("theme");
+      if (savedTheme === "system") {
+        setThemeMode("system");
+      } else if (savedTheme === "dark" || document.documentElement.classList.contains("dark")) {
+        setThemeMode("dark");
+      } else {
+        setThemeMode("light");
       }
     }
-  }, [isOpen, loadProfile]);
+  }, [isOpen, user?.id, user?.username, loadProfile]);
 
   // Phím Escape để thoát modal
   useEffect(() => {
@@ -927,7 +933,7 @@ export default function SettingsCenterModal({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 truncate">
-                  {isSuperAdmin ? "Super Admin" : "Nhân viên"}
+                  {roleDisplay}
                 </span>
               </div>
               <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 shrink-0">
@@ -1256,7 +1262,7 @@ export default function SettingsCenterModal({
                         <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
                           {isSuperAdmin
                             ? "Phiên bản Doanh nghiệp (Enterprise Admin v1.0.0)"
-                            : "Phiên bản v1.0.0 (Bản dành cho Nhân viên)"}
+                            : `Phiên bản Doanh nghiệp v1.0.0 (${roleDisplay})`}
                         </span>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                           <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

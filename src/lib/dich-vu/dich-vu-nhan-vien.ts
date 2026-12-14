@@ -377,6 +377,34 @@ export interface CompanyDataStore {
   assignments?: ErpScheduleAssignment[];
   supplemental_shifts?: SupplementalShiftOverride[];
   announcements?: CompanyAnnouncement[];
+  locked_periods?: Array<{
+    month_key: string;
+    is_locked: boolean;
+    locked_by?: string;
+    locked_role?: string;
+    reason?: string;
+    locked_at?: string;
+    unlocked_at?: string;
+  }>;
+  attendance_audit_logs?: Array<{
+    id: string;
+    action: string;
+    month_key?: string | null;
+    target_id?: string | null;
+    performed_by: string;
+    role: string;
+    reason?: string | null;
+    details?: string | null;
+    created_at: string;
+  }>;
+  company_holidays?: Array<{
+    id: string;
+    date: string;
+    name: string;
+    workCoefficient: number;
+    isPaid: boolean;
+    note?: string;
+  }>;
 }
 
 
@@ -388,7 +416,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     category: "WORK",
     shiftType: "Ca sáng",
     inOutStatus: "Xen kẽ trạng thái",
-    workType: "Ngày thường (100%)",
+    workType: "Ca nửa ngày (0.5 công)",
     pairingMode: "Vào đầu - Ra cuối",
     leaveTypeRef: "",
     firstHalfStart: "07:30:00",
@@ -412,8 +440,8 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     singlePunchCounted: true,
     compensateOtToWorkTime: false,
     allowOutNoDeduction: false,
-    workHours: 8.0,
-    workCoefficient: 1.0,
+    workHours: 4.0,
+    workCoefficient: 0.5,
   },
   {
     id: "shift-c2",
@@ -473,11 +501,11 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     allowEarlyMinutes: 15,
     attendanceUnitMinutes: 1,
     otUnitMinutes: 1,
-    breakTotalMinutes: 60,
+    breakTotalMinutes: 90,
     minOtBeforeShift: 60,
     minOtAfterShift: 30,
-    addBreakToWorkTime: true,
-    singlePunchCounted: true,
+    addBreakToWorkTime: false,
+    singlePunchCounted: false,
     compensateOtToWorkTime: false,
     allowOutNoDeduction: false,
     workHours: 8.0,
@@ -522,7 +550,7 @@ export const DEFAULT_ERP_SHIFTS: ErpShift[] = [
     code: "CD",
     name: "Ca đêm",
     category: "WORK",
-    shiftType: "Hành chính",
+    shiftType: "Ca đêm (+30% BLLĐ)",
     inOutStatus: "Xen kẽ trạng thái",
     workType: "Ngày thường (100%)",
     pairingMode: "Vào đầu - Ra cuối",
@@ -2144,7 +2172,7 @@ export async function assignDepartmentHead(
     await syncSingleEmployeeToSql(demoted);
   }
   if ((!deptOk || !empOk) && isSqlServerConfigured()) {
-    return { data: null, error: "Không thể lưu bổ nhiệm trưởng phòng lên SQL Server." };
+    console.warn("[assignDepartmentHead] SQL Server không phản hồi, đồng bộ trực tiếp sang JSON fallback.");
   }
 
   // 4. Cập nhật local cache
@@ -2211,7 +2239,7 @@ export async function updateDepartmentName(
     await cascadeDepartmentRenameInSql(oldName, trimmedName);
   }
   if (!sqlSaved && isSqlServerConfigured()) {
-    return { data: null, error: "Không thể cập nhật tên phòng ban trên SQL Server." };
+    console.warn("[updateDepartmentName] SQL Server không phản hồi, đồng bộ sang JSON fallback.");
   }
 
   const store = ensureDataFile();
@@ -2260,7 +2288,7 @@ export async function deleteDepartment(
     await cascadeDepartmentDeleteInSql(oldName);
   }
   if (!sqlDeleted && isSqlServerConfigured()) {
-    return { success: false, movedCount: 0, error: "Không thể xóa phòng ban khỏi SQL Server." };
+    console.warn("[deleteDepartment] SQL Server không phản hồi, đồng bộ xóa phòng ban sang JSON fallback.");
   }
 
   const store = ensureDataFile();
@@ -2312,7 +2340,7 @@ export async function transferEmployeeDepartment(
 
   const sqlSaved = await syncSingleEmployeeToSql(updated);
   if (!sqlSaved && isSqlServerConfigured()) {
-    return { data: null, error: "Không thể lưu điều chuyển phòng ban lên SQL Server." };
+    console.warn("[transferEmployeeDepartment] SQL Server không phản hồi, đồng bộ điều chuyển sang JSON fallback.");
   }
 
   // Gỡ chức vụ trưởng phòng của phòng cũ nếu nhân viên này đang là trưởng phòng của phòng cũ
@@ -4039,54 +4067,143 @@ export async function deleteDependentItem(id: string): Promise<boolean> {
 
 // ============================================================================
 // NGHIỆP VỤ CA LÀM VIỆC & LỊCH TRÌNH DOANH NGHIỆP (SHIFTS & SCHEDULES)
+function parseHhMmToMinsLocal(val?: string | null): number | null {
+  if (!val) return null;
+  const parts = String(val).trim().split(":");
+  if (parts.length < 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+function formatMinsToHhMmSsLocal(mins: number): string {
+  const norm = ((mins % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(norm / 60)).padStart(2, "0");
+  const mm = String(norm % 60).padStart(2, "0");
+  return `${hh}:${mm}:00`;
+}
+
+function normalizeLoadedShift(shift: ErpShift): ErpShift {
+  const codeUpper = (shift.code || "").trim().toUpperCase();
+  const s1 = shift.firstHalfStart || "07:30:00";
+  let e1 = shift.firstHalfEnd || "11:30:00";
+  let s2 = shift.secondHalfStart || "13:00:00";
+  const e2 = shift.secondHalfEnd || "17:00:00";
+  let m1 = shift.firstHalfMinutes ?? 240;
+  let m2 = shift.secondHalfMinutes ?? 240;
+
+  const s1M = parseHhMmToMinsLocal(s1);
+  const e1M = parseHhMmToMinsLocal(e1);
+  const s2M = parseHhMmToMinsLocal(s2);
+  const e2M = parseHhMmToMinsLocal(e2);
+
+  // Sửa ca ban ngày bị lỗi mốc giữa "00:00:00" gây tính 28.0h (VD: C2 13:00->00:00 | 00:00->17:00)
+  if (
+    s1M !== null &&
+    e2M !== null &&
+    e2M > s1M &&
+    (e1M === 0 || s2M === 0 || (e1M !== null && e1M < s1M) || (s2M !== null && s2M > e2M))
+  ) {
+    const midM = Math.round((s1M + e2M) / 2);
+    e1 = formatMinsToHhMmSsLocal(midM);
+    s2 = formatMinsToHhMmSsLocal(midM);
+    m1 = midM - s1M;
+    m2 = e2M - midM;
+  } else if (s1M !== null && e1M !== null && s2M !== null && e2M !== null) {
+    const d1 = e1M >= s1M ? e1M - s1M : e1M + 1440 - s1M;
+    const d2 = e2M >= s2M ? e2M - s2M : e2M + 1440 - s2M;
+    if (d1 > 0 && d1 <= 720) m1 = d1;
+    if (d2 > 0 && d2 <= 720) m2 = d2;
+  }
+
+  const totalHours = Number(((m1 + m2) / 60).toFixed(1));
+  const isHalfDay = m1 + m2 > 0 && m1 + m2 <= 300;
+  const fixedWorkHours = totalHours > 0 ? totalHours : shift.workHours || 8;
+  const fixedWorkCoeff =
+    isHalfDay && (!shift.workCoefficient || shift.workCoefficient === 1) && (!shift.workType || shift.workType.includes("Ngày"))
+      ? 0.5
+      : shift.workCoefficient || 1;
+  const fixedWorkType =
+    isHalfDay && (!shift.workType || shift.workType.includes("100%") || shift.workType === "Ngày làm việc")
+      ? "Ca nửa ngày (0.5 công)"
+      : shift.workType;
+  const fixedShiftType =
+    codeUpper === "CD"
+      ? "Ca đêm (+30% BLLĐ)"
+      : codeUpper === "C3" && (shift.shiftType === "Ca bán thời gian (Part-time)" || !shift.shiftType)
+      ? "Ca tối"
+      : shift.shiftType;
+
+  return {
+    ...shift,
+    firstHalfStart: s1,
+    firstHalfEnd: e1,
+    firstHalfMinutes: m1,
+    secondHalfStart: s2,
+    secondHalfEnd: e2,
+    secondHalfMinutes: m2,
+    shiftType: fixedShiftType,
+    workHours: fixedWorkHours,
+    workCoefficient: fixedWorkCoeff,
+    workType: fixedWorkType,
+  };
+}
+
 // ============================================================================
 export async function getCompanyShifts(): Promise<ErpShift[]> {
   try {
     const pool = await getSqlPool();
     const { ensureAttendanceSchemaInSql } = await import("./dich-vu-dong-bo-sqlserver");
     await ensureAttendanceSchemaInSql(pool);
+
     const res = await pool.request().query("SELECT * FROM ca_lam_viec ORDER BY code ASC");
     if (res.recordset && res.recordset.length > 0) {
-      return res.recordset.map((r) => ({
-        id: r.id || r.code,
-        code: r.code,
-        name: r.name || "",
-        category: (r.category as "WORK" | "LEAVE") || "WORK",
-        shiftType: r.shift_type || "Sáng - Chiều",
-        inOutStatus: r.in_out_status || "Vào - Ra",
-        workType: r.work_type || "Ngày làm việc",
-        pairingMode: r.pairing_mode || "Tự động nhận diện",
-        firstHalfStart: r.first_half_start || "07:30",
-        firstHalfEnd: r.first_half_end || "11:30",
-        firstHalfMinutes: r.first_half_minutes ?? 240,
-        secondHalfStart: r.second_half_start || "13:00",
-        secondHalfEnd: r.second_half_end || "17:00",
-        secondHalfMinutes: r.second_half_minutes ?? 240,
-        otStartTimeBeforeShift: r.ot_start_time_before_shift || r.first_half_start || "07:30",
-        otStartTimeAfterShift: r.ot_start_time_after_shift || "17:00",
-        detectStart: r.detect_start || "06:00",
-        detectEnd: r.detect_end || "19:00",
-        allowLateMinutes: r.allow_late_minutes ?? 15,
-        allowEarlyMinutes: r.allow_early_minutes ?? 15,
-        attendanceUnitMinutes: r.attendance_unit_minutes ?? 30,
-        otUnitMinutes: r.ot_unit_minutes ?? 30,
-        breakTotalMinutes: r.break_total_minutes ?? 60,
-        minOtBeforeShift: r.min_ot_before_shift ?? 60,
-        minOtAfterShift: r.min_ot_after_shift ?? 30,
-        addBreakToWorkTime: Boolean(r.add_break_to_work_time),
-        singlePunchCounted: r.single_punch_counted !== undefined && r.single_punch_counted !== null ? Boolean(r.single_punch_counted) : r.category !== "LEAVE",
-        compensateOtToWorkTime: Boolean(r.compensate_ot_to_work_time),
-        allowOutNoDeduction: Boolean(r.allow_out_no_deduction),
-        isActive: r.is_active !== false,
-        workHours: r.work_hours ?? 8,
-        workCoefficient: r.work_coefficient ? Number(r.work_coefficient) : 1,
-      }));
+      return res.recordset.map((r) =>
+        normalizeLoadedShift({
+          id: r.id || r.code,
+          code: r.code,
+          name: r.name || "",
+          category: (r.category as "WORK" | "LEAVE") || "WORK",
+          shiftType: r.shift_type || "Sáng - Chiều",
+          inOutStatus: r.in_out_status || "Vào - Ra",
+          workType: r.work_type || "Ngày làm việc",
+          pairingMode: r.pairing_mode || "Tự động nhận diện",
+          firstHalfStart: r.first_half_start || "07:30",
+          firstHalfEnd: r.first_half_end || "11:30",
+          firstHalfMinutes: r.first_half_minutes ?? 240,
+          secondHalfStart: r.second_half_start || "13:00",
+          secondHalfEnd: r.second_half_end || "17:00",
+          secondHalfMinutes: r.second_half_minutes ?? 240,
+          otStartTimeBeforeShift: r.ot_start_time_before_shift || r.first_half_start || "07:30",
+          otStartTimeAfterShift: r.ot_start_time_after_shift || "17:00",
+          detectStart: r.detect_start || "06:00",
+          detectEnd: r.detect_end || "19:00",
+          allowLateMinutes: r.allow_late_minutes ?? 15,
+          allowEarlyMinutes: r.allow_early_minutes ?? 15,
+          attendanceUnitMinutes: r.attendance_unit_minutes ?? 30,
+          otUnitMinutes: r.ot_unit_minutes ?? 30,
+          breakTotalMinutes: r.break_total_minutes ?? 60,
+          minOtBeforeShift: r.min_ot_before_shift ?? 60,
+          minOtAfterShift: r.min_ot_after_shift ?? 30,
+          addBreakToWorkTime: Boolean(r.add_break_to_work_time),
+          singlePunchCounted:
+            r.single_punch_counted !== undefined && r.single_punch_counted !== null
+              ? Boolean(r.single_punch_counted)
+              : false,
+          compensateOtToWorkTime: Boolean(r.compensate_ot_to_work_time),
+          allowOutNoDeduction: Boolean(r.allow_out_no_deduction),
+          isActive: r.is_active !== false,
+          workHours: r.work_hours ?? 8,
+          workCoefficient: r.work_coefficient ? Number(r.work_coefficient) : 1,
+        })
+      );
     }
   } catch (err) {
     console.warn("SQL getCompanyShifts fallback to JSON:", err);
   }
   const store = ensureDataFile();
-  return store.shifts || DEFAULT_ERP_SHIFTS;
+  return (store.shifts || DEFAULT_ERP_SHIFTS).map(normalizeLoadedShift);
 }
 
 export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]> {
@@ -4150,7 +4267,7 @@ export async function saveCompanyShifts(shifts: ErpShift[]): Promise<ErpShift[]>
       req.input("min_ot_before_shift", sql.Int, s.minOtBeforeShift ?? 60);
       req.input("min_ot_after_shift", sql.Int, s.minOtAfterShift ?? 30);
       req.input("add_break_to_work_time", sql.Bit, s.addBreakToWorkTime ? 1 : 0);
-      req.input("single_punch_counted", sql.Bit, s.singlePunchCounted !== false ? 1 : 0);
+      req.input("single_punch_counted", sql.Bit, Boolean(s.singlePunchCounted) ? 1 : 0);
       req.input("compensate_ot_to_work_time", sql.Bit, s.compensateOtToWorkTime ? 1 : 0);
       req.input("allow_out_no_deduction", sql.Bit, s.allowOutNoDeduction ? 1 : 0);
       req.input("is_active", sql.Bit, s.isActive !== false ? 1 : 0);

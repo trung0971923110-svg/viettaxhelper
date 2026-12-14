@@ -54,11 +54,11 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       }
 
       const body = (await request.json()) as Record<string, unknown>;
-      const { department, status, full_name, name, position, phone, role } = body;
+      const { department, status, full_name, name, position, phone, role, password } = body;
 
       // Bảo vệ tài khoản root admin: không thể khóa
       if (
-        (id === "admin-system" || id === "admin") &&
+        (id === "admin-system" || id === "admin" || id === "86046d6b-8d36-4a28-a223-6175b9113bf9") &&
         status &&
         status !== "active"
       ) {
@@ -75,7 +75,15 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
       const updates: Record<string, unknown> = { updated_at: nowIso };
 
       if (department !== undefined) updates.department = department;
-      if (status !== undefined) updates.status = status;
+      if (status !== undefined) {
+        if (status !== "active" && status !== "locked") {
+          return NextResponse.json(
+            { success: false, message: "Trạng thái tài khoản không hợp lệ (chỉ nhận active hoặc locked)." },
+            { status: 400 }
+          );
+        }
+        updates.status = status;
+      }
       if (full_name || name) updates.full_name = String(full_name || name).trim();
       if (position !== undefined) updates.position = String(position).trim();
       if (phone !== undefined) {
@@ -83,6 +91,15 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
         updates.phone_number = String(phone).trim();
       }
       if (role) updates.role = normalizeRole(role as string);
+      if (typeof password === "string" && password.trim().length > 0) {
+        if (password.trim().length < 6) {
+          return NextResponse.json(
+            { success: false, message: "Mật khẩu mới phải có ít nhất 6 ký tự." },
+            { status: 400 }
+          );
+        }
+        updates.password = password.trim();
+      }
 
       // 1. Cập nhật local store
       const store = getLocalData();
@@ -131,6 +148,10 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
           req.input("role", sql.NVarChar(100), String(updates.role));
           setClauses.push("role = @role");
         }
+        if (updates.password !== undefined) {
+          req.input("password", sql.NVarChar(255), String(updates.password));
+          setClauses.push("password = @password");
+        }
 
         const updateSql = `
           UPDATE nhan_vien 
@@ -145,11 +166,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
           updatedEmployee = sqlRes.recordset[0] as Record<string, unknown>;
         }
       } catch (e: unknown) {
-        console.warn("Lỗi cập nhật user lên SQL Server:", e);
-        return NextResponse.json(
-          { success: false, message: "Lỗi cập nhật CSDL SQL Server: " + (e instanceof Error ? e.message : String(e)) },
-          { status: 500 }
-        );
+        console.warn("SQL Server offline khi cập nhật user, sử dụng JSON fallback:", e);
       }
 
       // 3. Đồng bộ cascade sang toàn bộ hệ thống (Chấm công, Tạm ứng EWA, Bảng lương)

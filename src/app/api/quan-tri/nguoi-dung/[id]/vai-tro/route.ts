@@ -80,7 +80,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
 
       // Bảo vệ tài khoản root admin: Không thể hạ quyền tài khoản admin gốc
       if (
-        (id === "admin-system" || id === "admin") &&
+        (id === "admin-system" || id === "admin" || id === "86046d6b-8d36-4a28-a223-6175b9113bf9") &&
         normalizedRole !== "SUPER_ADMIN"
       ) {
         return NextResponse.json(
@@ -144,13 +144,7 @@ export const PATCH = authorizeRoles("SUPER_ADMIN")(
           };
         }
       } catch (e: unknown) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: e instanceof Error ? e.message : "Lỗi cập nhật vai trò trên SQL Server.",
-          },
-          { status: 500 }
-        );
+        console.warn("SQL Server offline khi đổi vai trò user, chuyển sang JSON fallback:", e);
       }
 
       // 2. Cascade cập nhật vào hệ sinh thái trung tâm (Single Source of Truth)

@@ -129,6 +129,8 @@ export interface AttendanceRecord {
   work_hours: number;
   work_day?: number;
   ot_hours: number;
+  night_hours?: number;
+  night_ot_hours?: number;
   shift_code?: string;
   leave_type?: string | null;
   is_paid_leave?: boolean;
@@ -283,6 +285,8 @@ export interface ProcessedAttendanceDay {
   work_hours: number;
   work_day: number;
   ovt_hours: number;
+  night_hours?: number;
+  night_ot_hours?: number;
   late_minutes: number;
   early_minutes: number;
   is_paid_leave?: boolean;

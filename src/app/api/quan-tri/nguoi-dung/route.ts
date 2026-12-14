@@ -111,8 +111,10 @@ export const GET = authorizeRoles("SUPER_ADMIN")(async (_request, _context, admi
           const existing = accountsMap.get(existingKey)!;
           accountsMap.set(existingKey, {
             ...existing,
-            username,
+            id: (e.id as string) || existing.id,
+            username: username || existing.username,
             employee_code: employeeCode || existing.employee_code,
+            role: e.role ? role : existing.role,
             department: (e.department as string) || existing.department,
             position: (e.position as string) || existing.position,
             status: (e.status as string) || existing.status,

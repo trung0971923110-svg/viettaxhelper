@@ -5,6 +5,7 @@ import {
   getCompanyHolidaysFromSql,
   saveCompanyHolidayToSql,
   deleteCompanyHolidayFromSql,
+  isPeriodLockedInSql,
   isSqlServerConfigured,
 } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 
@@ -24,9 +25,6 @@ export async function GET(request: Request) {
     const user = await extractUserFromRequest(request);
     if (!user) {
       return NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 });
-    }
-    if (!isSqlServerConfigured()) {
-      return NextResponse.json({ success: true, holidays: [] });
     }
     const holidays = await getCompanyHolidaysFromSql();
     return NextResponse.json({ success: true, holidays });
@@ -50,6 +48,14 @@ export const POST = authorizeRoles("ADMIN")(async (request) => {
     }
 
     const d = parsed.data;
+    const lockState = await isPeriodLockedInSql(d.date);
+    if (lockState.locked) {
+      return NextResponse.json(
+        { success: false, message: lockState.reason || `Ngày ${d.date} thuộc kỳ đã chốt & khóa, không thể thêm/sửa ngày lễ.` },
+        { status: 423 }
+      );
+    }
+
     const holiday = {
       id: d.id || `hol_${d.date}_${Date.now().toString(36)}`,
       date: d.date,
@@ -81,6 +87,19 @@ export const DELETE = authorizeRoles("ADMIN")(async (request) => {
     if (!id) {
       return NextResponse.json({ success: false, message: "Thiếu ID ngày lễ cần xóa" }, { status: 400 });
     }
+
+    const existingList = await getCompanyHolidaysFromSql();
+    const targetHoliday = existingList.find((h) => h.id === id);
+    if (targetHoliday?.date) {
+      const lockState = await isPeriodLockedInSql(targetHoliday.date);
+      if (lockState.locked) {
+        return NextResponse.json(
+          { success: false, message: lockState.reason || `Ngày lễ ${targetHoliday.date} thuộc kỳ đã khóa, không thể xóa.` },
+          { status: 423 }
+        );
+      }
+    }
+
     const ok = await deleteCompanyHolidayFromSql(id);
     if (!ok && isSqlServerConfigured()) {
       return NextResponse.json({ success: false, message: "Không thể xóa ngày lễ khỏi SQL Server." }, { status: 500 });

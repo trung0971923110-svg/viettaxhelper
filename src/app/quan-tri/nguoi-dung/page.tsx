@@ -25,6 +25,9 @@ import {
   KeyRound,
   FileSpreadsheet,
   Check,
+  Lock,
+  Unlock,
+  Pencil,
 } from "lucide-react";
 
 interface AdminUser {
@@ -32,6 +35,7 @@ interface AdminUser {
   name: string;
   full_name: string;
   username?: string | null;
+  employee_code?: string | null;
   email: string;
   role: UserRole;
   department: string;
@@ -111,6 +115,19 @@ export default function AdminUsersPage() {
 
   // State cập nhật role cho từng dòng (loading spinner theo ID)
   const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+  const [actionUserId, setActionUserId] = useState<string | null>(null);
+
+  // Modal chỉnh sửa thông tin tài khoản
+  const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editDept, setEditDept] = useState("Phòng Kỹ Thuật");
+  const [editPosition, setEditPosition] = useState("Nhân viên");
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Modal đặt lại mật khẩu
+  const [resetPwdUser, setResetPwdUser] = useState<AdminUser | null>(null);
+  const [newPasswordInput, setNewPasswordInput] = useState("123456");
+  const [resetPwdSubmitting, setResetPwdSubmitting] = useState(false);
 
   // Modal tạo tài khoản mới
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -199,7 +216,13 @@ export default function AdminUsersPage() {
 
     // Chặn nếu người dùng cố hạ quyền tài khoản gốc admin
     const targetUser = users.find((u) => u.id === userId);
-    if ((userId === "admin-system" || targetUser?.username === "admin") && newRole !== "SUPER_ADMIN") {
+    if (
+      (userId === "admin-system" ||
+        userId === "86046d6b-8d36-4a28-a223-6175b9113bf9" ||
+        targetUser?.username === "admin" ||
+        targetUser?.employee_code === "ADMIN01") &&
+      newRole !== "SUPER_ADMIN"
+    ) {
       addToast("error", "Hành động bị chặn", "Không thể hạ quyền tài khoản Quản trị viên hệ thống gốc!");
       return;
     }
@@ -243,6 +266,120 @@ export default function AdminUsersPage() {
       addToast("error", "Lỗi mạng", "Không thể kết nối tới máy chủ để cập nhật quyền.");
     } finally {
       setUpdatingRoleId(null);
+    }
+  };
+
+  // 3b. Khóa / Mở khóa tài khoản
+  const handleToggleLockUser = async (targetUser: AdminUser) => {
+    const isRoot =
+      targetUser.id === "admin-system" ||
+      targetUser.id === "86046d6b-8d36-4a28-a223-6175b9113bf9" ||
+      targetUser.username === "admin" ||
+      targetUser.employee_code === "ADMIN01";
+    if (isRoot) {
+      addToast("error", "Hành động bị chặn", "Không thể khóa tài khoản Quản trị viên hệ thống gốc!");
+      return;
+    }
+    const nextStatus = targetUser.status === "locked" ? "active" : "locked";
+    try {
+      setActionUserId(targetUser.id);
+      const res = await fetch(`/api/quan-tri/nguoi-dung/${targetUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, status: nextStatus } : u)));
+        addToast(
+          "success",
+          nextStatus === "locked" ? "Đã khóa tài khoản" : "Đã mở khóa tài khoản",
+          `${targetUser.name || targetUser.full_name} hiện đang ở trạng thái ${nextStatus === "locked" ? "Đã khóa" : "Hoạt động"}.`
+        );
+      } else {
+        addToast("error", "Thất bại", data.message || "Không thể cập nhật trạng thái tài khoản.");
+      }
+    } catch {
+      addToast("error", "Lỗi mạng", "Không thể kết nối máy chủ.");
+    } finally {
+      setActionUserId(null);
+    }
+  };
+
+  // 3c. Lưu sửa thông tin tài khoản
+  const handleSaveEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser || !editFullName.trim()) {
+      addToast("error", "Thiếu thông tin", "Họ tên không được để trống.");
+      return;
+    }
+    try {
+      setEditSubmitting(true);
+      const res = await fetch(`/api/quan-tri/nguoi-dung/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: editFullName.trim(),
+          department: editDept,
+          position: editPosition.trim() || "Nhân viên",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === editingUser.id
+              ? {
+                  ...u,
+                  name: editFullName.trim(),
+                  full_name: editFullName.trim(),
+                  department: editDept,
+                  position: editPosition.trim() || "Nhân viên",
+                }
+              : u
+          )
+        );
+        addToast("success", "Cập nhật thành công", `Đã cập nhật hồ sơ tài khoản ${editFullName.trim()}.`);
+        setEditingUser(null);
+      } else {
+        addToast("error", "Cập nhật thất bại", data.message || "Không thể lưu thay đổi.");
+      }
+    } catch {
+      addToast("error", "Lỗi mạng", "Không thể kết nối máy chủ.");
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  // 3d. Đặt lại mật khẩu tài khoản
+  const handleSaveResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetPwdUser || newPasswordInput.trim().length < 6) {
+      addToast("error", "Mật khẩu yếu", "Mật khẩu mới phải có tối thiểu 6 ký tự.");
+      return;
+    }
+    try {
+      setResetPwdSubmitting(true);
+      const res = await fetch(`/api/quan-tri/nguoi-dung/${resetPwdUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPasswordInput.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        addToast(
+          "success",
+          "Đặt lại mật khẩu thành công",
+          `Đã cập nhật mật khẩu mới cho @${resetPwdUser.username || resetPwdUser.name}.`
+        );
+        setResetPwdUser(null);
+      } else {
+        addToast("error", "Thất bại", data.message || "Không thể đặt lại mật khẩu.");
+      }
+    } catch {
+      addToast("error", "Lỗi mạng", "Không thể kết nối máy chủ.");
+    } finally {
+      setResetPwdSubmitting(false);
     }
   };
 
@@ -594,9 +731,9 @@ export default function AdminUsersPage() {
       {/* ==================================================================== */}
       {/* BẢNG DANH SÁCH TÀI KHOẢN VÀ DROPDOWN ĐỔI ROLE TỨC THÌ */}
       {/* ==================================================================== */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
+      <div className="w-full min-w-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="w-full overflow-x-auto scrollbar-thin">
+          <table className="w-full min-w-[940px] text-left text-xs sm:text-sm">
             <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold uppercase text-[11px] tracking-wider">
               <tr>
                 <th className="py-4 px-4 sm:px-6">Nhân viên / Họ tên</th>
@@ -609,13 +746,14 @@ export default function AdminUsersPage() {
                   </div>
                 </th>
                 <th className="py-4 px-4">Trạng thái</th>
+                <th className="py-4 px-4 text-right whitespace-nowrap">Hành động</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center text-slate-400">
+                  <td colSpan={6} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2.5">
                       <Loader2 className="w-8 h-8 text-purple-600 animate-spin" />
                       <p className="text-xs font-semibold">Đang tải danh sách tài khoản hệ thống...</p>
@@ -624,7 +762,7 @@ export default function AdminUsersPage() {
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center text-slate-400">
+                  <td colSpan={6} className="py-16 text-center text-slate-400">
                     <p className="text-sm font-semibold">Không tìm thấy tài khoản nào phù hợp bộ lọc.</p>
                     <p className="text-xs text-slate-400 mt-1">Hãy thử xóa bộ lọc tìm kiếm hoặc thêm tài khoản mới.</p>
                   </td>
@@ -632,7 +770,12 @@ export default function AdminUsersPage() {
               ) : (
                 filteredUsers.map((u) => {
                   const isUpdating = updatingRoleId === u.id;
-                  const isRootAdmin = u.username === "admin" || u.id === "admin-system";
+                  const isActionBusy = actionUserId === u.id;
+                  const isRootAdmin =
+                    u.username === "admin" ||
+                    u.id === "admin-system" ||
+                    u.id === "86046d6b-8d36-4a28-a223-6175b9113bf9" ||
+                    u.employee_code === "ADMIN01";
                   const initials = (u.username || u.name || "NV").slice(0, 2).toUpperCase();
 
                   const avatarBg =
@@ -758,6 +901,60 @@ export default function AdminUsersPage() {
                           />
                           <span>{u.status === "locked" ? "Đã khóa" : "Hoạt động"}</span>
                         </span>
+                      </td>
+
+                      {/* Cột 6: Hành động quản trị (Sửa / Đổi MK / Khóa-Mở khóa) */}
+                      <td className="py-4 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingUser(u);
+                              setEditFullName(u.name || u.full_name || "");
+                              setEditDept(u.department || "Phòng Kỹ Thuật");
+                              setEditPosition(u.position || "Nhân viên");
+                            }}
+                            title="Sửa thông tin tài khoản"
+                            aria-label={`Sửa tài khoản ${u.name || u.full_name}`}
+                            className="p-2 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetPwdUser(u);
+                              setNewPasswordInput("123456");
+                            }}
+                            title="Đặt lại mật khẩu"
+                            aria-label={`Đặt lại mật khẩu cho ${u.name || u.full_name}`}
+                            className="p-2 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/50 transition-colors cursor-pointer"
+                          >
+                            <KeyRound size={14} />
+                          </button>
+                          {!isRootAdmin && (
+                            <button
+                              type="button"
+                              disabled={isActionBusy}
+                              onClick={() => handleToggleLockUser(u)}
+                              title={u.status === "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản"}
+                              aria-label={u.status === "locked" ? `Mở khóa ${u.name || u.full_name}` : `Khóa ${u.name || u.full_name}`}
+                              className={`p-2 min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                                u.status === "locked"
+                                  ? "text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                                  : "text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50"
+                              }`}
+                            >
+                              {isActionBusy ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : u.status === "locked" ? (
+                                <Unlock size={14} />
+                              ) : (
+                                <Lock size={14} />
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -948,6 +1145,146 @@ export default function AdminUsersPage() {
                       <span>Xác nhận cấp tài khoản</span>
                     </>
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CHỈNH SỬA TÀI KHOẢN */}
+      {editingUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chỉnh sửa thông tin tài khoản"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingUser(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                Chỉnh sửa tài khoản (@{editingUser.username || editingUser.name})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditUser} className="p-5 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Họ và tên *</label>
+                <input
+                  type="text"
+                  required
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Phòng ban</label>
+                <select
+                  value={editDept}
+                  onChange={(e) => setEditDept(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                >
+                  {departmentList.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Chức vụ</label>
+                <input
+                  type="text"
+                  value={editPosition}
+                  onChange={(e) => setEditPosition(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {editSubmitting ? "Đang lưu..." : "Lưu thay đổi"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ĐẶT LẠI MẬT KHẨU */}
+      {resetPwdUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đặt lại mật khẩu tài khoản"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setResetPwdUser(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-sm w-full overflow-hidden">
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <KeyRound size={16} className="text-purple-600" />
+                <span>Đặt lại mật khẩu</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetPwdUser(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveResetPassword} className="p-5 space-y-3.5 text-xs">
+              <p className="text-slate-500 dark:text-slate-400">
+                Tài khoản: <strong className="text-slate-900 dark:text-white">{resetPwdUser.name || resetPwdUser.full_name}</strong> (@{resetPwdUser.username})
+              </p>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setResetPwdUser(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetPwdSubmitting}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {resetPwdSubmitting ? "Đang lưu..." : "Xác nhận đổi MK"}
                 </button>
               </div>
             </form>

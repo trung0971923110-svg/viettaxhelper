@@ -9,6 +9,7 @@ import { isPeriodLockedInSql, saveAttendanceAuditLogInSql } from "@/lib/dich-vu/
 const RecalcBodySchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, "Tháng phải có định dạng YYYY-MM").optional(),
   departmentId: z.string().trim().optional(),
+  manual: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -125,14 +126,17 @@ export async function POST(request: Request) {
 
     const result = await calculateMonthlyAttendance(month, effectiveDepartmentId);
 
-    await saveAttendanceAuditLogInSql({
-      action: "RECALCULATE_MONTHLY_ATTENDANCE",
-      month,
-      actorName: user.full_name || user.username || "Quản trị viên",
-      actorRole: roleUpper,
-      reason: `Tính lại & đồng bộ bảng công tháng ${month}`,
-      details: JSON.stringify({ departmentId: effectiveDepartmentId || null, totalEmployees: result.total_employees }),
-    }).catch(() => {});
+    // Chỉ ghi nhật ký kiểm toán khi người dùng chủ động bấm "Tính lại công" (tránh spam Audit Log mỗi 30s tự động)
+    if (parsed.data.manual === true) {
+      await saveAttendanceAuditLogInSql({
+        action: "RECALCULATE_MONTHLY_ATTENDANCE",
+        month,
+        actorName: user.full_name || user.username || "Quản trị viên",
+        actorRole: roleUpper,
+        reason: `Tính lại & đồng bộ bảng công tháng ${month}`,
+        details: JSON.stringify({ departmentId: effectiveDepartmentId || null, totalEmployees: result.total_employees }),
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

@@ -25,6 +25,10 @@ export interface RawEmployeeRow {
   otNormalHours: number; // Tăng ca ngày thường (150%)
   otWeekendHours: number; // Tăng ca ngày nghỉ (200%)
   otHolidayHours: number; // Tăng ca ngày lễ (300%)
+  nightHours?: number; // Giờ làm việc ban đêm 22h-06h (+30% phụ cấp đêm BLLĐ)
+  otNightNormalHours?: number; // Tăng ca đêm ngày thường (210%)
+  otNightWeekendHours?: number; // Tăng ca đêm ngày nghỉ (270%)
+  otNightHolidayHours?: number; // Tăng ca đêm ngày lễ (390%)
   dependents: number; // Số người phụ thuộc
   advanceAmount: number; // Tạm ứng trong kỳ
   lateCount?: number; // Số lần chấm công muộn trong kỳ
@@ -75,10 +79,18 @@ export interface CalculatedEmployeePayroll {
   otNormalHours?: number;
   otWeekendHours?: number;
   otHolidayHours?: number;
+  nightHours?: number;
+  otNightNormalHours?: number;
+  otNightWeekendHours?: number;
+  otNightHolidayHours?: number;
   totalOTHours?: number;
   otNormalAmount: number;
   otWeekendAmount: number;
   otHolidayAmount: number;
+  nightAllowanceAmount?: number;
+  otNightNormalAmount?: number;
+  otNightWeekendAmount?: number;
+  otNightHolidayAmount?: number;
   totalOTAmount: number;
   otExemptAmount: number;
   otTaxableAmount: number;
@@ -144,6 +156,7 @@ export interface PayrollBatchSummary {
   totalTaxableAllowances: number;
   totalOTAmount: number;
   totalOTExempt: number;
+  totalNightAllowance?: number;
   totalEmployeeInsurance: number;
   totalEmployerInsurance: number;
   totalEmployerCost: number;

@@ -718,6 +718,49 @@ describe("quy-tac-tinh-cong Edge Cases & Absence Management (Đợt 11)", () => 
     });
     expect(daytime1317Mismatch?.type).toBe("wrong_shift");
     expect(daytime1317Mismatch?.title).toBe("Ngoài giờ ca");
+
+    // Single daytime punch (e.g. 17:15:20 Ra) on fixed CD [22:00-06:00]:
+    // Must NOT report earlyMinutes = 765 (1800 - 1035) or credit 0.5 night công!
+    const singleDaytimePunchOnCd = calculateUnifiedDayAttendance({
+      inTime: null,
+      outTime: "17:15:20",
+      shift: { ...cdShift, singlePunchCounted: true },
+    });
+    expect(singleDaytimePunchOnCd.earlyMinutes).toBe(0);
+    expect(singleDaytimePunchOnCd.lateMinutes).toBe(0);
+    expect(singleDaytimePunchOnCd.workHours).toBe(0);
+    expect(singleDaytimePunchOnCd.workDay).toBe(0);
+
+    const singleDaytimeMismatchOnCd = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: cdOnlyCandidate[0],
+      isScheduledDayOff: false,
+      timeIn: null,
+      timeOut: "17:15:20",
+      candidateShifts: cdOnlyCandidate,
+    });
+    expect(singleDaytimeMismatchOnCd?.type).toBe("wrong_shift");
+    expect(singleDaytimeMismatchOnCd?.title).toBe("Ngoài giờ ca");
+
+    // Valid night single punch (e.g. 05:30:00 Ra on CD [22:00-06:00]) still counts earlyMinutes = 30 and missing_punch
+    const validNightSingleOut = calculateUnifiedDayAttendance({
+      inTime: null,
+      outTime: "05:30:00",
+      shift: { ...cdShift, singlePunchCounted: true },
+    });
+    expect(validNightSingleOut.earlyMinutes).toBe(30);
+    expect(validNightSingleOut.workDay).toBe(0.5);
+
+    const validNightSingleMismatch = detectShiftMismatch({
+      scheduledShiftCode: "CD",
+      scheduledShiftObj: cdOnlyCandidate[0],
+      isScheduledDayOff: false,
+      timeIn: null,
+      timeOut: "05:30:00",
+      candidateShifts: cdOnlyCandidate,
+    });
+    expect(validNightSingleMismatch?.type).toBe("missing_punch");
+    expect(validNightSingleMismatch?.title).toBe("Quên quẹt vào");
   });
 
   it("Ca bổ sung (CBS): nhận diện hợp lệ khi chấm công trong khung giờ tùy chỉnh trước (kể cả Chủ Nhật / ngoài ca đăng ký)", () => {

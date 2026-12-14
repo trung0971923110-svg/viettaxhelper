@@ -8,8 +8,23 @@ import {
   updateLeaveRecordStatus,
   calculateMonthlyAttendance,
 } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
-import { getVnMonthString, isDefaultVnHoliday } from "@/lib/tien-ich/thoi-gian-vn";
-import { isDateRangeLockedInSql, saveAttendanceAuditLogInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import {
+  getEmployees,
+  getCompanyShifts,
+  getCompanySchedules,
+  getCompanyAssignments,
+  getSupplementalShifts,
+} from "@/lib/dich-vu/dich-vu-nhan-vien";
+import {
+  calculateAnnualLeaveBalance,
+  countScheduleWorkingDaysForLeave,
+} from "@/lib/cham-cong/quy-phep-nam";
+import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
+import {
+  getCompanyHolidaysFromSql,
+  isDateRangeLockedInSql,
+  saveAttendanceAuditLogInSql,
+} from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 
 const UpdateLeaveStatusSchema = z.object({
   action: z.literal("update_status"),
@@ -165,6 +180,32 @@ export async function POST(request: Request) {
         );
       }
 
+      if (parsedStatus.data.status === "approved" && (targetLeave.leave_type || "").trim().toUpperCase() === "P") {
+        const allEmployees = await getEmployees();
+        const empObj = allEmployees.find(
+          (e) =>
+            e.id === targetLeave.employee_id ||
+            (targetLeave.employee_code && e.employee_code?.toUpperCase() === targetLeave.employee_code.toUpperCase())
+        );
+        const balance = calculateAnnualLeaveBalance({
+          joinDate: empObj?.joinDate || empObj?.join_date || empObj?.created_at?.slice(0, 10),
+          targetDate: targetLeave.from_date,
+          leaveRecords: existingLeaves,
+          employeeId: targetLeave.employee_id,
+          employeeCode: targetLeave.employee_code,
+          excludeLeaveId: targetLeave.id,
+        });
+        const reqDays = Math.max(0.5, Number(targetLeave.days_count) || 1);
+        if (reqDays > balance.remainingAvailable) {
+          return NextResponse.json(
+            {
+              error: `Không thể duyệt nghỉ phép năm (P): Quỹ phép năm ${balance.targetYear} của nhân sự chỉ còn ${balance.remainingAvailable} ngày khả dụng (hạn mức ${balance.totalEntitlement} ngày, đã duyệt ${balance.approvedDays} ngày), đơn đang xin ${reqDays} ngày. Vui lòng chuyển sang Nghỉ không lương (KL/RO).`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const updated = await updateLeaveRecordStatus(
         parsedStatus.data.id,
         parsedStatus.data.status,
@@ -307,37 +348,72 @@ export async function POST(request: Request) {
           : (leaveType === "P" || leaveType === "CT"))
       : (leaveType === "P" || leaveType === "CT");
 
-    // Tính số ngày nghỉ thực tế: Loại trừ Chủ Nhật và Ngày lễ quốc gia theo Điều 112 & 113 BLLĐ 2019
-    let workingDaysCount = 0;
-    const d1 = new Date(fromDate);
-    const d2 = new Date(toDate);
-    if (!isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2 >= d1) {
-      const cur = new Date(d1);
-      const end = new Date(d2);
-      cur.setHours(0, 0, 0, 0);
-      end.setHours(0, 0, 0, 0);
-      while (cur <= end) {
-        const dayOfWeek = cur.getDay(); // 0 là Chủ Nhật
-        const dateStr = cur.toISOString().slice(0, 10);
-        const isHoliday = isDefaultVnHoliday(dateStr);
-        if (leaveType === "P") {
-          // Nghỉ phép năm loại trừ ngày nghỉ tuần (Chủ nhật) và ngày lễ
-          if (dayOfWeek !== 0 && !isHoliday) {
-            workingDaysCount++;
-          }
-        } else {
-          workingDaysCount++;
-        }
-        cur.setDate(cur.getDate() + 1);
-      }
+    // Tính số ngày nghỉ thực tế theo lịch trình phân công của nhân viên & danh sách ngày lễ
+    const [allEmployees, companyShifts, companySchedules, companyAssignments, supplementalShifts, companyHolidays] =
+      await Promise.all([
+        getEmployees(),
+        getCompanyShifts(),
+        getCompanySchedules(),
+        getCompanyAssignments(),
+        getSupplementalShifts(),
+        getCompanyHolidaysFromSql(),
+      ]);
+
+    const holidayDates = new Set(companyHolidays.map((h) => h.date));
+    const countRes = countScheduleWorkingDaysForLeave({
+      fromDate,
+      toDate,
+      leaveType,
+      session,
+      employeeId: empId,
+      employeeCode: empCode,
+      schedules: companySchedules,
+      assignments: companyAssignments,
+      shifts: companyShifts,
+      supplementalShifts,
+      holidayDates,
+    });
+
+    if (leaveType === "P" && countRes.workingDaysCount <= 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Khoảng ngày xin nghỉ phép năm (P) chỉ rơi vào ngày nghỉ tuần (OFF) hoặc ngày lễ theo lịch làm việc, không cần trừ phép năm.",
+        },
+        { status: 400 }
+      );
     }
 
-    const calculatedDaysCount = Math.max(
-      session === "Cả ngày" ? 1.0 : 0.5,
-      (workingDaysCount > 0 ? workingDaysCount : 1) * (session === "Cả ngày" ? 1.0 : 0.5)
-    );
-
+    const calculatedDaysCount = countRes.daysCount > 0 ? countRes.daysCount : session === "Cả ngày" ? 1.0 : 0.5;
     const initialStatus = isAdmin ? (parsedCreate.data.status || "approved") : "pending";
+
+    // Kiểm tra Quỹ phép năm thực tế (BLLĐ 2019 Điều 113-114) khi tạo đơn P
+    if (leaveType === "P" && initialStatus !== "rejected") {
+      const empObj = allEmployees.find(
+        (e) =>
+          e.id === empId ||
+          (empCode && e.employee_code && e.employee_code.trim().toUpperCase() === empCode.trim().toUpperCase())
+      );
+      const balance = calculateAnnualLeaveBalance({
+        joinDate: empObj?.joinDate || empObj?.join_date || empObj?.created_at?.slice(0, 10),
+        targetDate: fromDate,
+        leaveRecords: allExistingLeaves,
+        employeeId: empId,
+        employeeCode: empCode,
+        excludeLeaveId: editingId,
+      });
+
+      const availableLimit =
+        initialStatus === "approved" ? balance.remainingAvailable : balance.remainingAfterPending;
+      if (calculatedDaysCount > availableLimit) {
+        return NextResponse.json(
+          {
+            error: `Vượt quỹ phép năm ${balance.targetYear}: còn ${availableLimit} ngày khả dụng (hạn mức ${balance.totalEntitlement} ngày${balance.seniorityBonus > 0 ? `, gồm +${balance.seniorityBonus} thâm niên` : ""}${balance.carryOverDays > 0 ? `, +${balance.carryOverDays} tồn Q1` : ""}; đã duyệt ${balance.approvedDays}d${balance.pendingDays > 0 ? `, đang chờ ${balance.pendingDays}d` : ""}), không đủ trừ ${calculatedDaysCount} ngày. Vui lòng chọn Nghỉ việc riêng không lương (RO/KL).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     const newLeave = await saveLeaveRecord({
       id: isAdmin ? parsedCreate.data.id : undefined,

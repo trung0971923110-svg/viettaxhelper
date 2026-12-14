@@ -24,10 +24,32 @@ vi.mock("@/lib/dich-vu/dich-vu-dong-bo-cham-cong", () => ({
   calculateMonthlyAttendance: vi.fn(async () => []),
 }));
 
-vi.mock("@/lib/dich-vu/dich-vu-dong-bo-sqlserver", () => ({
-  isPeriodLockedInSql: vi.fn(async () => ({ locked: false })),
-  isDateRangeLockedInSql: vi.fn(async () => ({ locked: false })),
-  saveAttendanceAuditLogInSql: vi.fn(async () => undefined),
+vi.mock("@/lib/dich-vu/dich-vu-dong-bo-sqlserver", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/dich-vu/dich-vu-dong-bo-sqlserver")>();
+  return {
+    ...actual,
+    isPeriodLockedInSql: vi.fn(async () => ({ locked: false })),
+    isDateRangeLockedInSql: vi.fn(async () => ({ locked: false })),
+    saveAttendanceAuditLogInSql: vi.fn(async () => undefined),
+    getCompanyHolidaysFromSql: vi.fn(async () => []),
+  };
+});
+
+vi.mock("@/lib/dich-vu/dich-vu-nhan-vien", () => ({
+  getEmployees: vi.fn(async () => [
+    {
+      id: "emp-nv010",
+      employee_code: "NV010",
+      full_name: "Ngô Quang Huy",
+      department: "Phòng Hành Chính - Nhân Sự",
+      join_date: "2020-01-01",
+      role: "DEPARTMENT_HEAD",
+    },
+  ]),
+  getCompanyShifts: vi.fn(async () => []),
+  getCompanySchedules: vi.fn(async () => []),
+  getCompanyAssignments: vi.fn(async () => []),
+  getSupplementalShifts: vi.fn(async () => []),
 }));
 
 import { POST } from "@/app/api/cham-cong/don-nghi-phep/route";

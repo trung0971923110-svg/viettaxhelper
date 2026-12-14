@@ -42,12 +42,24 @@ export function calculateEmployeePayroll(
     ? baseSalaryD.dividedBy(standardWorkHours)
     : new Decimal(0);
 
-  // 2. Tính Overtime (OT) và làm tròn từng thành phần trước khi cộng tổng (bảo đảm khớp tuyệt đối 0đ)
+  // 2. Tính Overtime (OT) & Làm việc ban đêm (+30%, 210%, 270%, 390%) bằng Decimal.js
   const otNormalHours = new Decimal(Math.max(0, raw.otNormalHours || 0));
   const otWeekendHours = new Decimal(Math.max(0, raw.otWeekendHours || 0));
   const otHolidayHours = new Decimal(Math.max(0, raw.otHolidayHours || 0));
-  const totalOTHoursD = otNormalHours.plus(otWeekendHours).plus(otHolidayHours);
+  const nightHours = new Decimal(Math.max(0, raw.nightHours || 0));
+  const otNightNormalHours = new Decimal(Math.max(0, raw.otNightNormalHours || 0));
+  const otNightWeekendHours = new Decimal(Math.max(0, raw.otNightWeekendHours || 0));
+  const otNightHolidayHours = new Decimal(Math.max(0, raw.otNightHolidayHours || 0));
+  const totalOTHoursD = otNormalHours
+    .plus(otWeekendHours)
+    .plus(otHolidayHours)
+    .plus(otNightNormalHours)
+    .plus(otNightWeekendHours)
+    .plus(otNightHolidayHours);
   const totalWorkHoursD = new Decimal(actualWorkHours).plus(totalOTHoursD);
+
+  // Làm đêm chuẩn 22h-06h (+30% theo Điều 98 BLLĐ 2019 - Phần chênh +30% được miễn thuế TNCN theo TT 111/2013)
+  const nightAllowanceAmountD = nightHours.times(hourlyRateD).times(0.3).round();
 
   // Ngày thường 150%: 100% chịu thuế, 50% miễn thuế
   const otNormalTaxableD = otNormalHours.times(hourlyRateD).times(1.0).round();
@@ -64,9 +76,39 @@ export function calculateEmployeePayroll(
   const otHolidayExemptD = otHolidayHours.times(hourlyRateD).times(2.0).round();
   const otHolidayAmountD = otHolidayTaxableD.plus(otHolidayExemptD);
 
-  const totalOTAmountD = otNormalAmountD.plus(otWeekendAmountD).plus(otHolidayAmountD);
-  const otExemptAmountD = otNormalExemptD.plus(otWeekendExemptD).plus(otHolidayExemptD);
-  const otTaxableAmountD = otNormalTaxableD.plus(otWeekendTaxableD).plus(otHolidayTaxableD);
+  // OT Đêm ngày thường 210%: 100% chịu thuế, 110% miễn thuế
+  const otNightNormalTaxableD = otNightNormalHours.times(hourlyRateD).times(1.0).round();
+  const otNightNormalExemptD = otNightNormalHours.times(hourlyRateD).times(1.1).round();
+  const otNightNormalAmountD = otNightNormalTaxableD.plus(otNightNormalExemptD);
+
+  // OT Đêm cuối tuần 270%: 100% chịu thuế, 170% miễn thuế
+  const otNightWeekendTaxableD = otNightWeekendHours.times(hourlyRateD).times(1.0).round();
+  const otNightWeekendExemptD = otNightWeekendHours.times(hourlyRateD).times(1.7).round();
+  const otNightWeekendAmountD = otNightWeekendTaxableD.plus(otNightWeekendExemptD);
+
+  // OT Đêm ngày lễ 390%: 100% chịu thuế, 290% miễn thuế
+  const otNightHolidayTaxableD = otNightHolidayHours.times(hourlyRateD).times(1.0).round();
+  const otNightHolidayExemptD = otNightHolidayHours.times(hourlyRateD).times(2.9).round();
+  const otNightHolidayAmountD = otNightHolidayTaxableD.plus(otNightHolidayExemptD);
+
+  const totalOTAmountD = otNormalAmountD
+    .plus(otWeekendAmountD)
+    .plus(otHolidayAmountD)
+    .plus(otNightNormalAmountD)
+    .plus(otNightWeekendAmountD)
+    .plus(otNightHolidayAmountD);
+  const otExemptAmountD = otNormalExemptD
+    .plus(otWeekendExemptD)
+    .plus(otHolidayExemptD)
+    .plus(otNightNormalExemptD)
+    .plus(otNightWeekendExemptD)
+    .plus(otNightHolidayExemptD);
+  const otTaxableAmountD = otNormalTaxableD
+    .plus(otWeekendTaxableD)
+    .plus(otHolidayTaxableD)
+    .plus(otNightNormalTaxableD)
+    .plus(otNightWeekendTaxableD)
+    .plus(otNightHolidayTaxableD);
 
   // Tính phụ cấp theo tổng thu nhập chịu thuế khác đầy đủ (Lương CB thực tế + OT chịu thuế + Thưởng)
   if (totalPaidDaysD.equals(0)) {
@@ -114,11 +156,12 @@ export function calculateEmployeePayroll(
     allowanceBreakdown = defaultItems;
   }
 
-  // 3. Tổng thu nhập Gross = Lương CB thực tế + Phụ cấp chịu thuế + Phụ cấp miễn thuế + Tiền OT + Tiền Thưởng/KPI
+  // 3. Tổng thu nhập Gross = Lương CB thực tế + Phụ cấp chịu thuế + Phụ cấp miễn thuế + Tiền OT + Phụ cấp làm đêm 30% + Tiền Thưởng/KPI
   const grossSalaryD = actualBaseSalaryD
     .plus(taxableAllowancesD)
     .plus(nonTaxableAllowancesD)
     .plus(totalOTAmountD)
+    .plus(nightAllowanceAmountD)
     .plus(bonusAmountD);
 
   // 4. Nhận diện loại Hợp đồng & Đối tượng Thử việc / Vãng lai / Thời vụ (Điều 25 TT 111/2013)
@@ -190,8 +233,8 @@ export function calculateEmployeePayroll(
   // Tổng chi phí của doanh nghiệp cho nhân viên này = Gross + BH DN đóng
   const totalEmployerCostD = grossSalaryD.plus(totalInsuranceEmployerD);
 
-  // 6. Giảm trừ gia cảnh & Thuế TNCN
-  const totalExemptIncomeD = nonTaxableAllowancesD.plus(otExemptAmountD);
+  // 6. Giảm trừ gia cảnh & Thuế TNCN (Miễn thuế phụ cấp làm đêm 30% & chênh lệch OT)
+  const totalExemptIncomeD = nonTaxableAllowancesD.plus(otExemptAmountD).plus(nightAllowanceAmountD);
   const taxableIncomeD = Decimal.max(0, grossSalaryD.minus(totalExemptIncomeD));
 
   let personalDeductionD = new Decimal(0);
@@ -269,10 +312,18 @@ export function calculateEmployeePayroll(
     otNormalHours: otNormalHours.toDecimalPlaces(1).toNumber(),
     otWeekendHours: otWeekendHours.toDecimalPlaces(1).toNumber(),
     otHolidayHours: otHolidayHours.toDecimalPlaces(1).toNumber(),
+    nightHours: nightHours.toDecimalPlaces(1).toNumber(),
+    otNightNormalHours: otNightNormalHours.toDecimalPlaces(1).toNumber(),
+    otNightWeekendHours: otNightWeekendHours.toDecimalPlaces(1).toNumber(),
+    otNightHolidayHours: otNightHolidayHours.toDecimalPlaces(1).toNumber(),
     totalOTHours: totalOTHoursD.toDecimalPlaces(1).toNumber(),
     otNormalAmount: otNormalAmountD.toNumber(),
     otWeekendAmount: otWeekendAmountD.toNumber(),
     otHolidayAmount: otHolidayAmountD.toNumber(),
+    nightAllowanceAmount: nightAllowanceAmountD.toNumber(),
+    otNightNormalAmount: otNightNormalAmountD.toNumber(),
+    otNightWeekendAmount: otNightWeekendAmountD.toNumber(),
+    otNightHolidayAmount: otNightHolidayAmountD.toNumber(),
     totalOTAmount: totalOTAmountD.toNumber(),
     otExemptAmount: otExemptAmountD.toNumber(),
     otTaxableAmount: otTaxableAmountD.toNumber(),
@@ -360,6 +411,7 @@ export async function calculatePayrollBatchAsync(
   let totalTaxableAllowancesD = new Decimal(0);
   let totalOTAmountD = new Decimal(0);
   let totalOTExemptD = new Decimal(0);
+  let totalNightAllowanceD = new Decimal(0);
   let totalEmployeeInsuranceD = new Decimal(0);
   let totalEmployerInsuranceD = new Decimal(0);
   let totalEmployerCostD = new Decimal(0);
@@ -384,6 +436,7 @@ export async function calculatePayrollBatchAsync(
     totalTaxableAllowancesD = totalTaxableAllowancesD.plus(emp.taxableAllowances);
     totalOTAmountD = totalOTAmountD.plus(emp.totalOTAmount);
     totalOTExemptD = totalOTExemptD.plus(emp.otExemptAmount);
+    totalNightAllowanceD = totalNightAllowanceD.plus(emp.nightAllowanceAmount || 0);
     totalEmployeeInsuranceD = totalEmployeeInsuranceD.plus(emp.totalInsuranceEmployee);
     totalEmployerInsuranceD = totalEmployerInsuranceD.plus(emp.totalInsuranceEmployer);
     totalEmployerCostD = totalEmployerCostD.plus(emp.totalEmployerCost);
@@ -415,6 +468,7 @@ export async function calculatePayrollBatchAsync(
       totalTaxableAllowances: totalTaxableAllowancesD.toNumber(),
       totalOTAmount: totalOTAmountD.toNumber(),
       totalOTExempt: totalOTExemptD.toNumber(),
+      totalNightAllowance: totalNightAllowanceD.toNumber(),
       totalEmployeeInsurance: totalEmployeeInsuranceD.toNumber(),
       totalEmployerInsurance: totalEmployerInsuranceD.toNumber(),
       totalEmployerCost: totalEmployerCostD.toNumber(),

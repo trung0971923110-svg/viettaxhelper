@@ -71,6 +71,10 @@ export interface CalculatedAttendanceMetrics {
   lateMinutes: number;
   earlyMinutes: number;
   isUnscheduledOt: boolean;
+  nightStandardMinutes: number;
+  nightOtMinutes: number;
+  nightHours: number;
+  nightOtHours: number;
 }
 
 export function parseTimeStrToMinutes(timeStr?: string | null): number | null {
@@ -208,6 +212,27 @@ export function computeApplicableBreakMinutes(
 
   // Fallback nếu ca không khai báo khung giờ nghỉ cụ thể: chỉ trừ nếu tổng thời gian > 5 tiếng
   return outMins - inMins >= 300 ? configuredBreak : 0;
+}
+
+/**
+ * Tính số phút giao cắt với khung giờ làm việc ban đêm theo Điều 105 BLLĐ 2019 (22:00 -> 06:00 sáng hôm sau).
+ */
+export function computeNightWindowMinutes(segStart: number, segEnd: number): number {
+  if (segEnd <= segStart) return 0;
+  const windows: Array<[number, number]> = [
+    [0, 6 * 60],       // 00:00 - 06:00 ngày hiện tại
+    [22 * 60, 30 * 60], // 22:00 - 06:00 sáng hôm sau
+    [46 * 60, 54 * 60], // Fallback nếu vượt quá 46h
+  ];
+  let total = 0;
+  for (const [wStart, wEnd] of windows) {
+    const oStart = Math.max(segStart, wStart);
+    const oEnd = Math.min(segEnd, wEnd);
+    if (oEnd > oStart) {
+      total += oEnd - oStart;
+    }
+  }
+  return total;
 }
 
 /**
@@ -1090,6 +1115,15 @@ export function calculateUnifiedDayAttendance(params: {
     const segBreak = computeApplicableBreakMinutes(segStart, segEnd, shift);
     return Math.max(0, segEnd - segStart - segBreak);
   };
+  const computeSegmentNightMinutes = (segStart: number, segEnd: number): number => {
+    if (segEnd <= segStart) return 0;
+    const gross = segEnd - segStart;
+    const net = computeSegmentMinutes(segStart, segEnd);
+    const rawNight = computeNightWindowMinutes(segStart, segEnd);
+    if (rawNight <= 0 || net <= 0 || gross <= 0) return 0;
+    if (net >= gross) return rawNight;
+    return Math.min(net, Math.round((rawNight * net) / gross));
+  };
 
   const validCompletePairs = (params.pairs || []).filter((p) => Boolean(p.inTime && p.outTime));
   const hasMultiPairs = validCompletePairs.length > 1;
@@ -1111,6 +1145,10 @@ export function calculateUnifiedDayAttendance(params: {
         lateMinutes: 0,
         earlyMinutes: 0,
         isUnscheduledOt: false,
+        nightStandardMinutes: 0,
+        nightOtMinutes: 0,
+        nightHours: 0,
+        nightOtHours: 0,
       };
     }
     if (isHoliday && !isDayOff) {
@@ -1124,6 +1162,10 @@ export function calculateUnifiedDayAttendance(params: {
         lateMinutes: 0,
         earlyMinutes: 0,
         isUnscheduledOt: false,
+        nightStandardMinutes: 0,
+        nightOtMinutes: 0,
+        nightHours: 0,
+        nightOtHours: 0,
       };
     }
     return {
@@ -1136,13 +1178,37 @@ export function calculateUnifiedDayAttendance(params: {
       lateMinutes: 0,
       earlyMinutes: 0,
       isUnscheduledOt: false,
+      nightStandardMinutes: 0,
+      nightOtMinutes: 0,
+      nightHours: 0,
+      nightOtHours: 0,
     };
   }
 
   // Trường hợp chỉ có 1 lượt quét (chỉ có Vào hoặc chỉ có Ra)
   if (!hasMultiPairs && (inMOrigin === null || outMOrigin === null)) {
-    const singleIn = inMOrigin !== null ? normalizeOvernightMinute(inMOrigin, shiftStartMins, shiftEndMins) : null;
-    const singleOut = outMOrigin !== null ? normalizeOvernightMinute(outMOrigin, shiftStartMins, shiftEndMins) : null;
+    const rawSingleOrigin = inMOrigin ?? outMOrigin;
+    const nightShiftEndBase = shiftEndMins > 24 * 60 ? shiftEndMins - 24 * 60 : shiftEndMins;
+    const isDaytimeSingleOnNightShift =
+      !isDayOff &&
+      !isHoliday &&
+      shiftEndMins > 24 * 60 &&
+      rawSingleOrigin !== null &&
+      rawSingleOrigin >= nightShiftEndBase &&
+      rawSingleOrigin <= shiftStartMins - 150;
+
+    const singleIn =
+      inMOrigin !== null
+        ? isDaytimeSingleOnNightShift
+          ? inMOrigin
+          : normalizeOvernightMinute(inMOrigin, shiftStartMins, shiftEndMins)
+        : null;
+    const singleOut =
+      outMOrigin !== null
+        ? isDaytimeSingleOnNightShift
+          ? outMOrigin
+          : normalizeOvernightMinute(outMOrigin, shiftStartMins, shiftEndMins)
+        : null;
     const splitSingle = classifySinglePunchHalfOnSplitShift({
       inTime: params.inTime,
       outTime: params.outTime,
@@ -1150,9 +1216,17 @@ export function calculateUnifiedDayAttendance(params: {
       approvedLeaveSession: approvedLeave?.session,
     });
 
+    const isOutOfShiftSinglePunch =
+      !isDayOff &&
+      !isHoliday &&
+      !splitSingle &&
+      (isDaytimeSingleOnNightShift ||
+        (singleOut !== null && singleIn === null && singleOut <= effectiveShiftStartMins - 150) ||
+        (singleIn !== null && singleOut === null && singleIn >= effectiveShiftEndMins + 150));
+
     let lateMinutes = 0;
     let earlyMinutes = 0;
-    if (!isDayOff && !isHoliday) {
+    if (!isDayOff && !isHoliday && !isOutOfShiftSinglePunch) {
       if (singleIn !== null) {
         const refStart = splitSingle?.kind === "afternoon_in" ? splitSingle.secondStart : effectiveShiftStartMins;
         if (singleIn > refStart + allowLateMins) {
@@ -1168,17 +1242,18 @@ export function calculateUnifiedDayAttendance(params: {
     }
 
     const halfMinutes = Math.round(targetMinutes / 2);
-    let baseWorkDay = shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
-    let standardMinutes = shift.singlePunchCounted
-      ? Math.max(0, halfMinutes - (splitSingle?.kind === "afternoon_in" ? lateMinutes : splitSingle?.kind === "morning_out" ? earlyMinutes : 0))
-      : 0;
+    let baseWorkDay = !isOutOfShiftSinglePunch && shift.singlePunchCounted ? 0.5 * baseWorkCoeff : 0;
+    let standardMinutes =
+      !isOutOfShiftSinglePunch && shift.singlePunchCounted
+        ? Math.max(0, halfMinutes - (splitSingle?.kind === "afternoon_in" ? lateMinutes : splitSingle?.kind === "morning_out" ? earlyMinutes : 0))
+        : 0;
 
     // Liên kết trực tiếp đơn nghỉ nửa ngày (Sáng/Chiều) với khung giờ ca:
     // - Nghỉ phép có lương Buổi chiều + có Vào sáng nhưng thiếu Ra trưa -> chốt Ra theo mốc kết thúc ca sáng (firstHalfEnd)
     // - Nghỉ phép có lương Buổi sáng + có Ra chiều nhưng thiếu Vào trưa -> chốt Vào theo mốc bắt đầu ca chiều (secondHalfStart)
     if (approvedLeave && approvedLeave.isPaidLeave) {
       const halfTarget = targetMinutes * 0.5;
-      if (isAfternoonLeave && singleIn !== null && singleOut === null && singleIn < effectiveShiftEndMins) {
+      if (!isOutOfShiftSinglePunch && isAfternoonLeave && singleIn !== null && singleOut === null && singleIn < effectiveShiftEndMins) {
         const attUnitSingle = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
         let workedMorning = Math.max(0, effectiveShiftEndMins - singleIn);
         if (attUnitSingle > 0 && workedMorning > 0) {
@@ -1188,7 +1263,7 @@ export function calculateUnifiedDayAttendance(params: {
         const morningStd = workedMorning >= halfTarget * 0.85 ? Math.round(halfTarget) : workedMorning;
         baseWorkDay = Math.min(1 * baseWorkCoeff, morningDay + approvedLeave.workWeight);
         standardMinutes = Math.min(targetMinutes, morningStd + Math.round(targetMinutes * approvedLeave.workWeight));
-      } else if (isMorningLeave && singleOut !== null && singleIn === null && singleOut > effectiveShiftStartMins) {
+      } else if (!isOutOfShiftSinglePunch && isMorningLeave && singleOut !== null && singleIn === null && singleOut > effectiveShiftStartMins) {
         const attUnitSingle = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
         let workedAfternoon = Math.max(0, Math.min(singleOut, effectiveShiftEndMins) - effectiveShiftStartMins);
         if (attUnitSingle > 0 && workedAfternoon > 0) {
@@ -1204,6 +1279,15 @@ export function calculateUnifiedDayAttendance(params: {
       }
     }
 
+    const shiftNightSpan = computeNightWindowMinutes(effectiveShiftStartMins, effectiveShiftEndMins);
+    const singleNightStandardMinutes =
+      standardMinutes > 0 && shiftNightSpan > 0
+        ? Math.min(
+            standardMinutes,
+            Math.round((standardMinutes * shiftNightSpan) / Math.max(1, targetMinutes))
+          )
+        : 0;
+
     return {
       standardMinutes,
       otMinutes: 0,
@@ -1214,6 +1298,10 @@ export function calculateUnifiedDayAttendance(params: {
       lateMinutes,
       earlyMinutes,
       isUnscheduledOt: false,
+      nightStandardMinutes: singleNightStandardMinutes,
+      nightOtMinutes: 0,
+      nightHours: new Decimal(singleNightStandardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+      nightOtHours: 0,
     };
   }
 
@@ -1269,6 +1357,14 @@ export function calculateUnifiedDayAttendance(params: {
     const standardMinutes = morningStd + afternoonStd;
     const totalWorkMinutes = standardMinutes + otMinutes;
     const baseWorkDay = Math.min(1.0 * baseWorkCoeff, morningDay + afternoonDay);
+    const nightOtMinutes =
+      otMinutes > 0 && outM >= otStartMins + minOtAfterShift
+        ? Math.min(otMinutes, computeSegmentNightMinutes(otStartMins, outM))
+        : 0;
+    const nightStandardMinutes = Math.min(
+      afternoonStd,
+      Math.max(0, computeSegmentNightMinutes(inM, outM) - nightOtMinutes)
+    );
 
     return {
       standardMinutes,
@@ -1280,6 +1376,10 @@ export function calculateUnifiedDayAttendance(params: {
       lateMinutes,
       earlyMinutes,
       isUnscheduledOt: false,
+      nightStandardMinutes,
+      nightOtMinutes,
+      nightHours: new Decimal(nightStandardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+      nightOtHours: new Decimal(nightOtMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
     };
   }
 
@@ -1353,6 +1453,14 @@ export function calculateUnifiedDayAttendance(params: {
     const standardMinutes = morningStd + afternoonStd;
     const totalWorkMinutes = standardMinutes + otMinutes;
     const baseWorkDay = Math.min(1.0 * baseWorkCoeff, morningDay + afternoonDay);
+    const nightOtMinutes =
+      otMinutes > 0 && out2M >= otStartMins + minOtAfterShift
+        ? Math.min(otMinutes, computeSegmentNightMinutes(otStartMins, out2M))
+        : 0;
+    const nightStandardMinutes = Math.min(
+      afternoonStd,
+      Math.max(0, computeSegmentNightMinutes(in2M, out2M) - nightOtMinutes)
+    );
 
     return {
       standardMinutes,
@@ -1364,6 +1472,10 @@ export function calculateUnifiedDayAttendance(params: {
       lateMinutes,
       earlyMinutes,
       isUnscheduledOt: false,
+      nightStandardMinutes,
+      nightOtMinutes,
+      nightHours: new Decimal(nightStandardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+      nightOtHours: new Decimal(nightOtMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
     };
   }
 
@@ -1436,6 +1548,14 @@ export function calculateUnifiedDayAttendance(params: {
     const standardMinutes = morningStd + afternoonStd;
     const totalWorkMinutes = standardMinutes + otMinutes;
     const baseWorkDay = Math.min(1.0 * baseWorkCoeff, morningDay + afternoonDay);
+    const nightOtMinutes =
+      otMinutes > 0 && out2M >= otStartMins + minOtAfterShift
+        ? Math.min(otMinutes, computeSegmentNightMinutes(otStartMins, out2M))
+        : 0;
+    const nightStandardMinutes = Math.min(
+      morningStd,
+      Math.max(0, computeSegmentNightMinutes(in1M, out1M))
+    );
 
     return {
       standardMinutes,
@@ -1447,12 +1567,18 @@ export function calculateUnifiedDayAttendance(params: {
       lateMinutes,
       earlyMinutes,
       isUnscheduledOt: false,
+      nightStandardMinutes,
+      nightOtMinutes,
+      nightHours: new Decimal(nightStandardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+      nightOtHours: new Decimal(nightOtMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
     };
   }
 
   // Trường hợp có đủ Vào & Ra (hoặc nhiều cặp Vào-Ra trong chế độ "Theo từng cặp vào ra")
   let standardMinutes = 0;
   let otMinutes = 0;
+  let nightStandardMinutes = 0;
+  let nightOtMinutes = 0;
   let lateMinutes = 0;
   let earlyMinutes = 0;
   let isUnscheduledOt = false;
@@ -1471,19 +1597,25 @@ export function calculateUnifiedDayAttendance(params: {
 
     if (allPairsDaytimeWhileNightShift) {
       let accumulatedOtMins = 0;
+      let accumulatedNightOtMins = 0;
       validCompletePairs.forEach((pair) => {
         const pIn = parseTimeStrToMinutes(pair.inTime) ?? 0;
         const pOut = parseTimeStrToMinutes(pair.outTime) ?? 0;
-        const pairBreak = computeApplicableBreakMinutes(pIn, pOut, shift);
-        accumulatedOtMins += Math.max(0, pOut - pIn - pairBreak);
+        accumulatedOtMins += computeSegmentMinutes(pIn, pOut);
+        accumulatedNightOtMins += computeSegmentNightMinutes(pIn, pOut);
       });
       isUnscheduledOt = true;
       otMinutes = accumulatedOtMins;
+      nightOtMinutes = Math.min(otMinutes, accumulatedNightOtMins);
       standardMinutes = 0;
+      nightStandardMinutes = 0;
     } else {
       let accumulatedMins = 0;
+      let accumulatedNightMins = 0;
       let rawBeforeOtFromPairs = 0;
+      let rawBeforeNightOtFromPairs = 0;
       let rawAfterOtFromPairs = 0;
+      let rawAfterNightOtFromPairs = 0;
       validCompletePairs.forEach((pair, idx) => {
         const pInRaw = parseTimeStrToMinutes(pair.inTime) ?? 0;
         const pOutRaw = parseTimeStrToMinutes(pair.outTime) ?? 0;
@@ -1492,6 +1624,7 @@ export function calculateUnifiedDayAttendance(params: {
         if (pOut < pIn) pOut += 24 * 60;
 
         accumulatedMins += computeSegmentMinutes(pIn, pOut);
+        accumulatedNightMins += computeSegmentNightMinutes(pIn, pOut);
 
         if (idx === 0 && !isDayOff && !isHoliday && pIn > effectiveShiftStartMins + allowLateMins) {
           lateMinutes = pIn - effectiveShiftStartMins;
@@ -1502,13 +1635,21 @@ export function calculateUnifiedDayAttendance(params: {
           }
         }
         // Tính chính xác thời gian làm thêm trước ca (trước mốc otBeforeStartMins) và sau ca (sau mốc otStartMins)
-        rawBeforeOtFromPairs += computeSegmentMinutes(pIn, Math.min(pOut, otBeforeStartMins));
-        rawAfterOtFromPairs += computeSegmentMinutes(Math.max(pIn, otStartMins), pOut);
+        const bEnd = Math.min(pOut, otBeforeStartMins);
+        const aStart = Math.max(pIn, otStartMins);
+        rawBeforeOtFromPairs += computeSegmentMinutes(pIn, bEnd);
+        rawBeforeNightOtFromPairs += computeSegmentNightMinutes(pIn, bEnd);
+        rawAfterOtFromPairs += computeSegmentMinutes(aStart, pOut);
+        rawAfterNightOtFromPairs += computeSegmentNightMinutes(aStart, pOut);
       });
       const beforeOt = rawBeforeOtFromPairs >= minOtBeforeShift ? rawBeforeOtFromPairs : 0;
+      const beforeNightOt = rawBeforeOtFromPairs >= minOtBeforeShift ? rawBeforeNightOtFromPairs : 0;
       const afterOt = rawAfterOtFromPairs >= minOtAfterShift ? rawAfterOtFromPairs : 0;
+      const afterNightOt = rawAfterOtFromPairs >= minOtAfterShift ? rawAfterNightOtFromPairs : 0;
       otMinutes = beforeOt + afterOt;
+      nightOtMinutes = Math.min(otMinutes, beforeNightOt + afterNightOt);
       standardMinutes = Math.max(0, accumulatedMins - otMinutes);
+      nightStandardMinutes = Math.min(standardMinutes, Math.max(0, accumulatedNightMins - nightOtMinutes));
     }
   } else {
     const enableUnscheduledOt = params.enableUnscheduledOt !== false;
@@ -1535,11 +1676,13 @@ export function calculateUnifiedDayAttendance(params: {
       (inM >= shiftEndMins + 150 || outM <= shiftStartMins - 150);
 
     if (isUnscheduledOt) {
-      const pairBreak = computeApplicableBreakMinutes(inM, outM, shift);
-      otMinutes = Math.max(0, outM - inM - pairBreak);
+      otMinutes = computeSegmentMinutes(inM, outM);
+      nightOtMinutes = Math.min(otMinutes, computeSegmentNightMinutes(inM, outM));
       standardMinutes = 0;
+      nightStandardMinutes = 0;
     } else {
       const rawElapsed = computeSegmentMinutes(inM, outM);
+      const rawNightElapsed = computeSegmentNightMinutes(inM, outM);
 
       const openTrailingPair = (params.pairs || []).find((p, idx) => idx > 0 && Boolean(p.inTime) && !p.outTime);
       const splitBoundsTrailing = openTrailingPair ? extractSplitShiftBounds(shift) : null;
@@ -1565,12 +1708,20 @@ export function calculateUnifiedDayAttendance(params: {
       }
 
       // Tính làm thêm trước ca (>= minOtBeforeShift) và sau ca (>= minOtAfterShift) để không gộp nhầm vào giờ chuẩn
-      const rawBeforeOt = computeSegmentMinutes(inM, Math.min(outM, otBeforeStartMins));
-      const rawAfterOt = computeSegmentMinutes(Math.max(inM, otStartMins), outM);
+      const bEnd = Math.min(outM, otBeforeStartMins);
+      const aStart = Math.max(inM, otStartMins);
+      const rawBeforeOt = computeSegmentMinutes(inM, bEnd);
+      const rawBeforeNightOt = computeSegmentNightMinutes(inM, bEnd);
+      const rawAfterOt = computeSegmentMinutes(aStart, outM);
+      const rawAfterNightOt = computeSegmentNightMinutes(aStart, outM);
       const beforeOt = rawBeforeOt >= minOtBeforeShift ? rawBeforeOt : 0;
+      const beforeNightOt = rawBeforeOt >= minOtBeforeShift ? rawBeforeNightOt : 0;
       const afterOt = rawAfterOt >= minOtAfterShift ? rawAfterOt : 0;
+      const afterNightOt = rawAfterOt >= minOtAfterShift ? rawAfterNightOt : 0;
       otMinutes = beforeOt + afterOt;
+      nightOtMinutes = Math.min(otMinutes, beforeNightOt + afterNightOt);
       standardMinutes = Math.max(0, rawElapsed - otMinutes);
+      nightStandardMinutes = Math.min(standardMinutes, Math.max(0, rawNightElapsed - nightOtMinutes));
     }
   }
 
@@ -1578,10 +1729,12 @@ export function calculateUnifiedDayAttendance(params: {
   const attUnit = shift.attendanceUnitMinutes && shift.attendanceUnitMinutes > 1 ? shift.attendanceUnitMinutes : 0;
   if (attUnit > 0 && standardMinutes > 0) {
     standardMinutes = Math.floor(standardMinutes / attUnit) * attUnit;
+    nightStandardMinutes = Math.min(standardMinutes, nightStandardMinutes);
   }
   const otUnit = shift.otUnitMinutes && shift.otUnitMinutes > 1 ? shift.otUnitMinutes : 0;
   if (otUnit > 0 && otMinutes > 0) {
     otMinutes = Math.floor(otMinutes / otUnit) * otUnit;
+    nightOtMinutes = Math.min(otMinutes, nightOtMinutes);
   }
 
   let baseWorkDay = 0;
@@ -1613,6 +1766,10 @@ export function calculateUnifiedDayAttendance(params: {
     lateMinutes,
     earlyMinutes,
     isUnscheduledOt,
+    nightStandardMinutes,
+    nightOtMinutes,
+    nightHours: new Decimal(nightStandardMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
+    nightOtHours: new Decimal(nightOtMinutes).dividedBy(60).toDecimalPlaces(1).toNumber(),
   };
 }
 

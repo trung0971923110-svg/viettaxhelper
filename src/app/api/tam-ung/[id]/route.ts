@@ -167,8 +167,7 @@ async function handleUpdate(
       (normalizedStatus === "approved" || normalizedStatus === "disbursed") &&
       targetLimit > 0 &&
       approvedAmt !== undefined &&
-      approvedAmt > targetLimit &&
-      !body.allow_overlimit_override
+      approvedAmt > targetLimit
     ) {
       return NextResponse.json(
         {

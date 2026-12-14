@@ -3,6 +3,8 @@ import Decimal from "decimal.js";
 import { z } from "zod";
 import { extractUserFromRequest, AuthenticatedUser } from "@/lib/xac-thuc/phan-quyen";
 import { getEmployees, getSalaryAdvances, getDependentsList } from "@/lib/dich-vu/dich-vu-nhan-vien";
+import { getCompanyHolidaysFromSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import { isDefaultVnHoliday } from "@/lib/tien-ich/thoi-gian-vn";
 import { calculateMonthlyAttendance } from "@/lib/dich-vu/dich-vu-dong-bo-cham-cong";
 import {
   CURRENT_TAX_POLICY_2026,
@@ -43,12 +45,17 @@ function getNextMonthKey(monthStr: string): string {
   return `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
-function isVietnamHolidayDate(dateStr?: string | null, leaveType?: string | null, note?: string | null): boolean {
+function isVietnamHolidayDate(
+  dateStr?: string | null,
+  leaveType?: string | null,
+  note?: string | null,
+  holidayDateSet?: Set<string>
+): boolean {
   if (leaveType === "L") return true;
   if (note && /nghỉ lễ|tết|300%/i.test(note)) return true;
   if (!dateStr || dateStr.length < 10) return false;
-  const mmdd = dateStr.slice(5, 10);
-  return mmdd === "01-01" || mmdd === "04-30" || mmdd === "05-01" || mmdd === "09-02";
+  if (holidayDateSet?.has(dateStr)) return true;
+  return isDefaultVnHoliday(dateStr);
 }
 
 async function generatePayroll(
@@ -61,13 +68,15 @@ async function generatePayroll(
     // Áp dụng chuẩn luật Thuế TNCN hiện hành (NQ 954/2020: 11tr bản thân, 4.4tr người phụ thuộc) cho cả H1 và H2
     const policy = period === "H2_2026" ? CURRENT_TAX_POLICY_H2_2026 : CURRENT_TAX_POLICY_2026;
 
-    // 1. Đọc song song nhân sự, bảng công tháng (chỉ đọc/tính RAM, không MERGE ngược), tạm ứng & NPT trong 1 lượt Promise.all
-    const [allEmployees, attendanceSummary, allAdvances, allDependents] = await Promise.all([
+    // 1. Đọc song song nhân sự, bảng công tháng (chỉ đọc/tính RAM, không MERGE ngược), tạm ứng, NPT & ngày lễ trong 1 lượt Promise.all
+    const [allEmployees, attendanceSummary, allAdvances, allDependents, companyHolidays] = await Promise.all([
       getEmployees(),
       calculateMonthlyAttendance(month, undefined, { syncSql: false }),
       getSalaryAdvances(),
       getDependentsList(),
+      getCompanyHolidaysFromSql(),
     ]);
+    const holidayDateSet = new Set(companyHolidays.map((h) => h.date));
 
     const activeEmployees = allEmployees.filter((emp) => {
       const roleUpper = String(emp.role || "").toUpperCase();
@@ -113,6 +122,10 @@ async function generatePayroll(
       otNormalHours: Decimal;
       otWeekendHours: Decimal;
       otHolidayHours: Decimal;
+      nightHours: Decimal;
+      otNightNormalHours: Decimal;
+      otNightWeekendHours: Decimal;
+      otNightHolidayHours: Decimal;
       hasAttendanceData: boolean;
     }
 
@@ -138,6 +151,10 @@ async function generatePayroll(
           otNormalHours: new Decimal(0),
           otWeekendHours: new Decimal(0),
           otHolidayHours: new Decimal(0),
+          nightHours: new Decimal(0),
+          otNightNormalHours: new Decimal(0),
+          otNightWeekendHours: new Decimal(0),
+          otNightHolidayHours: new Decimal(0),
           hasAttendanceData: true,
         };
       }
@@ -194,14 +211,26 @@ async function generatePayroll(
         item.lateCount += 1;
       }
 
+      const nightH = new Decimal(record.night_hours || 0);
+      if (nightH.greaterThan(0)) {
+        item.nightHours = item.nightHours.plus(nightH);
+      }
+
       const otH = new Decimal(record.ovt_hours || 0);
       if (otH.greaterThan(0)) {
-        if (isVietnamHolidayDate(record.date, record.leave_type, record.note)) {
-          item.otHolidayHours = item.otHolidayHours.plus(otH);
+        const rawNightOtH = new Decimal(record.night_ot_hours || 0);
+        const nightOtH = Decimal.min(otH, rawNightOtH.greaterThan(0) ? rawNightOtH : new Decimal(0));
+        const dayOtH = Decimal.max(0, otH.minus(nightOtH));
+
+        if (isVietnamHolidayDate(record.date, record.leave_type, record.note, holidayDateSet)) {
+          if (dayOtH.greaterThan(0)) item.otHolidayHours = item.otHolidayHours.plus(dayOtH);
+          if (nightOtH.greaterThan(0)) item.otNightHolidayHours = item.otNightHolidayHours.plus(nightOtH);
         } else if (record.day_of_week === "CN" || record.day_of_week === "Chủ Nhật") {
-          item.otWeekendHours = item.otWeekendHours.plus(otH);
+          if (dayOtH.greaterThan(0)) item.otWeekendHours = item.otWeekendHours.plus(dayOtH);
+          if (nightOtH.greaterThan(0)) item.otNightWeekendHours = item.otNightWeekendHours.plus(nightOtH);
         } else {
-          item.otNormalHours = item.otNormalHours.plus(otH);
+          if (dayOtH.greaterThan(0)) item.otNormalHours = item.otNormalHours.plus(dayOtH);
+          if (nightOtH.greaterThan(0)) item.otNightNormalHours = item.otNightNormalHours.plus(nightOtH);
         }
       }
 
@@ -214,9 +243,17 @@ async function generatePayroll(
     }
 
     // 3. Tổng hợp tạm ứng lương (EWA / Advance) bằng Decimal.js (hỗ trợ trừ kỳ 1 & kỳ 2 cho two_months)
-    const advancesMap = new Map<string, Decimal>();
+    const advancesById = new Map<string, Decimal>();
+    const advancesByCode = new Map<string, Decimal>();
+    const bankByEmpKey = new Map<string, { bankAccountNumber?: string; bankName?: string }>();
 
     for (const adv of allAdvances) {
+      if (adv.bank_account_number) {
+        const bInfo = { bankAccountNumber: adv.bank_account_number, bankName: adv.bank_name };
+        if (adv.employee_id) bankByEmpKey.set(adv.employee_id, bInfo);
+        if (adv.employee_code) bankByEmpKey.set(adv.employee_code.trim().toUpperCase(), bInfo);
+      }
+
       const isApproved = adv.status === "approved" || adv.status === "disbursed";
       if (!isApproved || !adv.month) continue;
 
@@ -239,10 +276,11 @@ async function generatePayroll(
       }
 
       if (adv.employee_id) {
-        advancesMap.set(adv.employee_id, (advancesMap.get(adv.employee_id) || new Decimal(0)).plus(installAmtD));
-      } else if (adv.employee_code) {
+        advancesById.set(adv.employee_id, (advancesById.get(adv.employee_id) || new Decimal(0)).plus(installAmtD));
+      }
+      if (adv.employee_code) {
         const codeUpper = adv.employee_code.trim().toUpperCase();
-        advancesMap.set(codeUpper, (advancesMap.get(codeUpper) || new Decimal(0)).plus(installAmtD));
+        advancesByCode.set(codeUpper, (advancesByCode.get(codeUpper) || new Decimal(0)).plus(installAmtD));
       }
     }
 
@@ -268,8 +306,8 @@ async function generatePayroll(
         (code ? attendanceMap.get(code.toUpperCase()) : undefined);
 
       const advanceD =
-        (empId ? advancesMap.get(empId) : undefined) ||
-        (code ? advancesMap.get(code.toUpperCase()) : undefined) ||
+        (empId ? advancesById.get(empId) : undefined) ||
+        (code ? advancesByCode.get(code.toUpperCase()) : undefined) ||
         new Decimal(0);
 
       // Dùng ?? thay cho || để bảo toàn lương 0đ thực tế
@@ -282,6 +320,10 @@ async function generatePayroll(
       const otNormalHours = att ? att.otNormalHours.toDecimalPlaces(1).toNumber() : 0;
       const otWeekendHours = att ? att.otWeekendHours.toDecimalPlaces(1).toNumber() : 0;
       const otHolidayHours = att ? att.otHolidayHours.toDecimalPlaces(1).toNumber() : 0;
+      const nightHours = att ? att.nightHours.toDecimalPlaces(1).toNumber() : 0;
+      const otNightNormalHours = att ? att.otNightNormalHours.toDecimalPlaces(1).toNumber() : 0;
+      const otNightWeekendHours = att ? att.otNightWeekendHours.toDecimalPlaces(1).toNumber() : 0;
+      const otNightHolidayHours = att ? att.otNightHolidayHours.toDecimalPlaces(1).toNumber() : 0;
 
       const totalPaidDaysD = Decimal.min(
         new Decimal(standardWorkDays),
@@ -388,6 +430,10 @@ async function generatePayroll(
         otNormalHours,
         otWeekendHours,
         otHolidayHours,
+        nightHours,
+        otNightNormalHours,
+        otNightWeekendHours,
+        otNightHolidayHours,
         dependents: activeDependentsMap.get((emp.employee_code || "").trim().toUpperCase()) ?? 0,
         advanceAmount: advanceD.round().toNumber(),
         contractType: detectedContractType,
@@ -408,6 +454,9 @@ async function generatePayroll(
       const sourceEmp = targetEmployees.find(
         (e) => (e.id && e.id === item.id) || (e.employee_code && e.employee_code === item.employeeCode)
       );
+      const bankFallback =
+        (item.id ? bankByEmpKey.get(item.id) : undefined) ||
+        (item.employeeCode ? bankByEmpKey.get(item.employeeCode.trim().toUpperCase()) : undefined);
       return {
         rowNumber: idx + 1,
         employeeCode: item.employeeCode,
@@ -427,13 +476,17 @@ async function generatePayroll(
         otNormalHours: item.otNormalHours || 0,
         otWeekendHours: item.otWeekendHours || 0,
         otHolidayHours: item.otHolidayHours || 0,
+        nightHours: item.nightHours || 0,
+        otNightNormalHours: item.otNightNormalHours || 0,
+        otNightWeekendHours: item.otNightWeekendHours || 0,
+        otNightHolidayHours: item.otNightHolidayHours || 0,
         dependents: item.dependents || 0,
         advanceAmount: item.advanceAmount || 0,
         lateCount: item.lateCount || 0,
         unexcusedAbsenceDays: item.unexcusedAbsenceDays || 0,
         attendanceDeductionAmount: item.attendanceDeductionAmount || 0,
-        bankAccountNumber: sourceEmp?.bank_account_number || sourceEmp?.bankAccountNumber || undefined,
-        bankName: sourceEmp?.bank_name || sourceEmp?.bankName || undefined,
+        bankAccountNumber: sourceEmp?.bank_account_number || sourceEmp?.bankAccountNumber || bankFallback?.bankAccountNumber || undefined,
+        bankName: sourceEmp?.bank_name || sourceEmp?.bankName || bankFallback?.bankName || undefined,
         note: item.note,
       };
     });
@@ -444,6 +497,9 @@ async function generatePayroll(
           (e.employee_code && e.employee_code.toLowerCase() === res.employeeCode?.toLowerCase()) ||
           (e.id && e.id === res.employeeCode)
       );
+      const bankFallback =
+        (sourceEmp?.id ? bankByEmpKey.get(sourceEmp.id) : undefined) ||
+        bankByEmpKey.get((res.employeeCode || "").trim().toUpperCase());
       const standardWorkDays = res.standardWorkDays || 26;
       const actualWorkDays = res.actualWorkDays ?? 0;
       const standardWorkHours = standardWorkDays * 8;
@@ -451,7 +507,20 @@ async function generatePayroll(
       const otNormalHours = res.otNormalHours || 0;
       const otWeekendHours = res.otWeekendHours || 0;
       const otHolidayHours = res.otHolidayHours || 0;
-      const totalOTHours = res.totalOTHours ?? new Decimal(otNormalHours).plus(otWeekendHours).plus(otHolidayHours).toNumber();
+      const nightHours = res.nightHours || 0;
+      const otNightNormalHours = res.otNightNormalHours || 0;
+      const otNightWeekendHours = res.otNightWeekendHours || 0;
+      const otNightHolidayHours = res.otNightHolidayHours || 0;
+      const totalOTHours =
+        res.totalOTHours ??
+        new Decimal(otNormalHours)
+          .plus(otWeekendHours)
+          .plus(otHolidayHours)
+          .plus(otNightNormalHours)
+          .plus(otNightWeekendHours)
+          .plus(otNightHolidayHours)
+          .toDecimalPlaces(1)
+          .toNumber();
       const totalWorkHours = new Decimal(actualWorkHours).plus(totalOTHours).toDecimalPlaces(1).toNumber();
 
       return {
@@ -481,10 +550,18 @@ async function generatePayroll(
         otNormalHours,
         otWeekendHours,
         otHolidayHours,
+        nightHours,
+        otNightNormalHours,
+        otNightWeekendHours,
+        otNightHolidayHours,
         totalOTHours,
         otNormalAmount: res.otNormalAmount,
         otWeekendAmount: res.otWeekendAmount,
         otHolidayAmount: res.otHolidayAmount,
+        nightAllowanceAmount: res.nightAllowanceAmount,
+        otNightNormalAmount: res.otNightNormalAmount,
+        otNightWeekendAmount: res.otNightWeekendAmount,
+        otNightHolidayAmount: res.otNightHolidayAmount,
         totalOTAmount: res.totalOTAmount,
         otExemptAmount: res.otExemptAmount,
         otTaxableAmount: res.otTaxableAmount,
@@ -517,8 +594,16 @@ async function generatePayroll(
         lateCount: res.lateCount || 0,
         unexcusedAbsenceDays: res.unexcusedAbsenceDays || 0,
         attendanceDeductionAmount: res.attendanceDeductionAmount || 0,
-        bankAccountNumber: sourceEmp?.bank_account_number || sourceEmp?.bankAccountNumber || undefined,
-        bankName: sourceEmp?.bank_name || sourceEmp?.bankName || undefined,
+        bankAccountNumber:
+          sourceEmp?.bank_account_number ||
+          sourceEmp?.bankAccountNumber ||
+          bankFallback?.bankAccountNumber ||
+          undefined,
+        bankName:
+          sourceEmp?.bank_name ||
+          sourceEmp?.bankName ||
+          bankFallback?.bankName ||
+          undefined,
         note: res.note,
       };
     });
@@ -549,6 +634,7 @@ async function generatePayroll(
       totalTaxableAllowances: batchResult.summary.totalTaxableAllowances,
       totalOTAmount: batchResult.summary.totalOTAmount,
       totalOTExempt: batchResult.summary.totalOTExempt,
+      totalNightAllowance: batchResult.summary.totalNightAllowance,
       totalEmployeeInsurance: batchResult.summary.totalEmployeeInsurance,
       totalEmployerInsurance: batchResult.summary.totalEmployerInsurance,
       totalEmployerCost: batchResult.summary.totalEmployerCost,

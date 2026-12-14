@@ -4,7 +4,6 @@ import { extractUserFromRequest, authorizeRoles, normalizeRole } from "@/lib/xac
 import {
   getLockedAttendancePeriodsFromSql,
   lockOrUnlockAttendancePeriodInSql,
-  isSqlServerConfigured,
 } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -35,10 +34,6 @@ export async function GET(request: Request) {
     const user = await extractUserFromRequest(request);
     if (!user) {
       return NextResponse.json({ success: false, message: "Chưa đăng nhập" }, { status: 401 });
-    }
-
-    if (!isSqlServerConfigured()) {
-      return NextResponse.json({ success: true, lockedMonths: [], lockedDates: [], auditLogs: [] });
     }
 
     const roleUpper = normalizeRole(user.role);

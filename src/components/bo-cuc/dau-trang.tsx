@@ -220,7 +220,7 @@ export default function Header() {
           </div>
 
           {/* 2. Desktop Navigation Menu */}
-          <nav className="hidden lg:flex items-center justify-center gap-0.5 min-[1360px]:gap-1 min-w-0 flex-1">
+          <nav className="hidden md:flex items-center justify-center gap-0.5 min-[1360px]:gap-1 min-w-0 flex-1 overflow-x-auto scrollbar-none">
             {/* Mục Bảng lương: Hiển thị cho TẤT CẢ các tài khoản */}
             <Link
               href="/bang-luong-hang-loat"

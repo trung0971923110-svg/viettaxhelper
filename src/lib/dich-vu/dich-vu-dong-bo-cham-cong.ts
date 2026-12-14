@@ -1464,6 +1464,8 @@ export async function calculateMonthlyAttendance(
       let workHours = 0;
       let workDay = 0;
       let ovtHours = 0;
+      let nightHours = 0;
+      let nightOtHours = 0;
       let lateMinutes = 0;
       let earlyMinutes = 0;
       let isPaidLeave = false;
@@ -1484,7 +1486,7 @@ export async function calculateMonthlyAttendance(
         : null;
 
       // 3. Nhận diện ca làm việc (hoặc dùng ca đã xếp / Ca bổ sung / đối chiếu đơn vắng nửa buổi / lượt ra trưa)
-      const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff } = resolveEmployeeShift({
+      const { shiftCode: resolvedShiftCode, shiftObj, isDayOff: resolvedIsDayOff, mismatchError } = resolveEmployeeShift({
         empId: emp.id,
         employeeCode: emp.employee_code,
         dateObj,
@@ -1535,6 +1537,8 @@ export async function calculateMonthlyAttendance(
         workHours = metrics.workHours;
         workDay = metrics.workDay;
         ovtHours = metrics.otHours;
+        nightHours = metrics.nightHours;
+        nightOtHours = metrics.nightOtHours;
         lateMinutes = metrics.lateMinutes;
         earlyMinutes = metrics.earlyMinutes;
 
@@ -1604,6 +1608,10 @@ export async function calculateMonthlyAttendance(
             khongCc = `Quên vào lúc ${syncStartHHmm}`;
             note = `${earlyMinutes > 0 ? `Về sớm ${earlyMinutes}p • ` : ""}Quên vào lúc ${syncStartHHmm} (Ra ${timeOut}) • Chiều nghỉ không lương`;
             status = earlyMinutes > 0 ? "early_leave" : shiftObj.singlePunchCounted ? "on_time" : "absent";
+          } else if (mismatchError?.type === "wrong_shift") {
+            khongCc = mismatchError.title || "Ngoài giờ ca";
+            note = mismatchError.message || `Quẹt ra (${timeOut}) ngoài khung giờ ca (${shiftObj.name})`;
+            status = "absent";
           } else {
             khongCc = `Quên vào lúc ${syncStartHHmm}`;
             note = `Quên vào lúc ${syncStartHHmm}`;
@@ -1625,6 +1633,10 @@ export async function calculateMonthlyAttendance(
             khongCc = dateStr === todayStr ? "Chưa quẹt ra" : `Quên ra lúc ${syncEndHHmm}`;
             note = `${lateMinutes > 0 ? `Đi muộn ${lateMinutes}p • ` : ""}Vào lượt 2 (${dateStr === todayStr ? "Đang làm chiều" : `Quên ra lúc ${syncEndHHmm}`}) • Sáng nghỉ không lương`;
             status = lateMinutes > 0 ? "late" : "on_time";
+          } else if (mismatchError?.type === "wrong_shift") {
+            khongCc = mismatchError.title || "Ngoài giờ ca";
+            note = mismatchError.message || `Quẹt vào (${timeIn}) ngoài khung giờ ca (${shiftObj.name})`;
+            status = "absent";
           } else {
             khongCc = dateStr === todayStr ? "Chưa quẹt ra" : `Quên ra lúc ${syncEndHHmm}`;
             note = lateMinutes > 0
@@ -1749,6 +1761,8 @@ export async function calculateMonthlyAttendance(
         work_hours: workHours,
         work_day: workDay,
         ovt_hours: ovtHours,
+        night_hours: nightHours,
+        night_ot_hours: nightOtHours,
         late_minutes: lateMinutes,
         early_minutes: earlyMinutes,
         is_paid_leave: isPaidLeave,
@@ -1777,6 +1791,8 @@ export async function calculateMonthlyAttendance(
       work_hours: r.work_hours,
       work_day: r.work_day,
       ot_hours: r.ovt_hours,
+      night_hours: r.night_hours || 0,
+      night_ot_hours: r.night_ot_hours || 0,
       shift_code: r.shift_code,
       leave_type: r.leave_type || null,
       is_paid_leave: r.is_paid_leave,

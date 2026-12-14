@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { verifyAuthorization } from "@/lib/xac-thuc/phan-quyen";
+import { extractUserFromRequest, normalizeRole, verifyAuthorization } from "@/lib/xac-thuc/phan-quyen";
 import {
   getCompanyShifts,
   saveCompanyShifts,
@@ -9,6 +9,8 @@ import {
   saveCompanyAssignments,
   getSupplementalShifts,
 } from "@/lib/dich-vu/dich-vu-nhan-vien";
+import { isPeriodLockedInSql } from "@/lib/dich-vu/dich-vu-dong-bo-sqlserver";
+import { getVnMonthString } from "@/lib/tien-ich/thoi-gian-vn";
 import { ErpShift, ErpSchedule, ErpScheduleAssignment } from "@/types/cham-cong";
 
 // Hàm đồng bộ và làm sạch lịch trình trên Server (Single Source of Truth & Cascade Delete)
@@ -54,8 +56,21 @@ function sanitizeServerSchedules(schedules: ErpSchedule[], shifts: ErpShift[]): 
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const user = await extractUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const roleUpper = normalizeRole(user.role);
+    const isElevated =
+      roleUpper === "SUPER_ADMIN" ||
+      roleUpper === "ACCOUNTANT" ||
+      roleUpper === "DEPARTMENT_HEAD" ||
+      user.username === "admin" ||
+      user.employee_code === "ADMIN01";
+
     const [shifts, schedules, assignments, supplementalShifts] = await Promise.all([
       getCompanyShifts(),
       getCompanySchedules(),
@@ -64,13 +79,28 @@ export async function GET() {
     ]);
 
     const sanitizedSchedules = sanitizeServerSchedules(schedules, shifts);
+    const codeLower = user.employee_code?.trim().toLowerCase();
+    const visibleAssignments = isElevated
+      ? assignments
+      : assignments.filter(
+          (a) =>
+            a.employeeId === user.id ||
+            (codeLower && a.employeeCode && a.employeeCode.trim().toLowerCase() === codeLower)
+        );
+    const visibleSupplemental = isElevated
+      ? supplementalShifts
+      : supplementalShifts.filter(
+          (s) =>
+            s.employeeId === user.id ||
+            (codeLower && s.employeeCode && s.employeeCode.trim().toLowerCase() === codeLower)
+        );
 
     return NextResponse.json({
       success: true,
       shifts,
       schedules: sanitizedSchedules,
-      assignments,
-      supplementalShifts,
+      assignments: visibleAssignments,
+      supplementalShifts: visibleSupplemental,
       timestamp: new Date().toISOString(),
     });
   } catch (err: unknown) {
@@ -87,6 +117,20 @@ export async function POST(request: Request) {
     const auth = await verifyAuthorization(request, "SUPER_ADMIN", "ADMIN");
     if (!auth.authorized) {
       return auth.response!;
+    }
+
+    const currentMonth = getVnMonthString();
+    const lockState = await isPeriodLockedInSql(currentMonth);
+    if (lockState.locked) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            lockState.reason ||
+            `Kỳ chấm công tháng ${currentMonth} đã chốt & khóa, không thể thay đổi cấu hình ca hoặc lịch trình.`,
+        },
+        { status: 423 }
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as {

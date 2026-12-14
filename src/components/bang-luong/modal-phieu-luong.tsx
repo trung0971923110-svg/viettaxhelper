@@ -95,9 +95,21 @@ export default function PayrollPayslipModal({
   const otNormalHours = employee.otNormalHours ?? 0;
   const otWeekendHours = employee.otWeekendHours ?? 0;
   const otHolidayHours = employee.otHolidayHours ?? 0;
+  const nightHours = employee.nightHours ?? 0;
+  const nightAllowanceAmount = employee.nightAllowanceAmount ?? 0;
+  const otNightNormalHours = employee.otNightNormalHours ?? 0;
+  const otNightWeekendHours = employee.otNightWeekendHours ?? 0;
+  const otNightHolidayHours = employee.otNightHolidayHours ?? 0;
   const totalOTHours =
     employee.totalOTHours ??
-    new Decimal(otNormalHours).plus(otWeekendHours).plus(otHolidayHours).toDecimalPlaces(1).toNumber();
+    new Decimal(otNormalHours)
+      .plus(otWeekendHours)
+      .plus(otHolidayHours)
+      .plus(otNightNormalHours)
+      .plus(otNightWeekendHours)
+      .plus(otNightHolidayHours)
+      .toDecimalPlaces(1)
+      .toNumber();
   const totalWorkHours =
     employee.totalWorkHours ??
     new Decimal(actualWorkHours).plus(totalOTHours).toDecimalPlaces(1).toNumber();
@@ -225,8 +237,18 @@ export default function PayrollPayslipModal({
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">
-                  {totalOTHours > 0
-                    ? `Thường: ${otNormalHours}h • Nghỉ: ${otWeekendHours}h${otHolidayHours > 0 ? ` • Lễ: ${otHolidayHours}h` : ""}`
+                  {totalOTHours > 0 || nightHours > 0
+                    ? [
+                        otNormalHours > 0 ? `Thường: ${otNormalHours}h` : "",
+                        otWeekendHours > 0 ? `Nghỉ: ${otWeekendHours}h` : "",
+                        otHolidayHours > 0 ? `Lễ: ${otHolidayHours}h` : "",
+                        nightHours > 0 ? `Đêm: ${nightHours}h (+30%)` : "",
+                        otNightNormalHours + otNightWeekendHours + otNightHolidayHours > 0
+                          ? `OT Đêm: ${otNightNormalHours + otNightWeekendHours + otNightHolidayHours}h`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")
                     : "Không phát sinh OT"}
                 </span>
               </div>
@@ -442,47 +464,88 @@ export default function PayrollPayslipModal({
                 <div className="flex justify-between font-bold text-slate-900 dark:text-white">
                   <span className="flex items-center gap-1.5">
                     <Timer size={14} className="text-slate-500 shrink-0" />
-                    <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%, 200%, 300%):</span>
+                    <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%-390%) &amp; Làm đêm (+30%):</span>
                     <span className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      {totalOTHours} giờ tăng ca
+                      {totalOTHours}h OT{nightHours > 0 ? ` • ${nightHours}h đêm` : ""}
                     </span>
                   </span>
-                  <span className="font-mono tabular-nums font-medium">{formatVND(employee.totalOTAmount)}</span>
+                  <span className="font-mono tabular-nums font-medium">
+                    {formatVND(new Decimal(employee.totalOTAmount || 0).plus(nightAllowanceAmount).round().toNumber())}
+                  </span>
                 </div>
 
-                {employee.totalOTAmount > 0 || totalOTHours > 0 ? (
+                {employee.totalOTAmount > 0 || totalOTHours > 0 || nightHours > 0 || nightAllowanceAmount > 0 ? (
                   <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
-                      <div>
-                        <span className="text-slate-500">Ngày thường (150%): </span>
-                        <strong className="font-mono text-slate-900 dark:text-white">{otNormalHours} giờ</strong>
-                        {employee.otNormalAmount > 0 && (
-                          <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNormalAmount)}</div>
+                    {nightHours > 0 && (
+                      <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[10px]">
+                        <span>Phụ cấp làm việc ban đêm 22h-06h (+30% BLLĐ, miễn thuế):</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                          {nightHours} giờ • {formatVND(nightAllowanceAmount)}
+                        </span>
+                      </div>
+                    )}
+                    {(employee.totalOTAmount > 0 || totalOTHours > 0) && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
+                        <div>
+                          <span className="text-slate-500">Ngày thường (150%): </span>
+                          <strong className="font-mono text-slate-900 dark:text-white">{otNormalHours} giờ</strong>
+                          {employee.otNormalAmount > 0 && (
+                            <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNormalAmount)}</div>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Ngày nghỉ (200%): </span>
+                          <strong className="font-mono text-slate-900 dark:text-white">{otWeekendHours} giờ</strong>
+                          {employee.otWeekendAmount > 0 && (
+                            <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otWeekendAmount)}</div>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Ngày lễ (300%): </span>
+                          <strong className="font-mono text-slate-900 dark:text-white">{otHolidayHours} giờ</strong>
+                          {employee.otHolidayAmount > 0 && (
+                            <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otHolidayAmount)}</div>
+                          )}
+                        </div>
+                        {otNightNormalHours > 0 && (
+                          <div>
+                            <span className="text-slate-500">OT Đêm thường (210%): </span>
+                            <strong className="font-mono text-slate-900 dark:text-white">{otNightNormalHours} giờ</strong>
+                            {(employee.otNightNormalAmount || 0) > 0 && (
+                              <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNightNormalAmount || 0)}</div>
+                            )}
+                          </div>
+                        )}
+                        {otNightWeekendHours > 0 && (
+                          <div>
+                            <span className="text-slate-500">OT Đêm nghỉ (270%): </span>
+                            <strong className="font-mono text-slate-900 dark:text-white">{otNightWeekendHours} giờ</strong>
+                            {(employee.otNightWeekendAmount || 0) > 0 && (
+                              <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNightWeekendAmount || 0)}</div>
+                            )}
+                          </div>
+                        )}
+                        {otNightHolidayHours > 0 && (
+                          <div>
+                            <span className="text-slate-500">OT Đêm lễ (390%): </span>
+                            <strong className="font-mono text-slate-900 dark:text-white">{otNightHolidayHours} giờ</strong>
+                            {(employee.otNightHolidayAmount || 0) > 0 && (
+                              <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otNightHolidayAmount || 0)}</div>
+                            )}
+                          </div>
                         )}
                       </div>
-                      <div>
-                        <span className="text-slate-500">Ngày nghỉ (200%): </span>
-                        <strong className="font-mono text-slate-900 dark:text-white">{otWeekendHours} giờ</strong>
-                        {employee.otWeekendAmount > 0 && (
-                          <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otWeekendAmount)}</div>
-                        )}
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Ngày lễ (300%): </span>
-                        <strong className="font-mono text-slate-900 dark:text-white">{otHolidayHours} giờ</strong>
-                        {employee.otHolidayAmount > 0 && (
-                          <div className="font-mono text-[9px] text-slate-500">{formatVND(employee.otHolidayAmount)}</div>
-                        )}
-                      </div>
-                    </div>
+                    )}
 
                     <div className="flex justify-between">
                       <span>• Phần trả theo giờ bình thường (chịu thuế TNCN):</span>
                       <span className="font-mono tabular-nums">{formatVND(employee.otTaxableAmount)}</span>
                     </div>
                     <div className="flex justify-between text-slate-500 dark:text-slate-400 font-medium">
-                      <span>• Phần trả cao hơn do làm thêm giờ (MIỄN THUẾ TNCN theo Điều 9 TT 111/2013):</span>
-                      <span className="font-mono tabular-nums">{formatDeductionVND(employee.otExemptAmount)}</span>
+                      <span>• Phần chênh OT &amp; Làm đêm (MIỄN THUẾ TNCN theo Điều 9 TT 111/2013):</span>
+                      <span className="font-mono tabular-nums">
+                        {formatDeductionVND(new Decimal(employee.otExemptAmount || 0).plus(nightAllowanceAmount).round().toNumber())}
+                      </span>
                     </div>
                   </div>
                 ) : (

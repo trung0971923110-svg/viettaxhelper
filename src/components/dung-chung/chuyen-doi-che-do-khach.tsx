@@ -24,17 +24,19 @@ export default function GuestModeToggle() {
   // Profile data
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [fetchingProfile, setFetchingProfile] = useState(false);
+  const fetchedUserKeyRef = useRef<string | null>(null);
 
   // Center Modal Settings state (Zalo Desktop Master-Detail)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsActiveTab, setSettingsActiveTab] = useState<SettingsTabId>("general");
 
   // Load profile from API
-  const loadProfile = useCallback(async () => {
+  const loadProfile = useCallback(async (signal?: AbortSignal) => {
     try {
       setFetchingProfile(true);
       const res = await fetch("/api/nguoi-dung/ho-so", {
         headers: { "Cache-Control": "no-cache" },
+        signal,
       });
       const data = await res.json();
 
@@ -42,18 +44,24 @@ export default function GuestModeToggle() {
         setProfile(data.profile as UserProfile);
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       console.error("[GuestModeToggle] Lỗi load profile:", err);
     } finally {
       setFetchingProfile(false);
     }
   }, []);
 
-  // Load profile when user changes
+  // Load profile when user identity changes (deduplicated & without aborting on unmount to avoid ERR_ABORTED logs)
   useEffect(() => {
-    if (user) {
-      loadProfile();
+    const userKey = user?.id || user?.username || null;
+    if (!userKey) {
+      fetchedUserKeyRef.current = null;
+      return;
     }
-  }, [user, loadProfile]);
+    if (fetchedUserKeyRef.current === userKey) return;
+    fetchedUserKeyRef.current = userKey;
+    void loadProfile();
+  }, [user?.id, user?.username, loadProfile]);
 
   // Listen to custom event or URL query to open user settings modal
   useEffect(() => {

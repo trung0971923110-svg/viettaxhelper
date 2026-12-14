@@ -463,7 +463,18 @@ export default function BatchPayrollPage() {
   const [disbursingEmpCode, setDisbursingEmpCode] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const isDirtyRef = useRef<boolean>(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const isDbPeriodLockedRef = useRef<boolean>(false);
+  const isPeriodPaidRef = useRef<boolean>(false);
+  const fetchSeqRef = useRef<number>(0);
+  const inFlightPayrollRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
+
+  useEffect(() => {
+    isDbPeriodLockedRef.current = isDbPeriodLocked;
+  }, [isDbPeriodLocked]);
+
+  useEffect(() => {
+    isPeriodPaidRef.current = isPeriodPaid;
+  }, [isPeriodPaid]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -602,6 +613,10 @@ export default function BatchPayrollPage() {
   const [editEmpOtNormal, setEditEmpOtNormal] = useState<number>(0);
   const [editEmpOtWeekend, setEditEmpOtWeekend] = useState<number>(0);
   const [editEmpOtHoliday, setEditEmpOtHoliday] = useState<number>(0);
+  const [editEmpNightHours, setEditEmpNightHours] = useState<number>(0);
+  const [editEmpOtNightNormal, setEditEmpOtNightNormal] = useState<number>(0);
+  const [editEmpOtNightWeekend, setEditEmpOtNightWeekend] = useState<number>(0);
+  const [editEmpOtNightHoliday, setEditEmpOtNightHoliday] = useState<number>(0);
   const [editEmpBonus, setEditEmpBonus] = useState<number>(0);
   const [editEmpAdvance, setEditEmpAdvance] = useState<number>(0);
   const [editEmpOtherDeductions, setEditEmpOtherDeductions] = useState<number>(0);
@@ -1044,6 +1059,10 @@ export default function BatchPayrollPage() {
         otNormalHours: calcEmp.otNormalHours || 0,
         otWeekendHours: calcEmp.otWeekendHours || 0,
         otHolidayHours: calcEmp.otHolidayHours || 0,
+        nightHours: calcEmp.nightHours || 0,
+        otNightNormalHours: calcEmp.otNightNormalHours || 0,
+        otNightWeekendHours: calcEmp.otNightWeekendHours || 0,
+        otNightHolidayHours: calcEmp.otNightHolidayHours || 0,
         bonusAmount: calcEmp.bonusAmount || 0,
         advanceAmount: calcEmp.advanceAmount || 0,
         otherDeductions: calcEmp.otherDeductions || 0,
@@ -1059,6 +1078,10 @@ export default function BatchPayrollPage() {
       setEditEmpOtNormal(target.otNormalHours || 0);
       setEditEmpOtWeekend(target.otWeekendHours || 0);
       setEditEmpOtHoliday(target.otHolidayHours || 0);
+      setEditEmpNightHours(target.nightHours || 0);
+      setEditEmpOtNightNormal(target.otNightNormalHours || 0);
+      setEditEmpOtNightWeekend(target.otNightWeekendHours || 0);
+      setEditEmpOtNightHoliday(target.otNightHolidayHours || 0);
       setEditEmpBonus(target.bonusAmount || 0);
       setEditEmpAdvance(target.advanceAmount || 0);
       setEditEmpOtherDeductions(target.otherDeductions || 0);
@@ -1114,6 +1137,10 @@ export default function BatchPayrollPage() {
             otNormalHours: Math.max(0, editEmpOtNormal),
             otWeekendHours: Math.max(0, editEmpOtWeekend),
             otHolidayHours: Math.max(0, editEmpOtHoliday),
+            nightHours: Math.max(0, editEmpNightHours),
+            otNightNormalHours: Math.max(0, editEmpOtNightNormal),
+            otNightWeekendHours: Math.max(0, editEmpOtNightWeekend),
+            otNightHolidayHours: Math.max(0, editEmpOtNightHoliday),
             bonusAmount: Math.max(0, editEmpBonus),
             advanceAmount: Math.max(0, editEmpAdvance),
             otherDeductions: Math.max(0, editEmpOtherDeductions),
@@ -1151,6 +1178,10 @@ export default function BatchPayrollPage() {
       editEmpOtNormal,
       editEmpOtWeekend,
       editEmpOtHoliday,
+      editEmpNightHours,
+      editEmpOtNightNormal,
+      editEmpOtNightWeekend,
+      editEmpOtNightHoliday,
       editEmpBonus,
       editEmpAdvance,
       editEmpOtherDeductions,
@@ -1354,9 +1385,20 @@ export default function BatchPayrollPage() {
         const otNormalHours = Math.max(0, toNum(rec.ot_normal_hours, 0));
         const otWeekendHours = Math.max(0, toNum(rec.ot_weekend_hours, 0));
         const otHolidayHours = Math.max(0, toNum(rec.ot_holiday_hours, 0));
+        const nightHours = Math.max(0, toNum(rec.night_hours, 0));
+        const otNightNormalHours = Math.max(0, toNum(rec.ot_night_normal_hours, 0));
+        const otNightWeekendHours = Math.max(0, toNum(rec.ot_night_weekend_hours, 0));
+        const otNightHolidayHours = Math.max(0, toNum(rec.ot_night_holiday_hours, 0));
         const totalOTHours = toNum(
           rec.total_ot_hours,
-          new Decimal(otNormalHours).plus(otWeekendHours).plus(otHolidayHours).toDecimalPlaces(1).toNumber()
+          new Decimal(otNormalHours)
+            .plus(otWeekendHours)
+            .plus(otHolidayHours)
+            .plus(otNightNormalHours)
+            .plus(otNightWeekendHours)
+            .plus(otNightHolidayHours)
+            .toDecimalPlaces(1)
+            .toNumber()
         );
         const standardWorkHours = new Decimal(stdDays).times(8).toDecimalPlaces(1).toNumber();
         const actualWorkHours = new Decimal(actDays).times(8).toDecimalPlaces(1).toNumber();
@@ -1406,10 +1448,18 @@ export default function BatchPayrollPage() {
           otNormalHours,
           otWeekendHours,
           otHolidayHours,
+          nightHours,
+          otNightNormalHours,
+          otNightWeekendHours,
+          otNightHolidayHours,
           totalOTHours,
           otNormalAmount: toNum(rec.ot_normal_amount, 0),
           otWeekendAmount: toNum(rec.ot_weekend_amount, 0),
           otHolidayAmount: toNum(rec.ot_holiday_amount, 0),
+          nightAllowanceAmount: toNum(rec.night_allowance_amount, 0),
+          otNightNormalAmount: toNum(rec.ot_night_normal_amount, 0),
+          otNightWeekendAmount: toNum(rec.ot_night_weekend_amount, 0),
+          otNightHolidayAmount: toNum(rec.ot_night_holiday_amount, 0),
           totalOTAmount: toNum(rec.total_ot_amount, 0),
           otExemptAmount: toNum(rec.ot_exempt_amount, 0),
           otTaxableAmount: toNum(rec.ot_taxable_amount, 0),
@@ -1471,6 +1521,10 @@ export default function BatchPayrollPage() {
         otNormalHours: c.otNormalHours || 0,
         otWeekendHours: c.otWeekendHours || 0,
         otHolidayHours: c.otHolidayHours || 0,
+        nightHours: c.nightHours || 0,
+        otNightNormalHours: c.otNightNormalHours || 0,
+        otNightWeekendHours: c.otNightWeekendHours || 0,
+        otNightHolidayHours: c.otNightHolidayHours || 0,
         dependents: c.dependentsCount,
         advanceAmount: c.advanceAmount,
         bankAccountNumber: c.bankAccountNumber,
@@ -1496,6 +1550,7 @@ export default function BatchPayrollPage() {
         totalTaxableAllowances: sumD((i) => i.taxableAllowances),
         totalOTAmount: sumD((i) => i.totalOTAmount),
         totalOTExempt: sumD((i) => i.otExemptAmount),
+        totalNightAllowance: sumD((i) => i.nightAllowanceAmount || 0),
         totalEmployeeInsurance: sumD((i) => i.totalInsuranceEmployee),
         totalEmployerInsurance: sumD((i) => i.totalInsuranceEmployer),
         totalEmployerCost: sumD((i) => i.totalEmployerCost),
@@ -1514,121 +1569,132 @@ export default function BatchPayrollPage() {
 
   // 0.1 Hàm trích xuất: ưu tiên đọc dữ liệu đã lưu/chốt từ SQL Server; nếu chưa có hoặc forceRecalculate=true mới tính mới từ Chấm công
   const fetchPayrollFromERP = useCallback(async (silent = false, forceRecalculate = false) => {
-    if (silent && (isDirtyRef.current || isDbPeriodLocked || isPeriodPaid || dataSource === "custom_file")) {
+    if (silent && (isDirtyRef.current || isDbPeriodLockedRef.current || isPeriodPaidRef.current || dataSource === "custom_file")) {
       return;
     }
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
+    const reqKey = `${selectedMonth}|${period}|${dataSource}|${forceRecalculate ? "1" : "0"}`;
+    if (inFlightPayrollRef.current?.key === reqKey) {
+      return inFlightPayrollRef.current.promise;
     }
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
 
-    isSyncingRef.current = true;
-    if (!silent) {
-      setIsSyncingERP(true);
-      setSyncMessage(null);
-    }
-    try {
-      // 1) Đọc bản lưu/chốt trong SQL Server nếu không yêu cầu tính lại cưỡng bức
-      if (!forceRecalculate) {
-        const savedRes = await fetch(`/api/bang-luong/luu-bang-luong?month=${encodeURIComponent(selectedMonth)}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (savedRes.ok) {
-          const savedData = await savedRes.json().catch(() => null);
-          if (savedData?.success && Array.isArray(savedData.records) && savedData.records.length > 0) {
-            const { rawRows, calcRows, summary: dbSum, statusMap } = mapSqlPayrollRecordsToUi(
-              savedData.records as Record<string, unknown>[],
-              period
-            );
-            setRawEmployees(rawRows);
-            setCalculatedList(calcRows);
-            setSummary(dbSum);
-            setPayrollStatusMap(statusMap);
-            setIsDbPeriodLocked(Boolean(savedData.isLocked));
-            setIsPeriodPaid(Boolean(savedData.isPaid));
-            isDirtyRef.current = false;
-            setIsDirty(false);
-            setFileName(`Bang_Luong_SQL_${selectedMonth}.xlsx`);
-            setFileSize(`${calcRows.length} nhân sự`);
-            setValidationErrors([]);
-            setLastSyncedAt(new Date());
+    const mySeq = ++fetchSeqRef.current;
 
-            if (!silent) {
-              setSyncMessage({
-                type: "success",
-                text: savedData.isPaid
-                  ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHI TRẢ tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
-                  : savedData.isLocked
-                  ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHỐT KHÓA tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
-                  : `Đã tải ${calcRows.length} phiếu lương bản nháp đã lưu tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`,
-              });
+    const runPromise = (async () => {
+      isSyncingRef.current = true;
+      if (!silent) {
+        setIsSyncingERP(true);
+        setSyncMessage(null);
+      }
+      try {
+        // 1) Đọc bản lưu/chốt trong SQL Server nếu không yêu cầu tính lại cưỡng bức
+        if (!forceRecalculate) {
+          const savedRes = await fetch(`/api/bang-luong/luu-bang-luong?month=${encodeURIComponent(selectedMonth)}`, {
+            cache: "no-store",
+          });
+          if (mySeq !== fetchSeqRef.current) return;
+          if (savedRes.ok) {
+            const savedData = await savedRes.json().catch(() => null);
+            if (mySeq !== fetchSeqRef.current) return;
+            if (savedData?.success && Array.isArray(savedData.records) && savedData.records.length > 0) {
+              const { rawRows, calcRows, summary: dbSum, statusMap } = mapSqlPayrollRecordsToUi(
+                savedData.records as Record<string, unknown>[],
+                period
+              );
+              setRawEmployees(rawRows);
+              setCalculatedList(calcRows);
+              setSummary(dbSum);
+              setPayrollStatusMap(statusMap);
+              setIsDbPeriodLocked(Boolean(savedData.isLocked));
+              setIsPeriodPaid(Boolean(savedData.isPaid));
+              isDirtyRef.current = false;
+              setIsDirty(false);
+              setFileName(`Bang_Luong_SQL_${selectedMonth}.xlsx`);
+              setFileSize(`${calcRows.length} nhân sự`);
+              setValidationErrors([]);
+              setLastSyncedAt(new Date());
+
+              if (!silent) {
+                setSyncMessage({
+                  type: "success",
+                  text: savedData.isPaid
+                    ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHI TRẢ tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
+                    : savedData.isLocked
+                    ? `Đã tải ${calcRows.length} phiếu lương ĐÃ CHỐT KHÓA tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`
+                    : `Đã tải ${calcRows.length} phiếu lương bản nháp đã lưu tháng ${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]} từ SQL Server.`,
+                });
+              }
+              return;
             }
-            return;
+          }
+        }
+
+        // 2) Fallback: Tính toán tự động từ Chấm công + Nhân sự + Tạm ứng EWA
+        const res = await fetch("/api/bang-luong/tao-tu-cham-cong", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            month: selectedMonth,
+            period,
+          }),
+        });
+
+        const data = await res.json();
+        if (mySeq !== fetchSeqRef.current) return;
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Không thể trích xuất dữ liệu từ hệ thống ERP");
+        }
+
+        const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current, companyEmployeesRef.current);
+        setRawEmployees(rawWithAllowances);
+        setIsDbPeriodLocked(false);
+        setIsPeriodPaid(false);
+        setPayrollStatusMap({});
+        isDirtyRef.current = false;
+        setIsDirty(false);
+        setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
+        setFileSize(`${rawWithAllowances.length} nhân sự`);
+        
+        // Gán trực tiếp kết quả tính toán siêu tốc từ Rule Engine (Decimal.js) kết hợp chính sách phụ cấp
+        const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
+        if (mySeq !== fetchSeqRef.current) return;
+        setCalculatedList(cList);
+        setSummary(cSum);
+        setValidationErrors([]);
+        setLastSyncedAt(new Date());
+
+        if (!silent) {
+          setSyncMessage({
+            type: "success",
+            text: `Đã tính lương tự động ${rawWithAllowances.length} nhân sự (${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]})`,
+          });
+        }
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!silent && mySeq === fetchSeqRef.current) {
+          setSyncMessage({
+            type: "error",
+            text: err instanceof Error ? err.message : "Lỗi khi trích xuất dữ liệu từ hệ thống",
+          });
+        }
+      } finally {
+        if (inFlightPayrollRef.current?.key === reqKey) {
+          inFlightPayrollRef.current = null;
+        }
+        if (mySeq === fetchSeqRef.current) {
+          isSyncingRef.current = false;
+          if (!silent) {
+            setIsSyncingERP(false);
           }
         }
       }
+    })();
 
-      // 2) Fallback: Tính toán tự động từ Chấm công + Nhân sự + Tạm ứng EWA
-      const res = await fetch("/api/bang-luong/tao-tu-cham-cong", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          month: selectedMonth,
-          period,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Không thể trích xuất dữ liệu từ hệ thống ERP");
-      }
-
-      const rawWithAllowances = applyAllowancesToEmployees(data.rawEmployees, companyAllowancesRef.current, companyEmployeesRef.current);
-      setRawEmployees(rawWithAllowances);
-      setIsDbPeriodLocked(false);
-      setIsPeriodPaid(false);
-      setPayrollStatusMap({});
-      isDirtyRef.current = false;
-      setIsDirty(false);
-      setFileName(`Bang_Luong_HeThong_${selectedMonth}.xlsx`);
-      setFileSize(`${rawWithAllowances.length} nhân sự`);
-      
-      // Gán trực tiếp kết quả tính toán siêu tốc từ Rule Engine (Decimal.js) kết hợp chính sách phụ cấp
-      const { calculatedList: cList, summary: cSum } = await calculatePayrollBatchAsync(rawWithAllowances, period);
-      setCalculatedList(cList);
-      setSummary(cSum);
-      setValidationErrors([]);
-      setLastSyncedAt(new Date());
-
-      if (!silent) {
-        setSyncMessage({
-          type: "success",
-          text: `Đã tính lương tự động ${rawWithAllowances.length} nhân sự (${selectedMonth.split("-")[1]}/${selectedMonth.split("-")[0]})`,
-        });
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-      if (!silent) {
-        setSyncMessage({
-          type: "error",
-          text: err instanceof Error ? err.message : "Lỗi khi trích xuất dữ liệu từ hệ thống",
-        });
-      }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        isSyncingRef.current = false;
-        if (!silent) {
-          setIsSyncingERP(false);
-        }
-      }
-    }
-  }, [selectedMonth, period, dataSource, isDbPeriodLocked, isPeriodPaid, mapSqlPayrollRecordsToUi]);
+    inFlightPayrollRef.current = { key: reqKey, promise: runPromise };
+    return runPromise;
+  }, [selectedMonth, period, dataSource, mapSqlPayrollRecordsToUi]);
 
   // Chi trả lương hàng loạt hoặc từng nhân sự cho kỳ đã Chốt & Khóa
   const handleDisbursePayroll = useCallback(async () => {
@@ -2267,6 +2333,7 @@ export default function BatchPayrollPage() {
       totalTaxableAllowances: sumDecimal((item) => item.taxableAllowances),
       totalOTAmount,
       totalOTExempt,
+      totalNightAllowance: sumDecimal((item) => item.nightAllowanceAmount || 0),
       totalEmployeeInsurance,
       totalEmployerInsurance,
       totalEmployerCost,
@@ -2515,7 +2582,14 @@ export default function BatchPayrollPage() {
             const otNormalHours = myPayslip.otNormalHours ?? 0;
             const otWeekendHours = myPayslip.otWeekendHours ?? 0;
             const otHolidayHours = myPayslip.otHolidayHours ?? 0;
-            const totalOTHours = myPayslip.totalOTHours ?? (otNormalHours + otWeekendHours + otHolidayHours);
+            const nightHours = myPayslip.nightHours ?? 0;
+            const nightAllowanceAmount = myPayslip.nightAllowanceAmount ?? 0;
+            const otNightNormalHours = myPayslip.otNightNormalHours ?? 0;
+            const otNightWeekendHours = myPayslip.otNightWeekendHours ?? 0;
+            const otNightHolidayHours = myPayslip.otNightHolidayHours ?? 0;
+            const totalOTHours =
+              myPayslip.totalOTHours ??
+              (otNormalHours + otWeekendHours + otHolidayHours + otNightNormalHours + otNightWeekendHours + otNightHolidayHours);
             const totalWorkHours = myPayslip.totalWorkHours ?? Math.round((actualWorkHours + totalOTHours) * 10) / 10;
             const actualBaseSalary = myPayslip.actualBaseSalary ?? myPayslip.baseSalary;
             const isProbation = myPayslip.contractType === 'PROBATION' || myPayslip.taxCalculationMethod === 'FLAT_10';
@@ -2752,9 +2826,9 @@ export default function BatchPayrollPage() {
                               <span className="text-xs font-bold text-slate-900 dark:text-white">
                                 Phụ cấp &amp; Làm thêm giờ (3 Nhóm)
                               </span>
-                              {((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0)) > 0 && (
+                              {((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0) + nightAllowanceAmount) > 0 && (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                  +{formatVND((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0))}
+                                  +{formatVND((myPayslip.totalAllowances || 0) + (myPayslip.totalOTAmount || 0) + nightAllowanceAmount)}
                                 </span>
                               )}
                             </div>
@@ -2886,9 +2960,18 @@ export default function BatchPayrollPage() {
                             <div className="p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-1.5">
                               <Info size={14} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
                               <span>
-                                Tiền làm thêm giờ (OT 150%, 200%, 300%) theo Điều 98 BLLĐ 2019. Phần phụ trội được <strong>MIỄN THUẾ TNCN 100%</strong>.
+                                Tiền làm thêm giờ (OT 150%-390%) &amp; phụ cấp đêm (+30%) theo BLLĐ 2019. Phần chênh phụ trội được <strong>MIỄN THUẾ TNCN 100%</strong>.
                               </span>
                             </div>
+
+                            {nightHours > 0 && (
+                              <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/50 text-[11px]">
+                                <span className="text-purple-800 dark:text-purple-300 font-medium">Làm đêm 22h-06h (+30%):</span>
+                                <span className="font-mono font-bold text-purple-900 dark:text-purple-200">
+                                  {nightHours}h • +{formatVND(nightAllowanceAmount)}
+                                </span>
+                              </div>
+                            )}
 
                             <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-[11px]">
                               <div>
@@ -2912,6 +2995,33 @@ export default function BatchPayrollPage() {
                                   <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otHolidayAmount)}</div>
                                 )}
                               </div>
+                              {otNightNormalHours > 0 && (
+                                <div>
+                                  <span className="text-slate-500 block text-[10px]">OT Đêm (210%):</span>
+                                  <strong className="font-mono text-slate-900 dark:text-white">{otNightNormalHours}h</strong>
+                                  {(myPayslip.otNightNormalAmount || 0) > 0 && (
+                                    <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otNightNormalAmount || 0)}</div>
+                                  )}
+                                </div>
+                              )}
+                              {otNightWeekendHours > 0 && (
+                                <div>
+                                  <span className="text-slate-500 block text-[10px]">OT Đêm nghỉ (270%):</span>
+                                  <strong className="font-mono text-slate-900 dark:text-white">{otNightWeekendHours}h</strong>
+                                  {(myPayslip.otNightWeekendAmount || 0) > 0 && (
+                                    <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otNightWeekendAmount || 0)}</div>
+                                  )}
+                                </div>
+                              )}
+                              {otNightHolidayHours > 0 && (
+                                <div>
+                                  <span className="text-slate-500 block text-[10px]">OT Đêm lễ (390%):</span>
+                                  <strong className="font-mono text-slate-900 dark:text-white">{otNightHolidayHours}h</strong>
+                                  {(myPayslip.otNightHolidayAmount || 0) > 0 && (
+                                    <div className="font-mono text-[10px] text-blue-600">{formatVND(myPayslip.otNightHolidayAmount || 0)}</div>
+                                  )}
+                                </div>
+                              )}
                             </div>
 
                             <div className="space-y-1 text-xs pt-1">
@@ -2920,8 +3030,10 @@ export default function BatchPayrollPage() {
                                 <span className="font-mono">{formatVND(myPayslip.otTaxableAmount)}</span>
                               </div>
                               <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                                <span>• Phần phụ trội làm thêm giờ (MIỄN THUẾ):</span>
-                                <span className="font-mono">+{formatVND(myPayslip.otExemptAmount)}</span>
+                                <span>• Phần phụ trội OT &amp; Làm đêm (MIỄN THUẾ):</span>
+                                <span className="font-mono">
+                                  +{formatVND(new Decimal(myPayslip.otExemptAmount || 0).plus(nightAllowanceAmount).round().toNumber())}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -5109,10 +5221,22 @@ export default function BatchPayrollPage() {
                         )}
 
                         <td className="px-2.5 py-2.5 text-right pr-3 min-w-[125px] font-mono tabular-nums text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800/80">
-                          {emp.totalOTAmount > 0 ? (
-                            <span title={`Miễn thuế: ${formatVND(emp.otExemptAmount)}`}>
-                              {formatVND(emp.totalOTAmount)}
-                            </span>
+                          {emp.totalOTAmount > 0 || (emp.nightAllowanceAmount || 0) > 0 ? (
+                            <div
+                              title={[
+                                emp.totalOTAmount > 0 ? `OT: ${formatVND(emp.totalOTAmount)} (Miễn thuế: ${formatVND(emp.otExemptAmount)})` : "",
+                                (emp.nightAllowanceAmount || 0) > 0 ? `Phụ cấp đêm 22h-06h (+30%): ${emp.nightHours || 0}h = ${formatVND(emp.nightAllowanceAmount || 0)} (Miễn thuế)` : "",
+                              ].filter(Boolean).join(" • ")}
+                            >
+                              {emp.totalOTAmount > 0 ? (
+                                <span>{formatVND(emp.totalOTAmount)}</span>
+                              ) : null}
+                              {(emp.nightAllowanceAmount || 0) > 0 && (
+                                <div className="text-[10px] font-sans font-semibold text-purple-700 dark:text-purple-400">
+                                  +{formatVND(emp.nightAllowanceAmount || 0)} Đêm 30%
+                                </div>
+                              )}
+                            </div>
                           ) : (
                             <span className="text-slate-300 dark:text-slate-600">-</span>
                           )}
@@ -5278,7 +5402,12 @@ export default function BatchPayrollPage() {
                       )}
 
                       <td className="px-2.5 py-3 text-right pr-3 min-w-[125px] font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                        {formatVND(activeSummary.totalOTAmount)}
+                        <div>{formatVND(activeSummary.totalOTAmount)}</div>
+                        {(activeSummary.totalNightAllowance || 0) > 0 && (
+                          <div className="text-[10px] font-sans font-semibold text-purple-700 dark:text-purple-400">
+                            +{formatVND(activeSummary.totalNightAllowance || 0)} Đêm 30%
+                          </div>
+                        )}
                       </td>
                       <td className="px-2.5 py-3 text-right pr-3 min-w-[115px] font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         {formatVND(activeSummary.totalBonus)}
@@ -5372,7 +5501,19 @@ export default function BatchPayrollPage() {
                   const otNormalHours = selectedEmployeeForPayslip.otNormalHours ?? 0;
                   const otWeekendHours = selectedEmployeeForPayslip.otWeekendHours ?? 0;
                   const otHolidayHours = selectedEmployeeForPayslip.otHolidayHours ?? 0;
-                  const totalOTHours = selectedEmployeeForPayslip.totalOTHours ?? (otNormalHours + otWeekendHours + otHolidayHours);
+                  const nightHours = selectedEmployeeForPayslip.nightHours ?? 0;
+                  const nightAllowanceAmount = selectedEmployeeForPayslip.nightAllowanceAmount ?? 0;
+                  const otNightNormalHours = selectedEmployeeForPayslip.otNightNormalHours ?? 0;
+                  const otNightWeekendHours = selectedEmployeeForPayslip.otNightWeekendHours ?? 0;
+                  const otNightHolidayHours = selectedEmployeeForPayslip.otNightHolidayHours ?? 0;
+                  const totalOTHours =
+                    selectedEmployeeForPayslip.totalOTHours ??
+                    (otNormalHours +
+                      otWeekendHours +
+                      otHolidayHours +
+                      otNightNormalHours +
+                      otNightWeekendHours +
+                      otNightHolidayHours);
                   const totalWorkHours = selectedEmployeeForPayslip.totalWorkHours ?? Math.round((actualWorkHours + totalOTHours) * 10) / 10;
                   const actualBaseSalary = selectedEmployeeForPayslip.actualBaseSalary ?? selectedEmployeeForPayslip.baseSalary;
                   const isProbation = selectedEmployeeForPayslip.contractType === 'PROBATION' || selectedEmployeeForPayslip.taxCalculationMethod === 'FLAT_10';
@@ -5690,54 +5831,101 @@ export default function BatchPayrollPage() {
                             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
                               <span className="flex items-center gap-1.5">
                                 <Timer size={14} className="text-slate-500 shrink-0" />
-                                <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%, 200%, 300%):</span>
+                                <span>3. Nhóm 3: Tiền làm thêm giờ (OT 150%-390%) &amp; Làm đêm (+30%):</span>
                                 <span className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                  {totalOTHours > 0 ? `${totalOTHours} giờ tăng ca` : `0 giờ tăng ca`}
+                                  {totalOTHours}h OT{nightHours > 0 ? ` • ${nightHours}h đêm` : ""}
                                 </span>
                               </span>
-                              <span className="font-mono font-medium">{formatVND(selectedEmployeeForPayslip.totalOTAmount)}</span>
+                              <span className="font-mono font-medium">
+                                {formatVND(new Decimal(selectedEmployeeForPayslip.totalOTAmount || 0).plus(nightAllowanceAmount).round().toNumber())}
+                              </span>
                             </div>
 
-                            {selectedEmployeeForPayslip.totalOTAmount > 0 || totalOTHours > 0 ? (
+                            {selectedEmployeeForPayslip.totalOTAmount > 0 || totalOTHours > 0 || nightHours > 0 || nightAllowanceAmount > 0 ? (
                               <div className="pl-4 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5">
+                                {nightHours > 0 && (
+                                  <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[10px]">
+                                    <span>Phụ cấp làm việc ban đêm 22h-06h (+30% BLLĐ, miễn thuế):</span>
+                                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                      {nightHours} giờ • {formatVND(nightAllowanceAmount)}
+                                    </span>
+                                  </div>
+                                )}
                                 {/* Khối bóc tách chi tiết số giờ tăng ca theo quy định */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
-                                  <div>
-                                    <span className="text-slate-500">Ngày thường (150%): </span>
-                                    <strong className="font-mono text-amber-900 dark:text-amber-300">{otNormalHours} giờ</strong>
-                                    {selectedEmployeeForPayslip.otNormalAmount > 0 && (
-                                      <div className="font-mono text-[9px] text-slate-500">
-                                        {formatVND(selectedEmployeeForPayslip.otNormalAmount)}
+                                {(selectedEmployeeForPayslip.totalOTAmount > 0 || totalOTHours > 0) && (
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px]">
+                                    <div>
+                                      <span className="text-slate-500">Ngày thường (150%): </span>
+                                      <strong className="font-mono text-amber-900 dark:text-amber-300">{otNormalHours} giờ</strong>
+                                      {selectedEmployeeForPayslip.otNormalAmount > 0 && (
+                                        <div className="font-mono text-[9px] text-slate-500">
+                                          {formatVND(selectedEmployeeForPayslip.otNormalAmount)}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500">Ngày nghỉ (200%): </span>
+                                      <strong className="font-mono text-amber-900 dark:text-amber-300">{otWeekendHours} giờ</strong>
+                                      {selectedEmployeeForPayslip.otWeekendAmount > 0 && (
+                                        <div className="font-mono text-[9px] text-slate-500">
+                                          {formatVND(selectedEmployeeForPayslip.otWeekendAmount)}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-500">Ngày lễ (300%): </span>
+                                      <strong className="font-mono text-amber-900 dark:text-amber-300">{otHolidayHours} giờ</strong>
+                                      {selectedEmployeeForPayslip.otHolidayAmount > 0 && (
+                                        <div className="font-mono text-[9px] text-slate-500">
+                                          {formatVND(selectedEmployeeForPayslip.otHolidayAmount)}
+                                        </div>
+                                      )}
+                                    </div>
+                                    {otNightNormalHours > 0 && (
+                                      <div>
+                                        <span className="text-slate-500">OT Đêm thường (210%): </span>
+                                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otNightNormalHours} giờ</strong>
+                                        {(selectedEmployeeForPayslip.otNightNormalAmount || 0) > 0 && (
+                                          <div className="font-mono text-[9px] text-slate-500">
+                                            {formatVND(selectedEmployeeForPayslip.otNightNormalAmount || 0)}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                    {otNightWeekendHours > 0 && (
+                                      <div>
+                                        <span className="text-slate-500">OT Đêm nghỉ (270%): </span>
+                                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otNightWeekendHours} giờ</strong>
+                                        {(selectedEmployeeForPayslip.otNightWeekendAmount || 0) > 0 && (
+                                          <div className="font-mono text-[9px] text-slate-500">
+                                            {formatVND(selectedEmployeeForPayslip.otNightWeekendAmount || 0)}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                    {otNightHolidayHours > 0 && (
+                                      <div>
+                                        <span className="text-slate-500">OT Đêm lễ (390%): </span>
+                                        <strong className="font-mono text-amber-900 dark:text-amber-300">{otNightHolidayHours} giờ</strong>
+                                        {(selectedEmployeeForPayslip.otNightHolidayAmount || 0) > 0 && (
+                                          <div className="font-mono text-[9px] text-slate-500">
+                                            {formatVND(selectedEmployeeForPayslip.otNightHolidayAmount || 0)}
+                                          </div>
+                                        )}
                                       </div>
                                     )}
                                   </div>
-                                  <div>
-                                    <span className="text-slate-500">Ngày nghỉ (200%): </span>
-                                    <strong className="font-mono text-amber-900 dark:text-amber-300">{otWeekendHours} giờ</strong>
-                                    {selectedEmployeeForPayslip.otWeekendAmount > 0 && (
-                                      <div className="font-mono text-[9px] text-slate-500">
-                                        {formatVND(selectedEmployeeForPayslip.otWeekendAmount)}
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div>
-                                    <span className="text-slate-500">Ngày lễ (300%): </span>
-                                    <strong className="font-mono text-amber-900 dark:text-amber-300">{otHolidayHours} giờ</strong>
-                                    {selectedEmployeeForPayslip.otHolidayAmount > 0 && (
-                                      <div className="font-mono text-[9px] text-slate-500">
-                                        {formatVND(selectedEmployeeForPayslip.otHolidayAmount)}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
+                                )}
 
                                 <div className="flex justify-between">
                                   <span>• Phần trả theo giờ bình thường (chịu thuế TNCN):</span>
                                   <span className="font-mono">{formatVND(selectedEmployeeForPayslip.otTaxableAmount)}</span>
                                 </div>
                                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-                                  <span>• Phần trả cao hơn do làm thêm giờ (MIỄN THUẾ TNCN theo Điều 9 TT 111/2013):</span>
-                                  <span className="font-mono">{formatDeductionVND(selectedEmployeeForPayslip.otExemptAmount)}</span>
+                                  <span>• Phần chênh OT &amp; Làm đêm (MIỄN THUẾ TNCN theo Điều 9 TT 111/2013):</span>
+                                  <span className="font-mono">
+                                    {formatDeductionVND(new Decimal(selectedEmployeeForPayslip.otExemptAmount || 0).plus(nightAllowanceAmount).round().toNumber())}
+                                  </span>
                                 </div>
                               </div>
                             ) : (
@@ -6447,6 +6635,54 @@ export default function BatchPayrollPage() {
                   min="0"
                   value={editEmpOtHoliday}
                   onChange={(e) => setEditEmpOtHoliday(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Giờ làm đêm 22h-06h (+30%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpNightHours}
+                  onChange={(e) => setEditEmpNightHours(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">OT Đêm thường (210%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtNightNormal}
+                  onChange={(e) => setEditEmpOtNightNormal(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">OT Đêm nghỉ (270%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtNightWeekend}
+                  onChange={(e) => setEditEmpOtNightWeekend(parseFloat(e.target.value) || 0)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">OT Đêm lễ (390%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value={editEmpOtNightHoliday}
+                  onChange={(e) => setEditEmpOtNightHoliday(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>

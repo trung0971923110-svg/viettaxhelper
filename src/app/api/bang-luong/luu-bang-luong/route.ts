@@ -66,8 +66,12 @@ export async function GET(request: Request) {
         region, period, standard_work_days, actual_work_days, paid_leave_days, unpaid_leave_days, is_insurance_exempt,
         base_salary, actual_base_salary, hourly_rate, taxable_allowances, non_taxable_allowances,
         total_allowances, bonus_amount, other_deductions, allowance_breakdown,
-        ot_normal_hours, ot_weekend_hours, ot_holiday_hours, total_ot_hours,
-        ot_normal_amount, ot_weekend_amount, ot_holiday_amount, total_ot_amount, ot_exempt_amount, ot_taxable_amount,
+        ot_normal_hours, ot_weekend_hours, ot_holiday_hours,
+        night_hours, ot_night_normal_hours, ot_night_weekend_hours, ot_night_holiday_hours,
+        total_ot_hours,
+        ot_normal_amount, ot_weekend_amount, ot_holiday_amount,
+        night_allowance_amount, ot_night_normal_amount, ot_night_weekend_amount, ot_night_holiday_amount,
+        total_ot_amount, ot_exempt_amount, ot_taxable_amount,
         advance_amount, final_take_home, is_negative_take_home, clawback_amount,
         bank_account_number, bank_name, transaction_code, payment_date, paid_by,
         status, note, created_at, updated_at
@@ -89,6 +93,27 @@ export async function GET(request: Request) {
 
     const res = await req.query(query);
     const records = (res.recordset || []) as Record<string, unknown>[];
+
+    // Đồng bộ STK & Tên ngân hàng mới nhất từ hồ sơ nhân viên nếu bản lưu nháp còn thiếu STK
+    if (records.length > 0) {
+      const liveEmployees = await getEmployees({ includeSuperAdmin: true }).catch(() => []);
+      const empByKey = new Map<string, (typeof liveEmployees)[number]>();
+      for (const e of liveEmployees) {
+        if (e.id) empByKey.set(e.id.toLowerCase(), e);
+        if (e.employee_code) empByKey.set(e.employee_code.trim().toUpperCase(), e);
+      }
+      for (const rec of records) {
+        const emp =
+          (rec.user_id ? empByKey.get(String(rec.user_id).toLowerCase()) : undefined) ||
+          (rec.employee_code ? empByKey.get(String(rec.employee_code).trim().toUpperCase()) : undefined);
+        if (emp) {
+          const stk = emp.bank_account_number || emp.bankAccountNumber;
+          const bName = emp.bank_name || emp.bankName;
+          if (!rec.bank_account_number && stk) rec.bank_account_number = stk;
+          if (!rec.bank_name && bName) rec.bank_name = bName;
+        }
+      }
+    }
 
     let auditLogs: Record<string, unknown>[] = [];
     if (isAdmin || isAccountant) {
@@ -286,10 +311,18 @@ export async function POST(request: Request) {
         ot_normal_hours: p.otNormalHours ?? 0,
         ot_weekend_hours: p.otWeekendHours ?? 0,
         ot_holiday_hours: p.otHolidayHours ?? 0,
+        night_hours: p.nightHours ?? 0,
+        ot_night_normal_hours: p.otNightNormalHours ?? 0,
+        ot_night_weekend_hours: p.otNightWeekendHours ?? 0,
+        ot_night_holiday_hours: p.otNightHolidayHours ?? 0,
         total_ot_hours: p.totalOTHours ?? 0,
         ot_normal_amount: p.otNormalAmount ?? 0,
         ot_weekend_amount: p.otWeekendAmount ?? 0,
         ot_holiday_amount: p.otHolidayAmount ?? 0,
+        night_allowance_amount: p.nightAllowanceAmount ?? 0,
+        ot_night_normal_amount: p.otNightNormalAmount ?? 0,
+        ot_night_weekend_amount: p.otNightWeekendAmount ?? 0,
+        ot_night_holiday_amount: p.otNightHolidayAmount ?? 0,
         total_ot_amount: p.totalOTAmount ?? 0,
         ot_exempt_amount: p.otExemptAmount ?? 0,
         ot_taxable_amount: p.otTaxableAmount ?? 0,

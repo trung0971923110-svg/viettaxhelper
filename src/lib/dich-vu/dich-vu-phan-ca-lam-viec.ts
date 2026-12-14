@@ -117,14 +117,14 @@ export const DEFAULT_WORK_SHIFTS: ShiftInfo[] = [
     detectEnd: "22:00:00",
     allowLateMinutes: 15,
     allowEarlyMinutes: 15,
-    breakTotalMinutes: 60,
+    breakTotalMinutes: 90,
     workHours: 8.0,
     workCoefficient: 1.0,
     otStartTimeBeforeShift: "07:30:00",
     otStartTimeAfterShift: "17:00:00",
     minOtBeforeShift: 60,
     minOtAfterShift: 30,
-    singlePunchCounted: true,
+    singlePunchCounted: false,
   },
   {
     id: "shift-c2",
@@ -633,6 +633,8 @@ export function detectShiftMismatch({
 
   let inM = parseTimeToMinutes(timeIn);
   let outM = parseTimeToMinutes(timeOut);
+  const singleRawM = inM ?? outM;
+  const isSinglePunch = (inM === null) !== (outM === null);
   const isDaytimeOnNightShift =
     fullEndM > 24 * 60 &&
     inM !== null &&
@@ -640,7 +642,13 @@ export function detectShiftMismatch({
     inM >= fullEndM - 24 * 60 &&
     outM >= inM &&
     outM <= fullStartM - 150;
-  if (!isDaytimeOnNightShift && fullEndM > 24 * 60) {
+  const isSingleDaytimeOnNightShift =
+    fullEndM > 24 * 60 &&
+    isSinglePunch &&
+    singleRawM !== null &&
+    singleRawM >= fullEndM - 24 * 60 &&
+    singleRawM <= fullStartM - 150;
+  if (!isDaytimeOnNightShift && !isSingleDaytimeOnNightShift && fullEndM > 24 * 60) {
     const nightCutoff = Math.min(12 * 60, fullStartM - 120);
     if (inM !== null && inM < nightCutoff) inM += 24 * 60;
     if (outM !== null && outM < nightCutoff) outM += 24 * 60;
@@ -687,18 +695,27 @@ export function detectShiftMismatch({
     }
   }
 
-  // 2b. Làm hoàn toàn ngoài khung giờ ca (ví dụ quẹt ban ngày 07:00-17:30 khi xếp Ca đêm CD 22:00-06:00)
-  //     => Gắn là tăng ca ngoài giờ / sai ca (wrong_shift), tránh đối chiếu nhầm sang "Về quá sớm".
+  // 2b. Làm hoàn toàn ngoài khung giờ ca (ví dụ quẹt ban ngày 07:00-17:30 hoặc 1 lượt 17:15 khi xếp Ca đêm CD 22:00-06:00)
+  //     => Gắn là ngoài giờ ca / sai ca (wrong_shift), tránh đối chiếu nhầm sang "Về quá sớm 765p" hay "Quên vào lúc 22:00".
+  const isSingleOutBeforeShift =
+    !leaveWin.isHalfDayLeave && inM === null && outM !== null && outM <= sStartM - 150;
+  const isSingleInAfterShift =
+    !leaveWin.isHalfDayLeave && outM === null && inM !== null && inM >= sEndM + 150;
   if (
     scheduledShiftCode !== "CBS" &&
     (isDaytimeOnNightShift ||
+      isSingleDaytimeOnNightShift ||
+      isSingleOutBeforeShift ||
+      isSingleInAfterShift ||
       (inM !== null && outM !== null && (outM <= fullStartM - 150 || inM >= fullEndM + 150)))
   ) {
     return {
       type: "wrong_shift",
       severity: "warning",
       title: "Ngoài giờ ca",
-      message: `Chấm công (${actualRange}) nằm ngoài khung giờ ca [${scheduledShiftCode}: ${scheduledRange}] (tính tăng ca ngoài giờ).`,
+      message: isSinglePunch
+        ? `Lượt chấm công (${actualRange}) nằm hoàn toàn ngoài khung giờ ca [${scheduledShiftCode}: ${scheduledRange}] (chưa đủ cặp để tính công/tăng ca).`
+        : `Chấm công (${actualRange}) nằm ngoài khung giờ ca [${scheduledShiftCode}: ${scheduledRange}] (tính tăng ca ngoài giờ).`,
       details: `Lịch phân công là ca ${scheduledShiftCode} (${scheduledRange}), nhưng giờ quẹt thực tế là ${actualRange} nằm hoàn toàn ngoài khung giờ ca.`,
       scheduledShiftCode,
       scheduledShiftName: s.name,
